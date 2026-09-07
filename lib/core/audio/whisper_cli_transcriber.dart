@@ -60,15 +60,24 @@ class WhisperCliTranscriber implements SpeechTranscriber {
   }) async {
     if (!await isReady()) return '';
 
-    final tmpDir = await getTemporaryDirectory();
+    // getTemporaryDirectory() (~/Library/Caches/<bundle-id> on macOS) is not
+    // guaranteed to exist — nothing creates it for an unsandboxed app.
+    final Directory tmpDir;
+    try {
+      tmpDir = await getTemporaryDirectory();
+      await tmpDir.create(recursive: true);
+    } catch (e) {
+      log?.warning('whisper-cli: no temp dir ($e)');
+      return '';
+    }
     final base = p.join(
       tmpDir.path,
       'ava-utt-${DateTime.now().microsecondsSinceEpoch}',
     );
     final wav = File('$base.wav');
-    await wav.writeAsBytes(pcm16ToWav(pcm16), flush: true);
 
     try {
+      await wav.writeAsBytes(pcm16ToWav(pcm16), flush: true);
       final r = await Process.run(_binary!, [
         '-m', _model!,
         '-f', wav.path,
