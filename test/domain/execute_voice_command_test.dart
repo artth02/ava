@@ -1,0 +1,142 @@
+import 'package:ava/core/logging/console_log.dart';
+import 'package:ava/core/platform/focus_guard_fake.dart';
+import 'package:ava/core/platform/input_injector_fake.dart';
+import 'package:ava/core/queue/serial_action_queue.dart';
+import 'package:ava/data/intent/fake_intent_parser.dart';
+import 'package:ava/data/keybind/xml_keybind_repository.dart';
+import 'package:ava/domain/entities/keybind.dart';
+import 'package:ava/domain/entities/voice_intent.dart';
+import 'package:ava/domain/repositories/intent_parser.dart';
+import 'package:ava/domain/repositories/keybind_repository.dart';
+import 'package:ava/domain/usecases/execute_voice_command.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _FixedParser implements IntentParser {
+  _FixedParser(this.intent);
+  final VoiceIntent intent;
+  @override
+  Future<VoiceIntent> parse(String t,
+          {IntentLanguage language = IntentLanguage.unknown}) async =>
+      intent.copyWith(sourceText: t);
+}
+
+class _EmptyKeybinds implements KeybindRepository {
+  @override
+  List<Keybind> all() => const [];
+  @override
+  Keybind? byAction(String scBinding) => null;
+  @override
+  Future<void> load() async {}
+  @override
+  List<Keybind> search(String query) => const [];
+}
+
+Future<KeybindRepository> _sampleKeybinds() async {
+  final repo = XmlKeybindRepository(
+    source: 'assets/samples/actionmaps.sample.xml',
+    fromAsset: false,
+  );
+  await repo.load();
+  return repo;
+}
+
+ExecuteVoiceCommand _build({
+  required IntentParser parser,
+  required KeybindRepository keybinds,
+  FakeFocusGuard? guard,
+  FakeInputInjector? injector,
+}) {
+  return ExecuteVoiceCommand(
+    parser: parser,
+    keybinds: keybinds,
+    focusGuard: guard ?? FakeFocusGuard(),
+    queue: SerialActionQueue(minGap: Duration.zero, maxGap: Duration.zero),
+    injector: injector ?? FakeInputInjector(),
+    executableName: 'StarCitizen.exe',
+    confidenceThreshold: 0.55,
+    log: ConsoleLog(),
+  );
+}
+
+void main() {
+  test('happy path: transcript -> keystroke', () async {
+    final injector = FakeInputInjector();
+    final usecase = _build(
+      parser: const FakeIntentParser(),
+      keybinds: await _sampleKeybinds(),
+      injector: injector,
+    );
+
+    final r = await usecase.call('raise the landing gear');
+    expect(r.outcome, CommandOutcome.executed);
+    expect(r.intent!.action, 'toggle_landing_gear');
+    // n = 0x31: down then up.
+    expect(injector.events, ['+31', '-31']);
+  });
+
+  test('chord with extended modifier injects both keys in order', () async {
+    final injector = FakeInputInjector();
+    final usecase = _build(
+      parser: _FixedParser(
+        const VoiceIntent(action: 'toggle_shields', confidence: 0.9),
+      ),
+      keybinds: await _sampleKeybinds(),
+      injector: injector,
+    );
+
+    final r = await usecase.call('shields up');
+    expect(r.outcome, CommandOutcome.executed);
+    expect(injector.events, ['+E0:1d', '+25', '-25', '-E0:1d']);
+  });
+
+  test('low confidence is rejected before injection', () async {
+    final injector = FakeInputInjector();
+    final usecase = _build(
+      parser: _FixedParser(
+        const VoiceIntent(action: 'toggle_lights', confidence: 0.2),
+      ),
+      keybinds: await _sampleKeybinds(),
+      injector: injector,
+    );
+
+    final r = await usecase.call('lights');
+    expect(r.outcome, CommandOutcome.lowConfidence);
+    expect(injector.events, isEmpty);
+  });
+
+  test('blocked when game window is not focused', () async {
+    final injector = FakeInputInjector();
+    final usecase = _build(
+      parser: const FakeIntentParser(),
+      keybinds: await _sampleKeybinds(),
+      guard: FakeFocusGuard(allow: false),
+      injector: injector,
+    );
+
+    final r = await usecase.call('landing gear');
+    expect(r.outcome, CommandOutcome.gameNotFocused);
+    expect(injector.events, isEmpty);
+  });
+
+  test('unbound action reports unboundAction', () async {
+    final usecase = _build(
+      parser: _FixedParser(
+        const VoiceIntent(action: 'toggle_lights', confidence: 0.9),
+      ),
+      keybinds: _EmptyKeybinds(),
+    );
+
+    final r = await usecase.call('lights');
+    expect(r.outcome, CommandOutcome.unboundAction);
+  });
+
+  test('unrecognised transcript reports parseFailed', () async {
+    final usecase = _build(
+      parser: const FakeIntentParser(),
+      keybinds: await _sampleKeybinds(),
+    );
+
+    final r = await usecase.call('tell me a joke');
+    expect(r.outcome, CommandOutcome.parseFailed);
+  });
+}

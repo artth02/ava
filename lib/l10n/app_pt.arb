@@ -1,0 +1,23 @@
+{
+  "@@locale": "pt",
+  "appTitle": "A.V.A",
+  "sidebarProfiles": "Perfis",
+  "statusDiscovered": "Descoberto",
+  "statusMissing": "Não encontrado",
+  "statusUnknown": "Não verificado",
+  "tacticalConsole": "Console",
+  "tacticalKeybinds": "Comandos",
+  "tacticalSettings": "Voz & Idioma",
+  "micIdle": "Microfone inativo",
+  "micListening": "Ouvindo",
+  "searchBindingsHint": "Filtrar comandos…",
+  "devQueryHint": "Digite um comando (dev)…",
+  "devQuerySend": "Enviar",
+  "bindingsInjectable": "injetável",
+  "bindingsUnbound": "sem tecla",
+  "ollamaReady": "Ollama pronto",
+  "ollamaExternal": "Ollama (externo)",
+  "ollamaOffline": "Ollama offline — modo palavra-chave",
+  "languageEnglish": "English",
+  "languagePortuguese": "Português"
+}

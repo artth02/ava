@@ -1,0 +1,54 @@
+{
+  "_note1": "KEEP THIS FILE! Check it into a version control system (VCS) like git.",
+  "_note2": "ObjectBox manages crucial IDs for your object model. See docs for details.",
+  "_note3": "If you have VCS merge conflicts, you must resolve them according to ObjectBox docs.",
+  "entities": [
+    {
+      "id": "1:4684522282234131271",
+      "lastPropertyId": "5:101177885602349252",
+      "name": "LoreChunk",
+      "properties": [
+        {
+          "id": "1:4888572841866222643",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:1975747180228744089",
+          "name": "title",
+          "type": 9
+        },
+        {
+          "id": "3:3794512513336549738",
+          "name": "body",
+          "type": 9
+        },
+        {
+          "id": "4:4724461922456817593",
+          "name": "sourceRef",
+          "type": 9
+        },
+        {
+          "id": "5:101177885602349252",
+          "name": "embedding",
+          "indexId": "1:7660654879806404214",
+          "type": 28,
+          "flags": 8
+        }
+      ],
+      "relations": []
+    }
+  ],
+  "lastEntityId": "1:4684522282234131271",
+  "lastIndexId": "1:7660654879806404214",
+  "lastRelationId": "0:0",
+  "lastSequenceId": "0:0",
+  "modelVersion": 5,
+  "modelVersionParserMinimum": 5,
+  "retiredEntityUids": [],
+  "retiredIndexUids": [],
+  "retiredPropertyUids": [],
+  "retiredRelationUids": [],
+  "version": 1
+}

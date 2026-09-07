@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  A.V.A bundled sample — trimmed Star Citizen actionmaps.xml.
+  Structure mirrors a real export (ActionMaps > ActionProfiles > actionmap > action > rebind).
+  Replace with your own file from:
+    %USERPROFILE%\...\StarCitizen\LIVE\user\client\0\Controls\Mappings\
+-->
+<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="default">
+  <ActionProfiles profileName="default" label="@ui_ControlProfileDefault" version="1">
+
+    <actionmap name="spaceship_general">
+      <action name="v_toggle_power">
+        <rebind input="kb1_u"/>
+      </action>
+      <action name="v_flight_ready">
+        <rebind input="kb1_r"/>
+      </action>
+      <action name="v_lights">
+        <rebind input="kb1_l"/>
+      </action>
+      <action name="v_self_destruct">
+        <rebind input="kb1_backspace"/>
+      </action>
+    </actionmap>
+
+    <actionmap name="spaceship_movement">
+      <action name="v_toggle_landing_gear">
+        <rebind input="kb1_n"/>
+        <rebind input="js1_button12"/>
+      </action>
+      <action name="v_toggle_vtol">
+        <rebind input="kb1_k"/>
+      </action>
+      <action name="v_ifcs_toggle_vector_decoupling">
+        <rebind input="kb1_lalt+c"/>
+      </action>
+    </actionmap>
+
+    <actionmap name="spaceship_quantum">
+      <action name="v_toggle_qdrive_engagement">
+        <rebind input="kb1_b"/>
+      </action>
+      <action name="v_toggle_qdrive_spooling">
+        <rebind input="kb1_b"/>
+      </action>
+    </actionmap>
+
+    <actionmap name="spaceship_defensive">
+      <action name="v_toggle_all_shields">
+        <rebind input="kb1_rctrl+k"/>
+      </action>
+      <action name="v_increase_shields_front">
+        <rebind input="kb1_up"/>
+      </action>
+    </actionmap>
+
+    <actionmap name="spaceship_scanning">
+      <action name="scanning_active_pulse">
+        <rebind input="kb1_tab"/>
+      </action>
+      <action name="scanning_toggle">
+        <rebind input="kb1_v"/>
+      </action>
+    </actionmap>
+
+    <actionmap name="seat_general">
+      <action name="v_eject">
+        <rebind input="kb1_lshift+y"/>
+      </action>
+      <action name="v_emergency_exit">
+        <rebind input="kb1_lshift+f5"/>
+      </action>
+    </actionmap>
+
+    <actionmap name="player">
+      <action name="pc_useDoor">
+        <rebind input="mo1_mouse1"/>
+      </action>
+    </actionmap>
+
+  </ActionProfiles>
+</ActionMaps>

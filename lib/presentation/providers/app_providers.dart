@@ -1,0 +1,196 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/logging/console_log.dart';
+import '../../core/platform/focus_guard.dart';
+import '../../core/platform/focus_guard_fake.dart';
+import '../../core/platform/focus_guard_windows.dart';
+import '../../core/platform/global_hotkey_hook.dart';
+import '../../core/platform/global_hotkey_hook_fake.dart';
+import '../../core/platform/input_injector.dart';
+import '../../core/platform/input_injector_fake.dart';
+import '../../core/platform/input_injector_windows.dart';
+import '../../core/process/ollama_process_manager.dart';
+import '../../core/queue/serial_action_queue.dart';
+import '../../data/db/database.dart';
+import '../../data/intent/fake_intent_parser.dart';
+import '../../data/intent/ollama_intent_parser.dart';
+import '../../data/intent/resilient_intent_parser.dart';
+import '../../data/keybind/xml_keybind_repository.dart';
+import '../../domain/entities/game_profile.dart';
+import '../../domain/repositories/intent_parser.dart';
+import '../../domain/repositories/keybind_repository.dart';
+import '../../domain/usecases/execute_voice_command.dart';
+
+/// Absolute path to `assets/bin/ollama[.exe]` inside the bundle dir.
+String _bundledOllamaPath() {
+  final exe = Platform.isWindows ? 'ollama.exe' : 'ollama';
+  final dir = File(Platform.resolvedExecutable).parent.path;
+  return '$dir/data/flutter_assets/assets/bin/$exe';
+}
+
+// ---------------------------------------------------------------------------
+// Infrastructure singletons
+// ---------------------------------------------------------------------------
+
+final consoleLogProvider = Provider<ConsoleLog>((ref) {
+  final log = ConsoleLog();
+  ref.onDispose(log.dispose);
+  return log;
+});
+
+final inputInjectorProvider = Provider<InputInjector>((ref) {
+  final log = ref.watch(consoleLogProvider);
+  return Platform.isWindows
+      ? WindowsInputInjector(log: log)
+      : FakeInputInjector(log: log);
+});
+
+final focusGuardProvider = Provider<FocusGuard>((ref) {
+  return Platform.isWindows ? WindowsFocusGuard() : FakeFocusGuard();
+});
+
+final hotkeyHookProvider = Provider<GlobalHotkeyHook>((ref) {
+  // Windows WH_KEYBOARD_LL impl lands with the mic/PTT increment.
+  final hook = FakeGlobalHotkeyHook();
+  ref.onDispose(hook.dispose);
+  return hook;
+});
+
+final serialQueueProvider = Provider<SerialActionQueue>((ref) {
+  final queue = SerialActionQueue(log: ref.watch(consoleLogProvider));
+  ref.onDispose(queue.close);
+  return queue;
+});
+
+final universeDbProvider = Provider<UniverseDatabase>((ref) {
+  final db = UniverseDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final ollamaManagerProvider = Provider<OllamaProcessManager>((ref) {
+  final mgr = OllamaProcessManager(
+    binaryPath: _bundledOllamaPath(),
+    log: ref.watch(consoleLogProvider),
+  );
+  ref.onDispose(mgr.dispose);
+  return mgr;
+});
+
+// ---------------------------------------------------------------------------
+// Active profile
+// ---------------------------------------------------------------------------
+
+const _starCitizenProfile = GameProfile(
+  id: 'star_citizen',
+  displayName: 'Star Citizen',
+  executableName: 'StarCitizen.exe',
+  keybindSourcePath: 'assets/samples/actionmaps.sample.xml',
+  confidenceThreshold: 0.55,
+);
+
+final activeProfileProvider =
+    NotifierProvider<ActiveProfile, GameProfile>(ActiveProfile.new);
+
+class ActiveProfile extends Notifier<GameProfile> {
+  @override
+  GameProfile build() => _starCitizenProfile;
+
+  void select(GameProfile profile) => state = profile;
+}
+
+// ---------------------------------------------------------------------------
+// Async runtime bootstrap
+// ---------------------------------------------------------------------------
+
+class AvaRuntime {
+  const AvaRuntime({
+    required this.ollamaStatus,
+    required this.keybinds,
+    required this.intentParser,
+  });
+
+  final OllamaStatus ollamaStatus;
+  final KeybindRepository keybinds;
+  final IntentParser intentParser;
+}
+
+/// One-shot boot: start Ollama, load bindings, assemble the parser chain.
+final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
+  final log = ref.watch(consoleLogProvider);
+  final profile = ref.watch(activeProfileProvider);
+  log.info('A.V.A booting — profile "${profile.displayName}"');
+
+  final systemPrompt =
+      await rootBundle.loadString('assets/prompts/star_citizen_intent.txt');
+
+  final ollamaStatus = await ref.watch(ollamaManagerProvider).ensureRunning();
+
+  const fake = FakeIntentParser();
+  final IntentParser intentParser;
+  if (ollamaStatus == OllamaStatus.unavailable) {
+    intentParser = fake;
+    log.warning('Intent engine: offline keyword rules');
+  } else {
+    final ollama = OllamaIntentParser(systemPrompt: systemPrompt, log: log);
+    ref.onDispose(ollama.dispose);
+    intentParser = ResilientIntentParser(primary: ollama, fallback: fake);
+    log.success('Intent engine: Ollama + keyword fallback');
+  }
+
+  final keybinds = XmlKeybindRepository(
+    source: profile.keybindSourcePath.isEmpty
+        ? 'assets/samples/actionmaps.sample.xml'
+        : profile.keybindSourcePath,
+    log: log,
+  );
+  await keybinds.load();
+
+  return AvaRuntime(
+    ollamaStatus: ollamaStatus,
+    keybinds: keybinds,
+    intentParser: intentParser,
+  );
+});
+
+final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
+  final runtime = ref.watch(runtimeProvider).requireValue;
+  final profile = ref.watch(activeProfileProvider);
+  return ExecuteVoiceCommand(
+    parser: runtime.intentParser,
+    keybinds: runtime.keybinds,
+    focusGuard: ref.watch(focusGuardProvider),
+    queue: ref.watch(serialQueueProvider),
+    injector: ref.watch(inputInjectorProvider),
+    executableName: profile.executableName,
+    confidenceThreshold: profile.confidenceThreshold,
+    log: ref.watch(consoleLogProvider),
+  );
+});
+
+// ---------------------------------------------------------------------------
+// UI-facing state
+// ---------------------------------------------------------------------------
+
+final keybindFilterProvider = StateProvider<String>((_) => '');
+
+final micListeningProvider = StateProvider<bool>((_) => false);
+
+final commandRunnerProvider =
+    AsyncNotifierProvider<CommandRunner, CommandResult?>(CommandRunner.new);
+
+class CommandRunner extends AsyncNotifier<CommandResult?> {
+  @override
+  Future<CommandResult?> build() async => null;
+
+  Future<void> run(String transcript) async {
+    state = const AsyncLoading<CommandResult?>().copyWithPrevious(state);
+    state = await AsyncValue.guard(() async {
+      final usecase = ref.read(executeVoiceCommandProvider);
+      return usecase.call(transcript);
+    });
+  }
+}

@@ -1,0 +1,144 @@
+import '../../core/logging/console_log.dart';
+import '../../core/platform/focus_guard.dart';
+import '../../core/platform/input_injector.dart';
+import '../../core/queue/serial_action_queue.dart';
+import '../entities/keybind.dart';
+import '../entities/voice_intent.dart';
+import '../intent_catalog.dart';
+import '../repositories/intent_parser.dart';
+import '../repositories/keybind_repository.dart';
+
+enum CommandOutcome {
+  executed,
+  parseFailed,
+  lowConfidence,
+  unknownIntent,
+  unboundAction,
+  notInjectable,
+  gameNotFocused,
+}
+
+class CommandResult {
+  const CommandResult(this.outcome, this.message, {this.intent, this.keybind});
+
+  final CommandOutcome outcome;
+  final String message;
+  final VoiceIntent? intent;
+  final Keybind? keybind;
+
+  bool get didExecute => outcome == CommandOutcome.executed;
+}
+
+/// Layers 2→4 orchestrator: transcript in, keystroke out.
+///
+/// Every branch logs to [log] and returns a typed [CommandResult]; nothing is
+/// swallowed. The 100ms keydown latch is fixed by ADR-05; the inter-command
+/// humanised gap belongs to [queue].
+class ExecuteVoiceCommand {
+  ExecuteVoiceCommand({
+    required this.parser,
+    required this.keybinds,
+    required this.focusGuard,
+    required this.queue,
+    required this.injector,
+    required this.executableName,
+    required this.confidenceThreshold,
+    this.log,
+    this.latch = const Duration(milliseconds: 100),
+  });
+
+  final IntentParser parser;
+  final KeybindRepository keybinds;
+  final FocusGuard focusGuard;
+  final SerialActionQueue queue;
+  final InputInjector injector;
+  final String executableName;
+  final double confidenceThreshold;
+  final ConsoleLog? log;
+  final Duration latch;
+
+  Future<CommandResult> call(
+    String transcript, {
+    IntentLanguage language = IntentLanguage.unknown,
+  }) async {
+    log?.transcript(transcript);
+
+    final intent = await parser.parse(transcript, language: language);
+    if (!intent.isActionable) {
+      log?.warning('No intent recognised');
+      return const CommandResult(
+        CommandOutcome.parseFailed,
+        'No intent recognised',
+      );
+    }
+    log?.intent(
+      '${intent.action}  conf=${intent.confidence.toStringAsFixed(2)}'
+      '${intent.target != null ? '  target=${intent.target}' : ''}',
+    );
+
+    if (intent.confidence < confidenceThreshold) {
+      log?.warning(
+        'Rejected: confidence ${intent.confidence.toStringAsFixed(2)} '
+        '< threshold ${confidenceThreshold.toStringAsFixed(2)}',
+      );
+      return CommandResult(
+        CommandOutcome.lowConfidence,
+        'Confidence below threshold',
+        intent: intent,
+      );
+    }
+
+    final spec = kIntentByAction[intent.action];
+    if (spec == null) {
+      return CommandResult(
+        CommandOutcome.unknownIntent,
+        'Intent "${intent.action}" not in catalogue',
+        intent: intent,
+      );
+    }
+
+    final keybind = keybinds.byAction(spec.scBinding);
+    if (keybind == null || !keybind.isBound) {
+      log?.warning('Action ${spec.scBinding} is not bound in this profile');
+      return CommandResult(
+        CommandOutcome.unboundAction,
+        '${spec.scBinding} unbound',
+        intent: intent,
+        keybind: keybind,
+      );
+    }
+    log?.keybind('${spec.scBinding} -> ${keybind.rawInput}  '
+        '[${keybind.scancodes.map((c) => c.toRadixString(16)).join(' ')}]');
+
+    if (!keybind.isInjectable) {
+      return CommandResult(
+        CommandOutcome.notInjectable,
+        '${keybind.rawInput} cannot be injected (device/scancode gap)',
+        intent: intent,
+        keybind: keybind,
+      );
+    }
+
+    if (!await focusGuard.isForeground(executableName)) {
+      log?.warning('$executableName is not the foreground window — blocked');
+      return CommandResult(
+        CommandOutcome.gameNotFocused,
+        '$executableName not focused',
+        intent: intent,
+        keybind: keybind,
+      );
+    }
+
+    await queue.enqueue(
+      spec.label,
+      () => injector.tapChord(keybind.scancodes, latch: latch),
+    );
+    log?.success('Executed: ${spec.label}');
+    return CommandResult(
+      CommandOutcome.executed,
+      spec.label,
+      intent: intent,
+      keybind: keybind,
+    );
+  }
+}
