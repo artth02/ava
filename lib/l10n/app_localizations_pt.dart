@@ -141,6 +141,9 @@ class AppL10nPt extends AppL10n {
   String get micBlocked => 'Microfone bloqueado';
 
   @override
+  String get micNoEngine => 'Voz: sem motor';
+
+  @override
   String get micHearing => 'Ouvindo…';
 
   @override

@@ -141,6 +141,9 @@ class AppL10nEn extends AppL10n {
   String get micBlocked => 'Mic blocked';
 
   @override
+  String get micNoEngine => 'Voice: no engine';
+
+  @override
   String get micHearing => 'Hearing…';
 
   @override

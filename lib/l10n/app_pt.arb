@@ -43,6 +43,7 @@
   "voiceEngineOnline": "online",
   "voiceEngineOffline": "offline",
   "micBlocked": "Microfone bloqueado",
+  "micNoEngine": "Voz: sem motor",
   "micHearing": "Ouvindo…",
   "micTranscribing": "Transcrevendo…",
   "settingsContinuousListening": "Escuta contínua",

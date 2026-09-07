@@ -86,6 +86,8 @@
   "@voiceEngineOffline": {},
   "micBlocked": "Mic blocked",
   "@micBlocked": {},
+  "micNoEngine": "Voice: no engine",
+  "@micNoEngine": {},
   "micHearing": "Hearing…",
   "@micHearing": {},
   "micTranscribing": "Transcribing…",

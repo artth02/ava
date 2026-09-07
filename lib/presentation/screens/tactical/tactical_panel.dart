@@ -121,8 +121,10 @@ class _MicIndicator extends ConsumerWidget {
 
     final (IconData icon, Color color, String text) = switch (s) {
       _ when !s.enabled => (Icons.mic_off, AvaTheme.textDim, l10n.micIdle),
-      _ when s.blockedBy != null =>
+      _ when s.blockedBy == VoiceBlock.permission =>
         (Icons.mic_off, AvaTheme.warn, l10n.micBlocked),
+      _ when s.blockedBy == VoiceBlock.engine =>
+        (Icons.mic_none, AvaTheme.textDim, l10n.micNoEngine),
       _ => switch (s.phase) {
           VoiceListenerPhase.hearing =>
             (Icons.graphic_eq, AvaTheme.ok, l10n.micHearing),

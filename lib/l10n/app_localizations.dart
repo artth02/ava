@@ -355,6 +355,12 @@ abstract class AppL10n {
   /// **'Mic blocked'**
   String get micBlocked;
 
+  /// No description provided for @micNoEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice: no engine'**
+  String get micNoEngine;
+
   /// No description provided for @micHearing.
   ///
   /// In en, this message translates to:
