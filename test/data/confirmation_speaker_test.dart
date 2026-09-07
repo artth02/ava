@@ -1,3 +1,4 @@
+import 'package:ava/core/audio/fake_microphone_service.dart';
 import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/core/logging/console_log.dart';
@@ -8,6 +9,7 @@ import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/domain/entities/assistant_language.dart';
 import 'package:ava/domain/entities/tts_voice.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
+import 'package:ava/presentation/providers/audio_providers.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +31,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(store),
         consoleLogProvider.overrideWithValue(ConsoleLog()),
         inputInjectorProvider.overrideWithValue(FakeInputInjector()),
+        microphoneServiceProvider.overrideWithValue(FakeMicrophoneService()),
         ttsSpeakerProvider.overrideWith(
           (ref, engine) => speakers[engine] ??= FakeTtsSpeaker(engine: engine),
         ),

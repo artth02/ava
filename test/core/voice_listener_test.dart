@@ -142,6 +142,36 @@ void main() {
     expect(phases.last, VoiceListenerPhase.stopped);
   });
 
+  test('muted audio never becomes a transcript', () async {
+    final mic = FakeMicrophoneService();
+    final stt = FakeSpeechTranscriber(fallback: 'echo of ava');
+    final listener = VoiceListener(mic: mic, transcriber: stt);
+    addTearDown(listener.dispose);
+
+    final transcripts = <String>[];
+    listener.events.listen((e) {
+      if (e is VoiceTranscript) transcripts.add(e.text);
+    });
+
+    await listener.start(language: 'en');
+    listener.mute();
+    mic
+      ..emit(_tone(300))
+      ..emit(_tone(700, amp: 0.3))
+      ..emit(_tone(1000));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(transcripts, isEmpty);
+    expect(stt.calls, isEmpty); // not even sent to the transcriber
+
+    listener.unmute();
+    mic
+      ..emit(_tone(300))
+      ..emit(_tone(700, amp: 0.3))
+      ..emit(_tone(1000));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(transcripts, ['echo of ava']);
+  });
+
   test('stop() releases the mic and flushes', () async {
     final mic = FakeMicrophoneService();
     final listener = VoiceListener(

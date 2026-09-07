@@ -53,6 +53,8 @@ class VoiceListener {
   final _pendingUtterances = <Uint8List>[];
   bool _draining = false;
   bool _running = false;
+  bool _muted = false;
+  int _muteGen = 0;
   String _language = 'en';
   String? _deviceId;
   double _level = 0;
@@ -60,6 +62,26 @@ class VoiceListener {
   DateTime _streamStartedAt = DateTime.now();
 
   Stream<VoiceEvent> get events => _events.stream;
+  bool get isMuted => _muted;
+
+  /// Ignore captured audio until [unmute]. Used while A.V.A is speaking so its
+  /// own TTS is not transcribed back into a command (feedback loop). Drops any
+  /// half-captured or queued utterance and the in-flight transcription.
+  void mute() {
+    if (_muted) return;
+    _muted = true;
+    _muteGen++;
+    _pendingUtterances.clear();
+    if (_vad != null) _vad = _vadFactory();
+    _pushLevel(0);
+    if (_running) _emitPhase(VoiceListenerPhase.listening);
+  }
+
+  void unmute() {
+    if (!_muted) return;
+    _muted = false;
+    if (_vad != null) _vad = _vadFactory();
+  }
 
   /// Per-chunk mic RMS (0..1) while capturing; drops to 0 on [stop]. Drives the
   /// input-level meter. Broadcast, fires ~30–50×/s.
@@ -156,6 +178,7 @@ class VoiceListener {
   }
 
   void _onAudio(Uint8List chunk) {
+    if (_muted) return;
     _pushLevel(pcm16Rms(chunk));
     final vad = _vad;
     if (vad == null) return;
@@ -178,9 +201,12 @@ class VoiceListener {
     try {
       while (_pendingUtterances.isNotEmpty) {
         final pcm = _pendingUtterances.removeAt(0);
+        final gen = _muteGen;
         _emitPhase(VoiceListenerPhase.transcribing);
         final text = await transcriber.transcribe(pcm, language: _language);
-        if (text.trim().isNotEmpty) {
+        // Muted (or a mute toggled) while this was transcribing → it may be
+        // A.V.A's own voice; drop it.
+        if (!_muted && gen == _muteGen && text.trim().isNotEmpty) {
           _emit(VoiceTranscript(text.trim()));
         }
         _emitPhase(_running && (_vad?.isSpeaking ?? false)

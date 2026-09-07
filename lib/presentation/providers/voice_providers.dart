@@ -16,6 +16,7 @@ import '../../domain/entities/tts_voice.dart';
 import '../../domain/tts_test_phrases.dart';
 import '../../domain/tts_voice_catalog.dart';
 import 'app_providers.dart';
+import 'listening_providers.dart';
 
 // ---------------------------------------------------------------------------
 // UI display language — persisted, independent of the assistant language.
@@ -248,6 +249,10 @@ class ConfirmationSpeaker {
 
   final Ref _ref;
 
+  /// Mic stays muted this long after playback ends, to clear speaker decay /
+  /// room reverb before listening resumes.
+  static const _tail = Duration(milliseconds: 700);
+
   Future<void> speak(String phrase) async {
     if (phrase.trim().isEmpty) return;
     final speaker = _ref.read(activeTtsSpeakerProvider);
@@ -260,11 +265,21 @@ class ConfirmationSpeaker {
     final voice = _ref.read(selectedVoiceProvider);
     final volume = _ref.read(ttsVolumeProvider);
     final lang = _ref.read(assistantLanguageProvider);
-    await speaker.speak(
-      phrase,
-      voiceId: voice.id,
-      languageTag: lang.tag,
-      volume: volume,
-    );
+
+    // Deafen the trigger loop while we talk, or A.V.A hears itself and the
+    // reply becomes the next command.
+    final listener = _ref.read(voiceListenerProvider);
+    listener.mute();
+    try {
+      await speaker.speak(
+        phrase,
+        voiceId: voice.id,
+        languageTag: lang.tag,
+        volume: volume,
+      );
+    } finally {
+      await Future<void>.delayed(_tail);
+      listener.unmute();
+    }
   }
 }
