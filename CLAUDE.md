@@ -12,6 +12,8 @@ flutter gen-l10n                     # lib/l10n/*.arb -> AppL10n
 flutter analyze                      # must stay clean
 flutter test
 flutter run -d macos                 # or -d windows
+
+tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only builds)
 ```
 
 Regenerate codegen after touching any `@freezed` / `@JsonSerializable` /

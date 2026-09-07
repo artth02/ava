@@ -1,0 +1,43 @@
+# A.V.A release bundles
+
+Built by `tool/release.sh` — **not committed** (see `.gitignore`).
+
+```bash
+tool/release.sh            # every target this host can build
+tool/release.sh macos      # just one
+tool/release.sh windows
+tool/release.sh linux
+```
+
+Flutter can't cross-compile desktop apps, so each platform builds only on its
+own OS:
+
+| Target  | Host needed | Output |
+|---------|-------------|--------|
+| macOS   | macOS       | `release/macos/ava-<version>-macos.zip` |
+| Windows | Windows (run the script from Git Bash / MSYS) | `release/windows/ava-<version>-windows-x64.zip` |
+| Linux   | Linux (with the desktop toolchain) | `release/linux/ava-<version>-linux-x64.tar.gz` |
+
+Each folder also gets a `checksums.txt` (SHA-256). The script runs
+`flutter analyze` + `flutter test` first — set `SKIP_TESTS=1` to bypass.
+
+## What's in a bundle / what isn't
+
+The local engines are **not** packaged (they're large and licensed separately):
+
+- **Ollama** — install it, or drop `ollama[.exe]` next to the app executable
+  (`…/ava.app/Contents/MacOS/` on macOS). A.V.A also reuses a running instance.
+- **whisper.cpp** — put `whisper-server` + `whisper-cli` next to the executable
+  or on `PATH`, and a ggml model in
+  `<app-support>/com.ava.ava/models/` (`ggml-tiny.bin` / `ggml-base.bin`).
+
+Voice trigger stays off until both are found; the dev command field works
+regardless.
+
+## macOS Gatekeeper
+
+The `.app` is unsigned. On first launch:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/ava.app
+```

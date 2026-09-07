@@ -56,3 +56,8 @@ assets/database/*.db
 
 # ObjectBox generated model (kept — needed for builds); lock is transient
 objectbox-model.json.lock
+
+# Release bundles — built locally, not committed
+/release/*
+!/release/.gitkeep
+!/release/README.md
