@@ -1,46 +1,87 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/entities/assistant_language.dart';
 import '../../../domain/entities/audio_input_device.dart';
+import '../../../domain/entities/tts_voice.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../app.dart';
 import '../../providers/audio_providers.dart';
+import '../../providers/voice_providers.dart';
 import '../../theme/ava_theme.dart';
 
-/// Voice / language configuration (spec §5). Language toggle + microphone
-/// selection are live; TTS engine selection is stubbed until the TTS increment.
+/// Voice / language configuration (spec §5).
+///
+/// UI display language and assistant (listen/speak) language are independent
+/// settings. Voice selection is per assistant language and shows live
+/// availability (Edge needs network, Kokoro needs local weights).
 class VoiceSettingsView extends ConsumerWidget {
   const VoiceSettingsView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-    final locale = ref.watch(localeProvider);
-    final current =
-        locale?.languageCode ?? Localizations.localeOf(context).languageCode;
-
     return ListView(
       padding: const EdgeInsets.all(20),
-      children: [
-        _SectionLabel(l10n.settingsLanguage),
-        const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(value: 'en', label: Text(l10n.languageEnglish)),
-            ButtonSegment(value: 'pt', label: Text(l10n.languagePortuguese)),
-          ],
-          selected: {current == 'pt' ? 'pt' : 'en'},
-          onSelectionChanged: (s) =>
-              ref.read(localeProvider.notifier).state = Locale(s.first),
-        ),
-        const SizedBox(height: 28),
-        const _MicrophoneSection(),
-        const SizedBox(height: 28),
-        _SectionLabel(l10n.settingsTtsEngine),
-        const SizedBox(height: 8),
-        Text(l10n.settingsTtsStub,
-            style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
+      children: const [
+        _UiLanguageSection(),
+        SizedBox(height: 26),
+        _AssistantLanguageSection(),
+        SizedBox(height: 26),
+        _MicrophoneSection(),
+        SizedBox(height: 26),
+        _VoiceSection(),
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+class _UiLanguageSection extends ConsumerWidget {
+  const _UiLanguageSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final locale = ref.watch(uiLocaleProvider);
+    final code =
+        locale?.languageCode ?? Localizations.localeOf(context).languageCode;
+
+    return _Section(
+      label: l10n.settingsUiLanguage,
+      hint: l10n.settingsUiLanguageHint,
+      child: SegmentedButton<String>(
+        segments: [
+          ButtonSegment(value: 'en', label: Text(l10n.languageEnglish)),
+          ButtonSegment(value: 'pt', label: Text(l10n.languagePortuguese)),
+        ],
+        selected: {code == 'pt' ? 'pt' : 'en'},
+        onSelectionChanged: (s) =>
+            ref.read(uiLocaleProvider.notifier).select(Locale(s.first)),
+      ),
+    );
+  }
+}
+
+class _AssistantLanguageSection extends ConsumerWidget {
+  const _AssistantLanguageSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final lang = ref.watch(assistantLanguageProvider);
+
+    return _Section(
+      label: l10n.settingsAssistantLanguage,
+      hint: l10n.settingsAssistantLanguageHint,
+      child: SegmentedButton<AssistantLanguage>(
+        segments: [
+          for (final l in AssistantLanguage.values)
+            ButtonSegment(value: l, label: Text(l.nativeName)),
+        ],
+        selected: {lang},
+        onSelectionChanged: (s) =>
+            ref.read(assistantLanguageProvider.notifier).select(s.first),
+      ),
     );
   }
 }
@@ -56,47 +97,63 @@ class _MicrophoneSection extends ConsumerWidget {
     final selected = ref.watch(selectedMicProvider);
     final notifier = ref.read(selectedMicProvider.notifier);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            _SectionLabel(l10n.settingsMicrophone),
-            const Spacer(),
-            IconButton(
-              tooltip: l10n.settingsMicRefresh,
-              iconSize: 16,
-              visualDensity: VisualDensity.compact,
-              onPressed: notifier.refreshDevices,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        if (permission.valueOrNull == false)
-          _PermissionRow(onGrant: notifier.grantPermission)
-        else
-          devices.when(
-            loading: () => const _Loading(),
-            error: (e, _) => Text('$e',
-                style: TextStyle(color: AvaTheme.danger, fontSize: 12)),
-            data: (list) => _DeviceDropdown(
-              devices: list,
-              selectedId: selected.valueOrNull?.id,
-              onChanged: (id) => notifier.select(
-                id == null
-                    ? null
-                    : list.firstWhere((d) => d.id == id),
+    return _Section(
+      label: l10n.settingsMicrophone,
+      action: _RefreshButton(
+        tooltip: l10n.settingsMicRefresh,
+        onPressed: notifier.refreshDevices,
+      ),
+      child: permission.valueOrNull == false
+          ? _PermissionRow(onGrant: notifier.grantPermission)
+          : devices.when(
+              loading: _Spinner.new,
+              error: (e, _) => _ErrorText('$e'),
+              data: (list) => _MicDropdown(
+                devices: list,
+                selectedId: selected.valueOrNull?.id,
+                onChanged: (id) => notifier.select(
+                  id == null ? null : list.firstWhere((d) => d.id == id),
+                ),
               ),
             ),
-          ),
-      ],
     );
   }
 }
 
-class _DeviceDropdown extends StatelessWidget {
-  const _DeviceDropdown({
+class _VoiceSection extends ConsumerWidget {
+  const _VoiceSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final options = ref.watch(voiceOptionsProvider);
+    final selectedId = ref.watch(selectedVoiceProvider).id;
+
+    return _Section(
+      label: l10n.settingsVoice,
+      hint: l10n.settingsVoiceHint,
+      action: _RefreshButton(
+        tooltip: l10n.settingsVoiceRefresh,
+        onPressed: () => ref.invalidate(ttsCapabilitiesProvider),
+      ),
+      child: options.when(
+        loading: _Spinner.new,
+        error: (e, _) => _ErrorText('$e'),
+        data: (list) => _VoiceDropdown(
+          options: list,
+          selectedId: selectedId,
+          onChanged: (voice) =>
+              ref.read(selectedVoiceProvider.notifier).select(voice),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+class _MicDropdown extends StatelessWidget {
+  const _MicDropdown({
     required this.devices,
     required this.selectedId,
     required this.onChanged,
@@ -109,10 +166,7 @@ class _DeviceDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    if (devices.isEmpty) {
-      return Text(l10n.settingsMicNone,
-          style: TextStyle(color: AvaTheme.textDim, fontSize: 12));
-    }
+    if (devices.isEmpty) return _ErrorText(l10n.settingsMicNone, dim: true);
 
     return DropdownButtonFormField<String?>(
       initialValue: selectedId,
@@ -124,12 +178,86 @@ class _DeviceDropdown extends StatelessWidget {
           DropdownMenuItem(
             value: d.id,
             child: Text(
-              d.isDefault ? '${d.label}  •  ${l10n.settingsMicDefaultTag}' : d.label,
+              d.isDefault
+                  ? '${d.label}  •  ${l10n.settingsMicDefaultTag}'
+                  : d.label,
               overflow: TextOverflow.ellipsis,
             ),
           ),
       ],
       onChanged: onChanged,
+    );
+  }
+}
+
+class _VoiceDropdown extends StatelessWidget {
+  const _VoiceDropdown({
+    required this.options,
+    required this.selectedId,
+    required this.onChanged,
+  });
+
+  final List<VoiceOption> options;
+  final String? selectedId;
+  final ValueChanged<TtsVoice> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+
+    String statusText(VoiceAvailability a) => switch (a) {
+          VoiceAvailability.ready => l10n.voiceReady,
+          VoiceAvailability.needsNetwork => l10n.voiceNeedsNetwork,
+          VoiceAvailability.needsModel => l10n.voiceNeedsModel,
+        };
+    Color statusColor(VoiceAvailability a) => switch (a) {
+          VoiceAvailability.ready => AvaTheme.ok,
+          VoiceAvailability.needsNetwork => AvaTheme.warn,
+          VoiceAvailability.needsModel => AvaTheme.textDim,
+        };
+
+    return DropdownButtonFormField<String>(
+      initialValue: selectedId,
+      isExpanded: true,
+      decoration: const InputDecoration(isDense: true),
+      selectedItemBuilder: (_) => [
+        for (final o in options)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text('${o.voice.label}  ·  '
+                '${o.voice.engine == TtsEngine.edge ? l10n.voiceEngineOnline : l10n.voiceEngineOffline}'),
+          ),
+      ],
+      items: [
+        for (final o in options)
+          DropdownMenuItem(
+            value: o.voice.id,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(o.voice.label, overflow: TextOverflow.ellipsis),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  o.voice.engine == TtsEngine.edge
+                      ? l10n.voiceEngineOnline
+                      : l10n.voiceEngineOffline,
+                  style: TextStyle(color: AvaTheme.textDim, fontSize: 10),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  statusText(o.availability),
+                  style: TextStyle(
+                      color: statusColor(o.availability), fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+      ],
+      onChanged: (id) {
+        if (id == null) return;
+        onChanged(options.firstWhere((o) => o.voice.id == id).voice);
+      },
     );
   }
 }
@@ -159,8 +287,65 @@ class _PermissionRow extends StatelessWidget {
   }
 }
 
-class _Loading extends StatelessWidget {
-  const _Loading();
+// ---- shared bits ----------------------------------------------------------
+
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.label,
+    required this.child,
+    this.hint,
+    this.action,
+  });
+
+  final String label;
+  final Widget child;
+  final String? hint;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(label.toUpperCase(),
+                style: TextStyle(
+                    color: AvaTheme.textDim, fontSize: 11, letterSpacing: 2)),
+            const Spacer(),
+            ?action,
+          ],
+        ),
+        if (hint != null) ...[
+          const SizedBox(height: 2),
+          Text(hint!,
+              style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+        ],
+        const SizedBox(height: 8),
+        child,
+      ],
+    );
+  }
+}
+
+class _RefreshButton extends StatelessWidget {
+  const _RefreshButton({required this.tooltip, required this.onPressed});
+
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: tooltip,
+        iconSize: 16,
+        visualDensity: VisualDensity.compact,
+        onPressed: onPressed,
+        icon: const Icon(Icons.refresh),
+      );
+}
+
+class _Spinner extends StatelessWidget {
+  const _Spinner();
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -168,20 +353,24 @@ class _Loading extends StatelessWidget {
         child: SizedBox(
           width: 16,
           height: 16,
-          child: CircularProgressIndicator(strokeWidth: 2, color: AvaTheme.accent),
+          child:
+              CircularProgressIndicator(strokeWidth: 2, color: AvaTheme.accent),
         ),
       );
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
+class _ErrorText extends StatelessWidget {
+  const _ErrorText(this.text, {this.dim = false});
 
   final String text;
+  final bool dim;
 
   @override
-  Widget build(BuildContext context) {
-    return Text(text.toUpperCase(),
+  Widget build(BuildContext context) => Text(
+        text,
         style: TextStyle(
-            color: AvaTheme.textDim, fontSize: 11, letterSpacing: 2));
-  }
+          color: dim ? AvaTheme.textDim : AvaTheme.danger,
+          fontSize: 12,
+        ),
+      );
 }

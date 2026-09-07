@@ -98,4 +98,42 @@ class AppL10nPt extends AppL10n {
 
   @override
   String get settingsMicGrant => 'Conceder acesso';
+
+  @override
+  String get settingsUiLanguage => 'Idioma da interface';
+
+  @override
+  String get settingsUiLanguageHint => 'Idioma dos menus e rótulos';
+
+  @override
+  String get settingsAssistantLanguage => 'Idioma do assistente';
+
+  @override
+  String get settingsAssistantLanguageHint =>
+      'Idioma em que você fala os comandos e a A.V.A responde';
+
+  @override
+  String get settingsVoice => 'Voz';
+
+  @override
+  String get settingsVoiceHint =>
+      'Voz de resposta para o idioma do assistente selecionado';
+
+  @override
+  String get settingsVoiceRefresh => 'Reverificar disponibilidade das vozes';
+
+  @override
+  String get voiceReady => 'pronta';
+
+  @override
+  String get voiceNeedsNetwork => 'precisa de internet';
+
+  @override
+  String get voiceNeedsModel => 'não baixada';
+
+  @override
+  String get voiceEngineOnline => 'online';
+
+  @override
+  String get voiceEngineOffline => 'offline';
 }

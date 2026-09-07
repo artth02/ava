@@ -98,4 +98,42 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get settingsMicGrant => 'Grant access';
+
+  @override
+  String get settingsUiLanguage => 'Interface language';
+
+  @override
+  String get settingsUiLanguageHint => 'Language of menus and labels';
+
+  @override
+  String get settingsAssistantLanguage => 'Assistant language';
+
+  @override
+  String get settingsAssistantLanguageHint =>
+      'Language you speak commands in and A.V.A replies in';
+
+  @override
+  String get settingsVoice => 'Voice';
+
+  @override
+  String get settingsVoiceHint =>
+      'Reply voice for the selected assistant language';
+
+  @override
+  String get settingsVoiceRefresh => 'Re-check voice availability';
+
+  @override
+  String get voiceReady => 'ready';
+
+  @override
+  String get voiceNeedsNetwork => 'needs internet';
+
+  @override
+  String get voiceNeedsModel => 'not downloaded';
+
+  @override
+  String get voiceEngineOnline => 'online';
+
+  @override
+  String get voiceEngineOffline => 'offline';
 }

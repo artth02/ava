@@ -19,10 +19,12 @@ import '../../data/intent/fake_intent_parser.dart';
 import '../../data/intent/ollama_intent_parser.dart';
 import '../../data/intent/resilient_intent_parser.dart';
 import '../../data/keybind/default_keymap_repository.dart';
+import '../../data/settings/settings_store.dart';
 import '../../domain/entities/game_profile.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../domain/repositories/keybind_repository.dart';
 import '../../domain/usecases/execute_voice_command.dart';
+import 'voice_providers.dart';
 
 /// Absolute path to `assets/bin/ollama[.exe]` inside the bundle dir.
 String _bundledOllamaPath() {
@@ -34,6 +36,12 @@ String _bundledOllamaPath() {
 // ---------------------------------------------------------------------------
 // Infrastructure singletons
 // ---------------------------------------------------------------------------
+
+/// Opened once in `main()` and injected via override, so every settings-backed
+/// provider can read synchronously (no loading state for a preferences read).
+final settingsStoreProvider = Provider<SettingsStore>(
+  (ref) => throw StateError('settingsStoreProvider must be overridden in main()'),
+);
 
 final consoleLogProvider = Provider<ConsoleLog>((ref) {
   final log = ConsoleLog();
@@ -192,7 +200,8 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     state = const AsyncLoading<CommandResult?>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       final usecase = ref.read(executeVoiceCommandProvider);
-      return usecase.call(transcript);
+      final lang = ref.read(assistantLanguageProvider);
+      return usecase.call(transcript, language: lang.intentLanguage);
     });
   }
 }

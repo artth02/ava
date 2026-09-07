@@ -3,11 +3,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
+import 'providers/voice_providers.dart';
 import 'screens/shell/home_shell.dart';
 import 'theme/ava_theme.dart';
-
-/// Null = follow the OS locale.
-final localeProvider = StateProvider<Locale?>((_) => null);
 
 class AvaApp extends ConsumerWidget {
   const AvaApp({super.key});
@@ -18,7 +16,7 @@ class AvaApp extends ConsumerWidget {
       title: 'A.V.A',
       debugShowCheckedModeBanner: false,
       theme: AvaTheme.build(),
-      locale: ref.watch(localeProvider),
+      locale: ref.watch(uiLocaleProvider),
       supportedLocales: AppL10n.supportedLocales,
       localizationsDelegates: const [
         AppL10n.delegate,

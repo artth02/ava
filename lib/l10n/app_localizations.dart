@@ -276,6 +276,78 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Grant access'**
   String get settingsMicGrant;
+
+  /// No description provided for @settingsUiLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface language'**
+  String get settingsUiLanguage;
+
+  /// No description provided for @settingsUiLanguageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Language of menus and labels'**
+  String get settingsUiLanguageHint;
+
+  /// No description provided for @settingsAssistantLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant language'**
+  String get settingsAssistantLanguage;
+
+  /// No description provided for @settingsAssistantLanguageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Language you speak commands in and A.V.A replies in'**
+  String get settingsAssistantLanguageHint;
+
+  /// No description provided for @settingsVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get settingsVoice;
+
+  /// No description provided for @settingsVoiceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply voice for the selected assistant language'**
+  String get settingsVoiceHint;
+
+  /// No description provided for @settingsVoiceRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-check voice availability'**
+  String get settingsVoiceRefresh;
+
+  /// No description provided for @voiceReady.
+  ///
+  /// In en, this message translates to:
+  /// **'ready'**
+  String get voiceReady;
+
+  /// No description provided for @voiceNeedsNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'needs internet'**
+  String get voiceNeedsNetwork;
+
+  /// No description provided for @voiceNeedsModel.
+  ///
+  /// In en, this message translates to:
+  /// **'not downloaded'**
+  String get voiceNeedsModel;
+
+  /// No description provided for @voiceEngineOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'online'**
+  String get voiceEngineOnline;
+
+  /// No description provided for @voiceEngineOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'offline'**
+  String get voiceEngineOffline;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

@@ -13,16 +13,43 @@ class SettingsStore {
       SettingsStore(await SharedPreferences.getInstance());
 
   static const _kMicDeviceId = 'audio.input.deviceId';
+  static const _kAssistantLanguage = 'assistant.languageTag';
+  static const _kUiLocale = 'ui.localeCode';
+  static const _kTtsVoicePrefix = 'tts.voice.';
 
-  /// Selected microphone device id, or null when the user has not chosen one
-  /// (the OS default input is used).
+  // ---- microphone ----------------------------------------------------------
+
+  /// Selected microphone device id, or null (OS default).
   String? get selectedMicId => _prefs.getString(_kMicDeviceId);
 
-  Future<void> setSelectedMicId(String? id) async {
-    if (id == null) {
-      await _prefs.remove(_kMicDeviceId);
+  Future<void> setSelectedMicId(String? id) => _write(_kMicDeviceId, id);
+
+  // ---- languages (UI and assistant are independent) -----------------------
+
+  /// UI display locale code (`en`, `pt`), or null to follow the OS.
+  String? get uiLocaleCode => _prefs.getString(_kUiLocale);
+
+  Future<void> setUiLocaleCode(String? code) => _write(_kUiLocale, code);
+
+  /// Language A.V.A listens/speaks in, as a BCP-47 tag. Null = not yet chosen.
+  String? get assistantLanguageTag => _prefs.getString(_kAssistantLanguage);
+
+  Future<void> setAssistantLanguageTag(String? tag) =>
+      _write(_kAssistantLanguage, tag);
+
+  // ---- TTS voice (remembered per assistant language) ----------------------
+
+  String? ttsVoiceId(String languageTag) =>
+      _prefs.getString('$_kTtsVoicePrefix$languageTag');
+
+  Future<void> setTtsVoiceId(String languageTag, String? voiceId) =>
+      _write('$_kTtsVoicePrefix$languageTag', voiceId);
+
+  Future<void> _write(String key, String? value) async {
+    if (value == null) {
+      await _prefs.remove(key);
     } else {
-      await _prefs.setString(_kMicDeviceId, id);
+      await _prefs.setString(key, value);
     }
   }
 }

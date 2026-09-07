@@ -29,5 +29,17 @@
   "settingsMicSystemDefault": "Padrão do sistema",
   "settingsMicDefaultTag": "padrão",
   "settingsMicPermissionNeeded": "Acesso ao microfone não concedido",
-  "settingsMicGrant": "Conceder acesso"
+  "settingsMicGrant": "Conceder acesso",
+  "settingsUiLanguage": "Idioma da interface",
+  "settingsUiLanguageHint": "Idioma dos menus e rótulos",
+  "settingsAssistantLanguage": "Idioma do assistente",
+  "settingsAssistantLanguageHint": "Idioma em que você fala os comandos e a A.V.A responde",
+  "settingsVoice": "Voz",
+  "settingsVoiceHint": "Voz de resposta para o idioma do assistente selecionado",
+  "settingsVoiceRefresh": "Reverificar disponibilidade das vozes",
+  "voiceReady": "pronta",
+  "voiceNeedsNetwork": "precisa de internet",
+  "voiceNeedsModel": "não baixada",
+  "voiceEngineOnline": "online",
+  "voiceEngineOffline": "offline"
 }
