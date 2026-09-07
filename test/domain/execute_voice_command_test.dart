@@ -71,6 +71,18 @@ void main() {
     expect(r.outcome, CommandOutcome.executed);
     expect(r.intent!.action, 'toggle_landing_gear');
     expect(injector.events, ['+31', '-31']); // N
+    expect(r.spokenReply, 'Landing gear cycled.');
+  });
+
+  test('spoken reply is in the requested language', () async {
+    final usecase = _build(
+      parser: _FixedParser(
+        const VoiceIntent(action: 'request_atc', confidence: 0.9),
+      ),
+      keybinds: await _defaultKeybinds(),
+    );
+    final r = await usecase.call('pedir pouso', language: IntentLanguage.pt);
+    expect(r.spokenReply, 'Solicitação de pouso enviada à torre.');
   });
 
   test('modifier chord: Left Alt + N for ATC', () async {

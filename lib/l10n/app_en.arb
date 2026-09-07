@@ -110,8 +110,6 @@
   "@settingsVoiceVolume": {},
   "voiceTest": "Test",
   "@voiceTest": {},
-  "voiceTestPhrase": "Landing gear cycled. All systems nominal.",
-  "@voiceTestPhrase": {},
   "voiceUnsupported": "not in this build",
   "@voiceUnsupported": {},
   "settingsVoiceRefresh": "Re-check voice availability",

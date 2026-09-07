@@ -182,9 +182,6 @@ class AppL10nPt extends AppL10n {
   String get voiceTest => 'Testar';
 
   @override
-  String get voiceTestPhrase => 'Trem de pouso acionado. Sistemas nominais.';
-
-  @override
   String get voiceUnsupported => 'fora desta versão';
 
   @override

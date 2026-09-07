@@ -182,9 +182,6 @@ class AppL10nEn extends AppL10n {
   String get voiceTest => 'Test';
 
   @override
-  String get voiceTestPhrase => 'Landing gear cycled. All systems nominal.';
-
-  @override
   String get voiceUnsupported => 'not in this build';
 
   @override

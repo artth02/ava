@@ -415,12 +415,6 @@ abstract class AppL10n {
   /// **'Test'**
   String get voiceTest;
 
-  /// No description provided for @voiceTestPhrase.
-  ///
-  /// In en, this message translates to:
-  /// **'Landing gear cycled. All systems nominal.'**
-  String get voiceTestPhrase;
-
   /// No description provided for @voiceUnsupported.
   ///
   /// In en, this message translates to:

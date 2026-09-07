@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' show Locale;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../../core/audio/tts_capability_service.dart';
 import '../../core/audio/tts_speaker.dart';
 import '../../domain/entities/assistant_language.dart';
 import '../../domain/entities/tts_voice.dart';
+import '../../domain/tts_test_phrases.dart';
 import '../../domain/tts_voice_catalog.dart';
 import 'app_providers.dart';
 
@@ -202,6 +204,33 @@ class SelectedVoice extends Notifier<TtsVoice> {
         .setTtsVoiceId(source.name, lang.tag, voice.id);
     state = voice;
     ref.read(consoleLogProvider).info('Voice: ${voice.id}');
+  }
+}
+
+/// Current "test voice" sample line for the assistant language. [roll] moves to
+/// a different one; the UI shows it and speaks it on tap.
+final ttsTestPhraseProvider =
+    NotifierProvider<TtsTestPhrase, String>(TtsTestPhrase.new);
+
+class TtsTestPhrase extends Notifier<String> {
+  final _rng = Random();
+  int _index = 0;
+
+  @override
+  String build() {
+    final list = testPhrasesFor(ref.watch(assistantLanguageProvider).iso6391);
+    _index %= list.length;
+    return list[_index];
+  }
+
+  void roll() {
+    final list =
+        testPhrasesFor(ref.read(assistantLanguageProvider).iso6391);
+    if (list.length < 2) return;
+    var next = _rng.nextInt(list.length);
+    if (next == _index) next = (next + 1) % list.length;
+    _index = next;
+    state = list[_index];
   }
 }
 

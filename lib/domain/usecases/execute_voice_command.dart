@@ -19,10 +19,23 @@ enum CommandOutcome {
 }
 
 class CommandResult {
-  const CommandResult(this.outcome, this.message, {this.intent, this.keybind});
+  const CommandResult(
+    this.outcome,
+    this.message, {
+    this.intent,
+    this.keybind,
+    this.spokenReply,
+  });
 
   final CommandOutcome outcome;
+
+  /// Console-facing summary (English label / failure reason).
   final String message;
+
+  /// Confirmation to speak after a successful injection, in the request's
+  /// language. Null unless [didExecute].
+  final String? spokenReply;
+
   final VoiceIntent? intent;
   final Keybind? keybind;
 
@@ -141,6 +154,7 @@ class ExecuteVoiceCommand {
     return CommandResult(
       CommandOutcome.executed,
       spec.label,
+      spokenReply: spec.reply(language),
       intent: intent,
       keybind: keybind,
     );

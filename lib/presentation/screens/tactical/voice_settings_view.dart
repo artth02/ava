@@ -209,57 +209,71 @@ class _VoiceSection extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          _VolumeRow(
-            volume: volume,
-            onChanged: (v) => ref.read(ttsVolumeProvider.notifier).set(v),
-            onTest: () => ref
-                .read(confirmationSpeakerProvider)
-                .speak(l10n.voiceTestPhrase),
+          Row(
+            children: [
+              Text(l10n.settingsVoiceVolume.toUpperCase(),
+                  style: TextStyle(
+                      color: AvaTheme.textDim,
+                      fontSize: 10,
+                      letterSpacing: 1.5)),
+              Expanded(
+                child: Slider(
+                  value: volume.clamp(0.0, 1.0),
+                  onChanged: (v) =>
+                      ref.read(ttsVolumeProvider.notifier).set(v),
+                ),
+              ),
+              SizedBox(
+                width: 34,
+                child: Text('${(volume * 100).round()}',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+              ),
+            ],
           ),
+          const SizedBox(height: 8),
+          const _VoiceTestRow(),
         ],
       ),
     );
   }
 }
 
-class _VolumeRow extends StatelessWidget {
-  const _VolumeRow({
-    required this.volume,
-    required this.onChanged,
-    required this.onTest,
-  });
-
-  final double volume;
-  final ValueChanged<double> onChanged;
-  final VoidCallback onTest;
+class _VoiceTestRow extends ConsumerWidget {
+  const _VoiceTestRow();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
-    return Row(
-      children: [
-        Text(l10n.settingsVoiceVolume.toUpperCase(),
-            style: TextStyle(
-                color: AvaTheme.textDim, fontSize: 10, letterSpacing: 1.5)),
-        Expanded(
-          child: Slider(
-            value: volume.clamp(0.0, 1.0),
-            onChanged: onChanged,
+    final phrase = ref.watch(ttsTestPhraseProvider);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: AvaTheme.surfaceHi,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Text(
+              phrase,
+              style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+            ),
           ),
-        ),
-        SizedBox(
-          width: 34,
-          child: Text('${(volume * 100).round()}',
-              textAlign: TextAlign.right,
-              style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
-        ),
-        const SizedBox(width: 8),
-        OutlinedButton(
-          onPressed: onTest,
-          child: Text(l10n.voiceTest.toUpperCase(),
-              style: const TextStyle(fontSize: 11)),
-        ),
-      ],
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            onPressed: () {
+              ref.read(confirmationSpeakerProvider).speak(phrase);
+              ref.read(ttsTestPhraseProvider.notifier).roll();
+            },
+            icon: const Icon(Icons.volume_up, size: 15),
+            label: Text(l10n.voiceTest.toUpperCase(),
+                style: const TextStyle(fontSize: 11)),
+          ),
+        ],
+      ),
     );
   }
 }
