@@ -7,8 +7,30 @@ void main() {
   test('WhisperModelPref.fromId maps ids and defaults to auto', () {
     expect(WhisperModelPref.fromId('tiny'), WhisperModelPref.tiny);
     expect(WhisperModelPref.fromId('base'), WhisperModelPref.base);
+    expect(WhisperModelPref.fromId('small'), WhisperModelPref.small);
+    expect(WhisperModelPref.fromId('turbo'), WhisperModelPref.turbo);
     expect(WhisperModelPref.fromId(null), WhisperModelPref.auto);
     expect(WhisperModelPref.fromId('weird'), WhisperModelPref.auto);
+  });
+
+  test('beamSize: greedy on tiny, beam search elsewhere', () {
+    expect(WhisperModelPref.tiny.beamSize, 1);
+    expect(WhisperModelPref.base.beamSize, 5);
+    expect(WhisperModelPref.small.beamSize, 5);
+    expect(WhisperModelPref.turbo.beamSize, 2);
+  });
+
+  test('auto ranks turbo/large above smaller models', () async {
+    final dir = Directory.systemTemp.createTempSync('ava-wm-rank');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/ggml-tiny.bin').writeAsBytesSync([0]);
+    File('${dir.path}/ggml-small.bin').writeAsBytesSync([0]);
+    File('${dir.path}/ggml-large-v3-turbo.bin').writeAsBytesSync([0]);
+
+    expect(await resolveWhisperModel(WhisperModelPref.auto, dirs: [dir.path]),
+        endsWith('ggml-large-v3-turbo.bin'));
+    expect(await resolveWhisperModel(WhisperModelPref.small, dirs: [dir.path]),
+        endsWith('ggml-small.bin'));
   });
 
   group('cleanWhisperText', () {

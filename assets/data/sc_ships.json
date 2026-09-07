@@ -4,6 +4,7 @@
     "en": ["ship", "the ship", "my ship", "our ship", "vessel", "bird", "boat"],
     "pt": ["nave", "a nave", "minha nave", "nossa nave", "espaçonave", "naba", "nave espacial"]
   },
+  "assistant": ["ava", "a v a", "computer", "computador", "ai", "a i", "ia", "assistant", "assistente", "copilot", "co pilot", "co-pilot", "jarvis"],
   "ships": [
     { "name": "Aurora MR" }, { "name": "Aurora ES" }, { "name": "Aurora LX" },
     { "name": "Aurora CL" }, { "name": "Aurora LN", "aka": ["aurora legionnaire"] },

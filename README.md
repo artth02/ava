@@ -74,10 +74,18 @@ Whisper engine is available:
    (next to the app executable, **or** on `PATH`): `whisper-server` (preferred,
    kept resident) and `whisper-cli` (per-command fallback). Homebrew's
    `whisper-cpp` ships both.
-2. Put a ggml model in the app-support `models/` folder (git-ignored) —
-   `ggml-tiny.bin` (~78 MB, the default, fastest) and/or `ggml-base.bin`
-   (~150 MB, more accurate). Pick which one in **Voice & Language ▸ Speech
-   model**.
+2. Put a ggml model in the app-support `models/` folder (git-ignored) and pick
+   it in **Voice & Language ▸ Speech model**:
+
+   | File | Size | Notes |
+   |---|---|---|
+   | `ggml-tiny.bin` | ~78 MB | default, fastest — weak on Portuguese |
+   | `ggml-base.bin` | ~150 MB | more robust English |
+   | `ggml-small.bin` | ~490 MB | **best value for Portuguese** |
+   | `ggml-large-v3-turbo.bin` | ~1.6 GB (q5: ~550 MB) | most accurate, still fast |
+
+   Non-English speech needs `small` or better — `tiny`/`base` mis-hear
+   Portuguese badly.
 
 A.V.A spawns `whisper-server` on boot so each command is one HTTP round-trip
 (no per-command model reload); `whisper-cli` covers the gap until it is up.

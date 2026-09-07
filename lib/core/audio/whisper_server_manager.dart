@@ -63,8 +63,8 @@ class WhisperServerManager {
       '--host', '127.0.0.1',
       '-l', launchLanguage,
       '-t', '${whisperThreads()}',
-      '-bs', '1',
-      '-bo', '1',
+      '-bs', '${modelPref.beamSize}',
+      '-bo', '${modelPref.beamSize}',
       '-nt',
     ];
     log?.info('Spawning whisper-server on :$port  (${_basename(model)})');

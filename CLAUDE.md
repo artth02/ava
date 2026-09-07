@@ -14,6 +14,7 @@ flutter test
 flutter run -d macos                 # or -d windows
 
 tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only builds)
+# cross-platform bundles: push a vX.Y.Z tag → .github/workflows/release.yml
 ```
 
 Regenerate codegen after touching any `@freezed` / `@JsonSerializable` /
@@ -52,10 +53,12 @@ Rules:
 
 Every command (voice **and** dev text field) must be `[call] + [command]`:
 `parseAddressedCommand` (`lib/domain/command_address.dart`) needs the utterance
-to open with a ship name / nickname / the generic word ("ship" · "nave") —
-matched cross-language, accent-insensitive, small edit-distance — from
-`ShipLexicon` (`assets/data/sc_ships.json`). No call word ⇒ ignored, nothing
-runs. Each `IntentCatalog` action also has an on/off switch
+to open with a ship name / nickname, the generic word ("ship" · "nave"), or an
+assistant name ("A.V.A" · "computer" · "AI" · …, the `assistant` list in the
+JSON) — matched cross-language, accent-insensitive, small edit-distance — from
+`ShipLexicon` (`assets/data/sc_ships.json`). Lead-in fillers ("hey", "ok") are
+skipped; a filler that is itself a call ("ava") still counts. No call word ⇒
+ignored, nothing runs. Each `IntentCatalog` action also has an on/off switch
 (`enabledCommandsProvider`, persisted, **default off**, Commands tab);
 `ExecuteVoiceCommand` rejects a disabled action with
 `CommandOutcome.commandDisabled` before injecting.
@@ -85,8 +88,10 @@ canonical names are best-effort — verify against your `defaultProfile.xml`.
 STT path (`lib/core/audio/`): `WhisperServerManager` spawns a resident
 `whisper-server` on boot (mirrors `OllamaProcessManager`); `_AutoTranscriber`
 (in `listening_providers.dart`) uses it and drops to `WhisperCliTranscriber`
-(one tuned `whisper-cli` process, `-bs 1 -bo 1 -t <cores>`) until it is ready.
-Model size (`ggml-tiny` default / `base` / `auto`) and the VAD
+(one tuned `whisper-cli` process, `-t <cores>`) until it is ready. Beam width
+is `1` on `tiny` (speed), `5` otherwise (`WhisperModelPref.beamSize`).
+Model size (`ggml-tiny` default / `base` / `small` — best PT / `turbo` /
+`auto`) and the VAD
 `silenceHangover` (default 380 ms) are settings — `sttModelProvider`,
 `sttHangoverProvider`; changing either rekeys `voicePipelineProvider` and
 relaunches the server. Intent parsing is `FastPathIntentParser`: keyword parser

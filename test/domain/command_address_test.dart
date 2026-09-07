@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 final _lex = ShipLexicon.fromJson('''
 {
   "generic": { "en": ["ship", "the ship"], "pt": ["nave", "a nave"] },
+  "assistant": ["ava", "computer", "ai", "assistant"],
   "ships": [
     { "name": "Perseus", "aka": ["percy"] },
     { "name": "Constellation Andromeda", "aka": ["connie"] },
@@ -74,5 +75,18 @@ void main() {
 
   test('a random name at the start is not a call', () {
     expect(parse('Kevin turn on lights').addressed, isFalse);
+  });
+
+  test('assistant name is a valid call', () {
+    expect(parse('computer, turn on the ship').command, 'turn on the ship');
+    expect(parse('AI turn on the ship').command, 'turn on the ship');
+    expect(parse('assistant lower the gear').addressed, isTrue);
+  });
+
+  test('"ava" works as call, not just as a lead-in filler', () {
+    expect(parse('ava, turn on the ship').command, 'turn on the ship');
+    expect(parse('ava turn on the ship').command, 'turn on the ship');
+    // still fine as a pure filler in front of a real ship name
+    expect(parse('ava Perseus turn on lights').command, 'turn on lights');
   });
 }

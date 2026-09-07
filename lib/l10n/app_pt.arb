@@ -86,6 +86,8 @@
   "settingsSttModel": "Modelo de voz",
   "sttModelTiny": "tiny — mais rápido",
   "sttModelBase": "base — mais preciso",
+  "sttModelSmall": "small — melhor em português",
+  "sttModelTurbo": "turbo — mais preciso, maior",
   "sttModelAuto": "auto — maior instalado",
   "settingsSttDelay": "Atraso de fim de fala",
   "settingsSttMissing": "Motor de voz não instalado — coloque whisper-cli + um modelo ggml na pasta do app (veja o README). O gatilho de voz fica desligado; o campo de comando continua funcionando."

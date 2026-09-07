@@ -344,12 +344,16 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
 
   Future<void> run(String transcript) async {
     final lang = ref.read(assistantLanguageProvider);
+    final console = ref.read(consoleLogProvider);
+
+    // Always surface the raw input text, verbose or not.
+    console.transcript('Heard: "$transcript"');
 
     // Require "[ship name / 'ship'] + [command]". A transcript without a
     // recognised call word is not a command — do nothing.
     final command = await _stripAddress(transcript, lang.intentLanguage);
     if (command == null) {
-      ref.read(consoleLogProvider).info('Ignored (no ship name): "$transcript"');
+      console.transcript('Ignored — no call word: "$transcript"');
       return;
     }
 

@@ -32,7 +32,10 @@ class ShipLexicon {
             _normalize(w.toString()),
         }..removeWhere((s) => s.isEmpty);
 
-    final names = <String>{};
+    final names = <String>{
+      for (final w in (root['assistant'] as List? ?? const []))
+        if (_normalize(w.toString()).isNotEmpty) _normalize(w.toString()),
+    };
     for (final entry in (root['ships'] as List? ?? const [])) {
       if (entry is! Map) continue;
       final name = _normalize((entry['name'] ?? '').toString());

@@ -8,22 +8,40 @@ import 'package:path_provider/path_provider.dart';
 
 /// Model-size preference persisted in settings.
 enum WhisperModelPref {
-  /// `ggml-tiny*` — fastest, good enough for short fixed commands.
+  /// `ggml-tiny*` — fastest; weak on non-English, fine for short EN commands.
   tiny,
 
   /// `ggml-base*` — slower encode, more robust on unusual phrasing.
   base,
 
-  /// Whatever is on disk, ranked small > base > medium > tiny.
+  /// `ggml-small*` — big accuracy jump for Portuguese/other languages.
+  small,
+
+  /// `ggml-large-v3-turbo*` — near-large accuracy, ~5x faster than large.
+  turbo,
+
+  /// Whatever is on disk, ranked turbo > medium > small > base > tiny.
   auto;
 
   static WhisperModelPref fromId(String? id) => switch (id) {
         'tiny' => WhisperModelPref.tiny,
         'base' => WhisperModelPref.base,
+        'small' => WhisperModelPref.small,
+        'turbo' => WhisperModelPref.turbo,
         _ => WhisperModelPref.auto,
       };
 
   String get id => name;
+
+  /// Beam width to pass whisper.cpp. Greedy on `tiny` (speed); wide beam on
+  /// `base`/`small` where the decode cost is small next to the Portuguese
+  /// accuracy gain; narrow on `turbo`, whose 4-layer decoder is built to run
+  /// near-greedy and whose encoder already dominates latency.
+  int get beamSize => switch (this) {
+        WhisperModelPref.tiny => 1,
+        WhisperModelPref.turbo => 2,
+        _ => 5,
+      };
 }
 
 /// Directories a ggml `*.bin` may live in, most-preferred first.
@@ -64,11 +82,12 @@ Future<String?> resolveWhisperModel(
 
 int _autoRank(String path) {
   final n = p.basename(path).toLowerCase();
-  if (n.contains('small')) return 0;
-  if (n.contains('base')) return 1;
-  if (n.contains('medium')) return 2;
-  if (n.contains('tiny')) return 3;
-  return 4;
+  if (n.contains('turbo') || n.contains('large')) return 0;
+  if (n.contains('medium')) return 1;
+  if (n.contains('small')) return 2;
+  if (n.contains('base')) return 3;
+  if (n.contains('tiny')) return 4;
+  return 5;
 }
 
 /// Resolve a whisper.cpp executable named [exe] (no extension): bundled next to

@@ -40,12 +40,27 @@ AddressParse parseAddressedCommand(
       .toList();
   if (words.isEmpty) return AddressParse.notAddressed;
 
-  // Drop leading filler words.
-  var i = 0;
-  while (i < words.length && _isFiller(words[i])) {
-    i++;
+  // How many leading words are fillers ("hey", "ok", "ava", …).
+  var fillers = 0;
+  while (fillers < words.length && _isFiller(words[fillers])) {
+    fillers++;
   }
-  final rest = words.sublist(i);
+
+  // Prefer dropping every filler (so "ava Perseus turn on lights" keeps the
+  // real ship name as the call); if that leaves no recognised call, retry
+  // keeping the last filler — it may itself be the call ("ava, turn on ship").
+  for (final drop in <int>{fillers, if (fillers > 0) fillers - 1}) {
+    final r = _parseFrom(words.sublist(drop), language, lexicon);
+    if (r.addressed) return r;
+  }
+  return AddressParse.notAddressed;
+}
+
+AddressParse _parseFrom(
+  List<String> rest,
+  IntentLanguage language,
+  ShipLexicon lexicon,
+) {
   if (rest.length < 2) return AddressParse.notAddressed;
 
   final joined = rest.join(' ');
@@ -77,10 +92,7 @@ AddressParse parseAddressedCommand(
   return AddressParse.notAddressed;
 }
 
-bool _isFiller(String word) {
-  final w = word
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-zÀ-ſ ]'), '')
-      .trim();
-  return _fillers.contains(w);
-}
+String _bareWord(String word) =>
+    word.toLowerCase().replaceAll(RegExp(r'[^a-zÀ-ſ ]'), '').trim();
+
+bool _isFiller(String word) => _fillers.contains(_bareWord(word));

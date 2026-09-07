@@ -287,6 +287,12 @@ class AppL10nPt extends AppL10n {
   String get sttModelBase => 'base — mais preciso';
 
   @override
+  String get sttModelSmall => 'small — melhor em português';
+
+  @override
+  String get sttModelTurbo => 'turbo — mais preciso, maior';
+
+  @override
   String get sttModelAuto => 'auto — maior instalado';
 
   @override

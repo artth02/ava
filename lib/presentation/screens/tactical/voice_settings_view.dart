@@ -165,6 +165,8 @@ class _SpeedSection extends ConsumerWidget {
     String modelLabel(WhisperModelPref p) => switch (p) {
           WhisperModelPref.tiny => l10n.sttModelTiny,
           WhisperModelPref.base => l10n.sttModelBase,
+          WhisperModelPref.small => l10n.sttModelSmall,
+          WhisperModelPref.turbo => l10n.sttModelTurbo,
           WhisperModelPref.auto => l10n.sttModelAuto,
         };
 

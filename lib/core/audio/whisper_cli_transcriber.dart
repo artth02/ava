@@ -84,8 +84,8 @@ class WhisperCliTranscriber implements SpeechTranscriber {
         '-l', language,
         '-nt', // no timestamps
         '-np', // no progress prints
-        '-bs', '1', // greedy — no beam search
-        '-bo', '1',
+        '-bs', '${modelPref.beamSize}',
+        '-bo', '${modelPref.beamSize}',
         '-t', '${whisperThreads()}',
         '-mc', '0', // no cross-segment context (single short utterance)
       ]).timeout(const Duration(seconds: 30));

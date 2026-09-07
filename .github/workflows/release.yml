@@ -1,0 +1,96 @@
+name: release
+
+# Flutter desktop can't cross-compile, so each platform bundle is built on its
+# own native runner. Push a `vX.Y.Z` tag to cut a GitHub Release; run manually
+# (workflow_dispatch) to just get the artifacts.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: 3.41.4
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: flutter analyze
+      - run: flutter test
+
+  build:
+    needs: gate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: macos
+          - os: windows-latest
+            target: windows
+          - os: ubuntu-latest
+            target: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux desktop toolchain
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Enable desktop
+        shell: bash
+        run: flutter config --enable-${{ matrix.target }}-desktop
+
+      - name: Build ${{ matrix.target }} bundle
+        shell: bash
+        env:
+          SKIP_TESTS: 1   # the `gate` job already ran analyze + test
+        run: ./tool/release.sh ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ava-${{ matrix.target }}
+          path: release/${{ matrix.target }}/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Collect checksums
+        run: |
+          find dist -name checksums.txt -exec cat {} + | sort -u > dist/checksums.txt
+          cat dist/checksums.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/**/ava-*-macos.zip
+            dist/**/ava-*-windows-x64.zip
+            dist/**/ava-*-linux-x64.tar.gz
+            dist/checksums.txt
+          generate_release_notes: true

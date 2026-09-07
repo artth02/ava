@@ -9,8 +9,13 @@ tool/release.sh windows
 tool/release.sh linux
 ```
 
-Flutter can't cross-compile desktop apps, so each platform builds only on its
-own OS:
+**From a Mac you cannot build the Windows/Linux bundles** — Flutter has no
+desktop cross-compilation. Use CI: push a `vX.Y.Z` tag and
+`.github/workflows/release.yml` builds all three on native runners and attaches
+them to a GitHub Release (run it via *Actions ▸ release ▸ Run workflow* to just
+get artifacts without a tag).
+
+Locally, each platform builds only on its own OS:
 
 | Target  | Host needed | Output |
 |---------|-------------|--------|

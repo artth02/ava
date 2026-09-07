@@ -613,6 +613,18 @@ abstract class AppL10n {
   /// **'base — more accurate'**
   String get sttModelBase;
 
+  /// No description provided for @sttModelSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'small — best for Portuguese'**
+  String get sttModelSmall;
+
+  /// No description provided for @sttModelTurbo.
+  ///
+  /// In en, this message translates to:
+  /// **'turbo — most accurate, larger'**
+  String get sttModelTurbo;
+
   /// No description provided for @sttModelAuto.
   ///
   /// In en, this message translates to:
