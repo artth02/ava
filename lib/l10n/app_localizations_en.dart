@@ -226,6 +226,21 @@ class AppL10nEn extends AppL10n {
       'Transcribe the mic and run every spoken phrase as a command';
 
   @override
+  String get settingsSttModel => 'Speech model';
+
+  @override
+  String get sttModelTiny => 'tiny — fastest';
+
+  @override
+  String get sttModelBase => 'base — more accurate';
+
+  @override
+  String get sttModelAuto => 'auto — largest installed';
+
+  @override
+  String get settingsSttDelay => 'End-of-speech delay';
+
+  @override
   String get settingsSttMissing =>
       'Speech engine not installed — drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.';
 }

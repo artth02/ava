@@ -18,11 +18,15 @@ class VoiceActivityDetector {
   /// RMS a frame must stay under (for [silenceHangover]) to close an utterance.
   static const double kDefaultEndThreshold = 0.005;
 
+  /// Silence after speech before an utterance is considered finished. Lower =
+  /// snappier commands, higher = more tolerant of mid-sentence pauses.
+  static const Duration kDefaultSilenceHangover = Duration(milliseconds: 380);
+
   VoiceActivityDetector({
     this.sampleRate = 16000,
     this.frame = const Duration(milliseconds: 30),
-    this.silenceHangover = const Duration(milliseconds: 700),
-    this.minUtterance = const Duration(milliseconds: 350),
+    this.silenceHangover = kDefaultSilenceHangover,
+    this.minUtterance = const Duration(milliseconds: 300),
     this.maxUtterance = const Duration(seconds: 15),
     this.preRoll = const Duration(milliseconds: 240),
     this.startThreshold = kDefaultStartThreshold,

@@ -54,6 +54,7 @@ void main() {
         consoleLogProvider.overrideWithValue(ConsoleLog()),
         microphoneServiceProvider.overrideWithValue(mic),
         speechTranscriberProvider.overrideWithValue(stt),
+        speechEngineBootProvider.overrideWith((ref) async {}),
         inputInjectorProvider.overrideWithValue(injector),
         ttsSpeakerProvider
             .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),

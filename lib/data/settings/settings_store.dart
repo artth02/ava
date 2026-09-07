@@ -22,6 +22,8 @@ class SettingsStore {
   static const _kConsoleVerbose = 'console.verbose';
   static const _kKeybindOverridePath = 'keybind.overridePath';
   static const _kKeybindAutoDiscover = 'keybind.autoDiscover';
+  static const _kSttModel = 'stt.model';
+  static const _kSttHangoverMs = 'stt.silenceHangoverMs';
 
   // ---- microphone ----------------------------------------------------------
 
@@ -95,6 +97,20 @@ class SettingsStore {
 
   Future<void> setKeybindAutoDiscover(bool on) =>
       _prefs.setBool(_kKeybindAutoDiscover, on);
+
+  // ---- speech-to-text ---------------------------------------------------
+
+  /// Whisper model size preference: `tiny` (default, fastest) / `base` / `auto`.
+  String get sttModel => _prefs.getString(_kSttModel) ?? 'tiny';
+
+  Future<void> setSttModel(String id) => _prefs.setString(_kSttModel, id);
+
+  /// Silence (ms) after speech before an utterance is cut. Default 380.
+  int get sttSilenceHangoverMs =>
+      _prefs.getInt(_kSttHangoverMs) ?? 380;
+
+  Future<void> setSttSilenceHangoverMs(int ms) =>
+      _prefs.setInt(_kSttHangoverMs, ms.clamp(200, 1200));
 
   Future<void> _write(String key, String? value) async {
     if (value == null) {

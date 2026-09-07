@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 import 'data/settings/settings_store.dart';
 import 'presentation/app.dart';
 import 'presentation/providers/app_providers.dart';
+import 'presentation/providers/listening_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,9 +22,18 @@ Future<void> main() async {
     await windowManager.ensureInitialized();
     await windowManager.setTitle('A.V.A');
     await windowManager.setMinimumSize(const Size(940, 600));
-    // ADR-01: own shutdown so the Ollama daemon is always killed.
+    // ADR-01: own shutdown so the child engines are always killed.
     await windowManager.setPreventClose(true);
     windowManager.addListener(_ShutdownGuard(container));
+
+    // Window close / Cmd-Q go through _ShutdownGuard; a terminal kill does not,
+    // so also reap the children on SIGINT/SIGTERM.
+    for (final signal in [ProcessSignal.sigint, ProcessSignal.sigterm]) {
+      signal.watch().listen((_) async {
+        await _killEngines(container);
+        exit(0);
+      });
+    }
   }
 
   runApp(
@@ -34,8 +44,18 @@ Future<void> main() async {
   );
 }
 
-/// Disposes the provider graph (killing the Ollama daemon via
-/// [ollamaManagerProvider]'s onDispose) before the window is destroyed.
+/// Kills the child processes A.V.A spawned (Ollama daemon, whisper-server). Their
+/// `ref.onDispose` hooks are async, so `container.dispose()` alone would race
+/// the app exit — await them explicitly first.
+Future<void> _killEngines(ProviderContainer container) async {
+  try {
+    await Future.wait<void>([
+      container.read(ollamaManagerProvider).dispose(),
+      container.read(whisperServerManagerProvider).dispose(),
+    ]);
+  } catch (_) {/* best effort */}
+}
+
 class _ShutdownGuard extends WindowListener {
   _ShutdownGuard(this._container);
 
@@ -47,7 +67,7 @@ class _ShutdownGuard extends WindowListener {
     if (_closing) return;
     _closing = true;
     try {
-      await _container.read(ollamaManagerProvider).dispose();
+      await _killEngines(_container);
     } finally {
       _container.dispose();
       await windowManager.setPreventClose(false);

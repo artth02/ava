@@ -138,6 +138,16 @@
   "@settingsContinuousListening": {},
   "settingsContinuousListeningHint": "Transcribe the mic and run every spoken phrase as a command",
   "@settingsContinuousListeningHint": {},
+  "settingsSttModel": "Speech model",
+  "@settingsSttModel": {},
+  "sttModelTiny": "tiny — fastest",
+  "@sttModelTiny": {},
+  "sttModelBase": "base — more accurate",
+  "@sttModelBase": {},
+  "sttModelAuto": "auto — largest installed",
+  "@sttModelAuto": {},
+  "settingsSttDelay": "End-of-speech delay",
+  "@settingsSttDelay": {},
   "settingsSttMissing": "Speech engine not installed — drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.",
   "@settingsSttMissing": {}
 }

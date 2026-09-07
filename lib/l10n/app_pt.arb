@@ -67,5 +67,10 @@
   "settingsMicLevelHint": "Fale normalmente — as barras precisam passar da linha para acionar a escuta.",
   "settingsContinuousListening": "Escuta contínua",
   "settingsContinuousListeningHint": "Transcreve o microfone e executa cada frase falada como comando",
+  "settingsSttModel": "Modelo de voz",
+  "sttModelTiny": "tiny — mais rápido",
+  "sttModelBase": "base — mais preciso",
+  "sttModelAuto": "auto — maior instalado",
+  "settingsSttDelay": "Atraso de fim de fala",
   "settingsSttMissing": "Motor de voz não instalado — coloque whisper-cli + um modelo ggml na pasta do app (veja o README). O gatilho de voz fica desligado; o campo de comando continua funcionando."
 }

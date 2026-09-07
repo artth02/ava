@@ -20,7 +20,7 @@ Implemented:
 - **Ship Entity Layer** (`ShipConfig` / `ShipComponent`) with validation + tests.
 - One **live vertical slice**: `text → intent → keymap → FIFO queue → inject`.
   - Real `actionmaps.xml` parser (runs against a bundled sample).
-  - Ollama intent parser with rigid JSON prompt **+** offline keyword fallback.
+  - Keyword-first intent parsing (instant); Ollama LLM only on a miss.
   - Serial FIFO execution queue, 100 ms key latch, humanised inter-command gap.
   - Win32 `SendInput` injector on Windows; console-logging fake elsewhere so the
     whole app runs and is testable on macOS/Linux.
@@ -70,14 +70,20 @@ The **Continuous listening** switch (Voice & Language tab) transcribes the mic
 and runs every spoken phrase as a command. It stays off until an offline
 Whisper engine is available:
 
-1. Build / download **whisper.cpp** and place the binary where A.V.A looks:
-   - next to the app executable as `whisper-cli` (`whisper-cli.exe` on Windows), **or** on `PATH`.
-2. Put a ggml model in the app-support `models/` folder (or `assets/models/`,
-   git-ignored) — e.g. `ggml-base.bin` (multilingual, ~150 MB) or
-   `ggml-small.bin` for better accuracy.
+1. Build / download **whisper.cpp** and place the binaries where A.V.A looks
+   (next to the app executable, **or** on `PATH`): `whisper-server` (preferred,
+   kept resident) and `whisper-cli` (per-command fallback). Homebrew's
+   `whisper-cpp` ships both.
+2. Put a ggml model in the app-support `models/` folder (git-ignored) —
+   `ggml-tiny.bin` (~78 MB, the default, fastest) and/or `ggml-base.bin`
+   (~150 MB, more accurate). Pick which one in **Voice & Language ▸ Speech
+   model**.
 
-Segmentation is a simple energy VAD (no wake word). Without Whisper the switch
-shows a hint and the dev command field remains the way in.
+A.V.A spawns `whisper-server` on boot so each command is one HTTP round-trip
+(no per-command model reload); `whisper-cli` covers the gap until it is up.
+Segmentation is a simple energy VAD (no wake word) — the **End-of-speech delay**
+slider tunes how long it waits after you stop talking. Without Whisper the
+switch shows a hint and the dev command field remains the way in.
 
 ## Test
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/audio/whisper_model.dart';
 import '../../../domain/entities/assistant_language.dart';
 import '../../../domain/entities/audio_input_device.dart';
 import '../../../domain/entities/tts_voice.dart';
@@ -144,8 +145,78 @@ class _MicrophoneSection extends ConsumerWidget {
             _ErrorText(l10n.settingsSttMissing, dim: true),
           if (pipeline.blockedBy == VoiceBlock.permission)
             _ErrorText(l10n.settingsMicPermissionNeeded, dim: true),
+          const SizedBox(height: 14),
+          const _SpeedSection(),
         ],
       ),
+    );
+  }
+}
+
+class _SpeedSection extends ConsumerWidget {
+  const _SpeedSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final model = ref.watch(sttModelProvider);
+    final hangover = ref.watch(sttHangoverProvider);
+
+    String modelLabel(WhisperModelPref p) => switch (p) {
+          WhisperModelPref.tiny => l10n.sttModelTiny,
+          WhisperModelPref.base => l10n.sttModelBase,
+          WhisperModelPref.auto => l10n.sttModelAuto,
+        };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.settingsSttModel.toUpperCase(),
+            style: TextStyle(
+                color: AvaTheme.textDim, fontSize: 10, letterSpacing: 1.5)),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<WhisperModelPref>(
+          initialValue: model,
+          isExpanded: true,
+          decoration: const InputDecoration(isDense: true),
+          items: [
+            for (final p in WhisperModelPref.values)
+              DropdownMenuItem(value: p, child: Text(modelLabel(p))),
+          ],
+          onChanged: (p) {
+            if (p != null) {
+              ref.read(sttModelProvider.notifier).select(p);
+            }
+          },
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Text(l10n.settingsSttDelay.toUpperCase(),
+                style: TextStyle(
+                    color: AvaTheme.textDim,
+                    fontSize: 10,
+                    letterSpacing: 1.5)),
+            Expanded(
+              child: Slider(
+                value: hangover.toDouble().clamp(200, 1200),
+                min: 200,
+                max: 1200,
+                divisions: 20,
+                label: '${hangover}ms',
+                onChanged: (v) =>
+                    ref.read(sttHangoverProvider.notifier).set(v.round()),
+              ),
+            ),
+            SizedBox(
+              width: 52,
+              child: Text('${hangover}ms',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -226,6 +226,21 @@ class AppL10nPt extends AppL10n {
       'Transcreve o microfone e executa cada frase falada como comando';
 
   @override
+  String get settingsSttModel => 'Modelo de voz';
+
+  @override
+  String get sttModelTiny => 'tiny — mais rápido';
+
+  @override
+  String get sttModelBase => 'base — mais preciso';
+
+  @override
+  String get sttModelAuto => 'auto — maior instalado';
+
+  @override
+  String get settingsSttDelay => 'Atraso de fim de fala';
+
+  @override
   String get settingsSttMissing =>
       'Motor de voz não instalado — coloque whisper-cli + um modelo ggml na pasta do app (veja o README). O gatilho de voz fica desligado; o campo de comando continua funcionando.';
 }

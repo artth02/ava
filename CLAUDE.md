@@ -65,3 +65,16 @@ actionmap/action) with the player's `actionmaps.xml` merged on top
 picked manually in the Bindings tab (`keybindOverridePathProvider`, persisted);
 `KeymapWatcher` polls it and invalidates `runtimeProvider` on change. The JSON's
 canonical names are best-effort — verify against your `defaultProfile.xml`.
+
+## Voice latency
+
+STT path (`lib/core/audio/`): `WhisperServerManager` spawns a resident
+`whisper-server` on boot (mirrors `OllamaProcessManager`); `_AutoTranscriber`
+(in `listening_providers.dart`) uses it and drops to `WhisperCliTranscriber`
+(one tuned `whisper-cli` process, `-bs 1 -bo 1 -t <cores>`) until it is ready.
+Model size (`ggml-tiny` default / `base` / `auto`) and the VAD
+`silenceHangover` (default 380 ms) are settings — `sttModelProvider`,
+`sttHangoverProvider`; changing either rekeys `voicePipelineProvider` and
+relaunches the server. Intent parsing is `FastPathIntentParser`: keyword parser
+first, Ollama only when it misses / is under 0.8 confidence; Ollama is warmed at
+boot.

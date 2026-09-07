@@ -499,6 +499,36 @@ abstract class AppL10n {
   /// **'Transcribe the mic and run every spoken phrase as a command'**
   String get settingsContinuousListeningHint;
 
+  /// No description provided for @settingsSttModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech model'**
+  String get settingsSttModel;
+
+  /// No description provided for @sttModelTiny.
+  ///
+  /// In en, this message translates to:
+  /// **'tiny — fastest'**
+  String get sttModelTiny;
+
+  /// No description provided for @sttModelBase.
+  ///
+  /// In en, this message translates to:
+  /// **'base — more accurate'**
+  String get sttModelBase;
+
+  /// No description provided for @sttModelAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'auto — largest installed'**
+  String get sttModelAuto;
+
+  /// No description provided for @settingsSttDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'End-of-speech delay'**
+  String get settingsSttDelay;
+
   /// No description provided for @settingsSttMissing.
   ///
   /// In en, this message translates to:

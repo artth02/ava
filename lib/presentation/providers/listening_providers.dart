@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,8 +9,12 @@ import '../../core/audio/fake_speech_transcriber.dart';
 import '../../core/audio/mic_level_probe.dart';
 import '../../core/audio/record_microphone_service.dart';
 import '../../core/audio/speech_transcriber.dart';
+import '../../core/audio/voice_activity_detector.dart';
 import '../../core/audio/voice_listener.dart';
 import '../../core/audio/whisper_cli_transcriber.dart';
+import '../../core/audio/whisper_model.dart';
+import '../../core/audio/whisper_server_manager.dart';
+import '../../core/audio/whisper_server_transcriber.dart';
 import 'app_providers.dart';
 import 'audio_providers.dart';
 import 'voice_providers.dart';
@@ -18,19 +23,112 @@ import 'voice_providers.dart';
 // Speech-to-text engine
 // ---------------------------------------------------------------------------
 
-final speechTranscriberProvider = Provider<SpeechTranscriber>((ref) {
-  final isDesktop =
-      Platform.isWindows || Platform.isMacOS || Platform.isLinux;
-  return isDesktop
-      ? WhisperCliTranscriber(log: ref.watch(consoleLogProvider))
-      : FakeSpeechTranscriber(ready: false);
+bool get _isDesktop =>
+    Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+
+/// Whisper model-size preference (persisted). Changing it relaunches the
+/// server via [whisperServerManagerProvider].
+final sttModelProvider =
+    NotifierProvider<SttModel, WhisperModelPref>(SttModel.new);
+
+class SttModel extends Notifier<WhisperModelPref> {
+  @override
+  WhisperModelPref build() =>
+      WhisperModelPref.fromId(ref.watch(settingsStoreProvider).sttModel);
+
+  Future<void> select(WhisperModelPref pref) async {
+    await ref.read(settingsStoreProvider).setSttModel(pref.id);
+    state = pref;
+  }
+}
+
+/// Silence-hangover (ms) the VAD waits after speech before cutting an
+/// utterance. Persisted; lower = snappier commands.
+final sttHangoverProvider =
+    NotifierProvider<SttHangover, int>(SttHangover.new);
+
+class SttHangover extends Notifier<int> {
+  @override
+  int build() => ref.watch(settingsStoreProvider).sttSilenceHangoverMs;
+
+  Future<void> set(int ms) async {
+    await ref.read(settingsStoreProvider).setSttSilenceHangoverMs(ms);
+    state = ms.clamp(200, 1200);
+  }
+}
+
+/// The resident `whisper-server`. Recreated (old one killed) only when the
+/// model preference changes — utterance language is sent per request.
+final whisperServerManagerProvider = Provider<WhisperServerManager>((ref) {
+  final manager = WhisperServerManager(
+    modelPref: ref.watch(sttModelProvider),
+    log: ref.watch(consoleLogProvider),
+    startupTimeout: const Duration(seconds: 15),
+  );
+  ref.onDispose(manager.dispose);
+  return manager;
 });
 
-/// Whether the STT engine (whisper binary + model) is usable. Invalidate to
-/// re-check after installing the model.
-final speechReadyProvider = FutureProvider<bool>(
-  (ref) => ref.watch(speechTranscriberProvider).isReady(),
-);
+/// Boots the whisper server. Watched (not awaited) by [speechReadyProvider] so
+/// readiness never blocks on the server timeout — the CLI covers the gap.
+final speechEngineBootProvider = FutureProvider<void>((ref) async {
+  if (!_isDesktop) return;
+  final status = await ref.watch(whisperServerManagerProvider).ensureRunning();
+  if (status != WhisperServerStatus.ready) {
+    // CLI fallback path: warm the model so command #1 isn't a cold start.
+    final cli = WhisperCliTranscriber(
+      log: ref.watch(consoleLogProvider),
+      modelPref: ref.watch(sttModelProvider),
+    );
+    if (await cli.isReady()) {
+      await cli.transcribe(Uint8List(16000), language: 'en'); // ~0.5s silence
+    }
+  }
+});
+
+final speechTranscriberProvider = Provider<SpeechTranscriber>((ref) {
+  if (!_isDesktop) return FakeSpeechTranscriber(ready: false);
+  final log = ref.watch(consoleLogProvider);
+  return _AutoTranscriber(
+    server: WhisperServerTranscriber(
+      manager: ref.watch(whisperServerManagerProvider),
+      log: log,
+    ),
+    cli: WhisperCliTranscriber(
+      log: log,
+      modelPref: ref.watch(sttModelProvider),
+    ),
+  );
+});
+
+/// Prefers the resident server; falls back to a per-call `whisper-cli`.
+class _AutoTranscriber implements SpeechTranscriber {
+  _AutoTranscriber({required this.server, required this.cli});
+
+  final WhisperServerTranscriber server;
+  final WhisperCliTranscriber cli;
+
+  @override
+  Future<bool> isReady() async =>
+      server.manager.isReady || await cli.isReady();
+
+  @override
+  Future<String> describe() async =>
+      server.manager.isReady ? server.describe() : cli.describe();
+
+  @override
+  Future<String> transcribe(Uint8List pcm16, {required String language}) =>
+      server.manager.isReady
+          ? server.transcribe(pcm16, language: language)
+          : cli.transcribe(pcm16, language: language);
+}
+
+/// Whether some STT engine is usable now. Recomputes when the server boot
+/// settles (so it upgrades from "cli only" to "server ready").
+final speechReadyProvider = FutureProvider<bool>((ref) async {
+  ref.watch(speechEngineBootProvider);
+  return ref.read(speechTranscriberProvider).isReady();
+});
 
 // ---------------------------------------------------------------------------
 // Continuous-listening toggle (persisted)
@@ -54,10 +152,14 @@ class ContinuousListening extends Notifier<bool> {
 // ---------------------------------------------------------------------------
 
 final voiceListenerProvider = Provider<VoiceListener>((ref) {
+  final hangoverMs = ref.watch(sttHangoverProvider);
   final listener = VoiceListener(
     mic: ref.watch(microphoneServiceProvider),
     transcriber: ref.watch(speechTranscriberProvider),
     log: ref.watch(consoleLogProvider),
+    vadFactory: () => VoiceActivityDetector(
+      silenceHangover: Duration(milliseconds: hangoverMs),
+    ),
   );
   ref.onDispose(listener.dispose);
   return listener;
@@ -127,13 +229,22 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
     final ready = ref.watch(speechReadyProvider).valueOrNull ?? false;
     final deviceId = ref.watch(selectedMicProvider).valueOrNull?.id;
     final lang = ref.watch(assistantLanguageProvider);
+    final hangover = ref.watch(sttHangoverProvider);
+    // The whisper server finishing boot (loading→data) restarts the listener so
+    // it picks up the faster transcriber path.
+    final bootPhase = ref.watch(speechEngineBootProvider).isLoading;
 
     final shouldRun = enabled && permitted && ready;
-    final key = shouldRun ? '${deviceId ?? "default"}|${lang.iso6391}' : null;
+    final key = shouldRun
+        ? '${deviceId ?? "default"}|${lang.iso6391}|$hangover|$bootPhase'
+        : null;
 
     if (key != _activeKey) {
       _activeKey = key;
-      Future.microtask(() => _apply(key, deviceId, lang.iso6391));
+      // Capture the listener now — by the time the microtask runs another
+      // dependency may have changed and `ref` would be outdated.
+      final listener = ref.read(voiceListenerProvider);
+      Future.microtask(() => _apply(listener, key, deviceId, lang.iso6391));
     }
 
     return VoicePipelineState(
@@ -150,8 +261,12 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
     );
   }
 
-  Future<void> _apply(String? key, String? deviceId, String iso) async {
-    final listener = ref.read(voiceListenerProvider);
+  Future<void> _apply(
+    VoiceListener listener,
+    String? key,
+    String? deviceId,
+    String iso,
+  ) async {
     await listener.stop();
     await _sub?.cancel();
     _sub = null;
