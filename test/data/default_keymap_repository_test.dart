@@ -44,30 +44,32 @@ void main() {
     expect(fire.holdMs, isNull);
   });
 
-  test('every catalogue bindingId resolves; bound ones are injectable',
-      () async {
+  test('every catalogue bindingId resolves and is injectable', () async {
     final repo = await load();
-    // Actions CIG ships with no default key — resolve but stay unbound until
-    // the player binds them.
-    const defaultUnbound = {'v_open_all_doors', 'v_close_all_doors'};
     for (final spec in kIntentCatalog) {
       final b = repo.byAction(spec.bindingId);
       expect(b, isNotNull, reason: 'missing ${spec.bindingId}');
-      if (defaultUnbound.contains(spec.bindingId)) {
-        expect(b!.isBound, isFalse, reason: '${spec.bindingId} should be unbound');
-      } else {
-        expect(b!.isInjectable, isTrue,
-            reason: '${spec.bindingId} (${b.rawInput}) not injectable');
-      }
+      expect(b!.isInjectable, isTrue,
+          reason: '${spec.bindingId} (${b.rawInput}) not injectable');
     }
   });
 
-  test('an empty-string keybind resolves as unbound, not skipped', () async {
+  test('bracket keys parse', () async {
     final repo = await load();
-    final d = repo.byAction('v_open_all_doors');
-    expect(d, isNotNull);
-    expect(d!.isBound, isFalse);
-    expect(d.actionMap, 'seat_general');
+    final close = repo.byAction('v_close_all_doors')!;
+    expect(close.keyTokens, ['rctrl', 'lbracket']);
+    expect(close.isInjectable, isTrue);
+  });
+
+  test('an empty-string keybind resolves as unbound, not skipped', () {
+    final repo = DefaultKeymapRepository(fromAsset: false);
+    final binds = repo.parseJson(
+      '{"keybinds":{"seat_general":{"v_x":"","v_y":"K"}}}',
+    );
+    final x = binds.firstWhere((b) => b.action == 'v_x');
+    expect(x.isBound, isFalse);
+    expect(x.actionMap, 'seat_general');
+    expect(binds.any((b) => b.action == 'v_y' && b.isBound), isTrue);
   });
 
   test('search does LIKE %text% over action and raw input', () async {

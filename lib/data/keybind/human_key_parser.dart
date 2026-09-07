@@ -43,6 +43,8 @@ class HumanKeyParser {
     'delete': 'delete', 'del': 'delete', 'insert': 'insert',
     'up arrow': 'up', 'down arrow': 'down',
     'left arrow': 'left', 'right arrow': 'right',
+    '[': 'lbracket', 'left bracket': 'lbracket', 'lbracket': 'lbracket',
+    ']': 'rbracket', 'right bracket': 'rbracket', 'rbracket': 'rbracket',
   };
 
   static final RegExp _paren = RegExp(r'\([^)]*\)');
