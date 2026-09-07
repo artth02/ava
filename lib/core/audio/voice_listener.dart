@@ -40,6 +40,12 @@ class VoiceListener {
   final ConsoleLog? log;
   final VoiceActivityDetector Function() _vadFactory;
 
+  /// Unexpected mic-stream deaths (route change, macOS engine hiccup) are
+  /// retried this many times before the listener gives up and the user must
+  /// re-arm continuous listening.
+  static const int _maxRestarts = 3;
+  static const Duration _restartDelay = Duration(milliseconds: 500);
+
   final _events = StreamController<VoiceEvent>.broadcast();
   final _levels = StreamController<double>.broadcast();
   StreamSubscription<Uint8List>? _sub;
@@ -48,7 +54,10 @@ class VoiceListener {
   bool _draining = false;
   bool _running = false;
   String _language = 'en';
+  String? _deviceId;
   double _level = 0;
+  int _restarts = 0;
+  DateTime _streamStartedAt = DateTime.now();
 
   Stream<VoiceEvent> get events => _events.stream;
 
@@ -61,6 +70,8 @@ class VoiceListener {
   Future<void> start({String? deviceId, required String language}) async {
     if (_running) await stop();
     _language = language;
+    _deviceId = deviceId;
+    _restarts = 0;
     _vad = _vadFactory();
 
     final Stream<Uint8List> stream;
@@ -74,12 +85,54 @@ class VoiceListener {
     _running = true;
     _emitPhase(VoiceListenerPhase.listening);
     log?.info('Voice trigger: listening (lang=$language)');
+    _listen(stream);
+  }
 
+  void _listen(Stream<Uint8List> stream) {
+    _streamStartedAt = DateTime.now();
     _sub = stream.listen(
       _onAudio,
       onError: (Object e) => log?.warning('Mic stream error: $e'),
-      onDone: () => log?.info('Mic stream ended'),
+      onDone: _onStreamClosed,
     );
+  }
+
+  /// The mic stream ended. Expected during [stop]; otherwise the device dropped
+  /// out from under us — rebuild the capture a few times before giving up.
+  Future<void> _onStreamClosed() async {
+    if (!_running) return; // stop() closed it — nothing to do
+
+    // A stream that ran a while before dying is a fresh fault, not a flap.
+    if (DateTime.now().difference(_streamStartedAt) > const Duration(seconds: 5)) {
+      _restarts = 0;
+    }
+
+    if (_restarts >= _maxRestarts) {
+      log?.error('Mic capture keeps dropping — turn continuous listening off '
+          'and on to retry.');
+      _running = false;
+      await mic.stopStream();
+      _pushLevel(0);
+      _emitPhase(VoiceListenerPhase.stopped);
+      return;
+    }
+
+    _restarts++;
+    log?.warning('Mic stream ended — restarting capture ($_restarts/'
+        '$_maxRestarts)');
+    await _sub?.cancel();
+    _sub = null;
+    await Future<void>.delayed(_restartDelay);
+    if (!_running) return;
+
+    try {
+      _vad = _vadFactory();
+      _listen(await mic.startStream(deviceId: _deviceId));
+      _emitPhase(VoiceListenerPhase.listening);
+    } catch (e) {
+      log?.error('Mic restart failed: $e');
+      await _onStreamClosed();
+    }
   }
 
   Future<void> stop() async {

@@ -53,9 +53,11 @@ class RecordMicrophoneService implements MicrophoneService {
       encoder: AudioEncoder.pcm16bits,
       sampleRate: sampleRate,
       numChannels: 1,
-      // AEC on (A.V.A speaks while listening); NS off — it crushes quiet
-      // speech below the VAD floor and hurts Whisper on close-talk mics.
-      echoCancel: true,
+      // Raw HAL capture. AEC/NS route through the macOS voice-processing I/O
+      // unit, which under `record` drops the PCM stream mid-session
+      // ("Mic stream ended") and crushes quiet speech below the VAD floor.
+      // Revisit AEC once TTS playback exists and needs echo cancellation.
+      echoCancel: false,
       noiseSuppress: false,
       device: deviceId == null
           ? null

@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/audio/mic_level_probe.dart';
+
 import '../../../core/audio/voice_activity_detector.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../providers/app_providers.dart';
 import '../../providers/audio_providers.dart';
 import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
@@ -42,7 +42,9 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
   @override
   void dispose() {
     _sub?.cancel();
-    _probe?.dispose();
+    // Provider is autoDispose and will tear the probe down; stop capture now so
+    // the device frees the instant the meter leaves the tree.
+    _probe?.stop();
     super.dispose();
   }
 
@@ -53,25 +55,20 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
   }) async {
     await _sub?.cancel();
     _sub = null;
+    final probe = _probe;
+    if (probe == null) return;
 
-    if (running) {
-      await _probe?.stop();
-      _sub = ref.read(voiceListenerProvider).levels.listen(_onLevel);
+    if (running || !permitted) {
+      await probe.stop();
+      if (running) {
+        _sub = ref.read(voiceListenerProvider).levels.listen(_onLevel);
+      }
       _setDisplay(0);
       return;
     }
-    if (!permitted) {
-      await _probe?.stop();
-      _setDisplay(0);
-      return;
-    }
-    _probe ??= MicLevelProbe(
-      mic: ref.read(microphoneServiceProvider),
-      log: ref.read(consoleLogProvider),
-    );
     try {
-      await _probe!.start(deviceId: deviceId);
-      _sub = _probe!.levels.listen(_onLevel);
+      await probe.start(deviceId: deviceId);
+      _sub = probe.levels.listen(_onLevel);
     } catch (_) {
       // MicLevelProbe already logged the failure.
     }
@@ -89,6 +86,7 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
+    _probe = ref.watch(micLevelProbeProvider); // keep the autoDispose alive
     final running = ref.watch(voicePipelineProvider.select((s) => s.running));
     final permitted = ref.watch(micPermissionProvider).valueOrNull ?? false;
     final deviceId = ref.watch(selectedMicProvider).valueOrNull?.id;

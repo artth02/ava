@@ -3,7 +3,10 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/audio/fake_microphone_service.dart';
 import '../../core/audio/fake_speech_transcriber.dart';
+import '../../core/audio/mic_level_probe.dart';
+import '../../core/audio/record_microphone_service.dart';
 import '../../core/audio/speech_transcriber.dart';
 import '../../core/audio/voice_listener.dart';
 import '../../core/audio/whisper_cli_transcriber.dart';
@@ -66,6 +69,24 @@ final voiceListenerProvider = Provider<VoiceListener>((ref) {
 final voiceInputLevelsProvider = StreamProvider<double>(
   (ref) => ref.watch(voiceListenerProvider).levels,
 );
+
+/// Standalone mic-level probe for the settings meter, on its **own** capture
+/// handle (see [MicLevelProbe]). autoDispose: released when the meter widget
+/// leaves the tree.
+final micLevelProbeProvider = Provider.autoDispose<MicLevelProbe>((ref) {
+  final isDesktop =
+      Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+  final log = ref.watch(consoleLogProvider);
+  final mic = isDesktop
+      ? RecordMicrophoneService(log: log)
+      : FakeMicrophoneService();
+  final probe = MicLevelProbe(mic: mic, log: log);
+  ref.onDispose(() async {
+    await probe.dispose();
+    await mic.dispose();
+  });
+  return probe;
+});
 
 enum VoiceBlock { permission, engine }
 

@@ -48,6 +48,13 @@ class FakeMicrophoneService implements MicrophoneService {
   /// Push audio into the fake stream (tests).
   void emit(Uint8List pcm) => _controller?.add(pcm);
 
+  /// Simulate the OS dropping the capture (device unplug, engine fault): the
+  /// stream closes without [stopStream] being called.
+  void endStream() {
+    _controller?.close();
+    _controller = null;
+  }
+
   @override
   Future<void> stopStream() async {
     await _controller?.close();

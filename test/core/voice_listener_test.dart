@@ -90,6 +90,58 @@ void main() {
     expect(levels.last, 0);
   });
 
+  test('an unexpected stream drop is auto-restarted', () async {
+    final mic = FakeMicrophoneService();
+    final listener = VoiceListener(
+      mic: mic,
+      transcriber: FakeSpeechTranscriber(fallback: 'x'),
+    );
+    addTearDown(listener.dispose);
+
+    await listener.start(deviceId: 'mic-usb-01', language: 'en');
+    mic.endStream(); // OS drops the device
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+
+    expect(listener.isRunning, isTrue);
+    expect(mic.isStreaming, isTrue);
+    expect(mic.lastDeviceId, 'mic-usb-01'); // reopened on the same device
+
+    // and it still works after the restart
+    final transcripts = <String>[];
+    listener.events.listen((e) {
+      if (e is VoiceTranscript) transcripts.add(e.text);
+    });
+    mic
+      ..emit(_tone(300))
+      ..emit(_tone(700, amp: 0.3))
+      ..emit(_tone(1000));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(transcripts, ['x']);
+  });
+
+  test('gives up after repeated drops', () async {
+    final mic = FakeMicrophoneService();
+    final listener = VoiceListener(
+      mic: mic,
+      transcriber: FakeSpeechTranscriber(fallback: 'x'),
+    );
+    addTearDown(listener.dispose);
+
+    final phases = <VoiceListenerPhase>[];
+    listener.events.listen((e) {
+      if (e is VoicePhaseChanged) phases.add(e.phase);
+    });
+
+    await listener.start(language: 'en');
+    for (var i = 0; i < 5; i++) {
+      mic.endStream();
+      await Future<void>.delayed(const Duration(milliseconds: 650));
+    }
+
+    expect(listener.isRunning, isFalse);
+    expect(phases.last, VoiceListenerPhase.stopped);
+  });
+
   test('stop() releases the mic and flushes', () async {
     final mic = FakeMicrophoneService();
     final listener = VoiceListener(

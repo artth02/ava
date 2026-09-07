@@ -9,9 +9,13 @@ import 'pcm.dart';
 ///
 /// Used by the microphone settings meter so the user can verify capture and
 /// see where their voice sits relative to the VAD trigger line *before* arming
-/// continuous listening. Shares the app's single [MicrophoneService]; only run
-/// it while the real listening pipeline is stopped (they cannot hold the device
-/// at once).
+/// continuous listening.
+///
+/// Must be given its **own** [MicrophoneService] instance, never the one the
+/// listening pipeline uses: on macOS a shared `record` handle means whichever
+/// of the two stops last tears down the other's capture ("Mic stream ended").
+/// Distinct handles are safe because the probe only runs while the pipeline is
+/// idle.
 class MicLevelProbe {
   MicLevelProbe({required this.mic, this.log});
 
