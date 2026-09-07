@@ -239,11 +239,32 @@ class _VoiceSection extends ConsumerWidget {
   }
 }
 
-class _VoiceTestRow extends ConsumerWidget {
+class _VoiceTestRow extends ConsumerStatefulWidget {
   const _VoiceTestRow();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_VoiceTestRow> createState() => _VoiceTestRowState();
+}
+
+class _VoiceTestRowState extends ConsumerState<_VoiceTestRow> {
+  bool _busy = false;
+
+  Future<void> _play(String phrase) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(confirmationSpeakerProvider).speak(phrase);
+    } finally {
+      if (mounted) {
+        // Advance only after playback ends, so the visible line is always the
+        // one that was just read.
+        ref.read(ttsTestPhraseProvider.notifier).roll();
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final phrase = ref.watch(ttsTestPhraseProvider);
 
@@ -254,7 +275,6 @@ class _VoiceTestRow extends ConsumerWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             child: Text(
@@ -264,11 +284,14 @@ class _VoiceTestRow extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
           OutlinedButton.icon(
-            onPressed: () {
-              ref.read(confirmationSpeakerProvider).speak(phrase);
-              ref.read(ttsTestPhraseProvider.notifier).roll();
-            },
-            icon: const Icon(Icons.volume_up, size: 15),
+            onPressed: _busy ? null : () => _play(phrase),
+            icon: _busy
+                ? const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.volume_up, size: 15),
             label: Text(l10n.voiceTest.toUpperCase(),
                 style: const TextStyle(fontSize: 11)),
           ),
