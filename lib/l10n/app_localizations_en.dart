@@ -27,6 +27,27 @@ class AppL10nEn extends AppL10n {
   String get tacticalConsole => 'Console';
 
   @override
+  String get consoleVerbose => 'Verbose';
+
+  @override
+  String get consoleAwaiting => 'AWAITING COMMAND';
+
+  @override
+  String get consoleQuietHint =>
+      'NO PIPELINE ACTIVITY YET\nturn on Verbose for all logs';
+
+  @override
+  String consoleHiddenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'lines',
+      one: 'line',
+    );
+    return '$count verbose $_temp0 hidden';
+  }
+
+  @override
   String get tacticalKeybinds => 'Bindings';
 
   @override

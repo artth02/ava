@@ -17,6 +17,7 @@ class SettingsStore {
   static const _kAssistantLanguage = 'assistant.languageTag';
   static const _kUiLocale = 'ui.localeCode';
   static const _kTtsVoicePrefix = 'tts.voice.';
+  static const _kConsoleVerbose = 'console.verbose';
 
   // ---- microphone ----------------------------------------------------------
 
@@ -51,6 +52,14 @@ class SettingsStore {
 
   Future<void> setTtsVoiceId(String languageTag, String? voiceId) =>
       _write('$_kTtsVoicePrefix$languageTag', voiceId);
+
+  // ---- console ------------------------------------------------------------
+
+  /// Show every log line (true) or only the command-pipeline lifecycle (false).
+  bool get consoleVerbose => _prefs.getBool(_kConsoleVerbose) ?? true;
+
+  Future<void> setConsoleVerbose(bool on) =>
+      _prefs.setBool(_kConsoleVerbose, on);
 
   Future<void> _write(String key, String? value) async {
     if (value == null) {

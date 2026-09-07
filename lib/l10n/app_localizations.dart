@@ -133,6 +133,30 @@ abstract class AppL10n {
   /// **'Console'**
   String get tacticalConsole;
 
+  /// No description provided for @consoleVerbose.
+  ///
+  /// In en, this message translates to:
+  /// **'Verbose'**
+  String get consoleVerbose;
+
+  /// No description provided for @consoleAwaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'AWAITING COMMAND'**
+  String get consoleAwaiting;
+
+  /// No description provided for @consoleQuietHint.
+  ///
+  /// In en, this message translates to:
+  /// **'NO PIPELINE ACTIVITY YET\nturn on Verbose for all logs'**
+  String get consoleQuietHint;
+
+  /// No description provided for @consoleHiddenCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} verbose {count, plural, one{line} other{lines}} hidden'**
+  String consoleHiddenCount(int count);
+
   /// No description provided for @tacticalKeybinds.
   ///
   /// In en, this message translates to:

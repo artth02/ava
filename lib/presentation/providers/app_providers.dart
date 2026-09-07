@@ -187,6 +187,20 @@ final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
 
 final keybindFilterProvider = StateProvider<String>((_) => '');
 
+/// Console shows every line (true) or just the command lifecycle (false).
+final consoleVerboseProvider =
+    NotifierProvider<ConsoleVerbose, bool>(ConsoleVerbose.new);
+
+class ConsoleVerbose extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(settingsStoreProvider).consoleVerbose;
+
+  Future<void> set(bool on) async {
+    await ref.read(settingsStoreProvider).setConsoleVerbose(on);
+    state = on;
+  }
+}
+
 final commandRunnerProvider =
     AsyncNotifierProvider<CommandRunner, CommandResult?>(CommandRunner.new);
 

@@ -12,6 +12,16 @@
   "@statusUnknown": {},
   "tacticalConsole": "Console",
   "@tacticalConsole": {},
+  "consoleVerbose": "Verbose",
+  "@consoleVerbose": {},
+  "consoleAwaiting": "AWAITING COMMAND",
+  "@consoleAwaiting": {},
+  "consoleQuietHint": "NO PIPELINE ACTIVITY YET\nturn on Verbose for all logs",
+  "@consoleQuietHint": {},
+  "consoleHiddenCount": "{count} verbose {count, plural, one{line} other{lines}} hidden",
+  "@consoleHiddenCount": {
+    "placeholders": { "count": { "type": "int" } }
+  },
   "tacticalKeybinds": "Bindings",
   "@tacticalKeybinds": {},
   "tacticalSettings": "Voice & Language",

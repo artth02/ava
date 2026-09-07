@@ -27,6 +27,27 @@ class AppL10nPt extends AppL10n {
   String get tacticalConsole => 'Console';
 
   @override
+  String get consoleVerbose => 'Detalhado';
+
+  @override
+  String get consoleAwaiting => 'AGUARDANDO COMANDO';
+
+  @override
+  String get consoleQuietHint =>
+      'NENHUMA ATIVIDADE DO PIPELINE AINDA\native o modo Detalhado para ver todos os logs';
+
+  @override
+  String consoleHiddenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'linhas detalhadas ocultas',
+      one: 'linha detalhada oculta',
+    );
+    return '$count $_temp0';
+  }
+
+  @override
   String get tacticalKeybinds => 'Comandos';
 
   @override

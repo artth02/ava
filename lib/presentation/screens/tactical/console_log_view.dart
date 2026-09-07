@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/console_log.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/ava_theme.dart';
 
@@ -45,17 +46,80 @@ class _ConsoleLogViewState extends ConsumerState<ConsoleLogView> {
 
   @override
   Widget build(BuildContext context) {
-    if (_entries.isEmpty) {
-      return Center(
-        child: Text('AWAITING COMMAND',
-            style: TextStyle(color: AvaTheme.textDim, letterSpacing: 2)),
-      );
-    }
-    return ListView.builder(
-      controller: _scroll,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      itemCount: _entries.length,
-      itemBuilder: (_, i) => _Line(entry: _entries[i]),
+    final l10n = AppL10n.of(context);
+    final verbose = ref.watch(consoleVerboseProvider);
+    final visible = verbose
+        ? _entries
+        : [for (final e in _entries) if (e.kind.isLifecycle) e];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ConsoleBar(
+          verbose: verbose,
+          hidden: _entries.length - visible.length,
+          onToggle: (v) => ref.read(consoleVerboseProvider.notifier).set(v),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: visible.isEmpty
+              ? Center(
+                  child: Text(
+                    _entries.isEmpty
+                        ? l10n.consoleAwaiting
+                        : l10n.consoleQuietHint,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AvaTheme.textDim, letterSpacing: 2),
+                  ),
+                )
+              : ListView.builder(
+                  controller: _scroll,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  itemCount: visible.length,
+                  itemBuilder: (_, i) => _Line(entry: visible[i]),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ConsoleBar extends StatelessWidget {
+  const _ConsoleBar({
+    required this.verbose,
+    required this.hidden,
+    required this.onToggle,
+  });
+
+  final bool verbose;
+  final int hidden;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      child: Row(
+        children: [
+          if (!verbose && hidden > 0)
+            Text(
+              l10n.consoleHiddenCount(hidden),
+              style: TextStyle(color: AvaTheme.textDim, fontSize: 10),
+            ),
+          const Spacer(),
+          Text(l10n.consoleVerbose.toUpperCase(),
+              style: TextStyle(
+                  color: AvaTheme.textDim, fontSize: 10, letterSpacing: 1.5)),
+          const SizedBox(width: 6),
+          Switch(
+            value: verbose,
+            onChanged: onToggle,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ],
+      ),
     );
   }
 }

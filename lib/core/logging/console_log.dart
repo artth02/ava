@@ -10,7 +10,15 @@ enum LogKind {
   transcript, // Layer 1 STT text
   intent, // Layer 2 parsed JSON
   keybind, // Layer 3 match
-  inject, // Layer 4/5 OS injection
+  inject; // Layer 4/5 OS injection
+
+  /// Shown when the console is in non-verbose mode: the command-pipeline
+  /// lifecycle (ask → parse → match → inject → result) plus hard errors.
+  /// Operational chatter ([info], [warning]) is verbose-only.
+  bool get isLifecycle => switch (this) {
+        LogKind.info || LogKind.warning => false,
+        _ => true,
+      };
 }
 
 class LogEntry {
