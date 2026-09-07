@@ -60,6 +60,13 @@ final voiceListenerProvider = Provider<VoiceListener>((ref) {
   return listener;
 });
 
+/// Live mic RMS (0..1) from the running pipeline. Idle (last value / 0) when
+/// continuous listening is off — the settings meter falls back to its own
+/// [MicLevelProbe] then.
+final voiceInputLevelsProvider = StreamProvider<double>(
+  (ref) => ref.watch(voiceListenerProvider).levels,
+);
+
 enum VoiceBlock { permission, engine }
 
 class VoicePipelineState {

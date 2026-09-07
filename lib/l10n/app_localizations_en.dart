@@ -150,6 +150,10 @@ class AppL10nEn extends AppL10n {
   String get micTranscribing => 'Transcribing…';
 
   @override
+  String get settingsMicLevelHint =>
+      'Speak normally — bars must cross the line to trigger listening.';
+
+  @override
   String get settingsContinuousListening => 'Continuous listening';
 
   @override

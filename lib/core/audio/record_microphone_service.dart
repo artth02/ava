@@ -53,8 +53,10 @@ class RecordMicrophoneService implements MicrophoneService {
       encoder: AudioEncoder.pcm16bits,
       sampleRate: sampleRate,
       numChannels: 1,
+      // AEC on (A.V.A speaks while listening); NS off — it crushes quiet
+      // speech below the VAD floor and hurts Whisper on close-talk mics.
       echoCancel: true,
-      noiseSuppress: true,
+      noiseSuppress: false,
       device: deviceId == null
           ? null
           : InputDevice(id: deviceId, label: deviceId),

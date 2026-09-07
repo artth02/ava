@@ -150,6 +150,10 @@ class AppL10nPt extends AppL10n {
   String get micTranscribing => 'Transcrevendo…';
 
   @override
+  String get settingsMicLevelHint =>
+      'Fale normalmente — as barras precisam passar da linha para acionar a escuta.';
+
+  @override
   String get settingsContinuousListening => 'Escuta contínua';
 
   @override

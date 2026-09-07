@@ -9,6 +9,7 @@ import '../../providers/audio_providers.dart';
 import '../../providers/listening_providers.dart';
 import '../../providers/voice_providers.dart';
 import '../../theme/ava_theme.dart';
+import 'mic_level_meter.dart';
 
 /// Voice / language configuration (spec §5).
 ///
@@ -112,7 +113,7 @@ class _MicrophoneSection extends ConsumerWidget {
         children: [
           if (permission.valueOrNull == false)
             _PermissionRow(onGrant: notifier.grantPermission)
-          else
+          else ...[
             devices.when(
               loading: _Spinner.new,
               error: (e, _) => _ErrorText('$e'),
@@ -124,6 +125,9 @@ class _MicrophoneSection extends ConsumerWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 14),
+            const MicLevelMeter(),
+          ],
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

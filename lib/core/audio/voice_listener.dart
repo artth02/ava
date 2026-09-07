@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../logging/console_log.dart';
 import 'microphone_service.dart';
+import 'pcm.dart';
 import 'speech_transcriber.dart';
 import 'voice_activity_detector.dart';
 
@@ -40,14 +41,21 @@ class VoiceListener {
   final VoiceActivityDetector Function() _vadFactory;
 
   final _events = StreamController<VoiceEvent>.broadcast();
+  final _levels = StreamController<double>.broadcast();
   StreamSubscription<Uint8List>? _sub;
   VoiceActivityDetector? _vad;
   final _pendingUtterances = <Uint8List>[];
   bool _draining = false;
   bool _running = false;
   String _language = 'en';
+  double _level = 0;
 
   Stream<VoiceEvent> get events => _events.stream;
+
+  /// Per-chunk mic RMS (0..1) while capturing; drops to 0 on [stop]. Drives the
+  /// input-level meter. Broadcast, fires ~30–50×/s.
+  Stream<double> get levels => _levels.stream;
+  double get level => _level;
   bool get isRunning => _running;
 
   Future<void> start({String? deviceId, required String language}) async {
@@ -83,6 +91,7 @@ class VoiceListener {
     _vad = null;
     if (tail != null) _pendingUtterances.add(tail);
     await mic.stopStream();
+    _pushLevel(0);
     _emitPhase(VoiceListenerPhase.stopped);
     log?.info('Voice trigger: stopped');
   }
@@ -90,9 +99,11 @@ class VoiceListener {
   Future<void> dispose() async {
     await stop();
     await _events.close();
+    await _levels.close();
   }
 
   void _onAudio(Uint8List chunk) {
+    _pushLevel(pcm16Rms(chunk));
     final vad = _vad;
     if (vad == null) return;
     final wasSpeaking = vad.isSpeaking;
@@ -132,6 +143,11 @@ class VoiceListener {
 
   void _emit(VoiceEvent e) {
     if (!_events.isClosed) _events.add(e);
+  }
+
+  void _pushLevel(double v) {
+    _level = v;
+    if (!_levels.isClosed) _levels.add(v);
   }
 
   void _emitPhase(VoiceListenerPhase p) => _emit(VoicePhaseChanged(p));

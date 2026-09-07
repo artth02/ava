@@ -8,6 +8,7 @@ import '../../theme/ava_theme.dart';
 import 'console_log_view.dart';
 import 'dev_query_field.dart';
 import 'keybind_search_view.dart';
+import 'mic_level_meter.dart';
 import 'voice_settings_view.dart';
 
 enum _Tab { console, keybinds, settings }
@@ -60,6 +61,7 @@ class _Header extends ConsumerWidget {
       child: Row(
         children: [
           const _MicIndicator(),
+          const MicLevelMini(),
           const SizedBox(width: 16),
           _TabButton(
             label: l10n.tacticalConsole,

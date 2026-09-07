@@ -373,6 +373,12 @@ abstract class AppL10n {
   /// **'Transcribing…'**
   String get micTranscribing;
 
+  /// No description provided for @settingsMicLevelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak normally — bars must cross the line to trigger listening.'**
+  String get settingsMicLevelHint;
+
   /// No description provided for @settingsContinuousListening.
   ///
   /// In en, this message translates to:

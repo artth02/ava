@@ -11,6 +11,13 @@ import 'pcm.dart';
 ///
 /// Deliberately simple — no ML VAD. Thresholds are RMS on the 0..1 scale.
 class VoiceActivityDetector {
+  /// RMS (0..1) a frame must reach to open an utterance. The meter in the
+  /// microphone settings draws its "trigger" line here.
+  static const double kDefaultStartThreshold = 0.009;
+
+  /// RMS a frame must stay under (for [silenceHangover]) to close an utterance.
+  static const double kDefaultEndThreshold = 0.005;
+
   VoiceActivityDetector({
     this.sampleRate = 16000,
     this.frame = const Duration(milliseconds: 30),
@@ -18,8 +25,8 @@ class VoiceActivityDetector {
     this.minUtterance = const Duration(milliseconds: 350),
     this.maxUtterance = const Duration(seconds: 15),
     this.preRoll = const Duration(milliseconds: 240),
-    this.startThreshold = 0.014,
-    this.endThreshold = 0.008,
+    this.startThreshold = kDefaultStartThreshold,
+    this.endThreshold = kDefaultEndThreshold,
   })  : _frameBytes = (sampleRate * frame.inMilliseconds ~/ 1000) * 2,
         _preRollFrames = preRoll.inMilliseconds ~/ frame.inMilliseconds,
         _hangoverFrames = silenceHangover.inMilliseconds ~/ frame.inMilliseconds,

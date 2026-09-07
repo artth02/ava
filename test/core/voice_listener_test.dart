@@ -69,6 +69,27 @@ void main() {
     expect(transcripts, isEmpty);
   });
 
+  test('levels stream reports per-chunk RMS and drops to 0 on stop', () async {
+    final mic = FakeMicrophoneService();
+    final listener = VoiceListener(
+      mic: mic,
+      transcriber: FakeSpeechTranscriber(fallback: 'x'),
+    );
+    addTearDown(listener.dispose);
+
+    final levels = <double>[];
+    listener.levels.listen(levels.add);
+
+    await listener.start(language: 'en');
+    mic.emit(_tone(60, amp: 0.5));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(levels.last, greaterThan(0.1));
+
+    await listener.stop();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(levels.last, 0);
+  });
+
   test('stop() releases the mic and flushes', () async {
     final mic = FakeMicrophoneService();
     final listener = VoiceListener(

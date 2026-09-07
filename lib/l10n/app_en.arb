@@ -92,6 +92,8 @@
   "@micHearing": {},
   "micTranscribing": "Transcribing…",
   "@micTranscribing": {},
+  "settingsMicLevelHint": "Speak normally — bars must cross the line to trigger listening.",
+  "@settingsMicLevelHint": {},
   "settingsContinuousListening": "Continuous listening",
   "@settingsContinuousListening": {},
   "settingsContinuousListeningHint": "Transcribe the mic and run every spoken phrase as a command",
