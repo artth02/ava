@@ -142,8 +142,10 @@ class _Line extends StatelessWidget {
       LogKind.inject => (AvaTheme.ok, 'INJ '),
     };
     final t = entry.time;
-    final ts =
-        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+    String p2(int n) => n.toString().padLeft(2, '0');
+    final ts = '${t.year}-${p2(t.month)}-${p2(t.day)} '
+        '${p2(t.hour)}:${p2(t.minute)}:${p2(t.second)}.'
+        '${t.millisecond.toString().padLeft(3, '0')}';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
