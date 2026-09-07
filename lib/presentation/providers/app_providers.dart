@@ -187,8 +187,6 @@ final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
 
 final keybindFilterProvider = StateProvider<String>((_) => '');
 
-final micListeningProvider = StateProvider<bool>((_) => false);
-
 final commandRunnerProvider =
     AsyncNotifierProvider<CommandRunner, CommandResult?>(CommandRunner.new);
 

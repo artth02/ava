@@ -13,6 +13,7 @@ class SettingsStore {
       SettingsStore(await SharedPreferences.getInstance());
 
   static const _kMicDeviceId = 'audio.input.deviceId';
+  static const _kContinuousListening = 'audio.input.continuousListening';
   static const _kAssistantLanguage = 'assistant.languageTag';
   static const _kUiLocale = 'ui.localeCode';
   static const _kTtsVoicePrefix = 'tts.voice.';
@@ -23,6 +24,12 @@ class SettingsStore {
   String? get selectedMicId => _prefs.getString(_kMicDeviceId);
 
   Future<void> setSelectedMicId(String? id) => _write(_kMicDeviceId, id);
+
+  /// Whether the continuous voice-trigger loop should run.
+  bool get continuousListening => _prefs.getBool(_kContinuousListening) ?? false;
+
+  Future<void> setContinuousListening(bool on) =>
+      _prefs.setBool(_kContinuousListening, on);
 
   // ---- languages (UI and assistant are independent) -----------------------
 

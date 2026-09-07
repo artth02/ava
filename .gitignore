@@ -49,6 +49,8 @@ assets/bin/*
 !assets/bin/.gitkeep
 assets/voices/*
 !assets/voices/.gitkeep
+assets/models/*
+!assets/models/.gitkeep
 assets/database/*.db
 *.g.dart.bak
 

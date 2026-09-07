@@ -136,4 +136,24 @@ class AppL10nPt extends AppL10n {
 
   @override
   String get voiceEngineOffline => 'offline';
+
+  @override
+  String get micBlocked => 'Microfone bloqueado';
+
+  @override
+  String get micHearing => 'Ouvindo…';
+
+  @override
+  String get micTranscribing => 'Transcrevendo…';
+
+  @override
+  String get settingsContinuousListening => 'Escuta contínua';
+
+  @override
+  String get settingsContinuousListeningHint =>
+      'Transcreve o microfone e executa cada frase falada como comando';
+
+  @override
+  String get settingsSttMissing =>
+      'Motor de voz não instalado — coloque whisper-cli + um modelo ggml na pasta do app (veja o README). O gatilho de voz fica desligado; o campo de comando continua funcionando.';
 }

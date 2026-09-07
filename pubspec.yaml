@@ -87,6 +87,7 @@ flutter:
   generate: true
 
   assets:
+    - assets/models/
     - assets/defaults/
     - assets/samples/
     - assets/prompts/

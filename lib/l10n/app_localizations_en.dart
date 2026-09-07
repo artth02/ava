@@ -136,4 +136,24 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get voiceEngineOffline => 'offline';
+
+  @override
+  String get micBlocked => 'Mic blocked';
+
+  @override
+  String get micHearing => 'Hearing…';
+
+  @override
+  String get micTranscribing => 'Transcribing…';
+
+  @override
+  String get settingsContinuousListening => 'Continuous listening';
+
+  @override
+  String get settingsContinuousListeningHint =>
+      'Transcribe the mic and run every spoken phrase as a command';
+
+  @override
+  String get settingsSttMissing =>
+      'Speech engine not installed — drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.';
 }

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import '../../domain/entities/audio_input_device.dart';
 import 'microphone_service.dart';
 
@@ -18,6 +21,12 @@ class FakeMicrophoneService implements MicrophoneService {
   List<AudioInputDevice> devices;
   int requestCount = 0;
 
+  StreamController<Uint8List>? _controller;
+  String? lastDeviceId;
+
+  @override
+  bool get isStreaming => _controller != null;
+
   @override
   Future<bool> hasPermission({bool request = false}) async {
     if (request) requestCount++;
@@ -29,5 +38,22 @@ class FakeMicrophoneService implements MicrophoneService {
       permission ? devices : const [];
 
   @override
-  Future<void> dispose() async {}
+  Future<Stream<Uint8List>> startStream({String? deviceId}) async {
+    await stopStream();
+    lastDeviceId = deviceId;
+    _controller = StreamController<Uint8List>();
+    return _controller!.stream;
+  }
+
+  /// Push audio into the fake stream (tests).
+  void emit(Uint8List pcm) => _controller?.add(pcm);
+
+  @override
+  Future<void> stopStream() async {
+    await _controller?.close();
+    _controller = null;
+  }
+
+  @override
+  Future<void> dispose() async => stopStream();
 }

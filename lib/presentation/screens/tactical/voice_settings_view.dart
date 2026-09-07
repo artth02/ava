@@ -6,6 +6,7 @@ import '../../../domain/entities/audio_input_device.dart';
 import '../../../domain/entities/tts_voice.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/audio_providers.dart';
+import '../../providers/listening_providers.dart';
 import '../../providers/voice_providers.dart';
 import '../../theme/ava_theme.dart';
 
@@ -97,15 +98,22 @@ class _MicrophoneSection extends ConsumerWidget {
     final selected = ref.watch(selectedMicProvider);
     final notifier = ref.read(selectedMicProvider.notifier);
 
+    final listening = ref.watch(continuousListeningProvider);
+    final pipeline = ref.watch(voicePipelineProvider);
+
     return _Section(
       label: l10n.settingsMicrophone,
       action: _RefreshButton(
         tooltip: l10n.settingsMicRefresh,
         onPressed: notifier.refreshDevices,
       ),
-      child: permission.valueOrNull == false
-          ? _PermissionRow(onGrant: notifier.grantPermission)
-          : devices.when(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (permission.valueOrNull == false)
+            _PermissionRow(onGrant: notifier.grantPermission)
+          else
+            devices.when(
               loading: _Spinner.new,
               error: (e, _) => _ErrorText('$e'),
               data: (list) => _MicDropdown(
@@ -116,6 +124,24 @@ class _MicrophoneSection extends ConsumerWidget {
                 ),
               ),
             ),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: listening,
+            onChanged: (v) =>
+                ref.read(continuousListeningProvider.notifier).set(v),
+            title: Text(l10n.settingsContinuousListening,
+                style: const TextStyle(fontSize: 13)),
+            subtitle: Text(l10n.settingsContinuousListeningHint,
+                style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+          ),
+          if (pipeline.blockedBy == VoiceBlock.engine)
+            _ErrorText(l10n.settingsSttMissing, dim: true),
+          if (pipeline.blockedBy == VoiceBlock.permission)
+            _ErrorText(l10n.settingsMicPermissionNeeded, dim: true),
+        ],
+      ),
     );
   }
 }

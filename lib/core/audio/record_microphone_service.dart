@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:record/record.dart';
 
 import '../../domain/entities/audio_input_device.dart';
@@ -10,8 +12,15 @@ class RecordMicrophoneService implements MicrophoneService {
   RecordMicrophoneService({this.log, AudioRecorder? recorder})
       : _recorder = recorder ?? AudioRecorder();
 
+  static const int sampleRate = 16000;
+
   final ConsoleLog? log;
   final AudioRecorder _recorder;
+
+  bool _streaming = false;
+
+  @override
+  bool get isStreaming => _streaming;
 
   @override
   Future<bool> hasPermission({bool request = false}) async {
@@ -38,5 +47,37 @@ class RecordMicrophoneService implements MicrophoneService {
   }
 
   @override
-  Future<void> dispose() => _recorder.dispose();
+  Future<Stream<Uint8List>> startStream({String? deviceId}) async {
+    await stopStream();
+    final config = RecordConfig(
+      encoder: AudioEncoder.pcm16bits,
+      sampleRate: sampleRate,
+      numChannels: 1,
+      echoCancel: true,
+      noiseSuppress: true,
+      device: deviceId == null
+          ? null
+          : InputDevice(id: deviceId, label: deviceId),
+    );
+    final stream = await _recorder.startStream(config);
+    _streaming = true;
+    return stream;
+  }
+
+  @override
+  Future<void> stopStream() async {
+    if (!_streaming) return;
+    _streaming = false;
+    try {
+      await _recorder.stop();
+    } catch (e) {
+      log?.warning('Mic stop failed: $e');
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    await stopStream();
+    await _recorder.dispose();
+  }
 }

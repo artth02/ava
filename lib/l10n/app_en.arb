@@ -83,5 +83,17 @@
   "voiceEngineOnline": "online",
   "@voiceEngineOnline": {},
   "voiceEngineOffline": "offline",
-  "@voiceEngineOffline": {}
+  "@voiceEngineOffline": {},
+  "micBlocked": "Mic blocked",
+  "@micBlocked": {},
+  "micHearing": "Hearing…",
+  "@micHearing": {},
+  "micTranscribing": "Transcribing…",
+  "@micTranscribing": {},
+  "settingsContinuousListening": "Continuous listening",
+  "@settingsContinuousListening": {},
+  "settingsContinuousListeningHint": "Transcribe the mic and run every spoken phrase as a command",
+  "@settingsContinuousListeningHint": {},
+  "settingsSttMissing": "Speech engine not installed — drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.",
+  "@settingsSttMissing": {}
 }

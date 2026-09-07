@@ -26,6 +26,9 @@ enum AssistantLanguage {
 
   /// BCP-47 tag used for STT hints and TTS voice matching.
   final String tag;
+
+  /// ISO 639-1 code (`en`, `pt`) for Whisper's `-l` flag.
+  String get iso6391 => tag.split('-').first;
   final String englishName;
   final String nativeName;
 

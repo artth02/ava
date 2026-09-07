@@ -1,0 +1,86 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:ava/core/audio/fake_microphone_service.dart';
+import 'package:ava/core/audio/fake_speech_transcriber.dart';
+import 'package:ava/core/audio/voice_listener.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Uint8List _tone(int ms, {double amp = 0.0}) {
+  final n = 16000 * ms ~/ 1000;
+  final out = Uint8List(n * 2);
+  final bd = ByteData.sublistView(out);
+  for (var i = 0; i < n; i++) {
+    final v = amp == 0
+        ? 0
+        : (math.sin(2 * math.pi * 300 * i / 16000) * amp * 32767).round();
+    bd.setInt16(i * 2, v, Endian.little);
+  }
+  return out;
+}
+
+void main() {
+  test('mic audio -> VAD -> transcriber -> VoiceTranscript event', () async {
+    final mic = FakeMicrophoneService();
+    final stt = FakeSpeechTranscriber(scripted: ['raise the landing gear']);
+    final listener = VoiceListener(mic: mic, transcriber: stt);
+    addTearDown(listener.dispose);
+
+    final transcripts = <String>[];
+    final phases = <VoiceListenerPhase>[];
+    listener.events.listen((e) {
+      if (e is VoiceTranscript) transcripts.add(e.text);
+      if (e is VoicePhaseChanged) phases.add(e.phase);
+    });
+
+    await listener.start(deviceId: 'mic-usb-01', language: 'en');
+    expect(mic.lastDeviceId, 'mic-usb-01');
+
+    mic.emit(_tone(400)); // silence
+    mic.emit(_tone(700, amp: 0.3)); // speech
+    mic.emit(_tone(1000)); // trailing silence -> utterance closes
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(transcripts, ['raise the landing gear']);
+    expect(stt.calls.single.language, 'en');
+    expect(phases, contains(VoiceListenerPhase.hearing));
+    expect(phases, contains(VoiceListenerPhase.transcribing));
+  });
+
+  test('empty transcript is not emitted as a command', () async {
+    final listener = VoiceListener(
+      mic: FakeMicrophoneService(),
+      transcriber: FakeSpeechTranscriber(scripted: ['   ']),
+    );
+    addTearDown(listener.dispose);
+
+    final transcripts = <String>[];
+    listener.events.listen((e) {
+      if (e is VoiceTranscript) transcripts.add(e.text);
+    });
+
+    await listener.start(language: 'pt');
+    (listener.mic as FakeMicrophoneService)
+      ..emit(_tone(300))
+      ..emit(_tone(700, amp: 0.3))
+      ..emit(_tone(1000));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(transcripts, isEmpty);
+  });
+
+  test('stop() releases the mic and flushes', () async {
+    final mic = FakeMicrophoneService();
+    final listener = VoiceListener(
+      mic: mic,
+      transcriber: FakeSpeechTranscriber(fallback: 'x'),
+    );
+    addTearDown(listener.dispose);
+
+    await listener.start(language: 'en');
+    expect(mic.isStreaming, isTrue);
+    await listener.stop();
+    expect(mic.isStreaming, isFalse);
+    expect(listener.isRunning, isFalse);
+  });
+}

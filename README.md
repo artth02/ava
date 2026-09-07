@@ -27,10 +27,15 @@ Implemented:
 - Dark "tactical" UI shell: profile sidebar, real-time console, `LIKE %text%`
   binding search, EN/PT toggle.
 
-Not yet built (see **Roadmap**): microphone STT + push-to-talk hook, edge-TTS /
-Kokoro-TTS voice replies, game-path auto-discovery, live `actionmaps.xml`
-watching, full universe DB (Erkul import), lore RAG ingest, acoustic echo
-cancellation.
+- **Continuous voice trigger**: mic capture → energy VAD → whisper.cpp
+  transcription → command pipeline. Bilingual, offline; degrades to the dev
+  field when Whisper isn't installed.
+- EN/PT microphone + voice selection; UI language and assistant (spoken)
+  language are independent, persisted settings.
+
+Not yet built (see **Roadmap**): push-to-talk hotkey, edge-TTS / Kokoro-TTS
+voice *output*, game-path auto-discovery, live `actionmaps.xml` watching, full
+universe DB (Erkul import), lore RAG ingest.
 
 ## Run
 
@@ -54,6 +59,21 @@ ollama pull qwen2.5:1.5b
 A.V.A reuses a running Ollama, or spawns `assets/bin/ollama[.exe]` if you drop
 the binary there (git-ignored), or falls back to `ollama` on `PATH`. It kills
 only a daemon it started, on window close (ADR-01).
+
+### Voice trigger (speech-to-text)
+
+The **Continuous listening** switch (Voice & Language tab) transcribes the mic
+and runs every spoken phrase as a command. It stays off until an offline
+Whisper engine is available:
+
+1. Build / download **whisper.cpp** and place the binary where A.V.A looks:
+   - next to the app executable as `whisper-cli` (`whisper-cli.exe` on Windows), **or** on `PATH`.
+2. Put a ggml model in the app-support `models/` folder (or `assets/models/`,
+   git-ignored) — e.g. `ggml-base.bin` (multilingual, ~150 MB) or
+   `ggml-small.bin` for better accuracy.
+
+Segmentation is a simple energy VAD (no wake word). Without Whisper the switch
+shows a hint and the dev command field remains the way in.
 
 ## Test
 

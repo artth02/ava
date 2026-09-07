@@ -348,6 +348,42 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'offline'**
   String get voiceEngineOffline;
+
+  /// No description provided for @micBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Mic blocked'**
+  String get micBlocked;
+
+  /// No description provided for @micHearing.
+  ///
+  /// In en, this message translates to:
+  /// **'Hearing…'**
+  String get micHearing;
+
+  /// No description provided for @micTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing…'**
+  String get micTranscribing;
+
+  /// No description provided for @settingsContinuousListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous listening'**
+  String get settingsContinuousListening;
+
+  /// No description provided for @settingsContinuousListeningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe the mic and run every spoken phrase as a command'**
+  String get settingsContinuousListeningHint;
+
+  /// No description provided for @settingsSttMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech engine not installed — drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.'**
+  String get settingsSttMissing;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

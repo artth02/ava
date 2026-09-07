@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/audio/voice_listener.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../providers/app_providers.dart';
+import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
 import 'console_log_view.dart';
 import 'dev_query_field.dart';
@@ -53,13 +54,12 @@ class _Header extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
-    final listening = ref.watch(micListeningProvider);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
         children: [
-          _MicIndicator(active: listening),
+          const _MicIndicator(),
           const SizedBox(width: 16),
           _TabButton(
             label: l10n.tacticalConsole,
@@ -111,21 +111,35 @@ class _TabButton extends StatelessWidget {
   }
 }
 
-class _MicIndicator extends StatelessWidget {
-  const _MicIndicator({required this.active});
-
-  final bool active;
+class _MicIndicator extends ConsumerWidget {
+  const _MicIndicator();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
-    final color = active ? AvaTheme.ok : AvaTheme.textDim;
+    final s = ref.watch(voicePipelineProvider);
+
+    final (IconData icon, Color color, String text) = switch (s) {
+      _ when !s.enabled => (Icons.mic_off, AvaTheme.textDim, l10n.micIdle),
+      _ when s.blockedBy != null =>
+        (Icons.mic_off, AvaTheme.warn, l10n.micBlocked),
+      _ => switch (s.phase) {
+          VoiceListenerPhase.hearing =>
+            (Icons.graphic_eq, AvaTheme.ok, l10n.micHearing),
+          VoiceListenerPhase.transcribing =>
+            (Icons.pending, AvaTheme.accent, l10n.micTranscribing),
+          VoiceListenerPhase.listening =>
+            (Icons.mic, AvaTheme.ok, l10n.micListening),
+          VoiceListenerPhase.stopped =>
+            (Icons.mic_off, AvaTheme.textDim, l10n.micIdle),
+        },
+    };
+
     return Row(
       children: [
-        Icon(active ? Icons.mic : Icons.mic_off, size: 16, color: color),
+        Icon(icon, size: 16, color: color),
         const SizedBox(width: 6),
-        Text(active ? l10n.micListening : l10n.micIdle,
-            style: TextStyle(color: color, fontSize: 11)),
+        Text(text, style: TextStyle(color: color, fontSize: 11)),
       ],
     );
   }

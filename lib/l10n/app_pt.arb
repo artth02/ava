@@ -41,5 +41,11 @@
   "voiceNeedsNetwork": "precisa de internet",
   "voiceNeedsModel": "não baixada",
   "voiceEngineOnline": "online",
-  "voiceEngineOffline": "offline"
+  "voiceEngineOffline": "offline",
+  "micBlocked": "Microfone bloqueado",
+  "micHearing": "Ouvindo…",
+  "micTranscribing": "Transcrevendo…",
+  "settingsContinuousListening": "Escuta contínua",
+  "settingsContinuousListeningHint": "Transcreve o microfone e executa cada frase falada como comando",
+  "settingsSttMissing": "Motor de voz não instalado — coloque whisper-cli + um modelo ggml na pasta do app (veja o README). O gatilho de voz fica desligado; o campo de comando continua funcionando."
 }
