@@ -1,119 +1,118 @@
 {
   "game": "Star Citizen",
   "version": "Alpha 4.10",
-  "patch_reference": "2026 Default Profile Master Database",
+  "note": "CIG DEFAULT profile. Action ids + actionmap names are CIG-canonical (defaultProfile.xml) so a player's exported actionmaps.xml merges over this by action name. Values use A.V.A human notation (HumanKeyParser). Verify against your defaultProfile.xml and correct as needed.",
   "keybinds": {
-    "on_foot_movement": {
-      "move_forward": "W",
-      "move_left": "A",
-      "move_backward": "S",
-      "move_right": "D",
+    "spaceship_general": {
+      "v_flight_ready": "R",
+      "v_toggle_power": "U",
+      "v_lights": "L",
+      "v_headlights_mode": "Right Alt + L",
+      "v_self_destruct": "Backspace (Hold)",
+      "v_atc_request": "Left Alt + N",
+      "v_view_cycle_fwd": "F4",
+      "v_view_freelook_mode": "Z"
+    },
+    "spaceship_movement": {
+      "v_toggle_landing_gear": "N",
+      "v_toggle_vtol": "K",
+      "v_ifcs_toggle_vector_decoupling": "Left Alt + C",
+      "v_ifcs_toggle_cruise_control": "C",
+      "v_space_brake": "X",
+      "v_afterburner": "Left Shift",
+      "v_autoland": "Left Control (Hold)"
+    },
+    "spaceship_quantum": {
+      "v_toggle_qdrive_engagement": "B",
+      "v_toggle_qdrive_spooling": "B (Hold)"
+    },
+    "spaceship_defensive": {
+      "v_toggle_all_shields": "Left Alt + O",
+      "v_toggle_power_shields": "O",
+      "v_toggle_power_weapons": "P",
+      "v_toggle_power_thrusters": "I",
+      "v_shield_raise_level_front": "Up Arrow",
+      "v_shield_raise_level_back": "Down Arrow",
+      "v_shield_reset_balance": "Down Arrow"
+    },
+    "spaceship_power": {
+      "v_power_first_preset": "F5",
+      "v_power_second_preset": "F6",
+      "v_power_third_preset": "F7",
+      "v_power_reset_priority": "F8"
+    },
+    "spaceship_targeting": {
+      "v_target_cycle_all_fwd": "T",
+      "v_target_cycle_hostile_fwd": "Left Alt + T",
+      "v_target_pin_selected_toggle": "Left Alt + B",
+      "v_target_unlock_selected": "Right Alt + T"
+    },
+    "spaceship_weapons": {
+      "v_attack1_group1": "Left Mouse Button",
+      "v_attack2_group2": "Right Mouse Button",
+      "v_weapon_cycle_fire_mode": "Left Alt + H",
+      "v_toggle_gimballock": "G"
+    },
+    "spaceship_missiles": {
+      "v_weapon_arm_missile": "Middle Mouse Button",
+      "v_weapon_launch_missile": "Left Mouse Button"
+    },
+    "spaceship_defensive_cm": {
+      "v_weapon_countermeasure_decoy_launch": "H",
+      "v_weapon_countermeasure_noise_launch": "J"
+    },
+    "spaceship_scanning": {
+      "scanning_toggle": "V",
+      "scanning_active_pulse": "V (Hold)"
+    },
+    "spaceship_mining": {
+      "v_toggle_mining_mode": "M"
+    },
+    "spaceship_salvage": {
+      "v_toggle_salvage_mode": "M",
+      "v_salvage_toggle_gimbal": "G"
+    },
+    "spaceship_radar": {
+      "v_toggle_radar_zoom": "Right Alt + R"
+    },
+    "spaceship_hud": {
+      "v_hud_toggle_mobiglas": "F1",
+      "v_hud_comms_app": "F11",
+      "v_hud_chat": "F12"
+    },
+    "seat_general": {
+      "v_eject": "Right Alt + Y",
+      "v_emergency_exit": "Left Shift + F5",
+      "v_toggle_seat": "Y (Hold)",
+      "v_lock_all_doors": "Right Alt + K"
+    },
+    "player": {
+      "moveforward": "W",
+      "moveback": "S",
+      "moveleft": "A",
+      "moveright": "D",
+      "sprint": "Left Shift",
       "jump": "Spacebar",
-      "crouch_toggle": "Left Control",
-      "sprint_hold": "Left Shift",
-      "prone_toggle": "V",
+      "crouch": "Left Control",
+      "prone": "V",
       "lean_left": "Q",
       "lean_right": "E",
-      "change_camera_view": "C",
-      "free_look_toggle": "Z"
-    },
-    "on_foot_combat_and_gear": {
-      "fire_weapon": "Left Mouse Button",
-      "aim_down_sights_ads": "Right Mouse Button",
-      "reload": "R",
-      "melee_attack": "Middle Mouse Button",
-      "primary_weapon_slot": "1",
-      "secondary_weapon_slot": "2",
-      "medgun_or_pistol_slot": "3",
-      "consumables_pens_slot": "4",
-      "tractor_beam_utility_slot": "5",
-      "toggle_flashlight": "T",
-      "wipe_visor": "Left Alt + X",
-      "lower_weapon": "Left Alt + R",
-      "throw_grenade_item": "G",
-      "heal_self_medpen": "C (Hold)"
-    },
-    "interaction_and_ui": {
       "interaction_mode": "F",
-      "inner_thought_menu": "F + Right Mouse Button",
       "personal_inventory": "I",
-      "mobiglas_main_menu": "F1",
-      "commlink_app": "F11",
-      "toggle_global_chat": "F12"
+      "flashlight": "T",
+      "visor_wipe": "Left Alt + X"
     },
-    "basic_flight_controls": {
-      "throttle_forward": "W",
-      "throttle_backward": "S",
-      "strafe_left": "A",
-      "strafe_right": "D",
-      "strafe_up": "Spacebar",
-      "strafe_down": "Left Control",
-      "roll_left": "Q",
-      "roll_right": "E",
-      "afterburner_boost": "Left Shift",
-      "space_brake": "X",
-      "cruise_control_toggle": "C",
-      "speed_limiter_adjust": "Left Alt + Mouse Wheel"
-    },
-    "ship_systems_and_management": {
-      "flight_systems_ready": "R",
-      "request_landing_takeoff_atc": "Left Alt + N",
-      "landing_gear_toggle": "N",
-      "auto_land": "Left Control (Hold inside pad)",
-      "vtol_mode_toggle": "K",
-      "toggle_engines": "Y",
-      "exit_seat_hold": "Y (Hold)",
-      "emergency_eject": "Right Alt + Y",
-      "lock_unlock_doors": "Right Alt + K",
-      "ship_lights_toggle": "L",
-      "night_vision_light_amp": "Right Alt + L"
-    },
-    "quantum_and_navigation": {
-      "nav_quantum_mode_toggle": "B",
-      "quantum_travel_spool": "Middle Mouse Button",
-      "quantum_jump": "Left Mouse Button"
-    },
-    "power_management": {
-      "toggle_power_all": "U",
-      "power_to_weapons": "F5",
-      "power_to_engines": "F6",
-      "power_to_shields": "F7",
-      "set_max_power_hold": "Hold respective F-key (F5/F6/F7)",
-      "reset_power_priority": "F8",
-      "weapons_power_toggle": "P",
-      "shield_power_toggle": "O",
-      "thruster_power_toggle": "I"
-    },
-    "combat_targeting": {
-      "precision_targeting_mode": "Right Mouse Button (Single Click)",
-      "precision_zoom": "Right Mouse Button (Hold)",
-      "precision_auto_track_toggle": "Right Alt + Right Mouse Button",
-      "pin_target": "Left Alt + B"
-    },
-    "weapons_and_countermeasures": {
-      "vehicle_primary_fire": "Left Mouse Button",
-      "vehicle_secondary_fire": "Right Mouse Button",
-      "missile_operator_mode": "Middle Mouse Button",
-      "launch_decoy_countermeasure": "H",
-      "launch_noise_countermeasure": "J",
-      "weapon_staggered_fire_toggle": "Left Alt + H",
-      "vehicle_self_destruct_hold": "Backspace (Hold)"
-    },
-    "specialized_gameplay": {
-      "mining_mode_toggle": "M",
-      "salvage_mode_toggle": "M",
-      "salvage_gimbal_toggle": "G",
-      "cycle_salvage_modifiers": "Right Mouse Button",
-      "relative_beam_spacing": "Left Alt + Mouse Wheel",
-      "salvage_beam_axis_toggle": "Left Alt + Right Mouse Button",
-      "scanning_mode_toggle": "V",
-      "scanning_ping_hold": "V (Hold)",
-      "increase_scanning_angle": "Mouse Wheel Up",
-      "decrease_scanning_angle": "Mouse Wheel Down"
-    },
-    "camera_systems": {
-      "external_camera_toggle": "F4",
-      "adjust_camera_angles": "F4 (Hold) + Arrow Keys / Page Up / Page Down"
+    "player_combat": {
+      "attack1": "Left Mouse Button",
+      "attack2": "Right Mouse Button",
+      "reload": "R",
+      "melee": "Middle Mouse Button",
+      "weapon_holster": "Left Alt + R",
+      "throw_grenade": "G",
+      "select_primary": "1",
+      "select_secondary": "2",
+      "select_medtool": "3",
+      "select_consumables": "4"
     }
   }
 }

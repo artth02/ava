@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/keybind/actionmaps_locator.dart';
+import '../../core/keybind/keymap_watcher.dart';
 import '../../core/logging/console_log.dart';
 import '../../core/platform/focus_guard.dart';
 import '../../core/platform/focus_guard_fake.dart';
@@ -20,8 +22,11 @@ import '../../data/intent/fake_intent_parser.dart';
 import '../../data/intent/ollama_intent_parser.dart';
 import '../../data/intent/resilient_intent_parser.dart';
 import '../../data/keybind/default_keymap_repository.dart';
+import '../../data/keybind/merged_keymap_repository.dart';
+import '../../data/keybind/xml_keybind_repository.dart';
 import '../../data/settings/settings_store.dart';
 import '../../domain/entities/game_profile.dart';
+import '../../domain/intent_catalog.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../domain/repositories/keybind_repository.dart';
 import '../../domain/usecases/execute_voice_command.dart';
@@ -90,6 +95,65 @@ final ollamaManagerProvider = Provider<OllamaProcessManager>((ref) {
 });
 
 // ---------------------------------------------------------------------------
+// Keybind override (player actionmaps.xml)
+// ---------------------------------------------------------------------------
+
+final actionmapsLocatorProvider =
+    Provider<ActionmapsLocator>((ref) => ActionmapsLocator());
+
+/// `actionmaps.xml` files found on disk (Windows install scan + env override).
+/// Newest first. Invalidate to re-scan.
+final discoveredActionmapsProvider = FutureProvider<List<ActionmapsFile>>(
+  (ref) => ref.watch(actionmapsLocatorProvider).discover(),
+);
+
+/// User-set path to a specific `actionmaps.xml`, or null = auto/none. Persisted.
+final keybindOverridePathProvider =
+    NotifierProvider<KeybindOverridePath, String?>(KeybindOverridePath.new);
+
+class KeybindOverridePath extends Notifier<String?> {
+  @override
+  String? build() => ref.watch(settingsStoreProvider).keybindOverridePath;
+
+  Future<void> set(String? path) async {
+    await ref.read(settingsStoreProvider).setKeybindOverridePath(path);
+    state = path;
+    ref.read(consoleLogProvider).info(
+          path == null ? 'Custom bindings: cleared' : 'Custom bindings: $path',
+        );
+  }
+}
+
+/// Auto-scan the install when no explicit path is set. Persisted, default on.
+final keybindAutoDiscoverProvider =
+    NotifierProvider<KeybindAutoDiscover, bool>(KeybindAutoDiscover.new);
+
+class KeybindAutoDiscover extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(settingsStoreProvider).keybindAutoDiscover;
+
+  Future<void> set(bool on) async {
+    await ref.read(settingsStoreProvider).setKeybindAutoDiscover(on);
+    state = on;
+  }
+}
+
+/// The `actionmaps.xml` A.V.A will actually merge: explicit path if it still
+/// exists, else the newest discovered file when auto-discovery is on, else null.
+final activeActionmapsPathProvider = FutureProvider<String?>((ref) async {
+  final explicit = ref.watch(keybindOverridePathProvider);
+  if (explicit != null) {
+    if (File(explicit).existsSync()) return explicit;
+    ref.read(consoleLogProvider).warning(
+          'Custom bindings file is gone ($explicit) — using defaults',
+        );
+  }
+  if (!ref.watch(keybindAutoDiscoverProvider)) return null;
+  final found = await ref.watch(discoveredActionmapsProvider.future);
+  return found.isEmpty ? null : found.first.path;
+});
+
+// ---------------------------------------------------------------------------
 // Active profile
 // ---------------------------------------------------------------------------
 
@@ -133,8 +197,12 @@ final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
   final profile = ref.watch(activeProfileProvider);
   log.info('A.V.A booting — profile "${profile.displayName}"');
 
-  final systemPrompt =
+  final promptTemplate =
       await rootBundle.loadString('assets/prompts/star_citizen_intent.txt');
+  final systemPrompt = promptTemplate.replaceFirst(
+    '{{ACTIONS}}',
+    [for (final s in kIntentCatalog) '- ${s.action} : ${s.label}'].join('\n'),
+  );
 
   final ollamaStatus = await ref.watch(ollamaManagerProvider).ensureRunning();
 
@@ -150,15 +218,32 @@ final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
     log.success('Intent engine: Ollama + keyword fallback');
   }
 
-  // Baseline = bundled default keymap. Player `actionmaps.xml` overrides are a
-  // later increment (XmlKeybindRepository stays for that merge).
-  final keybinds = DefaultKeymapRepository(
+  // Bundled canonical defaults, with the player's actionmaps.xml merged on top
+  // when we have one.
+  final base = DefaultKeymapRepository(
     assetKey: profile.keybindSourcePath.isEmpty
         ? 'assets/defaults/star_citizen_keybinds.json'
         : profile.keybindSourcePath,
+    log: null,
+  );
+  final overridePath = await ref.watch(activeActionmapsPathProvider.future);
+  final keybinds = MergedKeymapRepository(
+    base: base,
+    playerFile: overridePath == null
+        ? null
+        : XmlKeybindRepository(source: overridePath, fromAsset: false, log: log),
     log: log,
   );
   await keybinds.load();
+
+  if (overridePath != null) {
+    final watcher = KeymapWatcher();
+    watcher.watch(overridePath, () {
+      log.info('actionmaps.xml changed on disk — reloading keymap');
+      ref.invalidateSelf();
+    });
+    ref.onDispose(watcher.stop);
+  }
 
   return AvaRuntime(
     ollamaStatus: ollamaStatus,

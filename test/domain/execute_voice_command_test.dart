@@ -99,7 +99,7 @@ void main() {
       injector: injector,
     );
 
-    expect(keybinds.byAction('vehicle_self_destruct_hold')!.holdMs, 1200);
+    expect(keybinds.byAction('v_self_destruct')!.holdMs, 1200);
     final r = await usecase.call('self destruct now');
     expect(r.outcome, CommandOutcome.executed);
     expect(injector.events, ['+0e', '-0e']); // backspace

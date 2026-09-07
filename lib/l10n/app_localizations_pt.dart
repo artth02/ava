@@ -75,6 +75,29 @@ class AppL10nPt extends AppL10n {
   String get bindingsUnbound => 'sem tecla';
 
   @override
+  String get bindingsUsingDefaults => 'Usando padrões internos';
+
+  @override
+  String get bindingsManual => 'manual';
+
+  @override
+  String get bindingsBrowse => 'Procurar';
+
+  @override
+  String get bindingsClear => 'Limpar';
+
+  @override
+  String get bindingsRescan => 'Re-escanear a instalação';
+
+  @override
+  String get bindingsAutoDetect => 'Detecção automática';
+
+  @override
+  String bindingsFoundCount(int count) {
+    return '$count encontrado(s)';
+  }
+
+  @override
   String get ollamaReady => 'Ollama pronto';
 
   @override

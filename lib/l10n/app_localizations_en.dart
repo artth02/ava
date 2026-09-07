@@ -75,6 +75,29 @@ class AppL10nEn extends AppL10n {
   String get bindingsUnbound => 'unbound';
 
   @override
+  String get bindingsUsingDefaults => 'Using bundled defaults';
+
+  @override
+  String get bindingsManual => 'manual';
+
+  @override
+  String get bindingsBrowse => 'Browse';
+
+  @override
+  String get bindingsClear => 'Clear';
+
+  @override
+  String get bindingsRescan => 'Re-scan the install';
+
+  @override
+  String get bindingsAutoDetect => 'Auto-detect';
+
+  @override
+  String bindingsFoundCount(int count) {
+    return '$count found';
+  }
+
+  @override
   String get ollamaReady => 'Ollama ready';
 
   @override

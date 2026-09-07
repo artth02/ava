@@ -49,6 +49,19 @@ Rules:
 ## Intent flow
 
 `IntentCatalog` (`lib/domain/intent_catalog.dart`) is the single source of truth:
-semantic action id ↔ Star Citizen binding string ↔ EN/PT keywords. It feeds the
-Ollama system prompt, the offline `FakeIntentParser`, and the Tactical Core
-resolver in `ExecuteVoiceCommand`.
+semantic action id ↔ **CIG-canonical** binding id (`v_toggle_landing_gear`) ↔
+EN/PT keywords. It feeds the Ollama system prompt (`{{ACTIONS}}` placeholder,
+filled at boot), the offline `FakeIntentParser`, and the Tactical Core resolver
+in `ExecuteVoiceCommand`. `default_keymap_repository_test` asserts every
+`bindingId` resolves in the default keymap and is injectable.
+
+## Keymap resolution
+
+`MergedKeymapRepository` = `DefaultKeymapRepository` (bundled
+`assets/defaults/star_citizen_keybinds.json`, keyed by CIG-canonical
+actionmap/action) with the player's `actionmaps.xml` merged on top
+(override-wins per action; new actions added). The player file is found by
+`ActionmapsLocator` (Windows install scan + `AVA_SC_ACTIONMAPS` env override) or
+picked manually in the Bindings tab (`keybindOverridePathProvider`, persisted);
+`KeymapWatcher` polls it and invalidates `runtimeProvider` on change. The JSON's
+canonical names are best-effort — verify against your `defaultProfile.xml`.

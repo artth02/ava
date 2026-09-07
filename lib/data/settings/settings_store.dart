@@ -20,6 +20,8 @@ class SettingsStore {
   static const _kTtsSource = 'tts.source';
   static const _kTtsVolume = 'tts.volume';
   static const _kConsoleVerbose = 'console.verbose';
+  static const _kKeybindOverridePath = 'keybind.overridePath';
+  static const _kKeybindAutoDiscover = 'keybind.autoDiscover';
 
   // ---- microphone ----------------------------------------------------------
 
@@ -77,6 +79,22 @@ class SettingsStore {
 
   Future<void> setConsoleVerbose(bool on) =>
       _prefs.setBool(_kConsoleVerbose, on);
+
+  // ---- keybinds ----------------------------------------------------------
+
+  /// Explicit path to the player's `actionmaps.xml`, or null (auto/none).
+  String? get keybindOverridePath => _prefs.getString(_kKeybindOverridePath);
+
+  Future<void> setKeybindOverridePath(String? path) =>
+      _write(_kKeybindOverridePath, path);
+
+  /// Whether to auto-scan the SC install for `actionmaps.xml` when no explicit
+  /// path is set. Defaults to true.
+  bool get keybindAutoDiscover =>
+      _prefs.getBool(_kKeybindAutoDiscover) ?? true;
+
+  Future<void> setKeybindAutoDiscover(bool on) =>
+      _prefs.setBool(_kKeybindAutoDiscover, on);
 
   Future<void> _write(String key, String? value) async {
     if (value == null) {

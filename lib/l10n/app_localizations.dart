@@ -211,6 +211,48 @@ abstract class AppL10n {
   /// **'unbound'**
   String get bindingsUnbound;
 
+  /// No description provided for @bindingsUsingDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Using bundled defaults'**
+  String get bindingsUsingDefaults;
+
+  /// No description provided for @bindingsManual.
+  ///
+  /// In en, this message translates to:
+  /// **'manual'**
+  String get bindingsManual;
+
+  /// No description provided for @bindingsBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse'**
+  String get bindingsBrowse;
+
+  /// No description provided for @bindingsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get bindingsClear;
+
+  /// No description provided for @bindingsRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-scan the install'**
+  String get bindingsRescan;
+
+  /// No description provided for @bindingsAutoDetect.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-detect'**
+  String get bindingsAutoDetect;
+
+  /// No description provided for @bindingsFoundCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} found'**
+  String bindingsFoundCount(int count);
+
   /// No description provided for @ollamaReady.
   ///
   /// In en, this message translates to:

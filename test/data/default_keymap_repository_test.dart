@@ -17,26 +17,28 @@ void main() {
   test('flattens every category into bindings', () async {
     final repo = await load();
     expect(repo.all().length, greaterThan(40));
-    expect(repo.byAction('landing_gear_toggle')!.rawInput, 'N');
-    expect(repo.byAction('landing_gear_toggle')!.scancodes,
+    expect(repo.byAction('v_toggle_landing_gear')!.rawInput, 'N');
+    expect(repo.byAction('v_toggle_landing_gear')!.scancodes,
         [ScancodeMap.lookup('n')]);
+    expect(repo.byAction('v_toggle_landing_gear')!.actionMap,
+        'spaceship_movement');
   });
 
   test('modifier + hold bindings resolve correctly', () async {
     final repo = await load();
 
-    final atc = repo.byAction('request_landing_takeoff_atc')!;
+    final atc = repo.byAction('v_atc_request')!;
     expect(atc.keyTokens, ['lalt', 'n']);
     expect(atc.isInjectable, isTrue);
 
-    final sd = repo.byAction('vehicle_self_destruct_hold')!;
+    final sd = repo.byAction('v_self_destruct')!;
     expect(sd.keyTokens, ['backspace']);
     expect(sd.holdMs, 1200);
   });
 
   test('mouse bindings kept, not injectable, no holdMs', () async {
     final repo = await load();
-    final fire = repo.byAction('fire_weapon')!;
+    final fire = repo.byAction('attack1')!;
     expect(fire.device, InputDevice.mouse);
     expect(fire.isInjectable, isFalse);
     expect(fire.holdMs, isNull);
@@ -54,8 +56,9 @@ void main() {
 
   test('search does LIKE %text% over action and raw input', () async {
     final repo = await load();
-    expect(repo.search('power_to').length, greaterThanOrEqualTo(3));
-    expect(repo.search('F7').map((b) => b.action), contains('power_to_shields'));
+    expect(repo.search('v_power').length, greaterThanOrEqualTo(3));
+    expect(repo.search('F7').map((b) => b.action),
+        contains('v_power_third_preset'));
   });
 
   test('rejects malformed json', () {

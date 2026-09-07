@@ -32,10 +32,14 @@ Implemented:
   field when Whisper isn't installed.
 - EN/PT microphone + voice selection; UI language and assistant (spoken)
   language are independent, persisted settings.
+- **Confirmation speech** via System (flutter_tts) / Edge / Kokoro sources, with
+  a volume slider (Kokoro engine is stubbed pending the ONNX runtime).
+- **Custom keybinds**: A.V.A auto-scans the SC install for your
+  `actionmaps.xml` (or point at it in the Bindings tab) and merges your rebinds
+  over the bundled CIG defaults; the file is watched for live changes.
 
-Not yet built (see **Roadmap**): push-to-talk hotkey, edge-TTS / Kokoro-TTS
-voice *output*, game-path auto-discovery, live `actionmaps.xml` watching, full
-universe DB (Erkul import), lore RAG ingest.
+Not yet built (see **Roadmap**): push-to-talk hotkey, Kokoro-TTS output,
+full universe DB (Erkul import), lore RAG ingest.
 
 ## Run
 
