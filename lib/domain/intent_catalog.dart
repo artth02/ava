@@ -20,6 +20,7 @@ import 'entities/voice_intent.dart';
 class IntentSpec {
   const IntentSpec({
     required this.action,
+    required this.category,
     required this.bindingId,
     required this.label,
     required this.keywordsEn,
@@ -30,6 +31,9 @@ class IntentSpec {
 
   /// Semantic id emitted in [VoiceIntent.action].
   final String action;
+
+  /// Grouping for the Commands screen (`flight`, `power`, `combat`, …).
+  final String category;
 
   /// CIG-canonical action name this resolves to.
   final String bindingId;
@@ -53,6 +57,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   // ---- flight state ------------------------------------------------------
   IntentSpec(
     action: 'flight_ready',
+    category: 'flight',
     bindingId: 'v_flight_ready',
     label: 'Flight-ready sequence',
     keywordsEn: ['flight ready', 'spool up', 'ready for flight', 'startup', 'start the ship'],
@@ -62,6 +67,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_power',
+    category: 'flight',
     bindingId: 'v_toggle_power',
     label: 'Toggle ship power',
     keywordsEn: ['ship power', 'power on', 'power off', 'toggle power', 'all power'],
@@ -71,6 +77,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'request_atc',
+    category: 'flight',
     bindingId: 'v_atc_request',
     label: 'Request landing / takeoff (ATC)',
     keywordsEn: ['atc', 'request landing', 'request takeoff', 'permission to land', 'hangar'],
@@ -80,6 +87,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_landing_gear',
+    category: 'flight',
     bindingId: 'v_toggle_landing_gear',
     label: 'Toggle landing gear',
     keywordsEn: ['landing gear', 'gear up', 'gear down', 'raise gear', 'lower gear'],
@@ -89,6 +97,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'autoland',
+    category: 'flight',
     bindingId: 'v_autoland',
     label: 'Auto-land',
     keywordsEn: ['auto land', 'autoland', 'land the ship', 'automatic landing'],
@@ -98,6 +107,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_vtol',
+    category: 'flight',
     bindingId: 'v_toggle_vtol',
     label: 'Toggle VTOL',
     keywordsEn: ['vtol', 'hover mode'],
@@ -108,6 +118,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   // ---- flight movement --------------------------------------------------
   IntentSpec(
     action: 'space_brake',
+    category: 'flight',
     bindingId: 'v_space_brake',
     label: 'Space brake',
     keywordsEn: ['brake', 'space brake', 'stop the ship', 'full stop'],
@@ -117,6 +128,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'afterburner',
+    category: 'flight',
     bindingId: 'v_afterburner',
     label: 'Afterburner / boost',
     keywordsEn: ['afterburner', 'boost', 'burn', 'full throttle'],
@@ -126,6 +138,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_cruise_control',
+    category: 'flight',
     bindingId: 'v_ifcs_toggle_cruise_control',
     label: 'Toggle cruise control',
     keywordsEn: ['cruise control', 'cruise'],
@@ -135,6 +148,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_decoupled',
+    category: 'flight',
     bindingId: 'v_ifcs_toggle_vector_decoupling',
     label: 'Toggle decoupled mode',
     keywordsEn: ['decoupled', 'decouple', 'coupled mode', 'vector decoupling'],
@@ -145,6 +159,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   // ---- quantum ---------------------------------------------------------
   IntentSpec(
     action: 'quantum_mode',
+    category: 'quantum',
     bindingId: 'v_toggle_qdrive_engagement',
     label: 'Toggle quantum / nav mode',
     keywordsEn: ['quantum', 'quantum mode', 'nav mode', 'quantum drive'],
@@ -154,6 +169,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'quantum_jump',
+    category: 'quantum',
     bindingId: 'v_toggle_qdrive_spooling',
     label: 'Spool / engage quantum drive',
     keywordsEn: ['spool', 'jump', 'engage quantum', 'quantum jump', 'quantum travel'],
@@ -164,6 +180,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   // ---- power triangle -------------------------------------------------
   IntentSpec(
     action: 'power_to_weapons',
+    category: 'power',
     bindingId: 'v_power_first_preset',
     label: 'Divert power to weapons',
     keywordsEn: ['power to weapons', 'weapons power', 'divert to weapons'],
@@ -173,6 +190,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'power_to_engines',
+    category: 'power',
     bindingId: 'v_power_second_preset',
     label: 'Divert power to engines',
     keywordsEn: ['power to engines', 'engine power', 'divert to engines'],
@@ -182,6 +200,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'power_to_shields',
+    category: 'power',
     bindingId: 'v_power_third_preset',
     label: 'Divert power to shields',
     keywordsEn: ['power to shields', 'shield power', 'divert to shields'],
@@ -191,6 +210,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'reset_power',
+    category: 'power',
     bindingId: 'v_power_reset_priority',
     label: 'Reset power priority',
     keywordsEn: ['reset power', 'balance power', 'even power', 'default power'],
@@ -200,6 +220,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_engines',
+    category: 'power',
     bindingId: 'v_toggle_power_thrusters',
     label: 'Toggle thruster power',
     keywordsEn: ['engines', 'thrusters', 'toggle engines', 'engine power off'],
@@ -209,6 +230,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_weapons_power',
+    category: 'power',
     bindingId: 'v_toggle_power_weapons',
     label: 'Toggle weapon power',
     keywordsEn: ['weapons power', 'toggle weapons', 'guns off', 'guns online'],
@@ -218,6 +240,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_shields',
+    category: 'power',
     bindingId: 'v_toggle_power_shields',
     label: 'Toggle shield power',
     keywordsEn: ['shields', 'shield', 'raise shields', 'drop shields', 'shields up', 'shields down'],
@@ -227,6 +250,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'shields_front',
+    category: 'power',
     bindingId: 'v_shield_raise_level_front',
     label: 'Boost front shields',
     keywordsEn: ['front shields', 'shields forward', 'angle shields front'],
@@ -236,6 +260,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'shields_back',
+    category: 'power',
     bindingId: 'v_shield_raise_level_back',
     label: 'Boost rear shields',
     keywordsEn: ['rear shields', 'back shields', 'shields aft'],
@@ -245,6 +270,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'reset_shield_balance',
+    category: 'power',
     bindingId: 'v_shield_reset_balance',
     label: 'Reset shield balance',
     keywordsEn: ['balance shields', 'even shields', 'reset shields'],
@@ -255,6 +281,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   // ---- combat ---------------------------------------------------------
   IntentSpec(
     action: 'launch_decoy',
+    category: 'combat',
     bindingId: 'v_weapon_countermeasure_decoy_launch',
     label: 'Launch decoy',
     keywordsEn: ['decoy', 'flare', 'launch decoy', 'countermeasure', 'flares'],
@@ -264,6 +291,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'launch_noise',
+    category: 'combat',
     bindingId: 'v_weapon_countermeasure_noise_launch',
     label: 'Launch noise',
     keywordsEn: ['noise', 'chaff', 'launch noise', 'jam'],
@@ -273,6 +301,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'gimbal_lock',
+    category: 'combat',
     bindingId: 'v_toggle_gimballock',
     label: 'Toggle gimbal lock',
     keywordsEn: ['gimbal lock', 'gimbal', 'fixed weapons', 'lock guns'],
@@ -282,6 +311,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'cycle_weapon_fire_mode',
+    category: 'combat',
     bindingId: 'v_weapon_cycle_fire_mode',
     label: 'Cycle weapon fire mode',
     keywordsEn: ['fire mode', 'staggered fire', 'cycle fire'],
@@ -291,6 +321,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'cycle_target',
+    category: 'combat',
     bindingId: 'v_target_cycle_all_fwd',
     label: 'Cycle target',
     keywordsEn: ['next target', 'cycle target', 'target next'],
@@ -300,6 +331,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'cycle_hostile',
+    category: 'combat',
     bindingId: 'v_target_cycle_hostile_fwd',
     label: 'Cycle hostile target',
     keywordsEn: ['next hostile', 'cycle enemy', 'target enemy', 'nearest hostile'],
@@ -309,6 +341,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'pin_target',
+    category: 'combat',
     bindingId: 'v_target_pin_selected_toggle',
     label: 'Pin target',
     keywordsEn: ['pin target', 'lock target', 'pin selected'],
@@ -318,6 +351,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'unlock_target',
+    category: 'combat',
     bindingId: 'v_target_unlock_selected',
     label: 'Unlock target',
     keywordsEn: ['unlock target', 'drop target', 'clear target'],
@@ -328,6 +362,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   // ---- utility / scanning -------------------------------------------
   IntentSpec(
     action: 'scanning_mode',
+    category: 'scanning',
     bindingId: 'scanning_toggle',
     label: 'Toggle scanning mode',
     keywordsEn: ['scan mode', 'scanning mode', 'scanner'],
@@ -337,6 +372,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'scan_ping',
+    category: 'scanning',
     bindingId: 'scanning_active_pulse',
     label: 'Radar ping',
     keywordsEn: ['ping', 'scan ping', 'radar ping', 'pulse', 'ping the area'],
@@ -346,6 +382,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'mining_mode',
+    category: 'scanning',
     bindingId: 'v_toggle_mining_mode',
     label: 'Toggle mining mode',
     keywordsEn: ['mining mode', 'mining', 'mine'],
@@ -355,6 +392,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'salvage_mode',
+    category: 'scanning',
     bindingId: 'v_toggle_salvage_mode',
     label: 'Toggle salvage mode',
     keywordsEn: ['salvage mode', 'salvage', 'scraping'],
@@ -364,6 +402,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'salvage_gimbal',
+    category: 'scanning',
     bindingId: 'v_salvage_toggle_gimbal',
     label: 'Toggle salvage gimbal',
     keywordsEn: ['salvage gimbal', 'lock salvage beam'],
@@ -373,6 +412,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_radar_zoom',
+    category: 'scanning',
     bindingId: 'v_toggle_radar_zoom',
     label: 'Toggle radar zoom',
     keywordsEn: ['radar zoom', 'zoom radar', 'radar range'],
@@ -383,6 +423,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   // ---- lights / ship state ----------------------------------------
   IntentSpec(
     action: 'toggle_lights',
+    category: 'ship',
     bindingId: 'v_lights',
     label: 'Toggle ship lights',
     keywordsEn: ['lights', 'ship lights', 'exterior lights'],
@@ -392,6 +433,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_night_vision',
+    category: 'ship',
     bindingId: 'v_headlights_mode',
     label: 'Cycle headlight / night vision mode',
     keywordsEn: ['night vision', 'light amplification', 'nvg', 'headlight mode'],
@@ -401,6 +443,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'lock_doors',
+    category: 'ship',
     bindingId: 'v_lock_all_doors',
     label: 'Lock / unlock doors',
     keywordsEn: ['lock doors', 'unlock doors', 'seal the ship', 'doors'],
@@ -411,6 +454,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   // ---- HUD / apps ----------------------------------------------------
   IntentSpec(
     action: 'open_mobiglas',
+    category: 'hud',
     bindingId: 'v_hud_toggle_mobiglas',
     label: 'Open mobiGlas',
     keywordsEn: ['mobiglas', 'mobi glass', 'open mobi'],
@@ -420,6 +464,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'open_comms',
+    category: 'hud',
     bindingId: 'v_hud_comms_app',
     label: 'Open comms',
     keywordsEn: ['comms', 'communication', 'comm link'],
@@ -429,6 +474,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'toggle_chat',
+    category: 'hud',
     bindingId: 'v_hud_chat',
     label: 'Toggle chat',
     keywordsEn: ['chat', 'global chat', 'open chat'],
@@ -439,6 +485,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   // ---- seat / bailout ---------------------------------------------
   IntentSpec(
     action: 'exit_seat',
+    category: 'seat',
     bindingId: 'v_toggle_seat',
     label: 'Exit seat',
     keywordsEn: ['exit seat', 'get up', 'leave the seat', 'stand up'],
@@ -448,6 +495,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'self_destruct',
+    category: 'seat',
     bindingId: 'v_self_destruct',
     label: 'Self-destruct',
     keywordsEn: ['self destruct', 'self-destruct', 'blow the ship', 'detonate'],
@@ -457,6 +505,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'eject',
+    category: 'seat',
     bindingId: 'v_eject',
     label: 'Eject',
     keywordsEn: ['eject', 'punch out', 'bail out', 'get me out'],
@@ -466,6 +515,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'emergency_exit',
+    category: 'seat',
     bindingId: 'v_emergency_exit',
     label: 'Emergency exit',
     keywordsEn: ['emergency exit', 'force exit', 'climb out'],
@@ -476,6 +526,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   // ---- on foot --------------------------------------------------
   IntentSpec(
     action: 'toggle_flashlight',
+    category: 'onfoot',
     bindingId: 'flashlight',
     label: 'Toggle flashlight',
     keywordsEn: ['flashlight', 'torch', 'headlamp'],
@@ -485,6 +536,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'open_inventory',
+    category: 'onfoot',
     bindingId: 'personal_inventory',
     label: 'Open personal inventory',
     keywordsEn: ['inventory', 'personal inventory', 'open inventory', 'backpack'],
@@ -494,6 +546,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'interaction_mode',
+    category: 'onfoot',
     bindingId: 'interaction_mode',
     label: 'Interaction mode',
     keywordsEn: ['interaction mode', 'interact mode', 'pit'],
@@ -503,6 +556,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'reload_weapon',
+    category: 'onfoot',
     bindingId: 'reload',
     label: 'Reload weapon',
     keywordsEn: ['reload', 'mag', 'new magazine'],
@@ -512,6 +566,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'holster_weapon',
+    category: 'onfoot',
     bindingId: 'weapon_holster',
     label: 'Holster weapon',
     keywordsEn: ['holster', 'put weapon away', 'lower weapon'],
@@ -521,6 +576,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   ),
   IntentSpec(
     action: 'throw_grenade',
+    category: 'onfoot',
     bindingId: 'throw_grenade',
     label: 'Throw grenade',
     keywordsEn: ['grenade', 'frag out', 'throw grenade'],

@@ -27,6 +27,47 @@ class AppL10nPt extends AppL10n {
   String get tacticalConsole => 'Console';
 
   @override
+  String get tacticalCommands => 'Comandos';
+
+  @override
+  String cmdEnabledCount(int enabled, int total) {
+    return '$enabled de $total ativados';
+  }
+
+  @override
+  String get cmdEnableAll => 'Ativar todos';
+
+  @override
+  String get cmdDisableAll => 'Desativar todos';
+
+  @override
+  String get cmdCatFlight => 'Voo';
+
+  @override
+  String get cmdCatPower => 'Energia';
+
+  @override
+  String get cmdCatQuantum => 'Quantum';
+
+  @override
+  String get cmdCatCombat => 'Combate';
+
+  @override
+  String get cmdCatScanning => 'Escaneamento & indústria';
+
+  @override
+  String get cmdCatShip => 'Sistemas da nave';
+
+  @override
+  String get cmdCatHud => 'HUD & apps';
+
+  @override
+  String get cmdCatSeat => 'Assento & ejeção';
+
+  @override
+  String get cmdCatOnFoot => 'A pé';
+
+  @override
   String get consoleVerbose => 'Detalhado';
 
   @override
@@ -48,7 +89,7 @@ class AppL10nPt extends AppL10n {
   }
 
   @override
-  String get tacticalKeybinds => 'Comandos';
+  String get tacticalKeybinds => 'Teclas';
 
   @override
   String get tacticalSettings => 'Voz & Idioma';

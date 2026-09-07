@@ -25,11 +25,13 @@ import '../../data/keybind/default_keymap_repository.dart';
 import '../../data/keybind/merged_keymap_repository.dart';
 import '../../data/keybind/xml_keybind_repository.dart';
 import '../../data/settings/settings_store.dart';
+import '../../domain/command_address.dart';
 import '../../domain/entities/game_profile.dart';
 import '../../domain/entities/voice_intent.dart';
 import '../../domain/intent_catalog.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../domain/repositories/keybind_repository.dart';
+import '../../domain/ship_lexicon.dart';
 import '../../domain/usecases/execute_voice_command.dart';
 import 'voice_providers.dart';
 
@@ -270,8 +272,48 @@ final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
     executableName: profile.executableName,
     confidenceThreshold: profile.confidenceThreshold,
     log: ref.watch(consoleLogProvider),
+    allowedActions: ref.watch(enabledCommandsProvider),
   );
 });
+
+// ---------------------------------------------------------------------------
+// Command address grammar ("[ship] + [command]") + per-command enable set
+// ---------------------------------------------------------------------------
+
+/// Ship-name / generic call-word lexicon for the address grammar. Bundled asset.
+final shipLexiconProvider = FutureProvider<ShipLexicon>((ref) async {
+  final json = await rootBundle.loadString('assets/data/sc_ships.json');
+  return ShipLexicon.fromJson(json);
+});
+
+/// Semantic action ids enabled as voice commands. Empty by default — the user
+/// switches them on in the Commands tab.
+final enabledCommandsProvider =
+    NotifierProvider<EnabledCommands, Set<String>>(EnabledCommands.new);
+
+class EnabledCommands extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    final valid = kIntentActionIds.toSet();
+    return ref
+        .watch(settingsStoreProvider)
+        .enabledCommandIds
+        .where(valid.contains)
+        .toSet();
+  }
+
+  Future<void> _persist(Set<String> next) async {
+    await ref.read(settingsStoreProvider).setEnabledCommandIds(next);
+    state = next;
+  }
+
+  Future<void> toggle(String actionId, bool on) => _persist(
+        on ? {...state, actionId} : (state.where((s) => s != actionId).toSet()),
+      );
+
+  Future<void> setAll(bool on) =>
+      _persist(on ? kIntentActionIds.toSet() : <String>{});
+}
 
 // ---------------------------------------------------------------------------
 // UI-facing state
@@ -301,11 +343,20 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
   Future<CommandResult?> build() async => null;
 
   Future<void> run(String transcript) async {
+    final lang = ref.read(assistantLanguageProvider);
+
+    // Require "[ship name / 'ship'] + [command]". A transcript without a
+    // recognised call word is not a command — do nothing.
+    final command = await _stripAddress(transcript, lang.intentLanguage);
+    if (command == null) {
+      ref.read(consoleLogProvider).info('Ignored (no ship name): "$transcript"');
+      return;
+    }
+
     state = const AsyncLoading<CommandResult?>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       final usecase = ref.read(executeVoiceCommandProvider);
-      final lang = ref.read(assistantLanguageProvider);
-      return usecase.call(transcript, language: lang.intentLanguage);
+      return usecase.call(command, language: lang.intentLanguage);
     });
 
     final result = state.valueOrNull;
@@ -316,5 +367,20 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
           .read(confirmationSpeakerProvider)
           .speak(result.spokenReply ?? result.message));
     }
+  }
+
+  /// Returns the command portion when [transcript] is `[call] + [command]`,
+  /// else null. Degrades to "no gate" only if the lexicon asset fails to load.
+  Future<String?> _stripAddress(String transcript, IntentLanguage lang) async {
+    final ShipLexicon lexicon;
+    try {
+      lexicon = await ref.read(shipLexiconProvider.future);
+    } catch (e) {
+      ref.read(consoleLogProvider).warning('Ship lexicon unavailable ($e)');
+      return transcript;
+    }
+    final parsed =
+        parseAddressedCommand(transcript, language: lang, lexicon: lexicon);
+    return parsed.addressed ? parsed.command : null;
   }
 }

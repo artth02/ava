@@ -133,6 +133,84 @@ abstract class AppL10n {
   /// **'Console'**
   String get tacticalConsole;
 
+  /// No description provided for @tacticalCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands'**
+  String get tacticalCommands;
+
+  /// No description provided for @cmdEnabledCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{enabled} of {total} enabled'**
+  String cmdEnabledCount(int enabled, int total);
+
+  /// No description provided for @cmdEnableAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable all'**
+  String get cmdEnableAll;
+
+  /// No description provided for @cmdDisableAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable all'**
+  String get cmdDisableAll;
+
+  /// No description provided for @cmdCatFlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight'**
+  String get cmdCatFlight;
+
+  /// No description provided for @cmdCatPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Power'**
+  String get cmdCatPower;
+
+  /// No description provided for @cmdCatQuantum.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum'**
+  String get cmdCatQuantum;
+
+  /// No description provided for @cmdCatCombat.
+  ///
+  /// In en, this message translates to:
+  /// **'Combat'**
+  String get cmdCatCombat;
+
+  /// No description provided for @cmdCatScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning & industry'**
+  String get cmdCatScanning;
+
+  /// No description provided for @cmdCatShip.
+  ///
+  /// In en, this message translates to:
+  /// **'Ship systems'**
+  String get cmdCatShip;
+
+  /// No description provided for @cmdCatHud.
+  ///
+  /// In en, this message translates to:
+  /// **'HUD & apps'**
+  String get cmdCatHud;
+
+  /// No description provided for @cmdCatSeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Seat & bailout'**
+  String get cmdCatSeat;
+
+  /// No description provided for @cmdCatOnFoot.
+  ///
+  /// In en, this message translates to:
+  /// **'On foot'**
+  String get cmdCatOnFoot;
+
   /// No description provided for @consoleVerbose.
   ///
   /// In en, this message translates to:

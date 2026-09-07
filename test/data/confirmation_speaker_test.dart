@@ -15,6 +15,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/pipeline_overrides.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -35,6 +37,7 @@ void main() {
         ttsSpeakerProvider.overrideWith(
           (ref, engine) => speakers[engine] ??= FakeTtsSpeaker(engine: engine),
         ),
+        testShipLexiconOverride,
         runtimeProvider.overrideWith(
           (ref) async => AvaRuntime(
             ollamaStatus: OllamaStatus.unavailable,
@@ -46,6 +49,7 @@ void main() {
     );
     addTearDown(c.dispose);
     await c.read(runtimeProvider.future);
+    await enableAllCommands(c);
     return c;
   }
 
@@ -54,7 +58,7 @@ void main() {
     final c = await boot(speakers);
     await c.read(ttsVolumeProvider.notifier).set(0.5);
 
-    await c.read(commandRunnerProvider.notifier).run('raise the landing gear');
+    await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     final edge = speakers[TtsEngine.edge]!;
@@ -69,7 +73,7 @@ void main() {
         .read(assistantLanguageProvider.notifier)
         .select(AssistantLanguage.ptBR);
 
-    await c.read(commandRunnerProvider.notifier).run('baixar o trem de pouso');
+    await c.read(commandRunnerProvider.notifier).run('nave, baixar o trem de pouso');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(speakers[TtsEngine.edge]!.spoken.single.text, 'Trem acionado.');
@@ -80,7 +84,7 @@ void main() {
     final c = await boot(speakers);
     await c.read(speechSourceProvider.notifier).select(TtsEngine.system);
 
-    await c.read(commandRunnerProvider.notifier).run('raise the landing gear');
+    await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(speakers[TtsEngine.system]!.spoken, hasLength(1));
@@ -92,7 +96,7 @@ void main() {
     final c = await boot(speakers);
     await c.read(spokenRepliesProvider.notifier).set(false);
 
-    await c.read(commandRunnerProvider.notifier).run('raise the landing gear');
+    await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(speakers[TtsEngine.edge]?.spoken ?? const [], isEmpty);
@@ -106,7 +110,7 @@ void main() {
     };
     final c = await boot(speakers);
 
-    await c.read(commandRunnerProvider.notifier).run('raise the landing gear');
+    await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(speakers[TtsEngine.edge]!.spoken, isEmpty);

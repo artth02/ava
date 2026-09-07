@@ -19,6 +19,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/pipeline_overrides.dart';
+
 Uint8List _tone(int ms, {double amp = 0.0}) {
   final n = 16000 * ms ~/ 1000;
   final out = Uint8List(n * 2);
@@ -58,6 +60,7 @@ void main() {
         inputInjectorProvider.overrideWithValue(injector),
         ttsSpeakerProvider
             .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
+        testShipLexiconOverride,
         runtimeProvider.overrideWith(
           (ref) async => AvaRuntime(
             ollamaStatus: OllamaStatus.unavailable,
@@ -69,6 +72,7 @@ void main() {
     );
     addTearDown(c.dispose);
     await c.read(runtimeProvider.future);
+    await enableAllCommands(c);
     return c;
   }
 
@@ -98,7 +102,7 @@ void main() {
     final injector = FakeInputInjector();
     final c = await make(
       mic: mic,
-      stt: FakeSpeechTranscriber(scripted: ['raise the landing gear']),
+      stt: FakeSpeechTranscriber(scripted: ['ship, raise the landing gear']),
       injector: injector,
     );
     c.listen(voicePipelineProvider, (_, _) {});

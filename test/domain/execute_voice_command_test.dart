@@ -146,6 +146,37 @@ void main() {
     expect(injector.events, isEmpty);
   });
 
+  test('a disabled command is rejected before injection', () async {
+    final injector = FakeInputInjector();
+    final usecase = _build(
+      parser: _FixedParser(
+        const VoiceIntent(action: 'toggle_lights', confidence: 0.9),
+      ),
+      keybinds: await _defaultKeybinds(),
+      injector: injector,
+    );
+    final disabled = ExecuteVoiceCommand(
+      parser: _FixedParser(
+        const VoiceIntent(action: 'toggle_lights', confidence: 0.9),
+      ),
+      keybinds: await _defaultKeybinds(),
+      focusGuard: FakeFocusGuard(),
+      queue: SerialActionQueue(minGap: Duration.zero, maxGap: Duration.zero),
+      injector: injector,
+      executableName: 'StarCitizen.exe',
+      confidenceThreshold: 0.55,
+      allowedActions: const {'toggle_landing_gear'}, // not toggle_lights
+    );
+
+    final r = await disabled.call('lights');
+    expect(r.outcome, CommandOutcome.commandDisabled);
+    expect(injector.events, isEmpty);
+
+    // sanity: the same command runs when in the allowed set
+    final ok = await usecase.call('lights');
+    expect(ok.outcome, CommandOutcome.executed);
+  });
+
   test('unbound action reports unboundAction', () async {
     final usecase = _build(
       parser: _FixedParser(

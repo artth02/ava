@@ -13,6 +13,7 @@ enum CommandOutcome {
   parseFailed,
   lowConfidence,
   unknownIntent,
+  commandDisabled,
   unboundAction,
   notInjectable,
   gameNotFocused,
@@ -58,7 +59,13 @@ class ExecuteVoiceCommand {
     required this.confidenceThreshold,
     this.log,
     this.latch = const Duration(milliseconds: 100),
+    this.allowedActions,
   });
+
+  /// Semantic action ids the user has enabled as voice commands. `null` = no
+  /// filter (tests); a set (even empty) means a resolved action outside it is
+  /// rejected with [CommandOutcome.commandDisabled].
+  final Set<String>? allowedActions;
 
   final IntentParser parser;
   final KeybindRepository keybinds;
@@ -106,6 +113,16 @@ class ExecuteVoiceCommand {
       return CommandResult(
         CommandOutcome.unknownIntent,
         'Intent "${intent.action}" not in catalogue',
+        intent: intent,
+      );
+    }
+
+    final allowed = allowedActions;
+    if (allowed != null && !allowed.contains(intent.action)) {
+      log?.warning('Command "${intent.action}" is disabled — ignored');
+      return CommandResult(
+        CommandOutcome.commandDisabled,
+        '${spec.label} is disabled',
         intent: intent,
       );
     }

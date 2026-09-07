@@ -46,6 +46,18 @@ Rules:
 - **No game memory / process access, ever.** Injection only; `FocusGuard` gates
   it to the target window.
 
+## Command grammar
+
+Every command (voice **and** dev text field) must be `[call] + [command]`:
+`parseAddressedCommand` (`lib/domain/command_address.dart`) needs the utterance
+to open with a ship name / nickname / the generic word ("ship" · "nave") —
+matched cross-language, accent-insensitive, small edit-distance — from
+`ShipLexicon` (`assets/data/sc_ships.json`). No call word ⇒ ignored, nothing
+runs. Each `IntentCatalog` action also has an on/off switch
+(`enabledCommandsProvider`, persisted, **default off**, Commands tab);
+`ExecuteVoiceCommand` rejects a disabled action with
+`CommandOutcome.commandDisabled` before injecting.
+
 ## Intent flow
 
 `IntentCatalog` (`lib/domain/intent_catalog.dart`) is the single source of truth:

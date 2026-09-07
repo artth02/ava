@@ -5,13 +5,14 @@ import '../../../core/audio/voice_listener.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
+import 'commands_view.dart';
 import 'console_log_view.dart';
 import 'dev_query_field.dart';
 import 'keybind_search_view.dart';
 import 'mic_level_meter.dart';
 import 'voice_settings_view.dart';
 
-enum _Tab { console, keybinds, settings }
+enum _Tab { console, commands, keybinds, settings }
 
 final _tabProvider = StateProvider<_Tab>((_) => _Tab.console);
 
@@ -31,11 +32,12 @@ class TacticalPanel extends ConsumerWidget {
         Expanded(
           child: switch (tab) {
             _Tab.console => const ConsoleLogView(),
+            _Tab.commands => const CommandsView(),
             _Tab.keybinds => const KeybindSearchView(),
             _Tab.settings => const VoiceSettingsView(),
           },
         ),
-        if (tab != _Tab.settings) ...[
+        if (tab == _Tab.console || tab == _Tab.keybinds) ...[
           const Divider(height: 1),
           const Padding(
             padding: EdgeInsets.all(12),
@@ -57,26 +59,45 @@ class _Header extends ConsumerWidget {
     final l10n = AppL10n.of(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
       child: Row(
         children: [
           const _MicIndicator(),
           const MicLevelMini(),
-          const SizedBox(width: 16),
-          _TabButton(
-            label: l10n.tacticalConsole,
-            selected: tab == _Tab.console,
-            onTap: () => ref.read(_tabProvider.notifier).state = _Tab.console,
-          ),
-          _TabButton(
-            label: l10n.tacticalKeybinds,
-            selected: tab == _Tab.keybinds,
-            onTap: () => ref.read(_tabProvider.notifier).state = _Tab.keybinds,
-          ),
-          _TabButton(
-            label: l10n.tacticalSettings,
-            selected: tab == _Tab.settings,
-            onTap: () => ref.read(_tabProvider.notifier).state = _Tab.settings,
+          const SizedBox(width: 12),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              child: Row(
+                children: [
+                  _TabButton(
+                    label: l10n.tacticalConsole,
+                    selected: tab == _Tab.console,
+                    onTap: () =>
+                        ref.read(_tabProvider.notifier).state = _Tab.console,
+                  ),
+                  _TabButton(
+                    label: l10n.tacticalCommands,
+                    selected: tab == _Tab.commands,
+                    onTap: () =>
+                        ref.read(_tabProvider.notifier).state = _Tab.commands,
+                  ),
+                  _TabButton(
+                    label: l10n.tacticalKeybinds,
+                    selected: tab == _Tab.keybinds,
+                    onTap: () =>
+                        ref.read(_tabProvider.notifier).state = _Tab.keybinds,
+                  ),
+                  _TabButton(
+                    label: l10n.tacticalSettings,
+                    selected: tab == _Tab.settings,
+                    onTap: () =>
+                        ref.read(_tabProvider.notifier).state = _Tab.settings,
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -105,9 +126,11 @@ class _TabButton extends StatelessWidget {
           foregroundColor: selected ? AvaTheme.accent : AvaTheme.textDim,
           backgroundColor:
               selected ? AvaTheme.surfaceHi : Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(0, 36),
         ),
         child: Text(label.toUpperCase(),
-            style: const TextStyle(fontSize: 11, letterSpacing: 1.5)),
+            style: const TextStyle(fontSize: 11, letterSpacing: 1.2)),
       ),
     );
   }

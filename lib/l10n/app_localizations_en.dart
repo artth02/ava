@@ -27,6 +27,47 @@ class AppL10nEn extends AppL10n {
   String get tacticalConsole => 'Console';
 
   @override
+  String get tacticalCommands => 'Commands';
+
+  @override
+  String cmdEnabledCount(int enabled, int total) {
+    return '$enabled of $total enabled';
+  }
+
+  @override
+  String get cmdEnableAll => 'Enable all';
+
+  @override
+  String get cmdDisableAll => 'Disable all';
+
+  @override
+  String get cmdCatFlight => 'Flight';
+
+  @override
+  String get cmdCatPower => 'Power';
+
+  @override
+  String get cmdCatQuantum => 'Quantum';
+
+  @override
+  String get cmdCatCombat => 'Combat';
+
+  @override
+  String get cmdCatScanning => 'Scanning & industry';
+
+  @override
+  String get cmdCatShip => 'Ship systems';
+
+  @override
+  String get cmdCatHud => 'HUD & apps';
+
+  @override
+  String get cmdCatSeat => 'Seat & bailout';
+
+  @override
+  String get cmdCatOnFoot => 'On foot';
+
+  @override
   String get consoleVerbose => 'Verbose';
 
   @override

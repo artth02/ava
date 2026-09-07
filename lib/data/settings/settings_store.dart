@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Thin typed wrapper over [SharedPreferences] for persisted user settings.
@@ -25,6 +27,7 @@ class SettingsStore {
   static const _kKeybindAutoDiscover = 'keybind.autoDiscover';
   static const _kSttModel = 'stt.model';
   static const _kSttHangoverMs = 'stt.silenceHangoverMs';
+  static const _kEnabledCommands = 'commands.enabled';
 
   // ---- microphone ----------------------------------------------------------
 
@@ -119,6 +122,24 @@ class SettingsStore {
 
   Future<void> setSttSilenceHangoverMs(int ms) =>
       _prefs.setInt(_kSttHangoverMs, ms.clamp(200, 1200));
+
+  /// Semantic action ids the user has enabled as voice commands. Empty by
+  /// default — nothing is voice-runnable until switched on in the Commands tab.
+  Set<String> get enabledCommandIds {
+    final raw = _prefs.getStringList(_kEnabledCommands);
+    if (raw != null) return raw.toSet();
+    // migrate a legacy single-string JSON blob, if any
+    final blob = _prefs.getString(_kEnabledCommands);
+    if (blob == null) return <String>{};
+    try {
+      return {for (final e in jsonDecode(blob) as List) e.toString()};
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  Future<void> setEnabledCommandIds(Set<String> ids) =>
+      _prefs.setStringList(_kEnabledCommands, ids.toList()..sort());
 
   Future<void> _write(String key, String? value) async {
     if (value == null) {

@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/pipeline_overrides.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -37,6 +39,7 @@ void main() {
         inputInjectorProvider.overrideWithValue(injector),
         ttsSpeakerProvider
             .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
+        testShipLexiconOverride,
         runtimeProvider.overrideWith(
           (ref) async => AvaRuntime(
             ollamaStatus: OllamaStatus.unavailable,
@@ -50,9 +53,12 @@ void main() {
 
     // executeVoiceCommandProvider must resolve (this is what _submit reads).
     await c.read(runtimeProvider.future);
+    await enableAllCommands(c);
     expect(c.read(executeVoiceCommandProvider), isA<ExecuteVoiceCommand>());
 
-    await c.read(commandRunnerProvider.notifier).run('raise the landing gear');
+    await c
+        .read(commandRunnerProvider.notifier)
+        .run('ship, raise the landing gear');
 
     final result = c.read(commandRunnerProvider).valueOrNull;
     expect(result?.outcome, CommandOutcome.executed);
@@ -61,5 +67,43 @@ void main() {
     final logText = log.history.map((e) => e.message).join('\n');
     expect(logText, contains('raise the landing gear'));
     expect(logText, contains('Executed: Toggle landing gear'));
+  });
+
+  test('a transcript without a ship name is ignored', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await SettingsStore.open();
+    final injector = FakeInputInjector();
+    final keybinds = DefaultKeymapRepository(
+      assetKey: 'assets/defaults/star_citizen_keybinds.json',
+      fromAsset: false,
+    );
+    await keybinds.load();
+
+    final c = ProviderContainer(
+      overrides: [
+        settingsStoreProvider.overrideWithValue(store),
+        consoleLogProvider.overrideWithValue(ConsoleLog()),
+        microphoneServiceProvider.overrideWithValue(FakeMicrophoneService()),
+        inputInjectorProvider.overrideWithValue(injector),
+        ttsSpeakerProvider
+            .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
+        testShipLexiconOverride,
+        runtimeProvider.overrideWith(
+          (ref) async => AvaRuntime(
+            ollamaStatus: OllamaStatus.unavailable,
+            keybinds: keybinds,
+            intentParser: const FakeIntentParser(),
+          ),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    await c.read(runtimeProvider.future);
+    await enableAllCommands(c);
+
+    await c.read(commandRunnerProvider.notifier).run('raise the landing gear');
+
+    expect(c.read(commandRunnerProvider).valueOrNull, isNull);
+    expect(injector.events, isEmpty);
   });
 }
