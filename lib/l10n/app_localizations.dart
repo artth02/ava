@@ -216,6 +216,66 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Português'**
   String get languagePortuguese;
+
+  /// No description provided for @settingsLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguage;
+
+  /// No description provided for @settingsTtsEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'TTS engine'**
+  String get settingsTtsEngine;
+
+  /// No description provided for @settingsTtsStub.
+  ///
+  /// In en, this message translates to:
+  /// **'edge-tts / Kokoro-TTS — configured in a later build'**
+  String get settingsTtsStub;
+
+  /// No description provided for @settingsMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone'**
+  String get settingsMicrophone;
+
+  /// No description provided for @settingsMicRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh device list'**
+  String get settingsMicRefresh;
+
+  /// No description provided for @settingsMicNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No input devices found'**
+  String get settingsMicNone;
+
+  /// No description provided for @settingsMicSystemDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get settingsMicSystemDefault;
+
+  /// No description provided for @settingsMicDefaultTag.
+  ///
+  /// In en, this message translates to:
+  /// **'default'**
+  String get settingsMicDefaultTag;
+
+  /// No description provided for @settingsMicPermissionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone access is not granted'**
+  String get settingsMicPermissionNeeded;
+
+  /// No description provided for @settingsMicGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant access'**
+  String get settingsMicGrant;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

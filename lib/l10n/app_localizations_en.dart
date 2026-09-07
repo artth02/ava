@@ -67,4 +67,35 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get languagePortuguese => 'Português';
+
+  @override
+  String get settingsLanguage => 'Language';
+
+  @override
+  String get settingsTtsEngine => 'TTS engine';
+
+  @override
+  String get settingsTtsStub =>
+      'edge-tts / Kokoro-TTS — configured in a later build';
+
+  @override
+  String get settingsMicrophone => 'Microphone';
+
+  @override
+  String get settingsMicRefresh => 'Refresh device list';
+
+  @override
+  String get settingsMicNone => 'No input devices found';
+
+  @override
+  String get settingsMicSystemDefault => 'System default';
+
+  @override
+  String get settingsMicDefaultTag => 'default';
+
+  @override
+  String get settingsMicPermissionNeeded => 'Microphone access is not granted';
+
+  @override
+  String get settingsMicGrant => 'Grant access';
 }

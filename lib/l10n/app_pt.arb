@@ -19,5 +19,15 @@
   "ollamaExternal": "Ollama (externo)",
   "ollamaOffline": "Ollama offline — modo palavra-chave",
   "languageEnglish": "English",
-  "languagePortuguese": "Português"
+  "languagePortuguese": "Português",
+  "settingsLanguage": "Idioma",
+  "settingsTtsEngine": "Motor de voz (TTS)",
+  "settingsTtsStub": "edge-tts / Kokoro-TTS — configurável numa versão futura",
+  "settingsMicrophone": "Microfone",
+  "settingsMicRefresh": "Atualizar lista de dispositivos",
+  "settingsMicNone": "Nenhum dispositivo de entrada encontrado",
+  "settingsMicSystemDefault": "Padrão do sistema",
+  "settingsMicDefaultTag": "padrão",
+  "settingsMicPermissionNeeded": "Acesso ao microfone não concedido",
+  "settingsMicGrant": "Conceder acesso"
 }
