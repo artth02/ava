@@ -451,6 +451,26 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     replyEn: 'Doors locked.',
     replyPt: 'Portas trancadas.',
   ),
+  IntentSpec(
+    action: 'open_doors',
+    category: 'ship',
+    bindingId: 'v_open_all_doors',
+    label: 'Open all doors',
+    keywordsEn: ['open doors', 'open the doors', 'open all doors', 'doors open'],
+    keywordsPt: ['abrir portas', 'abre as portas', 'abrir as portas', 'portas abertas'],
+    replyEn: 'Doors open.',
+    replyPt: 'Portas abertas.',
+  ),
+  IntentSpec(
+    action: 'close_doors',
+    category: 'ship',
+    bindingId: 'v_close_all_doors',
+    label: 'Close all doors',
+    keywordsEn: ['close doors', 'close the doors', 'shut the doors', 'close all doors'],
+    keywordsPt: ['fechar portas', 'fecha as portas', 'fechar as portas', 'portas fechadas'],
+    replyEn: 'Doors sealed.',
+    replyPt: 'Portas fechadas.',
+  ),
   // ---- HUD / apps ----------------------------------------------------
   IntentSpec(
     action: 'open_mobiglas',

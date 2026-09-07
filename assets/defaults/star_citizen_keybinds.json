@@ -84,7 +84,9 @@
       "v_eject": "Right Alt + Y",
       "v_emergency_exit": "Left Shift + F5",
       "v_toggle_seat": "Y (Hold)",
-      "v_lock_all_doors": "Right Alt + K"
+      "v_lock_all_doors": "Right Alt + K",
+      "v_open_all_doors": "",
+      "v_close_all_doors": ""
     },
     "player": {
       "moveforward": "W",

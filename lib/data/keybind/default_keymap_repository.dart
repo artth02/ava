@@ -62,7 +62,14 @@ class DefaultKeymapRepository implements KeybindRepository {
     groups.forEach((category, actions) {
       if (actions is! Map<String, dynamic>) return;
       actions.forEach((action, value) {
-        if (value is! String || value.trim().isEmpty) return;
+        if (value is! String) return;
+        // "" = the action exists in CIG's profile but has no default key. Keep
+        // it as an unbound Keybind so a voice command resolves to it and
+        // reports "unbound" rather than "unknown intent".
+        if (value.trim().isEmpty) {
+          out.add(Keybind(action: action, actionMap: category));
+          return;
+        }
         final p = _parser.parse(value);
         out.add(
           Keybind(

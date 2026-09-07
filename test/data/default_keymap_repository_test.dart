@@ -44,14 +44,30 @@ void main() {
     expect(fire.holdMs, isNull);
   });
 
-  test('every catalogue bindingId exists and is injectable', () async {
+  test('every catalogue bindingId resolves; bound ones are injectable',
+      () async {
     final repo = await load();
+    // Actions CIG ships with no default key — resolve but stay unbound until
+    // the player binds them.
+    const defaultUnbound = {'v_open_all_doors', 'v_close_all_doors'};
     for (final spec in kIntentCatalog) {
       final b = repo.byAction(spec.bindingId);
       expect(b, isNotNull, reason: 'missing ${spec.bindingId}');
-      expect(b!.isInjectable, isTrue,
-          reason: '${spec.bindingId} (${b.rawInput}) not injectable');
+      if (defaultUnbound.contains(spec.bindingId)) {
+        expect(b!.isBound, isFalse, reason: '${spec.bindingId} should be unbound');
+      } else {
+        expect(b!.isInjectable, isTrue,
+            reason: '${spec.bindingId} (${b.rawInput}) not injectable');
+      }
     }
+  });
+
+  test('an empty-string keybind resolves as unbound, not skipped', () async {
+    final repo = await load();
+    final d = repo.byAction('v_open_all_doors');
+    expect(d, isNotNull);
+    expect(d!.isBound, isFalse);
+    expect(d.actionMap, 'seat_general');
   });
 
   test('search does LIKE %text% over action and raw input', () async {
