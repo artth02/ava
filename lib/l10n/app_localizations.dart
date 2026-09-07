@@ -337,6 +337,54 @@ abstract class AppL10n {
   /// **'Reply voice for the selected assistant language'**
   String get settingsVoiceHint;
 
+  /// No description provided for @settingsVoiceSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice source'**
+  String get settingsVoiceSource;
+
+  /// No description provided for @voiceSourceEdge.
+  ///
+  /// In en, this message translates to:
+  /// **'Edge · online neural'**
+  String get voiceSourceEdge;
+
+  /// No description provided for @voiceSourceKokoro.
+  ///
+  /// In en, this message translates to:
+  /// **'Kokoro · offline neural'**
+  String get voiceSourceKokoro;
+
+  /// No description provided for @voiceSourceSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System · OS built-in'**
+  String get voiceSourceSystem;
+
+  /// No description provided for @settingsVoiceVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get settingsVoiceVolume;
+
+  /// No description provided for @voiceTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test'**
+  String get voiceTest;
+
+  /// No description provided for @voiceTestPhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Landing gear cycled. All systems nominal.'**
+  String get voiceTestPhrase;
+
+  /// No description provided for @voiceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'not in this build'**
+  String get voiceUnsupported;
+
   /// No description provided for @settingsVoiceRefresh.
   ///
   /// In en, this message translates to:

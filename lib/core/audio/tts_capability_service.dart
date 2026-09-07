@@ -20,6 +20,7 @@ class TtsCapabilities {
           network ? VoiceAvailability.ready : VoiceAvailability.needsNetwork,
         TtsEngine.kokoro =>
           kokoroModel ? VoiceAvailability.ready : VoiceAvailability.needsModel,
+        TtsEngine.system => VoiceAvailability.ready,
       };
 
   static const none = TtsCapabilities(network: false, kokoroModel: false);

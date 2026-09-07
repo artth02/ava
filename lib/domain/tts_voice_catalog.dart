@@ -117,6 +117,16 @@ const List<TtsVoice> kTtsVoiceCatalog = <TtsVoice>[
 Iterable<TtsVoice> voicesFor(String languageTag) =>
     kTtsVoiceCatalog.where((v) => v.languageTag == languageTag);
 
+/// Catalogue voices for one language limited to a single engine, in catalogue
+/// order (default first).
+List<TtsVoice> catalogueVoicesFor(String languageTag, TtsEngine engine) => [
+      for (final v in kTtsVoiceCatalog)
+        if (v.languageTag == languageTag && v.engine == engine) v,
+    ]..sort((a, b) {
+        if (a.isDefault != b.isDefault) return a.isDefault ? -1 : 1;
+        return a.label.compareTo(b.label);
+      });
+
 TtsVoice defaultVoiceFor(String languageTag) => voicesFor(languageTag).firstWhere(
       (v) => v.isDefault,
       orElse: () => voicesFor(languageTag).first,

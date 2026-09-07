@@ -17,6 +17,8 @@ class SettingsStore {
   static const _kAssistantLanguage = 'assistant.languageTag';
   static const _kUiLocale = 'ui.localeCode';
   static const _kTtsVoicePrefix = 'tts.voice.';
+  static const _kTtsSource = 'tts.source';
+  static const _kTtsVolume = 'tts.volume';
   static const _kConsoleVerbose = 'console.verbose';
 
   // ---- microphone ----------------------------------------------------------
@@ -45,13 +47,28 @@ class SettingsStore {
   Future<void> setAssistantLanguageTag(String? tag) =>
       _write(_kAssistantLanguage, tag);
 
-  // ---- TTS voice (remembered per assistant language) ----------------------
+  // ---- TTS voice (remembered per source + assistant language) -------------
 
-  String? ttsVoiceId(String languageTag) =>
-      _prefs.getString('$_kTtsVoicePrefix$languageTag');
+  /// Voice source id (`edge` / `kokoro` / `system`), or null (not chosen).
+  String? get ttsSource => _prefs.getString(_kTtsSource);
 
-  Future<void> setTtsVoiceId(String languageTag, String? voiceId) =>
-      _write('$_kTtsVoicePrefix$languageTag', voiceId);
+  Future<void> setTtsSource(String? id) => _write(_kTtsSource, id);
+
+  /// Reply volume, 0..1. Defaults to 0.8.
+  double get ttsVolume => _prefs.getDouble(_kTtsVolume) ?? 0.8;
+
+  Future<void> setTtsVolume(double v) =>
+      _prefs.setDouble(_kTtsVolume, v.clamp(0.0, 1.0));
+
+  String? ttsVoiceId(String sourceId, String languageTag) =>
+      _prefs.getString('$_kTtsVoicePrefix$sourceId.$languageTag');
+
+  Future<void> setTtsVoiceId(
+    String sourceId,
+    String languageTag,
+    String? voiceId,
+  ) =>
+      _write('$_kTtsVoicePrefix$sourceId.$languageTag', voiceId);
 
   // ---- console ------------------------------------------------------------
 

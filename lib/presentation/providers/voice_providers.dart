@@ -3,8 +3,13 @@ import 'dart:ui' show Locale;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/audio/edge_tts_speaker.dart';
 import '../../core/audio/fake_tts_capability_service.dart';
+import '../../core/audio/fake_tts_speaker.dart';
+import '../../core/audio/kokoro_tts_speaker.dart';
+import '../../core/audio/system_tts_speaker.dart';
 import '../../core/audio/tts_capability_service.dart';
+import '../../core/audio/tts_speaker.dart';
 import '../../domain/entities/assistant_language.dart';
 import '../../domain/entities/tts_voice.dart';
 import '../../domain/tts_voice_catalog.dart';
@@ -63,7 +68,7 @@ class AssistantLanguageController extends Notifier<AssistantLanguage> {
 }
 
 // ---------------------------------------------------------------------------
-// TTS voice catalogue + availability.
+// TTS: source (engine) · voice · volume · speakers.
 // ---------------------------------------------------------------------------
 
 final ttsCapabilityServiceProvider = Provider<TtsCapabilityService>((ref) {
@@ -79,41 +84,158 @@ final ttsCapabilitiesProvider = FutureProvider<TtsCapabilities>(
   (ref) => ref.watch(ttsCapabilityServiceProvider).probe(),
 );
 
-typedef VoiceOption = ({TtsVoice voice, VoiceAvailability availability});
+/// One [TtsSpeaker] per engine. Off-desktop every engine is a [FakeTtsSpeaker].
+final ttsSpeakerProvider =
+    Provider.family<TtsSpeaker, TtsEngine>((ref, engine) {
+  final isDesktop =
+      Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+  if (!isDesktop) return FakeTtsSpeaker(engine: engine);
 
-/// All voices for the current assistant language, each tagged with its live
-/// availability. Edge voices first (default), then offline Kokoro voices.
-final voiceOptionsProvider = FutureProvider<List<VoiceOption>>((ref) async {
-  final lang = ref.watch(assistantLanguageProvider);
-  final caps = await ref.watch(ttsCapabilitiesProvider.future);
-  final voices = voicesFor(lang.tag).toList()
-    ..sort((a, b) {
-      if (a.engine != b.engine) return a.engine == TtsEngine.edge ? -1 : 1;
-      if (a.isDefault != b.isDefault) return a.isDefault ? -1 : 1;
-      return a.label.compareTo(b.label);
-    });
-  return [
-    for (final v in voices) (voice: v, availability: caps.availabilityOf(v)),
-  ];
+  final log = ref.watch(consoleLogProvider);
+  final TtsSpeaker speaker = switch (engine) {
+    TtsEngine.edge => EdgeTtsSpeaker(log: log),
+    TtsEngine.kokoro => KokoroTtsSpeaker(log: log),
+    TtsEngine.system => SystemTtsSpeaker(log: log),
+  };
+  ref.onDispose(speaker.dispose);
+  return speaker;
 });
 
-/// Chosen reply voice for the current assistant language. Remembered per
-/// language (switching language restores that language's last choice).
+/// Chosen voice source. Persisted; defaults to Edge (catalogue default).
+final speechSourceProvider =
+    NotifierProvider<SpeechSource, TtsEngine>(SpeechSource.new);
+
+class SpeechSource extends Notifier<TtsEngine> {
+  @override
+  TtsEngine build() {
+    final saved = ref.watch(settingsStoreProvider).ttsSource;
+    return TtsEngine.values.firstWhere(
+      (e) => e.name == saved,
+      orElse: () => TtsEngine.edge,
+    );
+  }
+
+  Future<void> select(TtsEngine engine) async {
+    await ref.read(settingsStoreProvider).setTtsSource(engine.name);
+    state = engine;
+    ref.read(consoleLogProvider).info('Voice source: ${engine.name}');
+  }
+}
+
+final activeTtsSpeakerProvider = Provider<TtsSpeaker>(
+  (ref) => ref.watch(ttsSpeakerProvider(ref.watch(speechSourceProvider))),
+);
+
+/// Reply volume, 0..1. Persisted.
+final ttsVolumeProvider =
+    NotifierProvider<TtsVolume, double>(TtsVolume.new);
+
+class TtsVolume extends Notifier<double> {
+  @override
+  double build() => ref.watch(settingsStoreProvider).ttsVolume;
+
+  Future<void> set(double v) async {
+    final clamped = v.clamp(0.0, 1.0);
+    await ref.read(settingsStoreProvider).setTtsVolume(clamped);
+    state = clamped;
+  }
+}
+
+typedef VoiceOption = ({TtsVoice voice, VoiceAvailability availability});
+
+/// Voices for the active source × assistant language, each with live
+/// availability.
+final voiceOptionsProvider = FutureProvider<List<VoiceOption>>((ref) async {
+  final source = ref.watch(speechSourceProvider);
+  final lang = ref.watch(assistantLanguageProvider);
+  final speaker = ref.watch(ttsSpeakerProvider(source));
+  final caps = await ref.watch(ttsCapabilitiesProvider.future);
+  final speakerOk = await speaker.isAvailable();
+  final voices = await speaker.voicesFor(lang.tag);
+
+  VoiceAvailability avail(TtsVoice v) => switch (source) {
+        TtsEngine.kokoro => VoiceAvailability.unsupported,
+        TtsEngine.system =>
+          speakerOk ? VoiceAvailability.ready : VoiceAvailability.unsupported,
+        TtsEngine.edge => caps.availabilityOf(v),
+      };
+
+  return [for (final v in voices) (voice: v, availability: avail(v))];
+});
+
+/// Chosen reply voice for the active source + assistant language. Remembered
+/// per (source, language).
 final selectedVoiceProvider =
     NotifierProvider<SelectedVoice, TtsVoice>(SelectedVoice.new);
 
 class SelectedVoice extends Notifier<TtsVoice> {
   @override
   TtsVoice build() {
+    final source = ref.watch(speechSourceProvider);
     final lang = ref.watch(assistantLanguageProvider);
-    final store = ref.watch(settingsStoreProvider);
-    return voiceById(store.ttsVoiceId(lang.tag)) ?? defaultVoiceFor(lang.tag);
+    final savedId =
+        ref.watch(settingsStoreProvider).ttsVoiceId(source.name, lang.tag);
+
+    final hit = voiceById(savedId);
+    if (hit != null && hit.engine == source && hit.languageTag == lang.tag) {
+      return hit;
+    }
+    if (source == TtsEngine.system) {
+      return TtsVoice(
+        id: savedId ?? '',
+        label: savedId ?? 'System default',
+        languageTag: lang.tag,
+        engine: TtsEngine.system,
+        gender: VoiceGender.neutral,
+        isDefault: savedId == null,
+      );
+    }
+    final catalogue = catalogueVoicesFor(lang.tag, source);
+    return catalogue.isNotEmpty ? catalogue.first : defaultVoiceFor(lang.tag);
   }
 
   Future<void> select(TtsVoice voice) async {
+    final source = ref.read(speechSourceProvider);
     final lang = ref.read(assistantLanguageProvider);
-    await ref.read(settingsStoreProvider).setTtsVoiceId(lang.tag, voice.id);
+    await ref
+        .read(settingsStoreProvider)
+        .setTtsVoiceId(source.name, lang.tag, voice.id);
     state = voice;
     ref.read(consoleLogProvider).info('Voice: ${voice.id}');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Confirmation speech
+// ---------------------------------------------------------------------------
+
+final confirmationSpeakerProvider =
+    Provider<ConfirmationSpeaker>((ref) => ConfirmationSpeaker(ref));
+
+/// Speaks a phrase through the active speaker with the current voice + volume.
+/// Fire-and-forget: failures are logged by the speaker, never thrown.
+class ConfirmationSpeaker {
+  ConfirmationSpeaker(this._ref);
+
+  final Ref _ref;
+
+  Future<void> speak(String phrase) async {
+    if (phrase.trim().isEmpty) return;
+    final speaker = _ref.read(activeTtsSpeakerProvider);
+    if (!await speaker.isAvailable()) {
+      _ref.read(consoleLogProvider).warning(
+            'Reply voice (${speaker.engine.name}) unavailable — not spoken',
+          );
+      return;
+    }
+    final voice = _ref.read(selectedVoiceProvider);
+    final volume = _ref.read(ttsVolumeProvider);
+    final lang = _ref.read(assistantLanguageProvider);
+    await speaker.speak(
+      phrase,
+      voiceId: voice.id,
+      languageTag: lang.tag,
+      volume: volume,
+    );
   }
 }

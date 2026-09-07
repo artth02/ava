@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -215,5 +216,10 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
       final lang = ref.read(assistantLanguageProvider);
       return usecase.call(transcript, language: lang.intentLanguage);
     });
+
+    final result = state.valueOrNull;
+    if (result != null && result.didExecute) {
+      unawaited(ref.read(confirmationSpeakerProvider).speak(result.message));
+    }
   }
 }

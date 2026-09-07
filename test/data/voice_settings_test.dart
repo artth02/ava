@@ -1,9 +1,11 @@
 import 'dart:ui';
 
 import 'package:ava/core/audio/fake_tts_capability_service.dart';
+import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/domain/entities/assistant_language.dart';
 import 'package:ava/domain/entities/tts_voice.dart';
+import 'package:ava/domain/tts_voice_catalog.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +21,16 @@ void main() {
       overrides: [
         settingsStoreProvider.overrideWithValue(store),
         if (caps != null) ttsCapabilityServiceProvider.overrideWithValue(caps),
+        // Real speakers hit flutter_tts / the network; use catalogue-backed fakes.
+        ttsSpeakerProvider.overrideWith(
+          (ref, engine) => FakeTtsSpeaker(
+            engine: engine,
+            voices: [
+              for (final v in kTtsVoiceCatalog)
+                if (v.engine == engine) v,
+            ],
+          ),
+        ),
       ],
     );
     addTearDown(c.dispose);
@@ -48,51 +60,76 @@ void main() {
     expect(c2.read(assistantLanguageProvider), AssistantLanguage.ptBR);
   });
 
-  test('selected voice: language default, remembered per language', () async {
+  test('default voice: catalogue default for the source + language', () async {
     final c = await make();
     await c
         .read(assistantLanguageProvider.notifier)
         .select(AssistantLanguage.ptBR);
+    // Source defaults to Edge.
     expect(c.read(selectedVoiceProvider).id, 'pt-BR-FranciscaNeural');
+  });
 
-    await c.read(selectedVoiceProvider.notifier).select(
-          const TtsVoice(
-            id: 'pf_dora',
-            label: 'Dora',
-            languageTag: 'pt-BR',
-            engine: TtsEngine.kokoro,
-            gender: VoiceGender.female,
-          ),
-        );
-
-    await c
-        .read(assistantLanguageProvider.notifier)
-        .select(AssistantLanguage.enUS);
-    expect(c.read(selectedVoiceProvider).id, 'en-US-AvaNeural');
-
+  test('voice choice is remembered per (source, language)', () async {
+    final c = await make();
     await c
         .read(assistantLanguageProvider.notifier)
         .select(AssistantLanguage.ptBR);
-    expect(c.read(selectedVoiceProvider).id, 'pf_dora');
+    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
+    await c.read(selectedVoiceProvider.notifier).select(
+          const TtsVoice(
+            id: 'pm_alex',
+            label: 'Alex',
+            languageTag: 'pt-BR',
+            engine: TtsEngine.kokoro,
+            gender: VoiceGender.male,
+          ),
+        );
+
+    // Back to Edge → its own default, not the kokoro pick.
+    await c.read(speechSourceProvider.notifier).select(TtsEngine.edge);
+    expect(c.read(selectedVoiceProvider).id, 'pt-BR-FranciscaNeural');
+
+    // Kokoro again → restores the remembered pick.
+    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
+    expect(c.read(selectedVoiceProvider).id, 'pm_alex');
   });
 
-  test('voice availability reflects network + kokoro model state', () async {
-    final c = await make(
+  test('source + volume persist across containers', () async {
+    final c1 = await make();
+    await c1.read(speechSourceProvider.notifier).select(TtsEngine.system);
+    await c1.read(ttsVolumeProvider.notifier).set(0.35);
+
+    final c2 = await make();
+    expect(c2.read(speechSourceProvider), TtsEngine.system);
+    expect(c2.read(ttsVolumeProvider), closeTo(0.35, 1e-9));
+  });
+
+  test('edge voice availability follows the network probe', () async {
+    final ready = await make(
       caps: FakeTtsCapabilityService(network: true, kokoroModel: false),
     );
-    final opts = await c.read(voiceOptionsProvider.future);
+    expect(
+      (await ready.read(voiceOptionsProvider.future)).first.availability,
+      VoiceAvailability.ready,
+    );
 
-    final edge = opts.firstWhere((o) => o.voice.engine == TtsEngine.edge);
-    final kokoro = opts.firstWhere((o) => o.voice.engine == TtsEngine.kokoro);
-    expect(edge.availability, VoiceAvailability.ready);
-    expect(kokoro.availability, VoiceAvailability.needsModel);
-  });
-
-  test('offline: edge voices report needsNetwork', () async {
-    final c = await make(
+    final offline = await make(
       caps: FakeTtsCapabilityService(network: false, kokoroModel: true),
     );
+    expect(
+      (await offline.read(voiceOptionsProvider.future)).first.availability,
+      VoiceAvailability.needsNetwork,
+    );
+  });
+
+  test('kokoro is listed but marked unsupported in this build', () async {
+    final c = await make();
+    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
     final opts = await c.read(voiceOptionsProvider.future);
-    expect(opts.first.availability, VoiceAvailability.needsNetwork);
+    expect(opts, isNotEmpty);
+    expect(
+      opts.every((o) => o.availability == VoiceAvailability.unsupported),
+      isTrue,
+    );
   });
 }

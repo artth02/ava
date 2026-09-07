@@ -1,10 +1,15 @@
-/// Which synthesiser produces a voice (ADR-04).
+/// Which synthesiser produces a voice (ADR-04). Also the user-facing "voice
+/// source" choice.
 enum TtsEngine {
   /// Microsoft Edge online neural TTS (WebSocket). Needs a network connection.
   edge,
 
   /// Kokoro-TTS ONNX, fully offline. Needs the model weights on disk.
   kokoro,
+
+  /// The operating system's built-in TTS (`flutter_tts`). Always offline; the
+  /// voice list comes from the OS, not the static catalogue.
+  system,
 }
 
 enum VoiceGender { female, male, neutral }
@@ -19,6 +24,10 @@ enum VoiceAvailability {
 
   /// Kokoro voice, but the ONNX weights are not installed.
   needsModel,
+
+  /// The engine is listed but cannot synthesise yet (e.g. Kokoro runtime not
+  /// wired in this build).
+  unsupported,
 }
 
 /// One selectable A.V.A voice for a given [languageTag].

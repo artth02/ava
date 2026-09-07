@@ -141,6 +141,30 @@ class AppL10nEn extends AppL10n {
       'Reply voice for the selected assistant language';
 
   @override
+  String get settingsVoiceSource => 'Voice source';
+
+  @override
+  String get voiceSourceEdge => 'Edge · online neural';
+
+  @override
+  String get voiceSourceKokoro => 'Kokoro · offline neural';
+
+  @override
+  String get voiceSourceSystem => 'System · OS built-in';
+
+  @override
+  String get settingsVoiceVolume => 'Volume';
+
+  @override
+  String get voiceTest => 'Test';
+
+  @override
+  String get voiceTestPhrase => 'Landing gear cycled. All systems nominal.';
+
+  @override
+  String get voiceUnsupported => 'not in this build';
+
+  @override
   String get settingsVoiceRefresh => 'Re-check voice availability';
 
   @override

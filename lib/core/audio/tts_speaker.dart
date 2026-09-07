@@ -1,0 +1,32 @@
+import '../../domain/entities/tts_voice.dart';
+
+/// A synthesiser that turns a confirmation string into audible speech
+/// (spec Layer 5 / ADR-04).
+///
+/// One implementation per [TtsEngine]. All methods degrade quietly — a missing
+/// engine, no network, or a synth failure logs and returns, it never throws
+/// into the command path.
+abstract interface class TtsSpeaker {
+  TtsEngine get engine;
+
+  /// Whether this engine can synthesise right now on this machine.
+  Future<bool> isAvailable();
+
+  /// Voices to offer for [languageTag]. [TtsEngine.system] enumerates the OS;
+  /// the others return their slice of the static catalogue.
+  Future<List<TtsVoice>> voicesFor(String languageTag);
+
+  /// Speak [text] with [voiceId] at [volume] (0..1). Completes when playback
+  /// finishes (or immediately on failure).
+  Future<void> speak(
+    String text, {
+    required String voiceId,
+    required String languageTag,
+    required double volume,
+  });
+
+  /// Cut off any in-progress speech.
+  Future<void> stop();
+
+  Future<void> dispose();
+}

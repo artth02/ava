@@ -1,4 +1,5 @@
 import 'package:ava/core/audio/fake_microphone_service.dart';
+import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/core/process/ollama_process_manager.dart';
@@ -8,6 +9,7 @@ import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/domain/usecases/execute_voice_command.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
+import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +35,8 @@ void main() {
         consoleLogProvider.overrideWithValue(log),
         microphoneServiceProvider.overrideWithValue(FakeMicrophoneService()),
         inputInjectorProvider.overrideWithValue(injector),
+        ttsSpeakerProvider
+            .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
         runtimeProvider.overrideWith(
           (ref) async => AvaRuntime(
             ollamaStatus: OllamaStatus.unavailable,

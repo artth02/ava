@@ -141,6 +141,30 @@ class AppL10nPt extends AppL10n {
       'Voz de resposta para o idioma do assistente selecionado';
 
   @override
+  String get settingsVoiceSource => 'Fonte de voz';
+
+  @override
+  String get voiceSourceEdge => 'Edge · neural online';
+
+  @override
+  String get voiceSourceKokoro => 'Kokoro · neural offline';
+
+  @override
+  String get voiceSourceSystem => 'Sistema · nativo do SO';
+
+  @override
+  String get settingsVoiceVolume => 'Volume';
+
+  @override
+  String get voiceTest => 'Testar';
+
+  @override
+  String get voiceTestPhrase => 'Trem de pouso acionado. Sistemas nominais.';
+
+  @override
+  String get voiceUnsupported => 'fora desta versão';
+
+  @override
   String get settingsVoiceRefresh => 'Reverificar disponibilidade das vozes';
 
   @override

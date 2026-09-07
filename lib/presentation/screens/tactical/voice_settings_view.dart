@@ -156,26 +156,110 @@ class _VoiceSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
+    final source = ref.watch(speechSourceProvider);
     final options = ref.watch(voiceOptionsProvider);
     final selectedId = ref.watch(selectedVoiceProvider).id;
+    final volume = ref.watch(ttsVolumeProvider);
+
+    String sourceLabel(TtsEngine e) => switch (e) {
+          TtsEngine.edge => l10n.voiceSourceEdge,
+          TtsEngine.kokoro => l10n.voiceSourceKokoro,
+          TtsEngine.system => l10n.voiceSourceSystem,
+        };
 
     return _Section(
       label: l10n.settingsVoice,
       hint: l10n.settingsVoiceHint,
       action: _RefreshButton(
         tooltip: l10n.settingsVoiceRefresh,
-        onPressed: () => ref.invalidate(ttsCapabilitiesProvider),
+        onPressed: () {
+          ref.invalidate(ttsCapabilitiesProvider);
+          ref.invalidate(voiceOptionsProvider);
+        },
       ),
-      child: options.when(
-        loading: _Spinner.new,
-        error: (e, _) => _ErrorText('$e'),
-        data: (list) => _VoiceDropdown(
-          options: list,
-          selectedId: selectedId,
-          onChanged: (voice) =>
-              ref.read(selectedVoiceProvider.notifier).select(voice),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<TtsEngine>(
+            initialValue: source,
+            isExpanded: true,
+            decoration: InputDecoration(
+              isDense: true,
+              labelText: l10n.settingsVoiceSource,
+            ),
+            items: [
+              for (final e in TtsEngine.values)
+                DropdownMenuItem(value: e, child: Text(sourceLabel(e))),
+            ],
+            onChanged: (e) {
+              if (e != null) {
+                ref.read(speechSourceProvider.notifier).select(e);
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          options.when(
+            loading: _Spinner.new,
+            error: (e, _) => _ErrorText('$e'),
+            data: (list) => _VoiceDropdown(
+              options: list,
+              selectedId: selectedId,
+              onChanged: (voice) =>
+                  ref.read(selectedVoiceProvider.notifier).select(voice),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _VolumeRow(
+            volume: volume,
+            onChanged: (v) => ref.read(ttsVolumeProvider.notifier).set(v),
+            onTest: () => ref
+                .read(confirmationSpeakerProvider)
+                .speak(l10n.voiceTestPhrase),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VolumeRow extends StatelessWidget {
+  const _VolumeRow({
+    required this.volume,
+    required this.onChanged,
+    required this.onTest,
+  });
+
+  final double volume;
+  final ValueChanged<double> onChanged;
+  final VoidCallback onTest;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    return Row(
+      children: [
+        Text(l10n.settingsVoiceVolume.toUpperCase(),
+            style: TextStyle(
+                color: AvaTheme.textDim, fontSize: 10, letterSpacing: 1.5)),
+        Expanded(
+          child: Slider(
+            value: volume.clamp(0.0, 1.0),
+            onChanged: onChanged,
+          ),
         ),
-      ),
+        SizedBox(
+          width: 34,
+          child: Text('${(volume * 100).round()}',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          onPressed: onTest,
+          child: Text(l10n.voiceTest.toUpperCase(),
+              style: const TextStyle(fontSize: 11)),
+        ),
+      ],
     );
   }
 }
@@ -239,23 +323,30 @@ class _VoiceDropdown extends StatelessWidget {
           VoiceAvailability.ready => l10n.voiceReady,
           VoiceAvailability.needsNetwork => l10n.voiceNeedsNetwork,
           VoiceAvailability.needsModel => l10n.voiceNeedsModel,
+          VoiceAvailability.unsupported => l10n.voiceUnsupported,
         };
     Color statusColor(VoiceAvailability a) => switch (a) {
           VoiceAvailability.ready => AvaTheme.ok,
           VoiceAvailability.needsNetwork => AvaTheme.warn,
           VoiceAvailability.needsModel => AvaTheme.textDim,
+          VoiceAvailability.unsupported => AvaTheme.textDim,
         };
 
+    if (options.isEmpty) {
+      return _ErrorText(l10n.settingsMicNone, dim: true);
+    }
+
     return DropdownButtonFormField<String>(
-      initialValue: selectedId,
+      initialValue: options.any((o) => o.voice.id == selectedId)
+          ? selectedId
+          : options.first.voice.id,
       isExpanded: true,
       decoration: const InputDecoration(isDense: true),
       selectedItemBuilder: (_) => [
         for (final o in options)
           Align(
             alignment: Alignment.centerLeft,
-            child: Text('${o.voice.label}  ·  '
-                '${o.voice.engine == TtsEngine.edge ? l10n.voiceEngineOnline : l10n.voiceEngineOffline}'),
+            child: Text(o.voice.label, overflow: TextOverflow.ellipsis),
           ),
       ],
       items: [
@@ -266,13 +357,6 @@ class _VoiceDropdown extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(o.voice.label, overflow: TextOverflow.ellipsis),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  o.voice.engine == TtsEngine.edge
-                      ? l10n.voiceEngineOnline
-                      : l10n.voiceEngineOffline,
-                  style: TextStyle(color: AvaTheme.textDim, fontSize: 10),
                 ),
                 const SizedBox(width: 8),
                 Text(
