@@ -97,18 +97,19 @@ class ExecuteVoiceCommand {
       );
     }
 
-    final keybind = keybinds.byAction(spec.scBinding);
+    final keybind = keybinds.byAction(spec.bindingId);
     if (keybind == null || !keybind.isBound) {
-      log?.warning('Action ${spec.scBinding} is not bound in this profile');
+      log?.warning('Action ${spec.bindingId} is not bound in this profile');
       return CommandResult(
         CommandOutcome.unboundAction,
-        '${spec.scBinding} unbound',
+        '${spec.bindingId} unbound',
         intent: intent,
         keybind: keybind,
       );
     }
-    log?.keybind('${spec.scBinding} -> ${keybind.rawInput}  '
-        '[${keybind.scancodes.map((c) => c.toRadixString(16)).join(' ')}]');
+    log?.keybind('${spec.bindingId} -> ${keybind.rawInput}  '
+        '[${keybind.scancodes.map((c) => c.toRadixString(16)).join(' ')}]'
+        '${keybind.holdMs != null ? '  hold ${keybind.holdMs}ms' : ''}');
 
     if (!keybind.isInjectable) {
       return CommandResult(
@@ -129,9 +130,12 @@ class ExecuteVoiceCommand {
       );
     }
 
+    final effectiveLatch = keybind.holdMs != null
+        ? Duration(milliseconds: keybind.holdMs!)
+        : latch;
     await queue.enqueue(
       spec.label,
-      () => injector.tapChord(keybind.scancodes, latch: latch),
+      () => injector.tapChord(keybind.scancodes, latch: effectiveLatch),
     );
     log?.success('Executed: ${spec.label}');
     return CommandResult(

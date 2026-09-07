@@ -18,16 +18,31 @@ Rules:
 - Never invent an action id that is not in the list.
 
 ACTIONS:
-- toggle_landing_gear  : raise or lower the landing gear
-- toggle_vtol          : toggle VTOL / hover flight mode
-- toggle_lights        : toggle exterior ship lights
-- toggle_power         : toggle main ship power
-- toggle_engines       : engage or disengage the quantum drive
-- flight_ready         : run the full flight-ready / startup sequence
-- toggle_shields       : raise or drop all shields
-- self_destruct        : begin ship self-destruct
-- eject                : eject from the pilot seat
-- scan_ping            : emit a radar / scanning ping
+- toggle_landing_gear   : raise or lower the landing gear
+- request_atc           : request landing / takeoff clearance from ATC
+- toggle_vtol           : toggle VTOL / hover flight mode
+- toggle_lights         : toggle exterior ship lights
+- toggle_night_vision   : toggle night vision / light amplification
+- toggle_power          : toggle main ship power
+- flight_ready          : run the full flight-ready / startup sequence
+- toggle_engines        : toggle the engines on or off
+- quantum_mode          : toggle quantum / navigation mode
+- space_brake           : apply the space brake / bring the ship to a stop
+- toggle_cruise_control : toggle cruise control
+- power_to_weapons      : divert power to weapons
+- power_to_engines      : divert power to engines
+- power_to_shields      : divert power to shields
+- reset_power           : reset / balance power distribution
+- toggle_shields        : toggle shields
+- launch_decoy          : launch a decoy / flare countermeasure
+- launch_noise          : launch a noise / chaff countermeasure
+- scanning_mode         : toggle scanning mode
+- scan_ping             : emit a radar / scanning ping
+- mining_mode           : toggle mining mode
+- toggle_flashlight     : toggle the handheld flashlight
+- lock_doors            : lock or unlock the ship doors
+- self_destruct         : begin ship self-destruct
+- eject                 : eject from the pilot seat
 
 Examples:
 utterance: "baixa o trem de pouso"
@@ -35,6 +50,9 @@ utterance: "baixa o trem de pouso"
 
 utterance: "give me a radar ping"
 {"action":"scan_ping","params":{},"confidence":0.9}
+
+utterance: "divert everything to shields"
+{"action":"power_to_shields","params":{},"confidence":0.88}
 
 utterance: "what's the weather like"
 {"action":"noop","params":{},"confidence":0.0}

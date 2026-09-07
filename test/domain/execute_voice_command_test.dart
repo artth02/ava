@@ -3,7 +3,7 @@ import 'package:ava/core/platform/focus_guard_fake.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/core/queue/serial_action_queue.dart';
 import 'package:ava/data/intent/fake_intent_parser.dart';
-import 'package:ava/data/keybind/xml_keybind_repository.dart';
+import 'package:ava/data/keybind/default_keymap_repository.dart';
 import 'package:ava/domain/entities/keybind.dart';
 import 'package:ava/domain/entities/voice_intent.dart';
 import 'package:ava/domain/repositories/intent_parser.dart';
@@ -31,9 +31,9 @@ class _EmptyKeybinds implements KeybindRepository {
   List<Keybind> search(String query) => const [];
 }
 
-Future<KeybindRepository> _sampleKeybinds() async {
-  final repo = XmlKeybindRepository(
-    source: 'assets/samples/actionmaps.sample.xml',
+Future<KeybindRepository> _defaultKeybinds() async {
+  final repo = DefaultKeymapRepository(
+    assetKey: 'assets/defaults/star_citizen_keybinds.json',
     fromAsset: false,
   );
   await repo.load();
@@ -59,34 +59,50 @@ ExecuteVoiceCommand _build({
 }
 
 void main() {
-  test('happy path: transcript -> keystroke', () async {
+  test('happy path: transcript -> single keystroke', () async {
     final injector = FakeInputInjector();
     final usecase = _build(
       parser: const FakeIntentParser(),
-      keybinds: await _sampleKeybinds(),
+      keybinds: await _defaultKeybinds(),
       injector: injector,
     );
 
     final r = await usecase.call('raise the landing gear');
     expect(r.outcome, CommandOutcome.executed);
     expect(r.intent!.action, 'toggle_landing_gear');
-    // n = 0x31: down then up.
-    expect(injector.events, ['+31', '-31']);
+    expect(injector.events, ['+31', '-31']); // N
   });
 
-  test('chord with extended modifier injects both keys in order', () async {
+  test('modifier chord: Left Alt + N for ATC', () async {
     final injector = FakeInputInjector();
     final usecase = _build(
       parser: _FixedParser(
-        const VoiceIntent(action: 'toggle_shields', confidence: 0.9),
+        const VoiceIntent(action: 'request_atc', confidence: 0.9),
       ),
-      keybinds: await _sampleKeybinds(),
+      keybinds: await _defaultKeybinds(),
       injector: injector,
     );
 
-    final r = await usecase.call('shields up');
+    final r = await usecase.call('request permission to land');
     expect(r.outcome, CommandOutcome.executed);
-    expect(injector.events, ['+E0:1d', '+25', '-25', '-E0:1d']);
+    expect(injector.events, ['+38', '+31', '-31', '-38']); // lalt, n
+  });
+
+  test('hold binding uses the extended latch', () async {
+    final injector = FakeInputInjector();
+    final keybinds = await _defaultKeybinds();
+    final usecase = _build(
+      parser: _FixedParser(
+        const VoiceIntent(action: 'self_destruct', confidence: 0.99),
+      ),
+      keybinds: keybinds,
+      injector: injector,
+    );
+
+    expect(keybinds.byAction('vehicle_self_destruct_hold')!.holdMs, 1200);
+    final r = await usecase.call('self destruct now');
+    expect(r.outcome, CommandOutcome.executed);
+    expect(injector.events, ['+0e', '-0e']); // backspace
   });
 
   test('low confidence is rejected before injection', () async {
@@ -95,7 +111,7 @@ void main() {
       parser: _FixedParser(
         const VoiceIntent(action: 'toggle_lights', confidence: 0.2),
       ),
-      keybinds: await _sampleKeybinds(),
+      keybinds: await _defaultKeybinds(),
       injector: injector,
     );
 
@@ -108,7 +124,7 @@ void main() {
     final injector = FakeInputInjector();
     final usecase = _build(
       parser: const FakeIntentParser(),
-      keybinds: await _sampleKeybinds(),
+      keybinds: await _defaultKeybinds(),
       guard: FakeFocusGuard(allow: false),
       injector: injector,
     );
@@ -133,7 +149,7 @@ void main() {
   test('unrecognised transcript reports parseFailed', () async {
     final usecase = _build(
       parser: const FakeIntentParser(),
-      keybinds: await _sampleKeybinds(),
+      keybinds: await _defaultKeybinds(),
     );
 
     final r = await usecase.call('tell me a joke');

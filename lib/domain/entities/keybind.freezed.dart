@@ -19,7 +19,9 @@ mixin _$Keybind {
  String get action;/// Owning action map, e.g. `spaceship_movement`. Empty if unknown.
  String get actionMap; InputDevice get device;/// Raw notation as read from `actionmaps.xml`, e.g. `lalt+n`. Empty means
 /// the action exists in the map but has no bound input.
- String get rawInput; List<String> get keyTokens; List<int> get scancodes;
+ String get rawInput; List<String> get keyTokens; List<int> get scancodes;/// Keydown hold duration in ms for "hold" bindings (self-destruct, scan
+/// ping). Null = use the standard 100ms latch (ADR-05).
+ int? get holdMs;
 /// Create a copy of Keybind
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -32,16 +34,16 @@ $KeybindCopyWith<Keybind> get copyWith => _$KeybindCopyWithImpl<Keybind>(this as
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Keybind&&(identical(other.action, action) || other.action == action)&&(identical(other.actionMap, actionMap) || other.actionMap == actionMap)&&(identical(other.device, device) || other.device == device)&&(identical(other.rawInput, rawInput) || other.rawInput == rawInput)&&const DeepCollectionEquality().equals(other.keyTokens, keyTokens)&&const DeepCollectionEquality().equals(other.scancodes, scancodes));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Keybind&&(identical(other.action, action) || other.action == action)&&(identical(other.actionMap, actionMap) || other.actionMap == actionMap)&&(identical(other.device, device) || other.device == device)&&(identical(other.rawInput, rawInput) || other.rawInput == rawInput)&&const DeepCollectionEquality().equals(other.keyTokens, keyTokens)&&const DeepCollectionEquality().equals(other.scancodes, scancodes)&&(identical(other.holdMs, holdMs) || other.holdMs == holdMs));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,action,actionMap,device,rawInput,const DeepCollectionEquality().hash(keyTokens),const DeepCollectionEquality().hash(scancodes));
+int get hashCode => Object.hash(runtimeType,action,actionMap,device,rawInput,const DeepCollectionEquality().hash(keyTokens),const DeepCollectionEquality().hash(scancodes),holdMs);
 
 @override
 String toString() {
-  return 'Keybind(action: $action, actionMap: $actionMap, device: $device, rawInput: $rawInput, keyTokens: $keyTokens, scancodes: $scancodes)';
+  return 'Keybind(action: $action, actionMap: $actionMap, device: $device, rawInput: $rawInput, keyTokens: $keyTokens, scancodes: $scancodes, holdMs: $holdMs)';
 }
 
 
@@ -52,7 +54,7 @@ abstract mixin class $KeybindCopyWith<$Res>  {
   factory $KeybindCopyWith(Keybind value, $Res Function(Keybind) _then) = _$KeybindCopyWithImpl;
 @useResult
 $Res call({
- String action, String actionMap, InputDevice device, String rawInput, List<String> keyTokens, List<int> scancodes
+ String action, String actionMap, InputDevice device, String rawInput, List<String> keyTokens, List<int> scancodes, int? holdMs
 });
 
 
@@ -69,7 +71,7 @@ class _$KeybindCopyWithImpl<$Res>
 
 /// Create a copy of Keybind
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? action = null,Object? actionMap = null,Object? device = null,Object? rawInput = null,Object? keyTokens = null,Object? scancodes = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? action = null,Object? actionMap = null,Object? device = null,Object? rawInput = null,Object? keyTokens = null,Object? scancodes = null,Object? holdMs = freezed,}) {
   return _then(_self.copyWith(
 action: null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
 as String,actionMap: null == actionMap ? _self.actionMap : actionMap // ignore: cast_nullable_to_non_nullable
@@ -77,7 +79,8 @@ as String,device: null == device ? _self.device : device // ignore: cast_nullabl
 as InputDevice,rawInput: null == rawInput ? _self.rawInput : rawInput // ignore: cast_nullable_to_non_nullable
 as String,keyTokens: null == keyTokens ? _self.keyTokens : keyTokens // ignore: cast_nullable_to_non_nullable
 as List<String>,scancodes: null == scancodes ? _self.scancodes : scancodes // ignore: cast_nullable_to_non_nullable
-as List<int>,
+as List<int>,holdMs: freezed == holdMs ? _self.holdMs : holdMs // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -162,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String action,  String actionMap,  InputDevice device,  String rawInput,  List<String> keyTokens,  List<int> scancodes)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String action,  String actionMap,  InputDevice device,  String rawInput,  List<String> keyTokens,  List<int> scancodes,  int? holdMs)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Keybind() when $default != null:
-return $default(_that.action,_that.actionMap,_that.device,_that.rawInput,_that.keyTokens,_that.scancodes);case _:
+return $default(_that.action,_that.actionMap,_that.device,_that.rawInput,_that.keyTokens,_that.scancodes,_that.holdMs);case _:
   return orElse();
 
 }
@@ -183,10 +186,10 @@ return $default(_that.action,_that.actionMap,_that.device,_that.rawInput,_that.k
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String action,  String actionMap,  InputDevice device,  String rawInput,  List<String> keyTokens,  List<int> scancodes)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String action,  String actionMap,  InputDevice device,  String rawInput,  List<String> keyTokens,  List<int> scancodes,  int? holdMs)  $default,) {final _that = this;
 switch (_that) {
 case _Keybind():
-return $default(_that.action,_that.actionMap,_that.device,_that.rawInput,_that.keyTokens,_that.scancodes);case _:
+return $default(_that.action,_that.actionMap,_that.device,_that.rawInput,_that.keyTokens,_that.scancodes,_that.holdMs);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +206,10 @@ return $default(_that.action,_that.actionMap,_that.device,_that.rawInput,_that.k
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String action,  String actionMap,  InputDevice device,  String rawInput,  List<String> keyTokens,  List<int> scancodes)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String action,  String actionMap,  InputDevice device,  String rawInput,  List<String> keyTokens,  List<int> scancodes,  int? holdMs)?  $default,) {final _that = this;
 switch (_that) {
 case _Keybind() when $default != null:
-return $default(_that.action,_that.actionMap,_that.device,_that.rawInput,_that.keyTokens,_that.scancodes);case _:
+return $default(_that.action,_that.actionMap,_that.device,_that.rawInput,_that.keyTokens,_that.scancodes,_that.holdMs);case _:
   return null;
 
 }
@@ -218,7 +221,7 @@ return $default(_that.action,_that.actionMap,_that.device,_that.rawInput,_that.k
 @JsonSerializable()
 
 class _Keybind extends Keybind {
-  const _Keybind({required this.action, this.actionMap = '', this.device = InputDevice.keyboard, this.rawInput = '', final  List<String> keyTokens = const <String>[], final  List<int> scancodes = const <int>[]}): assert(action != "", 'action must not be empty'),_keyTokens = keyTokens,_scancodes = scancodes,super._();
+  const _Keybind({required this.action, this.actionMap = '', this.device = InputDevice.keyboard, this.rawInput = '', final  List<String> keyTokens = const <String>[], final  List<int> scancodes = const <int>[], this.holdMs}): assert(action != "", 'action must not be empty'),_keyTokens = keyTokens,_scancodes = scancodes,super._();
   factory _Keybind.fromJson(Map<String, dynamic> json) => _$KeybindFromJson(json);
 
 /// Star Citizen binding string, e.g. `v_toggle_landing_gear`.
@@ -243,6 +246,9 @@ class _Keybind extends Keybind {
   return EqualUnmodifiableListView(_scancodes);
 }
 
+/// Keydown hold duration in ms for "hold" bindings (self-destruct, scan
+/// ping). Null = use the standard 100ms latch (ADR-05).
+@override final  int? holdMs;
 
 /// Create a copy of Keybind
 /// with the given fields replaced by the non-null parameter values.
@@ -257,16 +263,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Keybind&&(identical(other.action, action) || other.action == action)&&(identical(other.actionMap, actionMap) || other.actionMap == actionMap)&&(identical(other.device, device) || other.device == device)&&(identical(other.rawInput, rawInput) || other.rawInput == rawInput)&&const DeepCollectionEquality().equals(other._keyTokens, _keyTokens)&&const DeepCollectionEquality().equals(other._scancodes, _scancodes));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Keybind&&(identical(other.action, action) || other.action == action)&&(identical(other.actionMap, actionMap) || other.actionMap == actionMap)&&(identical(other.device, device) || other.device == device)&&(identical(other.rawInput, rawInput) || other.rawInput == rawInput)&&const DeepCollectionEquality().equals(other._keyTokens, _keyTokens)&&const DeepCollectionEquality().equals(other._scancodes, _scancodes)&&(identical(other.holdMs, holdMs) || other.holdMs == holdMs));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,action,actionMap,device,rawInput,const DeepCollectionEquality().hash(_keyTokens),const DeepCollectionEquality().hash(_scancodes));
+int get hashCode => Object.hash(runtimeType,action,actionMap,device,rawInput,const DeepCollectionEquality().hash(_keyTokens),const DeepCollectionEquality().hash(_scancodes),holdMs);
 
 @override
 String toString() {
-  return 'Keybind(action: $action, actionMap: $actionMap, device: $device, rawInput: $rawInput, keyTokens: $keyTokens, scancodes: $scancodes)';
+  return 'Keybind(action: $action, actionMap: $actionMap, device: $device, rawInput: $rawInput, keyTokens: $keyTokens, scancodes: $scancodes, holdMs: $holdMs)';
 }
 
 
@@ -277,7 +283,7 @@ abstract mixin class _$KeybindCopyWith<$Res> implements $KeybindCopyWith<$Res> {
   factory _$KeybindCopyWith(_Keybind value, $Res Function(_Keybind) _then) = __$KeybindCopyWithImpl;
 @override @useResult
 $Res call({
- String action, String actionMap, InputDevice device, String rawInput, List<String> keyTokens, List<int> scancodes
+ String action, String actionMap, InputDevice device, String rawInput, List<String> keyTokens, List<int> scancodes, int? holdMs
 });
 
 
@@ -294,7 +300,7 @@ class __$KeybindCopyWithImpl<$Res>
 
 /// Create a copy of Keybind
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? action = null,Object? actionMap = null,Object? device = null,Object? rawInput = null,Object? keyTokens = null,Object? scancodes = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? action = null,Object? actionMap = null,Object? device = null,Object? rawInput = null,Object? keyTokens = null,Object? scancodes = null,Object? holdMs = freezed,}) {
   return _then(_Keybind(
 action: null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
 as String,actionMap: null == actionMap ? _self.actionMap : actionMap // ignore: cast_nullable_to_non_nullable
@@ -302,7 +308,8 @@ as String,device: null == device ? _self.device : device // ignore: cast_nullabl
 as InputDevice,rawInput: null == rawInput ? _self.rawInput : rawInput // ignore: cast_nullable_to_non_nullable
 as String,keyTokens: null == keyTokens ? _self._keyTokens : keyTokens // ignore: cast_nullable_to_non_nullable
 as List<String>,scancodes: null == scancodes ? _self._scancodes : scancodes // ignore: cast_nullable_to_non_nullable
-as List<int>,
+as List<int>,holdMs: freezed == holdMs ? _self.holdMs : holdMs // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 

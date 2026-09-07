@@ -45,6 +45,10 @@ abstract class Keybind with _$Keybind {
     @Default(<String>[]) List<String> keyTokens,
 
     @Default(<int>[]) List<int> scancodes,
+
+    /// Keydown hold duration in ms for "hold" bindings (self-destruct, scan
+    /// ping). Null = use the standard 100ms latch (ADR-05).
+    int? holdMs,
   }) = _Keybind;
 
   factory Keybind.fromJson(Map<String, dynamic> json) => _$KeybindFromJson(json);

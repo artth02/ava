@@ -21,6 +21,7 @@ _Keybind _$KeybindFromJson(Map<String, dynamic> json) => _Keybind(
           ?.map((e) => (e as num).toInt())
           .toList() ??
       const <int>[],
+  holdMs: (json['holdMs'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$KeybindToJson(_Keybind instance) => <String, dynamic>{
@@ -30,6 +31,7 @@ Map<String, dynamic> _$KeybindToJson(_Keybind instance) => <String, dynamic>{
   'rawInput': instance.rawInput,
   'keyTokens': instance.keyTokens,
   'scancodes': instance.scancodes,
+  'holdMs': instance.holdMs,
 };
 
 const _$InputDeviceEnumMap = {

@@ -18,7 +18,7 @@ import '../../data/db/database.dart';
 import '../../data/intent/fake_intent_parser.dart';
 import '../../data/intent/ollama_intent_parser.dart';
 import '../../data/intent/resilient_intent_parser.dart';
-import '../../data/keybind/xml_keybind_repository.dart';
+import '../../data/keybind/default_keymap_repository.dart';
 import '../../domain/entities/game_profile.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../domain/repositories/keybind_repository.dart';
@@ -88,7 +88,7 @@ const _starCitizenProfile = GameProfile(
   id: 'star_citizen',
   displayName: 'Star Citizen',
   executableName: 'StarCitizen.exe',
-  keybindSourcePath: 'assets/samples/actionmaps.sample.xml',
+  keybindSourcePath: 'assets/defaults/star_citizen_keybinds.json',
   confidenceThreshold: 0.55,
 );
 
@@ -141,9 +141,11 @@ final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
     log.success('Intent engine: Ollama + keyword fallback');
   }
 
-  final keybinds = XmlKeybindRepository(
-    source: profile.keybindSourcePath.isEmpty
-        ? 'assets/samples/actionmaps.sample.xml'
+  // Baseline = bundled default keymap. Player `actionmaps.xml` overrides are a
+  // later increment (XmlKeybindRepository stays for that merge).
+  final keybinds = DefaultKeymapRepository(
+    assetKey: profile.keybindSourcePath.isEmpty
+        ? 'assets/defaults/star_citizen_keybinds.json'
         : profile.keybindSourcePath,
     log: log,
   );

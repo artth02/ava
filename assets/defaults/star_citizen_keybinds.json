@@ -1,0 +1,119 @@
+{
+  "game": "Star Citizen",
+  "version": "Alpha 4.10",
+  "patch_reference": "2026 Default Profile Master Database",
+  "keybinds": {
+    "on_foot_movement": {
+      "move_forward": "W",
+      "move_left": "A",
+      "move_backward": "S",
+      "move_right": "D",
+      "jump": "Spacebar",
+      "crouch_toggle": "Left Control",
+      "sprint_hold": "Left Shift",
+      "prone_toggle": "V",
+      "lean_left": "Q",
+      "lean_right": "E",
+      "change_camera_view": "C",
+      "free_look_toggle": "Z"
+    },
+    "on_foot_combat_and_gear": {
+      "fire_weapon": "Left Mouse Button",
+      "aim_down_sights_ads": "Right Mouse Button",
+      "reload": "R",
+      "melee_attack": "Middle Mouse Button",
+      "primary_weapon_slot": "1",
+      "secondary_weapon_slot": "2",
+      "medgun_or_pistol_slot": "3",
+      "consumables_pens_slot": "4",
+      "tractor_beam_utility_slot": "5",
+      "toggle_flashlight": "T",
+      "wipe_visor": "Left Alt + X",
+      "lower_weapon": "Left Alt + R",
+      "throw_grenade_item": "G",
+      "heal_self_medpen": "C (Hold)"
+    },
+    "interaction_and_ui": {
+      "interaction_mode": "F",
+      "inner_thought_menu": "F + Right Mouse Button",
+      "personal_inventory": "I",
+      "mobiglas_main_menu": "F1",
+      "commlink_app": "F11",
+      "toggle_global_chat": "F12"
+    },
+    "basic_flight_controls": {
+      "throttle_forward": "W",
+      "throttle_backward": "S",
+      "strafe_left": "A",
+      "strafe_right": "D",
+      "strafe_up": "Spacebar",
+      "strafe_down": "Left Control",
+      "roll_left": "Q",
+      "roll_right": "E",
+      "afterburner_boost": "Left Shift",
+      "space_brake": "X",
+      "cruise_control_toggle": "C",
+      "speed_limiter_adjust": "Left Alt + Mouse Wheel"
+    },
+    "ship_systems_and_management": {
+      "flight_systems_ready": "R",
+      "request_landing_takeoff_atc": "Left Alt + N",
+      "landing_gear_toggle": "N",
+      "auto_land": "Left Control (Hold inside pad)",
+      "vtol_mode_toggle": "K",
+      "toggle_engines": "Y",
+      "exit_seat_hold": "Y (Hold)",
+      "emergency_eject": "Right Alt + Y",
+      "lock_unlock_doors": "Right Alt + K",
+      "ship_lights_toggle": "L",
+      "night_vision_light_amp": "Right Alt + L"
+    },
+    "quantum_and_navigation": {
+      "nav_quantum_mode_toggle": "B",
+      "quantum_travel_spool": "Middle Mouse Button",
+      "quantum_jump": "Left Mouse Button"
+    },
+    "power_management": {
+      "toggle_power_all": "U",
+      "power_to_weapons": "F5",
+      "power_to_engines": "F6",
+      "power_to_shields": "F7",
+      "set_max_power_hold": "Hold respective F-key (F5/F6/F7)",
+      "reset_power_priority": "F8",
+      "weapons_power_toggle": "P",
+      "shield_power_toggle": "O",
+      "thruster_power_toggle": "I"
+    },
+    "combat_targeting": {
+      "precision_targeting_mode": "Right Mouse Button (Single Click)",
+      "precision_zoom": "Right Mouse Button (Hold)",
+      "precision_auto_track_toggle": "Right Alt + Right Mouse Button",
+      "pin_target": "Left Alt + B"
+    },
+    "weapons_and_countermeasures": {
+      "vehicle_primary_fire": "Left Mouse Button",
+      "vehicle_secondary_fire": "Right Mouse Button",
+      "missile_operator_mode": "Middle Mouse Button",
+      "launch_decoy_countermeasure": "H",
+      "launch_noise_countermeasure": "J",
+      "weapon_staggered_fire_toggle": "Left Alt + H",
+      "vehicle_self_destruct_hold": "Backspace (Hold)"
+    },
+    "specialized_gameplay": {
+      "mining_mode_toggle": "M",
+      "salvage_mode_toggle": "M",
+      "salvage_gimbal_toggle": "G",
+      "cycle_salvage_modifiers": "Right Mouse Button",
+      "relative_beam_spacing": "Left Alt + Mouse Wheel",
+      "salvage_beam_axis_toggle": "Left Alt + Right Mouse Button",
+      "scanning_mode_toggle": "V",
+      "scanning_ping_hold": "V (Hold)",
+      "increase_scanning_angle": "Mouse Wheel Up",
+      "decrease_scanning_angle": "Mouse Wheel Down"
+    },
+    "camera_systems": {
+      "external_camera_toggle": "F4",
+      "adjust_camera_angles": "F4 (Hold) + Arrow Keys / Page Up / Page Down"
+    }
+  }
+}
