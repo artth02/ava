@@ -227,6 +227,7 @@ class _VoiceSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
+    final spoken = ref.watch(spokenRepliesProvider);
     final source = ref.watch(speechSourceProvider);
     final options = ref.watch(voiceOptionsProvider);
     final selectedId = ref.watch(selectedVoiceProvider).id;
@@ -251,6 +252,25 @@ class _VoiceSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: spoken,
+            onChanged: (v) =>
+                ref.read(spokenRepliesProvider.notifier).set(v),
+            title: Text(l10n.settingsSpokenReplies,
+                style: const TextStyle(fontSize: 13)),
+            subtitle: Text(l10n.settingsSpokenRepliesHint,
+                style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+          ),
+          if (!spoken)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(l10n.settingsSpokenRepliesOff,
+                  style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+            )
+          else ...[
+          const SizedBox(height: 8),
           DropdownButtonFormField<TtsEngine>(
             initialValue: source,
             isExpanded: true,
@@ -304,6 +324,7 @@ class _VoiceSection extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           const _VoiceTestRow(),
+          ],
         ],
       ),
     );

@@ -144,6 +144,21 @@ class TtsVolume extends Notifier<double> {
   }
 }
 
+/// Whether A.V.A speaks a confirmation after a command. Off = execute silently
+/// (no synthesis, playback or mic-mute). Independent of continuous listening.
+final spokenRepliesProvider =
+    NotifierProvider<SpokenReplies, bool>(SpokenReplies.new);
+
+class SpokenReplies extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(settingsStoreProvider).spokenReplies;
+
+  Future<void> set(bool on) async {
+    await ref.read(settingsStoreProvider).setSpokenReplies(on);
+    state = on;
+  }
+}
+
 typedef VoiceOption = ({TtsVoice voice, VoiceAvailability availability});
 
 /// Voices for the active source × assistant language, each with live

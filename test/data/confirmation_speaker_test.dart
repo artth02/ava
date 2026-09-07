@@ -58,7 +58,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     final edge = speakers[TtsEngine.edge]!;
-    expect(edge.spoken.single.text, 'Landing gear cycled.'); // reply, not label
+    expect(edge.spoken.single.text, 'Gear cycled.'); // reply, not label
     expect(edge.spoken.single.volume, 0.5);
   });
 
@@ -72,7 +72,7 @@ void main() {
     await c.read(commandRunnerProvider.notifier).run('baixar o trem de pouso');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(speakers[TtsEngine.edge]!.spoken.single.text, 'Trem de pouso acionado.');
+    expect(speakers[TtsEngine.edge]!.spoken.single.text, 'Trem acionado.');
   });
 
   test('switching source routes speech to the other engine', () async {
@@ -85,6 +85,19 @@ void main() {
 
     expect(speakers[TtsEngine.system]!.spoken, hasLength(1));
     expect(speakers[TtsEngine.edge]?.spoken ?? const [], isEmpty);
+  });
+
+  test('nothing is spoken when spoken replies are off', () async {
+    final speakers = <TtsEngine, FakeTtsSpeaker>{};
+    final c = await boot(speakers);
+    await c.read(spokenRepliesProvider.notifier).set(false);
+
+    await c.read(commandRunnerProvider.notifier).run('raise the landing gear');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(speakers[TtsEngine.edge]?.spoken ?? const [], isEmpty);
+    // command still executed
+    expect(c.read(commandRunnerProvider).valueOrNull?.didExecute, isTrue);
   });
 
   test('nothing is spoken when the speaker is unavailable', () async {

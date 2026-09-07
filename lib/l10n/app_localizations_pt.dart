@@ -164,6 +164,17 @@ class AppL10nPt extends AppL10n {
       'Voz de resposta para o idioma do assistente selecionado';
 
   @override
+  String get settingsSpokenReplies => 'Respostas faladas';
+
+  @override
+  String get settingsSpokenRepliesHint =>
+      'A A.V.A fala uma confirmação curta após cada comando';
+
+  @override
+  String get settingsSpokenRepliesOff =>
+      'Comandos executam em silêncio — sem voz.';
+
+  @override
   String get settingsVoiceSource => 'Fonte de voz';
 
   @override

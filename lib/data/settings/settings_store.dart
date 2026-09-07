@@ -19,6 +19,7 @@ class SettingsStore {
   static const _kTtsVoicePrefix = 'tts.voice.';
   static const _kTtsSource = 'tts.source';
   static const _kTtsVolume = 'tts.volume';
+  static const _kSpokenReplies = 'tts.spokenReplies';
   static const _kConsoleVerbose = 'console.verbose';
   static const _kKeybindOverridePath = 'keybind.overridePath';
   static const _kKeybindAutoDiscover = 'keybind.autoDiscover';
@@ -63,6 +64,13 @@ class SettingsStore {
 
   Future<void> setTtsVolume(double v) =>
       _prefs.setDouble(_kTtsVolume, v.clamp(0.0, 1.0));
+
+  /// Speak a confirmation after a command runs. When false, the command still
+  /// executes — no synthesis, no playback, no mic mute. Default true.
+  bool get spokenReplies => _prefs.getBool(_kSpokenReplies) ?? true;
+
+  Future<void> setSpokenReplies(bool on) =>
+      _prefs.setBool(_kSpokenReplies, on);
 
   String? ttsVoiceId(String sourceId, String languageTag) =>
       _prefs.getString('$_kTtsVoicePrefix$sourceId.$languageTag');

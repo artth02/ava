@@ -379,6 +379,24 @@ abstract class AppL10n {
   /// **'Reply voice for the selected assistant language'**
   String get settingsVoiceHint;
 
+  /// No description provided for @settingsSpokenReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken replies'**
+  String get settingsSpokenReplies;
+
+  /// No description provided for @settingsSpokenRepliesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A.V.A speaks a short confirmation after each command'**
+  String get settingsSpokenRepliesHint;
+
+  /// No description provided for @settingsSpokenRepliesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands run silently — no voice output.'**
+  String get settingsSpokenRepliesOff;
+
   /// No description provided for @settingsVoiceSource.
   ///
   /// In en, this message translates to:

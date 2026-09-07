@@ -309,7 +309,9 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     });
 
     final result = state.valueOrNull;
-    if (result != null && result.didExecute) {
+    if (result != null &&
+        result.didExecute &&
+        ref.read(spokenRepliesProvider)) {
       unawaited(ref
           .read(confirmationSpeakerProvider)
           .speak(result.spokenReply ?? result.message));

@@ -164,6 +164,17 @@ class AppL10nEn extends AppL10n {
       'Reply voice for the selected assistant language';
 
   @override
+  String get settingsSpokenReplies => 'Spoken replies';
+
+  @override
+  String get settingsSpokenRepliesHint =>
+      'A.V.A speaks a short confirmation after each command';
+
+  @override
+  String get settingsSpokenRepliesOff =>
+      'Commands run silently — no voice output.';
+
+  @override
   String get settingsVoiceSource => 'Voice source';
 
   @override
