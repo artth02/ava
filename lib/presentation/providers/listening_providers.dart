@@ -327,8 +327,19 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
           blockedBy: state.blockedBy,
         );
       case VoiceTranscript(:final text):
-        // ExecuteVoiceCommand logs the transcript itself.
-        ref.read(commandRunnerProvider.notifier).run(text);
+        unawaited(_dispatch(text));
+    }
+  }
+
+  /// A fired command means anything else the listener has queued or in flight is
+  /// now stale — drop it so A.V.A doesn't run a backlog of chatter as further
+  /// commands.
+  Future<void> _dispatch(String text) async {
+    final fired = await ref.read(commandRunnerProvider.notifier).run(text);
+    if (fired) {
+      ref
+          .read(voiceListenerProvider)
+          .discardPending(reason: 'command executed');
     }
   }
 }

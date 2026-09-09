@@ -12,10 +12,15 @@ class FakeSpeechTranscriber implements SpeechTranscriber {
     this.ready = true,
     List<String> scripted = const [],
     this.fallback = '',
+    this.transcribeDelay = Duration.zero,
   }) : _queue = Queue<String>.of(scripted);
 
   bool ready;
   final String fallback;
+
+  /// Simulated decode latency — lets a test build a backlog behind one slow
+  /// call.
+  Duration transcribeDelay;
   final Queue<String> _queue;
 
   final List<({int bytes})> calls = [];
@@ -29,6 +34,7 @@ class FakeSpeechTranscriber implements SpeechTranscriber {
   @override
   Future<String> transcribe(Uint8List pcm16) async {
     calls.add((bytes: pcm16.length));
+    if (transcribeDelay > Duration.zero) await Future<void>.delayed(transcribeDelay);
     if (!ready) return '';
     return _queue.isNotEmpty ? _queue.removeFirst() : fallback;
   }

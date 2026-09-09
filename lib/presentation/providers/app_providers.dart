@@ -263,8 +263,15 @@ final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
 final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
   final runtime = ref.watch(runtimeProvider).requireValue;
   final profile = ref.watch(activeProfileProvider);
+  final enabled = ref.watch(enabledCommandsProvider);
+
+  // Let the keyword-first parser skip the LLM for a confident hit on a command
+  // the user hasn't enabled (it would be rejected below regardless).
+  final parser = runtime.intentParser;
+  if (parser is FastPathIntentParser) parser.allowedActions = enabled;
+
   return ExecuteVoiceCommand(
-    parser: runtime.intentParser,
+    parser: parser,
     keybinds: runtime.keybinds,
     focusGuard: ref.watch(focusGuardProvider),
     queue: ref.watch(serialQueueProvider),
@@ -272,7 +279,7 @@ final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
     executableName: profile.executableName,
     confidenceThreshold: profile.confidenceThreshold,
     log: ref.watch(consoleLogProvider),
-    allowedActions: ref.watch(enabledCommandsProvider),
+    allowedActions: enabled,
   );
 });
 
@@ -342,7 +349,26 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
   @override
   Future<CommandResult?> build() async => null;
 
-  Future<void> run(String transcript) async {
+  /// Serializes overlapping utterances so two commands can't race through the
+  /// use case + injection queue. Chained, error-swallowing.
+  Future<void> _lock = Future<void>.value();
+
+  /// Last action actually injected + when. An identical action inside
+  /// [_dedupeWindow] is a repeat of one utterance (the streaming path emits an
+  /// early *and* an endpoint transcript) and is not injected again.
+  String? _lastAction;
+  DateTime _lastFiredAt = DateTime.fromMillisecondsSinceEpoch(0);
+  static const _dedupeWindow = Duration(milliseconds: 1500);
+
+  /// Runs [transcript] as a command. Resolves to `true` only when a keystroke
+  /// was actually injected.
+  Future<bool> run(String transcript) {
+    final result = _lock.then((_) => _run(transcript));
+    _lock = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<bool> _run(String transcript) async {
     final console = ref.read(consoleLogProvider);
 
     // Always surface the raw input text, verbose or not.
@@ -353,23 +379,40 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     final command = await _stripAddress(transcript);
     if (command == null) {
       console.transcript('Ignored — no call word: "$transcript"');
-      return;
+      return false;
     }
 
+    // Nothing is voice-runnable until the user enables commands — skip the
+    // parse (and any LLM round-trip) entirely in that state.
+    if (ref.read(enabledCommandsProvider).isEmpty) {
+      console.transcript('Ignored — no commands enabled');
+      return false;
+    }
+
+    final now = DateTime.now();
     state = const AsyncLoading<CommandResult?>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       final usecase = ref.read(executeVoiceCommandProvider);
-      return usecase.call(command);
+      return usecase.call(
+        command,
+        isDuplicate: (action) =>
+            action == _lastAction &&
+            now.difference(_lastFiredAt) < _dedupeWindow,
+      );
     });
 
     final result = state.valueOrNull;
-    if (result != null &&
-        result.didExecute &&
-        ref.read(spokenRepliesProvider)) {
+    if (result == null || !result.didExecute) return false;
+
+    _lastAction = result.intent?.action;
+    _lastFiredAt = DateTime.now();
+
+    if (ref.read(spokenRepliesProvider)) {
       unawaited(ref
           .read(confirmationSpeakerProvider)
           .speak(result.spokenReply ?? result.message));
     }
+    return true;
   }
 
   /// Returns the command portion when [transcript] is `[call] + [command]`,

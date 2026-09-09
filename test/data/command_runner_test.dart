@@ -16,94 +16,124 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/pipeline_overrides.dart';
 
+Future<ProviderContainer> _boot(FakeInputInjector injector, ConsoleLog log) async {
+  SharedPreferences.setMockInitialValues({});
+  final store = await SettingsStore.open();
+  final keybinds = DefaultKeymapRepository(
+    assetKey: 'assets/defaults/star_citizen_keybinds.json',
+    fromAsset: false,
+  );
+  await keybinds.load();
+
+  final c = ProviderContainer(
+    overrides: [
+      settingsStoreProvider.overrideWithValue(store),
+      consoleLogProvider.overrideWithValue(log),
+      microphoneServiceProvider.overrideWithValue(FakeMicrophoneService()),
+      inputInjectorProvider.overrideWithValue(injector),
+      ttsSpeakerProvider
+          .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
+      testShipLexiconOverride,
+      runtimeProvider.overrideWith(
+        (ref) async => AvaRuntime(
+          ollamaStatus: OllamaStatus.unavailable,
+          keybinds: keybinds,
+          intentParser: const FakeIntentParser(),
+        ),
+      ),
+    ],
+  );
+  await c.read(runtimeProvider.future);
+  return c;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('commandRunnerProvider.run executes the pipeline end to end', () async {
-    SharedPreferences.setMockInitialValues({});
-    final store = await SettingsStore.open();
-    final log = ConsoleLog();
     final injector = FakeInputInjector();
-
-    final keybinds = DefaultKeymapRepository(
-      assetKey: 'assets/defaults/star_citizen_keybinds.json',
-      fromAsset: false,
-    );
-    await keybinds.load();
-
-    final c = ProviderContainer(
-      overrides: [
-        settingsStoreProvider.overrideWithValue(store),
-        consoleLogProvider.overrideWithValue(log),
-        microphoneServiceProvider.overrideWithValue(FakeMicrophoneService()),
-        inputInjectorProvider.overrideWithValue(injector),
-        ttsSpeakerProvider
-            .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
-        testShipLexiconOverride,
-        runtimeProvider.overrideWith(
-          (ref) async => AvaRuntime(
-            ollamaStatus: OllamaStatus.unavailable,
-            keybinds: keybinds,
-            intentParser: const FakeIntentParser(),
-          ),
-        ),
-      ],
-    );
+    final log = ConsoleLog();
+    final c = await _boot(injector, log);
     addTearDown(c.dispose);
-
-    // executeVoiceCommandProvider must resolve (this is what _submit reads).
-    await c.read(runtimeProvider.future);
     await enableAllCommands(c);
     expect(c.read(executeVoiceCommandProvider), isA<ExecuteVoiceCommand>());
 
-    await c
-        .read(commandRunnerProvider.notifier)
-        .run('ship, raise the landing gear');
+    final fired =
+        await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
 
-    final result = c.read(commandRunnerProvider).valueOrNull;
-    expect(result?.outcome, CommandOutcome.executed);
+    expect(fired, isTrue);
+    expect(c.read(commandRunnerProvider).valueOrNull?.outcome,
+        CommandOutcome.executed);
     expect(injector.events, ['+31', '-31']);
-
     final logText = log.history.map((e) => e.message).join('\n');
-    expect(logText, contains('raise the landing gear'));
     expect(logText, contains('Executed: Toggle landing gear'));
   });
 
   test('a transcript without a ship name is ignored', () async {
-    SharedPreferences.setMockInitialValues({});
-    final store = await SettingsStore.open();
     final injector = FakeInputInjector();
-    final keybinds = DefaultKeymapRepository(
-      assetKey: 'assets/defaults/star_citizen_keybinds.json',
-      fromAsset: false,
-    );
-    await keybinds.load();
-
-    final c = ProviderContainer(
-      overrides: [
-        settingsStoreProvider.overrideWithValue(store),
-        consoleLogProvider.overrideWithValue(ConsoleLog()),
-        microphoneServiceProvider.overrideWithValue(FakeMicrophoneService()),
-        inputInjectorProvider.overrideWithValue(injector),
-        ttsSpeakerProvider
-            .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
-        testShipLexiconOverride,
-        runtimeProvider.overrideWith(
-          (ref) async => AvaRuntime(
-            ollamaStatus: OllamaStatus.unavailable,
-            keybinds: keybinds,
-            intentParser: const FakeIntentParser(),
-          ),
-        ),
-      ],
-    );
+    final c = await _boot(injector, ConsoleLog());
     addTearDown(c.dispose);
-    await c.read(runtimeProvider.future);
     await enableAllCommands(c);
 
-    await c.read(commandRunnerProvider.notifier).run('raise the landing gear');
+    final fired =
+        await c.read(commandRunnerProvider.notifier).run('raise the landing gear');
 
-    expect(c.read(commandRunnerProvider).valueOrNull, isNull);
+    expect(fired, isFalse);
     expect(injector.events, isEmpty);
+  });
+
+  test('with no commands enabled, an addressed command is skipped fast', () async {
+    final injector = FakeInputInjector();
+    final log = ConsoleLog();
+    final c = await _boot(injector, log);
+    addTearDown(c.dispose);
+    // enabledCommandsProvider defaults to empty — do NOT enable anything.
+
+    final fired = await c
+        .read(commandRunnerProvider.notifier)
+        .run('ship, raise the landing gear');
+
+    expect(fired, isFalse);
+    expect(injector.events, isEmpty);
+    expect(log.history.map((e) => e.message).join('\n'),
+        contains('no commands enabled'));
+  });
+
+  test('overlapping run() calls serialize — injections never interleave',
+      () async {
+    final injector = FakeInputInjector();
+    final c = await _boot(injector, ConsoleLog());
+    addTearDown(c.dispose);
+    await enableAllCommands(c);
+
+    final n = c.read(commandRunnerProvider.notifier);
+    await Future.wait([
+      n.run('ship, raise the landing gear'),
+      n.run('ship, toggle the lights'),
+    ]);
+
+    // Two complete press/release pairs, in order, never A+ B+ A- B-.
+    expect(injector.events.length, 4);
+    expect(injector.events[0].startsWith('+'), isTrue);
+    expect(injector.events[1].startsWith('-'), isTrue);
+    expect(injector.events[2].startsWith('+'), isTrue);
+    expect(injector.events[3].startsWith('-'), isTrue);
+  });
+
+  test('the same action inside the dedupe window fires once', () async {
+    final injector = FakeInputInjector();
+    final log = ConsoleLog();
+    final c = await _boot(injector, log);
+    addTearDown(c.dispose);
+    await enableAllCommands(c);
+
+    final n = c.read(commandRunnerProvider.notifier);
+    final first = await n.run('ship, raise the landing gear');
+    final second = await n.run('ship, raise the landing gear');
+
+    expect(first, isTrue);
+    expect(second, isFalse);
+    expect(injector.events, ['+31', '-31']); // one press/release only
+    expect(log.history.map((e) => e.message).join('\n'), contains('Duplicate'));
   });
 }

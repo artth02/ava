@@ -20,7 +20,89 @@ Uint8List _tone(int ms, {double amp = 0.0}) {
   return out;
 }
 
+/// Emits one self-contained utterance (silence → speech → trailing silence so
+/// the VAD closes it).
+void _utter(FakeMicrophoneService mic) {
+  mic
+    ..emit(_tone(300))
+    ..emit(_tone(700, amp: 0.3))
+    ..emit(_tone(900));
+}
+
 void main() {
+  test('a stale / backlogged queue is trimmed, not transcribed', () async {
+    final mic = FakeMicrophoneService();
+    final log = ConsoleLog();
+    final stt = FakeSpeechTranscriber(
+      fallback: 'cmd',
+      transcribeDelay: const Duration(milliseconds: 120),
+    );
+    final listener = VoiceListener(
+      mic: mic,
+      transcriber: stt,
+      log: log,
+      maxPendingDepth: 2,
+    );
+    addTearDown(listener.dispose);
+    await listener.start();
+
+    for (var i = 0; i < 6; i++) {
+      _utter(mic);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+
+    // 6 utterances segmented, but the queue is capped — far fewer reach STT.
+    expect(stt.calls.length, lessThan(6));
+    expect(
+      log.history.where((e) => e.message.contains('backlogged')),
+      isNotEmpty,
+    );
+  });
+
+  test('discardPending drops queued and in-flight utterances', () async {
+    final mic = FakeMicrophoneService();
+    final stt = FakeSpeechTranscriber(
+      fallback: 'cmd',
+      transcribeDelay: const Duration(milliseconds: 100),
+    );
+    final listener = VoiceListener(mic: mic, transcriber: stt);
+    addTearDown(listener.dispose);
+
+    final transcripts = <String>[];
+    listener.events.listen((e) {
+      if (e is VoiceTranscript) transcripts.add(e.text);
+    });
+
+    await listener.start();
+    _utter(mic);
+    _utter(mic);
+    _utter(mic);
+    await Future<void>.delayed(const Duration(milliseconds: 30)); // #1 mid-decode
+    listener.discardPending();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+
+    expect(transcripts, isEmpty);
+  });
+
+  test('two quick commands both reach the transcriber, in order', () async {
+    final mic = FakeMicrophoneService();
+    final stt = FakeSpeechTranscriber(scripted: ['gear up', 'lights on']);
+    final listener = VoiceListener(mic: mic, transcriber: stt);
+    addTearDown(listener.dispose);
+
+    final transcripts = <String>[];
+    listener.events.listen((e) {
+      if (e is VoiceTranscript) transcripts.add(e.text);
+    });
+
+    await listener.start();
+    _utter(mic);
+    _utter(mic);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+
+    expect(transcripts, ['gear up', 'lights on']);
+  });
+
   test('mic audio -> VAD -> transcriber -> VoiceTranscript event', () async {
     final mic = FakeMicrophoneService();
     final stt = FakeSpeechTranscriber(scripted: ['raise the landing gear']);

@@ -23,6 +23,11 @@ class VoiceTranscript extends VoiceEvent {
   final String text;
 }
 
+/// One captured utterance awaiting transcription, tagged with the wall-clock
+/// time it was segmented so a stale backlog can be dropped instead of
+/// transcribed.
+typedef _Segment = ({Uint8List pcm, DateTime at});
+
 /// Continuous listening loop (spec Layer 1): mic stream → [VoiceActivityDetector]
 /// → [SpeechTranscriber] → [VoiceTranscript] events. One utterance is
 /// transcribed at a time; audio captured meanwhile is still segmented and
@@ -40,12 +45,25 @@ class VoiceListener {
     required this.transcriber,
     this.log,
     VoiceActivityDetector Function()? vadFactory,
-  }) : _vadFactory = vadFactory ?? VoiceActivityDetector.new;
+    Duration maxSegmentAge = const Duration(milliseconds: 3500),
+    int maxPendingDepth = 6,
+  })  : _vadFactory = vadFactory ?? VoiceActivityDetector.new,
+        _maxSegmentAge = maxSegmentAge,
+        _maxPendingDepth = maxPendingDepth;
 
   final MicrophoneService mic;
   final SpeechTranscriber transcriber;
   final ConsoleLog? log;
   final VoiceActivityDetector Function() _vadFactory;
+
+  /// A queued utterance older than this when [_drain] reaches it is dropped
+  /// unheard — by then the pilot has moved on, and transcribing it only makes a
+  /// fresher command wait. Keeps a noisy room from backing up the pipeline.
+  final Duration _maxSegmentAge;
+
+  /// Hard cap on the pending-transcription queue; on overflow the oldest is
+  /// dropped. A genuine command burst is one or two utterances, never six.
+  final int _maxPendingDepth;
 
   /// Unexpected mic-stream deaths (route change, macOS engine hiccup) are
   /// retried this many times before the listener gives up and the user must
@@ -57,12 +75,13 @@ class VoiceListener {
   final _levels = StreamController<double>.broadcast();
   StreamSubscription<Uint8List>? _sub;
   VoiceActivityDetector? _vad;
-  final _pendingUtterances = <Uint8List>[];
+  final _pending = <_Segment>[];
   bool _draining = false;
   bool _running = false;
   bool _muted = false;
   bool _paused = false;
   int _muteGen = 0;
+  int _fireGen = 0;
   int _streamGen = 0;
   String? _deviceId;
   double _level = 0;
@@ -89,10 +108,24 @@ class VoiceListener {
     if (_muted) return;
     _muted = true;
     _muteGen++;
-    _pendingUtterances.clear();
+    _pending.clear();
     if (_vad != null) _vad = _vadFactory();
     _pushLevel(0);
     if (_running) _emitPhase(VoiceListenerPhase.listening);
+  }
+
+  /// A real command fired downstream — drop every other utterance still queued
+  /// or in flight so A.V.A doesn't go on to run several seconds of stale
+  /// chatter as further commands. The in-flight `transcribe()` can't be
+  /// cancelled (sync FFI / HTTP), but bumping [_fireGen] makes [_drain] discard
+  /// its result.
+  void discardPending({String reason = 'command fired'}) {
+    _fireGen++;
+    if (_pending.isNotEmpty) {
+      log?.info('Voice: cleared ${_pending.length} queued utterance(s) '
+          '— $reason');
+    }
+    _pending.clear();
   }
 
   void unmute() {
@@ -110,7 +143,8 @@ class VoiceListener {
         if (!_running || _paused) return;
         _paused = true;
         _muteGen++;
-        _pendingUtterances.clear();
+        _fireGen++;
+        _pending.clear();
         _streamGen++; // orphan the current stream's callbacks
         await _sub?.cancel();
         _sub = null;
@@ -233,7 +267,7 @@ class VoiceListener {
     _sub = null;
     final tail = _vad?.flush();
     _vad = null;
-    if (tail != null) _pendingUtterances.add(tail);
+    if (tail != null) _pending.add((pcm: tail, at: DateTime.now()));
     await mic.stopStream();
     _pushLevel(0);
     _emitPhase(VoiceListenerPhase.stopped);
@@ -259,8 +293,28 @@ class VoiceListener {
           : VoiceListenerPhase.listening);
     }
     if (utterances.isNotEmpty) {
-      _pendingUtterances.addAll(utterances);
+      final now = DateTime.now();
+      for (final u in utterances) {
+        _pending.add((pcm: u, at: now));
+      }
+      _trimPending();
       unawaited(_drain());
+    }
+  }
+
+  /// Best-effort backlog control (the hard guarantee is the age check in
+  /// [_drain]): drop stale and surplus queued utterances so a real command is
+  /// never stuck behind several seconds of chatter.
+  void _trimPending() {
+    final now = DateTime.now();
+    final before = _pending.length;
+    _pending.removeWhere((s) => now.difference(s.at) > _maxSegmentAge);
+    while (_pending.length > _maxPendingDepth) {
+      _pending.removeAt(0);
+    }
+    final dropped = before - _pending.length;
+    if (dropped > 0) {
+      log?.info('Voice: dropped $dropped stale/backlogged utterance(s)');
     }
   }
 
@@ -268,20 +322,30 @@ class VoiceListener {
     if (_draining) return;
     _draining = true;
     try {
-      while (_pendingUtterances.isNotEmpty) {
-        final pcm = _pendingUtterances.removeAt(0);
-        final gen = _muteGen;
+      while (_pending.isNotEmpty) {
+        final seg = _pending.removeAt(0);
+        final age = DateTime.now().difference(seg.at);
+        if (age > _maxSegmentAge) {
+          log?.info('Voice: skipped a stale utterance (${age.inMilliseconds}ms)');
+          continue;
+        }
+        final muteGen = _muteGen;
+        final fireGen = _fireGen;
         _emitPhase(VoiceListenerPhase.transcribing);
         String text = '';
         try {
-          text = await transcriber.transcribe(pcm);
+          text = await transcriber.transcribe(seg.pcm);
         } catch (e) {
           // A transcriber must never wedge the pipeline on "transcribing".
           log?.warning('Transcription failed: $e');
         }
-        // Muted (or a mute toggled) while this was transcribing → it may be
-        // A.V.A's own voice; drop it.
-        if (!_muted && !_paused && gen == _muteGen && text.trim().isNotEmpty) {
+        // Muted / paused / a newer command fired while this was transcribing →
+        // it may be A.V.A's own voice or stale chatter; drop it.
+        if (!_muted &&
+            !_paused &&
+            muteGen == _muteGen &&
+            fireGen == _fireGen &&
+            text.trim().isNotEmpty) {
           _emit(VoiceTranscript(text.trim()));
         }
         _emitPhase(_running && (_vad?.isSpeaking ?? false)

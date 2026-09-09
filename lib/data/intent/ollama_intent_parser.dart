@@ -17,7 +17,10 @@ class OllamaIntentParser implements IntentParser {
     required this.systemPrompt,
     this.model = 'qwen2.5:1.5b',
     this.baseUrl = 'http://127.0.0.1:11434',
-    this.timeout = const Duration(seconds: 6),
+    // A warm qwen2.5:1.5b answers a one-line JSON extraction in well under a
+    // second; this only bounds a hung / cold call so it can't wedge the command
+    // pipeline (the caller falls back to the fuzzy/phonetic parser on timeout).
+    this.timeout = const Duration(milliseconds: 1500),
     this.log,
     http.Client? client,
   }) : _client = client ?? http.Client();
@@ -36,7 +39,7 @@ class OllamaIntentParser implements IntentParser {
       'stream': false,
       'format': 'json',
       'keep_alive': '10m',
-      'options': <String, Object?>{'temperature': 0, 'num_predict': 128},
+      'options': <String, Object?>{'temperature': 0, 'num_predict': 48},
       'messages': <Object?>[
         {'role': 'system', 'content': systemPrompt},
         {'role': 'user', 'content': transcript},

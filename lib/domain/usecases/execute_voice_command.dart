@@ -17,6 +17,10 @@ enum CommandOutcome {
   unboundAction,
   notInjectable,
   gameNotFocused,
+
+  /// The same action fired moments ago — treated as a repeat of one utterance
+  /// (e.g. a streaming early-fire followed by its endpoint) and not injected.
+  duplicate,
 }
 
 class CommandResult {
@@ -77,7 +81,13 @@ class ExecuteVoiceCommand {
   final ConsoleLog? log;
   final Duration latch;
 
-  Future<CommandResult> call(String transcript) async {
+  /// [isDuplicate] is consulted once the action is known — return `true` to
+  /// suppress injection because the same command just fired (streaming
+  /// early-fire → endpoint). Null = never a duplicate.
+  Future<CommandResult> call(
+    String transcript, {
+    bool Function(String action)? isDuplicate,
+  }) async {
     log?.transcript(transcript);
 
     final intent = await parser.parse(transcript);
@@ -110,6 +120,15 @@ class ExecuteVoiceCommand {
       return CommandResult(
         CommandOutcome.unknownIntent,
         'Intent "${intent.action}" not in catalogue',
+        intent: intent,
+      );
+    }
+
+    if (isDuplicate?.call(intent.action) ?? false) {
+      log?.info('Duplicate — "${spec.label}" just fired, ignored');
+      return CommandResult(
+        CommandOutcome.duplicate,
+        '${spec.label} — repeated',
         intent: intent,
       );
     }

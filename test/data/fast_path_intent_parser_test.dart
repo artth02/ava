@@ -37,6 +37,27 @@ void main() {
     expect(slow.calls, 1);
   });
 
+  test('weak hit on a disabled action does not pay for the LLM', () async {
+    final fast = _Stub(_hit(0.55)); // below cutoff → would normally escalate
+    final slow = _Stub(_hit(0.95));
+    final p = FastPathIntentParser(fast: fast, slow: slow, keywordCutoff: 0.8)
+      ..allowedActions = {'flight_ready'}; // 'toggle_lights' not enabled
+
+    final r = await p.parse('do the light thing');
+    expect(r.action, 'toggle_lights');
+    expect(slow.calls, 0);
+  });
+
+  test('weak hit on an enabled action still escalates', () async {
+    final fast = _Stub(_hit(0.55));
+    final slow = _Stub(_hit(0.95));
+    final p = FastPathIntentParser(fast: fast, slow: slow, keywordCutoff: 0.8)
+      ..allowedActions = {'toggle_lights'};
+
+    await p.parse('do the light thing');
+    expect(slow.calls, 1);
+  });
+
   test('LLM miss falls back to the weak keyword result', () async {
     final fast = _Stub(_hit(0.6));
     final slow = _Stub(VoiceIntent.none);

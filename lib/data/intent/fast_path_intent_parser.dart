@@ -24,12 +24,24 @@ class FastPathIntentParser implements IntentParser {
   final ConsoleLog? log;
   final double keywordCutoff;
 
+  /// Semantic action ids the user has enabled as voice commands (kept in sync by
+  /// the provider). When set, a confident keyword hit for an action *outside*
+  /// this set is returned as-is — the LLM would only be asked to confirm a
+  /// command that is going to be rejected downstream anyway.
+  Set<String>? allowedActions;
+
   @override
   Future<VoiceIntent> parse(String transcript) async {
     final quick = await fast.parse(transcript);
     if (quick.isActionable && quick.confidence >= keywordCutoff) {
       log?.info('Intent: keyword match (${quick.confidence.toStringAsFixed(2)})');
       return quick;
+    }
+    final allowed = allowedActions;
+    if (allowed != null &&
+        quick.isActionable &&
+        !allowed.contains(quick.action)) {
+      return quick; // disabled command — don't pay for the LLM
     }
 
     VoiceIntent llm;
