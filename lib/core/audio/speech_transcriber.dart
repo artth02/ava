@@ -8,8 +8,7 @@ abstract interface class SpeechTranscriber {
   /// Human-readable engine + model, for the console log.
   Future<String> describe();
 
-  /// Transcribes a mono 16 kHz PCM16LE buffer. [language] is an ISO-639-1 code
-  /// (`en`, `pt`). Returns `''` for silence / no result / failure — never
-  /// throws for ordinary input.
-  Future<String> transcribe(Uint8List pcm16, {required String language});
+  /// Transcribes a mono 16 kHz PCM16LE buffer (English). Returns `''` for
+  /// silence / no result / failure — never throws for ordinary input.
+  Future<String> transcribe(Uint8List pcm16);
 }

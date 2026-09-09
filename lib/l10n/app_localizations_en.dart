@@ -92,7 +92,7 @@ class AppL10nEn extends AppL10n {
   String get tacticalKeybinds => 'Bindings';
 
   @override
-  String get tacticalSettings => 'Voice & Language';
+  String get tacticalSettings => 'Voice';
 
   @override
   String get micIdle => 'Mic idle';
@@ -148,15 +148,6 @@ class AppL10nEn extends AppL10n {
   String get ollamaOffline => 'Ollama offline — keyword mode';
 
   @override
-  String get languageEnglish => 'English';
-
-  @override
-  String get languagePortuguese => 'Português';
-
-  @override
-  String get settingsLanguage => 'Language';
-
-  @override
   String get settingsTtsEngine => 'TTS engine';
 
   @override
@@ -185,24 +176,10 @@ class AppL10nEn extends AppL10n {
   String get settingsMicGrant => 'Grant access';
 
   @override
-  String get settingsUiLanguage => 'Interface language';
-
-  @override
-  String get settingsUiLanguageHint => 'Language of menus and labels';
-
-  @override
-  String get settingsAssistantLanguage => 'Assistant language';
-
-  @override
-  String get settingsAssistantLanguageHint =>
-      'Language you speak commands in and A.V.A replies in';
-
-  @override
   String get settingsVoice => 'Voice';
 
   @override
-  String get settingsVoiceHint =>
-      'Reply voice for the selected assistant language';
+  String get settingsVoiceHint => 'Reply voice';
 
   @override
   String get settingsSpokenReplies => 'Spoken replies';
@@ -281,19 +258,19 @@ class AppL10nEn extends AppL10n {
   String get settingsSttModel => 'Speech model';
 
   @override
-  String get sttModelTiny => 'tiny — fastest';
+  String get sttModelFast => 'fast — tiny, near-instant';
 
   @override
-  String get sttModelBase => 'base — more accurate';
+  String get sttModelStandard => 'standard — recommended';
 
   @override
-  String get sttModelSmall => 'small — best for Portuguese';
+  String get sttModelAccurate => 'accurate — larger, slower';
 
   @override
-  String get sttModelTurbo => 'turbo — most accurate, larger';
+  String get sttModelMoonshine => 'moonshine — sherpa, fastest';
 
   @override
-  String get sttModelAuto => 'auto — largest installed';
+  String get sttModelTransducer => 'transducer — sherpa, command-biased';
 
   @override
   String get settingsSttDelay => 'End-of-speech delay';

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:ava/core/audio/fake_microphone_service.dart';
 import 'package:ava/core/audio/fake_speech_transcriber.dart';
 import 'package:ava/core/audio/voice_listener.dart';
+import 'package:ava/core/logging/console_log.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Uint8List _tone(int ms, {double amp = 0.0}) {
@@ -33,7 +34,7 @@ void main() {
       if (e is VoicePhaseChanged) phases.add(e.phase);
     });
 
-    await listener.start(deviceId: 'mic-usb-01', language: 'en');
+    await listener.start(deviceId: 'mic-usb-01');
     expect(mic.lastDeviceId, 'mic-usb-01');
 
     mic.emit(_tone(400)); // silence
@@ -42,7 +43,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
 
     expect(transcripts, ['raise the landing gear']);
-    expect(stt.calls.single.language, 'en');
+    expect(stt.calls, hasLength(1));
     expect(phases, contains(VoiceListenerPhase.hearing));
     expect(phases, contains(VoiceListenerPhase.transcribing));
   });
@@ -59,7 +60,7 @@ void main() {
       if (e is VoiceTranscript) transcripts.add(e.text);
     });
 
-    await listener.start(language: 'pt');
+    await listener.start();
     (listener.mic as FakeMicrophoneService)
       ..emit(_tone(300))
       ..emit(_tone(700, amp: 0.3))
@@ -80,7 +81,7 @@ void main() {
     final levels = <double>[];
     listener.levels.listen(levels.add);
 
-    await listener.start(language: 'en');
+    await listener.start();
     mic.emit(_tone(60, amp: 0.5));
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(levels.last, greaterThan(0.1));
@@ -98,7 +99,7 @@ void main() {
     );
     addTearDown(listener.dispose);
 
-    await listener.start(deviceId: 'mic-usb-01', language: 'en');
+    await listener.start(deviceId: 'mic-usb-01');
     mic.endStream(); // OS drops the device
     await Future<void>.delayed(const Duration(milliseconds: 700));
 
@@ -132,7 +133,7 @@ void main() {
       if (e is VoicePhaseChanged) phases.add(e.phase);
     });
 
-    await listener.start(language: 'en');
+    await listener.start();
     for (var i = 0; i < 5; i++) {
       mic.endStream();
       await Future<void>.delayed(const Duration(milliseconds: 650));
@@ -153,7 +154,7 @@ void main() {
       if (e is VoiceTranscript) transcripts.add(e.text);
     });
 
-    await listener.start(language: 'en');
+    await listener.start();
     listener.mute();
     mic
       ..emit(_tone(300))
@@ -180,10 +181,112 @@ void main() {
     );
     addTearDown(listener.dispose);
 
-    await listener.start(language: 'en');
+    await listener.start();
     expect(mic.isStreaming, isTrue);
     await listener.stop();
     expect(mic.isStreaming, isFalse);
     expect(listener.isRunning, isFalse);
+  });
+
+  test('overlapping start()/stop() calls serialize, no phantom drops', () async {
+    final mic = FakeMicrophoneService();
+    final log = ConsoleLog();
+    final listener = VoiceListener(
+      mic: mic,
+      transcriber: FakeSpeechTranscriber(fallback: 'x'),
+      log: log,
+    );
+    addTearDown(listener.dispose);
+
+    // fire a burst without awaiting — mimics the pipeline key churning as
+    // permission / device / ready settle
+    final futures = [
+      listener.start(deviceId: 'mic-usb-01'),
+      listener.stop(),
+      listener.start(deviceId: 'mic-array-01'),
+      listener.start(deviceId: 'mic-array-01'),
+    ];
+    await Future.wait(futures);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(listener.isRunning, isTrue);
+    expect(mic.isStreaming, isTrue);
+    expect(mic.lastDeviceId, 'mic-array-01');
+    expect(
+      log.history.where((e) => e.message.contains('keeps dropping')),
+      isEmpty,
+    );
+    expect(
+      log.history.where((e) => e.message.contains('restarting capture')),
+      isEmpty,
+    );
+
+    // and it still transcribes
+    final transcripts = <String>[];
+    listener.events.listen((e) {
+      if (e is VoiceTranscript) transcripts.add(e.text);
+    });
+    mic
+      ..emit(_tone(300))
+      ..emit(_tone(700, amp: 0.3))
+      ..emit(_tone(1000));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(transcripts, ['x']);
+  });
+
+  test('pauseForPlayback closes capture; resume reopens it', () async {
+    final mic = FakeMicrophoneService();
+    final stt = FakeSpeechTranscriber(fallback: 'heard');
+    final log = ConsoleLog();
+    final listener = VoiceListener(mic: mic, transcriber: stt, log: log);
+    addTearDown(listener.dispose);
+
+    final transcripts = <String>[];
+    listener.events.listen((e) {
+      if (e is VoiceTranscript) transcripts.add(e.text);
+    });
+
+    await listener.start();
+    await listener.pauseForPlayback();
+    expect(listener.isRunning, isTrue);
+    expect(mic.isStreaming, isFalse); // capture actually closed
+
+    await listener.resumeAfterPlayback();
+    expect(mic.isStreaming, isTrue);
+    expect(
+      log.history.where((e) => e.message.contains('keeps dropping')),
+      isEmpty,
+    );
+
+    mic
+      ..emit(_tone(300))
+      ..emit(_tone(700, amp: 0.3))
+      ..emit(_tone(1000));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(transcripts, ['heard']);
+  });
+
+  test('a superseded stream closing does not count as a drop', () async {
+    final mic = FakeMicrophoneService();
+    final log = ConsoleLog();
+    final listener = VoiceListener(
+      mic: mic,
+      transcriber: FakeSpeechTranscriber(fallback: 'x'),
+      log: log,
+    );
+    addTearDown(listener.dispose);
+
+    await listener.start(deviceId: 'mic-usb-01');
+    // switching device internally closes the old `record` stream; that old
+    // stream's onDone must be ignored
+    await listener.start(deviceId: 'mic-array-01');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(
+      log.history.where((e) => e.message.contains('restarting capture')),
+      isEmpty,
+    );
+    expect(listener.isRunning, isTrue);
+    expect(mic.isStreaming, isTrue);
   });
 }

@@ -25,11 +25,8 @@ class FastPathIntentParser implements IntentParser {
   final double keywordCutoff;
 
   @override
-  Future<VoiceIntent> parse(
-    String transcript, {
-    IntentLanguage language = IntentLanguage.unknown,
-  }) async {
-    final quick = await fast.parse(transcript, language: language);
+  Future<VoiceIntent> parse(String transcript) async {
+    final quick = await fast.parse(transcript);
     if (quick.isActionable && quick.confidence >= keywordCutoff) {
       log?.info('Intent: keyword match (${quick.confidence.toStringAsFixed(2)})');
       return quick;
@@ -37,7 +34,7 @@ class FastPathIntentParser implements IntentParser {
 
     VoiceIntent llm;
     try {
-      llm = await slow.parse(transcript, language: language);
+      llm = await slow.parse(transcript);
     } catch (_) {
       llm = VoiceIntent.none;
     }

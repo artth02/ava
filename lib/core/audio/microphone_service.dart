@@ -14,8 +14,12 @@ abstract interface class MicrophoneService {
   Future<List<AudioInputDevice>> listDevices();
 
   /// Opens a mono 16 kHz PCM16LE stream from [deviceId] (null = OS default).
-  /// AEC + noise suppression are requested where the platform supports them
-  /// (ADR-03). Call [stopStream] to release the device.
+  /// Raw HAL capture — platform AEC / noise suppression are **off** (they route
+  /// through the macOS voice-processing I/O unit, which drops the `record`
+  /// stream mid-session). Call [stopStream] to release the device.
+  ///
+  /// Implementations must serialize start/stop: one native session per service,
+  /// and overlapping callers must not both enter the platform start call.
   Future<Stream<Uint8List>> startStream({String? deviceId});
 
   Future<void> stopStream();

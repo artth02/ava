@@ -4,33 +4,44 @@ import 'package:ava/core/audio/whisper_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('WhisperModelPref.fromId maps ids and defaults to auto', () {
-    expect(WhisperModelPref.fromId('tiny'), WhisperModelPref.tiny);
-    expect(WhisperModelPref.fromId('base'), WhisperModelPref.base);
-    expect(WhisperModelPref.fromId('small'), WhisperModelPref.small);
-    expect(WhisperModelPref.fromId('turbo'), WhisperModelPref.turbo);
-    expect(WhisperModelPref.fromId(null), WhisperModelPref.auto);
-    expect(WhisperModelPref.fromId('weird'), WhisperModelPref.auto);
+  test('WhisperModelPref.fromId: legacy + unknown ids fall back to standard', () {
+    expect(WhisperModelPref.fromId('fast'), WhisperModelPref.fast);
+    expect(WhisperModelPref.fromId('accurate'), WhisperModelPref.accurate);
+    expect(WhisperModelPref.fromId('standard'), WhisperModelPref.standard);
+    expect(WhisperModelPref.fromId(null), WhisperModelPref.standard);
+    // pre-English persisted values
+    expect(WhisperModelPref.fromId('small'), WhisperModelPref.standard);
+    expect(WhisperModelPref.fromId('turbo'), WhisperModelPref.standard);
   });
 
-  test('beamSize: greedy on tiny, beam search elsewhere', () {
-    expect(WhisperModelPref.tiny.beamSize, 1);
-    expect(WhisperModelPref.base.beamSize, 5);
-    expect(WhisperModelPref.small.beamSize, 5);
-    expect(WhisperModelPref.turbo.beamSize, 2);
+  test('fileToken maps to the .en ggml families', () {
+    expect(WhisperModelPref.fast.fileToken, 'tiny.en');
+    expect(WhisperModelPref.standard.fileToken, 'base.en');
+    expect(WhisperModelPref.accurate.fileToken, 'small.en');
   });
 
-  test('auto ranks turbo/large above smaller models', () async {
+  test('resolve picks the preferred .en family, else the best present',
+      () async {
     final dir = Directory.systemTemp.createTempSync('ava-wm-rank');
     addTearDown(() => dir.deleteSync(recursive: true));
-    File('${dir.path}/ggml-tiny.bin').writeAsBytesSync([0]);
-    File('${dir.path}/ggml-small.bin').writeAsBytesSync([0]);
-    File('${dir.path}/ggml-large-v3-turbo.bin').writeAsBytesSync([0]);
+    File('${dir.path}/ggml-tiny.en.bin').writeAsBytesSync([0]);
+    File('${dir.path}/ggml-base.en.bin').writeAsBytesSync([0]);
+    File('${dir.path}/ggml-small.en.bin').writeAsBytesSync([0]);
 
-    expect(await resolveWhisperModel(WhisperModelPref.auto, dirs: [dir.path]),
-        endsWith('ggml-large-v3-turbo.bin'));
-    expect(await resolveWhisperModel(WhisperModelPref.small, dirs: [dir.path]),
-        endsWith('ggml-small.bin'));
+    expect(await resolveWhisperModel(WhisperModelPref.fast, dirs: [dir.path]),
+        endsWith('ggml-tiny.en.bin'));
+    expect(await resolveWhisperModel(WhisperModelPref.standard, dirs: [dir.path]),
+        endsWith('ggml-base.en.bin'));
+    expect(await resolveWhisperModel(WhisperModelPref.accurate, dirs: [dir.path]),
+        endsWith('ggml-small.en.bin'));
+
+    // preference absent → best .en present wins over any multilingual leftover
+    final only = Directory.systemTemp.createTempSync('ava-wm-fb');
+    addTearDown(() => only.deleteSync(recursive: true));
+    File('${only.path}/ggml-base.en.bin').writeAsBytesSync([0]);
+    File('${only.path}/ggml-small.bin').writeAsBytesSync([0]);
+    expect(await resolveWhisperModel(WhisperModelPref.fast, dirs: [only.path]),
+        endsWith('ggml-base.en.bin'));
   });
 
   group('cleanWhisperText', () {
@@ -38,13 +49,34 @@ void main() {
       expect(cleanWhisperText(' [BLANK_AUDIO]'), '');
       expect(cleanWhisperText('[_TT_123] raise the gear'), 'raise the gear');
     });
-    test('drops (blank_audio) / bare punctuation', () {
+    test('drops parenthetical sound-effect captions / bare punctuation', () {
       expect(cleanWhisperText('(blank_audio)'), '');
+      expect(cleanWhisperText(' (dramatic music)'), '');
+      expect(cleanWhisperText('(bell dings)'), '');
       expect(cleanWhisperText('  .  '), '');
     });
     test('keeps real text', () {
       expect(cleanWhisperText('  lower the landing gear  '),
           'lower the landing gear');
+    });
+  });
+
+  group('filterWhisperText', () {
+    test('nukes known English hallucinations, with/without punctuation', () {
+      for (final g in ['Thank you.', 'thanks for watching', 'you', 'So',
+        'Subtitles by the Amara.org community']) {
+        expect(filterWhisperText(g), '', reason: g);
+      }
+    });
+    test('leaves real commands alone', () {
+      expect(filterWhisperText('Perseus raise the landing gear'),
+          'Perseus raise the landing gear');
+      // "thank you" as a substring of a real utterance is not nuked
+      expect(filterWhisperText('ship thank you for the gear'),
+          'ship thank you for the gear');
+    });
+    test('still strips bracket noise like cleanWhisperText', () {
+      expect(filterWhisperText('[MÚSICA]'), '');
     });
   });
 
@@ -58,31 +90,21 @@ void main() {
     expect(await resolveWhisperBinary('ava-not-a-real-binary-xyz'), isNull);
   });
 
-  test('resolveWhisperModel honours preference then falls back to rank',
-      () async {
-    final dir = Directory.systemTemp.createTempSync('ava-wm');
+  test('resolveWhisperModel returns null when no model is installed', () async {
+    expect(
+      await resolveWhisperModel(WhisperModelPref.standard, dirs: ['/no/dir']),
+      isNull,
+    );
+  });
+
+  test('preference picks the smallest matching (e.g. quantized) file', () async {
+    final dir = Directory.systemTemp.createTempSync('ava-wm-q');
     addTearDown(() => dir.deleteSync(recursive: true));
-    File('${dir.path}/ggml-tiny.bin').writeAsBytesSync([0]);
-    File('${dir.path}/ggml-base.bin').writeAsBytesSync([0]);
+    File('${dir.path}/ggml-base.en.bin').writeAsBytesSync(List.filled(2000, 0));
+    File('${dir.path}/ggml-base.en-q5_1.bin')
+        .writeAsBytesSync(List.filled(500, 0));
 
-    final tiny = await resolveWhisperModel(WhisperModelPref.tiny, dirs: [dir.path]);
-    expect(tiny, endsWith('ggml-tiny.bin'));
-
-    final base = await resolveWhisperModel(WhisperModelPref.base, dirs: [dir.path]);
-    expect(base, endsWith('ggml-base.bin'));
-
-    // auto ranks base above tiny
-    final auto = await resolveWhisperModel(WhisperModelPref.auto, dirs: [dir.path]);
-    expect(auto, endsWith('ggml-base.bin'));
-
-    // preference misses → still returns something (ranked)
-    final only = Directory.systemTemp.createTempSync('ava-wm2');
-    addTearDown(() => only.deleteSync(recursive: true));
-    File('${only.path}/ggml-tiny.bin').writeAsBytesSync([0]);
-    expect(await resolveWhisperModel(WhisperModelPref.base, dirs: [only.path]),
-        endsWith('ggml-tiny.bin'));
-
-    expect(await resolveWhisperModel(WhisperModelPref.auto, dirs: ['/no/dir']),
-        isNull);
+    expect(await resolveWhisperModel(WhisperModelPref.standard, dirs: [dir.path]),
+        endsWith('ggml-base.en-q5_1.bin'));
   });
 }

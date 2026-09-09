@@ -1,8 +1,8 @@
 # A.V.A — Automated Flight Assistant
 
 Open-source, zero-cost, local voice co-pilot for space-sim cockpits (primary
-target: **Star Citizen**). Speak a command in English or Brazilian Portuguese;
-A.V.A maps it to a game action and presses the key for you.
+target: **Star Citizen**). Speak a command in English; A.V.A maps it to a game
+action and presses the key for you.
 
 > **On anti-cheat:** A.V.A is input automation on par with
 > [VoiceAttack](https://voiceattack.com/) (which CIG explicitly permits),
@@ -25,13 +25,11 @@ Implemented:
   - Win32 `SendInput` injector on Windows; console-logging fake elsewhere so the
     whole app runs and is testable on macOS/Linux.
 - Dark "tactical" UI shell: profile sidebar, real-time console, `LIKE %text%`
-  binding search, EN/PT toggle.
+  binding search.
 
 - **Continuous voice trigger**: mic capture → energy VAD → whisper.cpp
-  transcription → command pipeline. Bilingual, offline; degrades to the dev
-  field when Whisper isn't installed.
-- EN/PT microphone + voice selection; UI language and assistant (spoken)
-  language are independent, persisted settings.
+  transcription → command pipeline. English-only (`.en` models — fast and
+  accurate); offline; degrades to the dev field when Whisper isn't installed.
 - **Confirmation speech** via System (flutter_tts) / Edge / Kokoro sources, with
   a volume slider (Kokoro engine is stubbed pending the ONNX runtime).
 - **Custom keybinds**: A.V.A auto-scans the SC install for your
@@ -70,27 +68,53 @@ The **Continuous listening** switch (Voice & Language tab) transcribes the mic
 and runs every spoken phrase as a command. It stays off until an offline
 Whisper engine is available:
 
-1. Build / download **whisper.cpp** and place the binaries where A.V.A looks
-   (next to the app executable, **or** on `PATH`): `whisper-server` (preferred,
-   kept resident) and `whisper-cli` (per-command fallback). Homebrew's
-   `whisper-cpp` ships both.
-2. Put a ggml model in the app-support `models/` folder (git-ignored) and pick
-   it in **Voice & Language ▸ Speech model**:
+STT is English-only, with two engines — pick a model in **Voice ▸ Speech
+model**:
 
-   | File | Size | Notes |
-   |---|---|---|
-   | `ggml-tiny.bin` | ~78 MB | default, fastest — weak on Portuguese |
-   | `ggml-base.bin` | ~150 MB | more robust English |
-   | `ggml-small.bin` | ~490 MB | **best value for Portuguese** |
-   | `ggml-large-v3-turbo.bin` | ~1.6 GB (q5: ~550 MB) | most accurate, still fast |
+**whisper.cpp** (subprocess). Build / download it so `whisper-server` +
+`whisper-cli` are next to the app executable or on `PATH` (Homebrew's
+`whisper-cpp` ships both), then drop an `.en` ggml model in the app-support
+`models/` folder (git-ignored):
 
-   Non-English speech needs `small` or better — `tiny`/`base` mis-hear
-   Portuguese badly.
+| Model | File | Size |
+|---|---|---|
+| `whisperFast` | `ggml-tiny.en.bin` | ~78 MB |
+| `whisperStandard` (**default**) | `ggml-base.en.bin` | ~148 MB |
+| `whisperAccurate` | `ggml-small.en.bin` | ~466 MB |
+
+**sherpa-onnx** (in-process — the native lib ships with the app, no binary to
+install). Extract a model folder to `<app-support>/sherpa/`:
+
+| Model | Folder | Files | Notes |
+|---|---|---|---|
+| `sherpaMoonshine` | `<app-support>/sherpa/moonshine/` | `preprocess.onnx`, `encode.int8.onnx`, `uncached_decode.int8.onnx`, `cached_decode.int8.onnx`, `tokens.txt` | fastest raw path (~90 ms/command) |
+| `sherpaTransducer` | `<app-support>/sherpa/transducer/` | `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt`, **`bpe.vocab`** | offline Zipformer + **hotword biasing** — the decoder is nudged toward the command vocabulary + ship names, so a mis-heard command still lands |
+
+Grab whisper models from `huggingface.co/ggerganov/whisper.cpp` and sherpa
+models from the `k2-fsa/sherpa-onnx` releases (`asr-models` tag — e.g.
+`sherpa-onnx-moonshine-tiny-en-int8`, `sherpa-onnx-zipformer-en-2023-04-01`).
+Rename the encoder/decoder/joiner `.onnx` files to the plain names above.
+
+The transducer's hotwords need **`bpe.vocab`**; if the model only ships
+`bpe.model`, generate it once:
+
+```bash
+pip install sentencepiece
+python -c "import sentencepiece as spm; sp=spm.SentencePieceProcessor(model_file='bpe.model'); open('bpe.vocab','w').writelines(f'{sp.id_to_piece(i)} {sp.get_score(i)}\n' for i in range(sp.vocab_size()))"
+```
+
+Check a model folder before wiring it up:
+`dart run tool/sherpa_probe.dart <folder> some.wav [hotword ...]`.
+
+On the Windows GPU rig, set the sherpa `provider` to `cuda`.
 
 A.V.A spawns `whisper-server` on boot so each command is one HTTP round-trip
 (no per-command model reload); `whisper-cli` covers the gap until it is up.
-Segmentation is a simple energy VAD (no wake word) — the **End-of-speech delay**
-slider tunes how long it waits after you stop talking. Without Whisper the
+Segmentation is an energy VAD (no wake word) that adapts its trigger to the
+room's background noise, ignores brief clicks/pops, and — together with
+Whisper's own no-speech score and a hallucination filter — drops audio that
+isn't you talking. The **End-of-speech delay** slider tunes how long it waits
+after you stop talking. Without Whisper the
 switch shows a hint and the dev command field remains the way in.
 
 ## Test

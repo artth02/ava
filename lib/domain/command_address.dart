@@ -1,4 +1,3 @@
-import 'entities/voice_intent.dart';
 import 'ship_lexicon.dart';
 
 /// Result of splitting a transcript into `[call] + [command]`.
@@ -20,7 +19,6 @@ class AddressParse {
 // Optional lead-ins before the call: "hey Percy…", "ok ship…", "A.V.A, …".
 const _fillers = <String>{
   'hey', 'ok', 'okay', 'hi', 'hello', 'yo', 'ava', 'a v a',
-  'oi', 'ei', 'ola', 'opa', 'alo', 'e ai', 'escuta',
 };
 
 /// Require the utterance to be `[a ship name / generic word] + [a command]`.
@@ -30,7 +28,6 @@ const _fillers = <String>{
 /// recognised call returns [AddressParse.notAddressed] and must be ignored.
 AddressParse parseAddressedCommand(
   String transcript, {
-  required IntentLanguage language,
   required ShipLexicon lexicon,
 }) {
   final words = transcript
@@ -50,17 +47,13 @@ AddressParse parseAddressedCommand(
   // real ship name as the call); if that leaves no recognised call, retry
   // keeping the last filler — it may itself be the call ("ava, turn on ship").
   for (final drop in <int>{fillers, if (fillers > 0) fillers - 1}) {
-    final r = _parseFrom(words.sublist(drop), language, lexicon);
+    final r = _parseFrom(words.sublist(drop), lexicon);
     if (r.addressed) return r;
   }
   return AddressParse.notAddressed;
 }
 
-AddressParse _parseFrom(
-  List<String> rest,
-  IntentLanguage language,
-  ShipLexicon lexicon,
-) {
+AddressParse _parseFrom(List<String> rest, ShipLexicon lexicon) {
   if (rest.length < 2) return AddressParse.notAddressed;
 
   final joined = rest.join(' ');
@@ -70,7 +63,7 @@ AddressParse _parseFrom(
   if (comma > 0) {
     final call = joined.substring(0, comma).trim();
     final command = joined.substring(comma + 1).replaceAll(',', ' ').trim();
-    if (command.isNotEmpty && lexicon.isCall(call, language)) {
+    if (command.isNotEmpty && lexicon.isCall(call)) {
       return AddressParse(addressed: true, call: call, command: command);
     }
     return AddressParse.notAddressed;
@@ -81,7 +74,7 @@ AddressParse _parseFrom(
   final maxTake = rest.length - 1 < 3 ? rest.length - 1 : 3;
   for (var take = maxTake; take >= 1; take--) {
     final call = rest.sublist(0, take).join(' ');
-    if (lexicon.isCall(call, language)) {
+    if (lexicon.isCall(call)) {
       return AddressParse(
         addressed: true,
         call: call,
@@ -93,6 +86,6 @@ AddressParse _parseFrom(
 }
 
 String _bareWord(String word) =>
-    word.toLowerCase().replaceAll(RegExp(r'[^a-zÀ-ſ ]'), '').trim();
+    word.toLowerCase().replaceAll(RegExp(r'[^a-zà-ÿ ]'), '').trim();
 
 bool _isFiller(String word) => _fillers.contains(_bareWord(word));

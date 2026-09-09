@@ -18,7 +18,7 @@ class FakeSpeechTranscriber implements SpeechTranscriber {
   final String fallback;
   final Queue<String> _queue;
 
-  final List<({int bytes, String language})> calls = [];
+  final List<({int bytes})> calls = [];
 
   @override
   Future<bool> isReady() async => ready;
@@ -27,8 +27,8 @@ class FakeSpeechTranscriber implements SpeechTranscriber {
   Future<String> describe() async => 'fake transcriber';
 
   @override
-  Future<String> transcribe(Uint8List pcm16, {required String language}) async {
-    calls.add((bytes: pcm16.length, language: language));
+  Future<String> transcribe(Uint8List pcm16) async {
+    calls.add((bytes: pcm16.length));
     if (!ready) return '';
     return _queue.isNotEmpty ? _queue.removeFirst() : fallback;
   }

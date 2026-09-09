@@ -27,6 +27,13 @@ class VoiceTranscript extends VoiceEvent {
 /// → [SpeechTranscriber] → [VoiceTranscript] events. One utterance is
 /// transcribed at a time; audio captured meanwhile is still segmented and
 /// queued.
+///
+/// Every capture transition ([start], [stop], [pauseForPlayback],
+/// [resumeAfterPlayback], internal restarts) runs through a single serialized
+/// queue ([_serialized]) so two of them can never race the mic handle. Each
+/// opened stream carries a generation tag ([_streamGen]); a `done`/`error`
+/// callback from a superseded stream is ignored, so an orphaned capture can
+/// never trip the restart counter.
 class VoiceListener {
   VoiceListener({
     required this.mic,
@@ -54,19 +61,30 @@ class VoiceListener {
   bool _draining = false;
   bool _running = false;
   bool _muted = false;
+  bool _paused = false;
   int _muteGen = 0;
-  String _language = 'en';
+  int _streamGen = 0;
   String? _deviceId;
   double _level = 0;
   int _restarts = 0;
   DateTime _streamStartedAt = DateTime.now();
 
+  /// Serializes every capture transition. Chained, error-swallowing.
+  Future<void> _op = Future<void>.value();
+
   Stream<VoiceEvent> get events => _events.stream;
   bool get isMuted => _muted;
 
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final result = _op.then((_) => action());
+    _op = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
   /// Ignore captured audio until [unmute]. Used while A.V.A is speaking so its
   /// own TTS is not transcribed back into a command (feedback loop). Drops any
-  /// half-captured or queued utterance and the in-flight transcription.
+  /// half-captured or queued utterance and the in-flight transcription. Unlike
+  /// [pauseForPlayback] this keeps the mic stream open.
   void mute() {
     if (_muted) return;
     _muted = true;
@@ -83,83 +101,134 @@ class VoiceListener {
     if (_vad != null) _vad = _vadFactory();
   }
 
+  /// Close the capture stream for the duration of audio playback (spoken
+  /// confirmations). On macOS an output opening while `record` captures tears
+  /// the capture tap down anyway; doing it deliberately keeps it off the
+  /// restart counter and removes the self-hearing path. Pair with
+  /// [resumeAfterPlayback].
+  Future<void> pauseForPlayback() => _serialized(() async {
+        if (!_running || _paused) return;
+        _paused = true;
+        _muteGen++;
+        _pendingUtterances.clear();
+        _streamGen++; // orphan the current stream's callbacks
+        await _sub?.cancel();
+        _sub = null;
+        await mic.stopStream();
+        _pushLevel(0);
+        _emitPhase(VoiceListenerPhase.listening);
+      });
+
+  Future<void> resumeAfterPlayback() => _serialized(() async {
+        if (!_running || !_paused) return;
+        _paused = false;
+        _restarts = 0;
+        _vad = _vadFactory();
+        try {
+          await _openCapture();
+        } catch (e) {
+          log?.error('Mic resume failed: $e');
+          _restarts++;
+          unawaited(_serialized(_restartCapture));
+        }
+      });
+
   /// Per-chunk mic RMS (0..1) while capturing; drops to 0 on [stop]. Drives the
   /// input-level meter. Broadcast, fires ~30–50×/s.
   Stream<double> get levels => _levels.stream;
   double get level => _level;
   bool get isRunning => _running;
 
-  Future<void> start({String? deviceId, required String language}) async {
-    if (_running) await stop();
-    _language = language;
-    _deviceId = deviceId;
-    _restarts = 0;
-    _vad = _vadFactory();
+  Future<void> start({String? deviceId}) => _serialized(() async {
+        if (_running) await _stopImpl();
+        _deviceId = deviceId;
+        _muted = false;
+        _paused = false;
+        _restarts = 0;
+        _running = true;
+        _vad = _vadFactory();
+        try {
+          await _openCapture();
+        } catch (e) {
+          _running = false;
+          log?.error('Could not open microphone stream: $e');
+          rethrow;
+        }
+        log?.info('Voice trigger: listening');
+      });
 
-    final Stream<Uint8List> stream;
-    try {
-      stream = await mic.startStream(deviceId: deviceId);
-    } catch (e) {
-      log?.error('Could not open microphone stream: $e');
-      rethrow;
+  /// (Re)opens the `record` stream and wires it up. Caller owns `_running`.
+  Future<void> _openCapture() async {
+    final gen = ++_streamGen;
+    final stream = await mic.startStream(deviceId: _deviceId);
+    if (gen != _streamGen || !_running) {
+      // A newer transition superseded us while awaiting — drop this stream.
+      await mic.stopStream();
+      return;
     }
-
-    _running = true;
-    _emitPhase(VoiceListenerPhase.listening);
-    log?.info('Voice trigger: listening (lang=$language)');
-    _listen(stream);
-  }
-
-  void _listen(Stream<Uint8List> stream) {
     _streamStartedAt = DateTime.now();
     _sub = stream.listen(
       _onAudio,
       onError: (Object e) => log?.warning('Mic stream error: $e'),
-      onDone: _onStreamClosed,
+      onDone: () => _onStreamClosed(gen),
     );
+    _emitPhase(VoiceListenerPhase.listening);
   }
 
-  /// The mic stream ended. Expected during [stop]; otherwise the device dropped
-  /// out from under us — rebuild the capture a few times before giving up.
-  Future<void> _onStreamClosed() async {
-    if (!_running) return; // stop() closed it — nothing to do
+  /// The mic stream ended. Expected during [stop] / [pauseForPlayback];
+  /// otherwise the device dropped out — rebuild the capture a few times before
+  /// giving up. Only the *current* stream's `done` is honoured, so an orphaned
+  /// capture from an overlapping transition can never trip the counter.
+  void _onStreamClosed(int gen) {
+    if (gen != _streamGen || !_running || _paused) return;
 
-    // A stream that ran a while before dying is a fresh fault, not a flap.
-    if (DateTime.now().difference(_streamStartedAt) > const Duration(seconds: 5)) {
-      _restarts = 0;
+    if (DateTime.now().difference(_streamStartedAt) >
+        const Duration(seconds: 5)) {
+      _restarts = 0; // survived a while → a fresh fault, not a flap
     }
-
     if (_restarts >= _maxRestarts) {
-      log?.error('Mic capture keeps dropping — turn continuous listening off '
-          'and on to retry.');
-      _running = false;
-      await mic.stopStream();
-      _pushLevel(0);
-      _emitPhase(VoiceListenerPhase.stopped);
+      _giveUp();
       return;
     }
-
     _restarts++;
     log?.warning('Mic stream ended — restarting capture ($_restarts/'
         '$_maxRestarts)');
+    unawaited(_serialized(_restartCapture));
+  }
+
+  Future<void> _restartCapture() async {
+    if (!_running || _paused) return;
     await _sub?.cancel();
     _sub = null;
     await Future<void>.delayed(_restartDelay);
-    if (!_running) return;
-
+    if (!_running || _paused) return;
+    _vad = _vadFactory();
     try {
-      _vad = _vadFactory();
-      _listen(await mic.startStream(deviceId: _deviceId));
-      _emitPhase(VoiceListenerPhase.listening);
+      await _openCapture();
     } catch (e) {
       log?.error('Mic restart failed: $e');
-      await _onStreamClosed();
+      _restarts++;
+      if (_restarts >= _maxRestarts) {
+        _giveUp();
+      } else {
+        unawaited(_serialized(_restartCapture));
+      }
     }
   }
 
-  Future<void> stop() async {
+  void _giveUp() {
+    log?.error('Mic capture keeps dropping — turn continuous listening off '
+        'and on to retry.');
+    unawaited(_serialized(_stopImpl));
+  }
+
+  Future<void> stop() => _serialized(_stopImpl);
+
+  Future<void> _stopImpl() async {
     if (!_running) return;
     _running = false;
+    _paused = false;
+    _streamGen++;
     await _sub?.cancel();
     _sub = null;
     final tail = _vad?.flush();
@@ -178,7 +247,7 @@ class VoiceListener {
   }
 
   void _onAudio(Uint8List chunk) {
-    if (_muted) return;
+    if (_muted || _paused) return;
     _pushLevel(pcm16Rms(chunk));
     final vad = _vad;
     if (vad == null) return;
@@ -203,10 +272,16 @@ class VoiceListener {
         final pcm = _pendingUtterances.removeAt(0);
         final gen = _muteGen;
         _emitPhase(VoiceListenerPhase.transcribing);
-        final text = await transcriber.transcribe(pcm, language: _language);
+        String text = '';
+        try {
+          text = await transcriber.transcribe(pcm);
+        } catch (e) {
+          // A transcriber must never wedge the pipeline on "transcribing".
+          log?.warning('Transcription failed: $e');
+        }
         // Muted (or a mute toggled) while this was transcribing → it may be
         // A.V.A's own voice; drop it.
-        if (!_muted && gen == _muteGen && text.trim().isNotEmpty) {
+        if (!_muted && !_paused && gen == _muteGen && text.trim().isNotEmpty) {
           _emit(VoiceTranscript(text.trim()));
         }
         _emitPhase(_running && (_vad?.isSpeaking ?? false)

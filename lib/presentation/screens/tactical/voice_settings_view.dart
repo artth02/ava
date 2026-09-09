@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/audio/whisper_model.dart';
-import '../../../domain/entities/assistant_language.dart';
+import '../../../core/audio/stt_model.dart';
 import '../../../domain/entities/audio_input_device.dart';
 import '../../../domain/entities/tts_voice.dart';
 import '../../../l10n/app_localizations.dart';
@@ -12,11 +11,8 @@ import '../../providers/voice_providers.dart';
 import '../../theme/ava_theme.dart';
 import 'mic_level_meter.dart';
 
-/// Voice / language configuration (spec §5).
-///
-/// UI display language and assistant (listen/speak) language are independent
-/// settings. Voice selection is per assistant language and shows live
-/// availability (Edge needs network, Kokoro needs local weights).
+/// Voice configuration (spec §5). A.V.A is English-only; voice selection shows
+/// live availability (Edge needs network, Kokoro needs local weights).
 class VoiceSettingsView extends ConsumerWidget {
   const VoiceSettingsView({super.key});
 
@@ -25,10 +21,6 @@ class VoiceSettingsView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: const [
-        _UiLanguageSection(),
-        SizedBox(height: 26),
-        _AssistantLanguageSection(),
-        SizedBox(height: 26),
         _MicrophoneSection(),
         SizedBox(height: 26),
         _VoiceSection(),
@@ -38,56 +30,6 @@ class VoiceSettingsView extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------------------
-
-class _UiLanguageSection extends ConsumerWidget {
-  const _UiLanguageSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-    final locale = ref.watch(uiLocaleProvider);
-    final code =
-        locale?.languageCode ?? Localizations.localeOf(context).languageCode;
-
-    return _Section(
-      label: l10n.settingsUiLanguage,
-      hint: l10n.settingsUiLanguageHint,
-      child: SegmentedButton<String>(
-        segments: [
-          ButtonSegment(value: 'en', label: Text(l10n.languageEnglish)),
-          ButtonSegment(value: 'pt', label: Text(l10n.languagePortuguese)),
-        ],
-        selected: {code == 'pt' ? 'pt' : 'en'},
-        onSelectionChanged: (s) =>
-            ref.read(uiLocaleProvider.notifier).select(Locale(s.first)),
-      ),
-    );
-  }
-}
-
-class _AssistantLanguageSection extends ConsumerWidget {
-  const _AssistantLanguageSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-    final lang = ref.watch(assistantLanguageProvider);
-
-    return _Section(
-      label: l10n.settingsAssistantLanguage,
-      hint: l10n.settingsAssistantLanguageHint,
-      child: SegmentedButton<AssistantLanguage>(
-        segments: [
-          for (final l in AssistantLanguage.values)
-            ButtonSegment(value: l, label: Text(l.nativeName)),
-        ],
-        selected: {lang},
-        onSelectionChanged: (s) =>
-            ref.read(assistantLanguageProvider.notifier).select(s.first),
-      ),
-    );
-  }
-}
 
 class _MicrophoneSection extends ConsumerWidget {
   const _MicrophoneSection();
@@ -162,12 +104,12 @@ class _SpeedSection extends ConsumerWidget {
     final model = ref.watch(sttModelProvider);
     final hangover = ref.watch(sttHangoverProvider);
 
-    String modelLabel(WhisperModelPref p) => switch (p) {
-          WhisperModelPref.tiny => l10n.sttModelTiny,
-          WhisperModelPref.base => l10n.sttModelBase,
-          WhisperModelPref.small => l10n.sttModelSmall,
-          WhisperModelPref.turbo => l10n.sttModelTurbo,
-          WhisperModelPref.auto => l10n.sttModelAuto,
+    String modelLabel(SttModel m) => switch (m) {
+          SttModel.whisperFast => l10n.sttModelFast,
+          SttModel.whisperStandard => l10n.sttModelStandard,
+          SttModel.whisperAccurate => l10n.sttModelAccurate,
+          SttModel.sherpaMoonshine => l10n.sttModelMoonshine,
+          SttModel.sherpaTransducer => l10n.sttModelTransducer,
         };
 
     return Column(
@@ -177,17 +119,17 @@ class _SpeedSection extends ConsumerWidget {
             style: TextStyle(
                 color: AvaTheme.textDim, fontSize: 10, letterSpacing: 1.5)),
         const SizedBox(height: 6),
-        DropdownButtonFormField<WhisperModelPref>(
+        DropdownButtonFormField<SttModel>(
           initialValue: model,
           isExpanded: true,
           decoration: const InputDecoration(isDense: true),
           items: [
-            for (final p in WhisperModelPref.values)
-              DropdownMenuItem(value: p, child: Text(modelLabel(p))),
+            for (final m in SttModel.values)
+              DropdownMenuItem(value: m, child: Text(modelLabel(m))),
           ],
-          onChanged: (p) {
-            if (p != null) {
-              ref.read(sttModelProvider.notifier).select(p);
+          onChanged: (m) {
+            if (m != null) {
+              ref.read(sttModelProvider.notifier).select(m);
             }
           },
         ),

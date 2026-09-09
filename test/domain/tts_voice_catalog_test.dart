@@ -1,28 +1,29 @@
-import 'package:ava/domain/entities/assistant_language.dart';
 import 'package:ava/domain/entities/tts_voice.dart';
 import 'package:ava/domain/tts_voice_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('every assistant language has voices and exactly one default', () {
-    for (final lang in AssistantLanguage.values) {
-      final voices = voicesFor(lang.tag).toList();
-      expect(voices, isNotEmpty, reason: lang.tag);
-      expect(voices.where((v) => v.isDefault).length, 1, reason: lang.tag);
-      expect(defaultVoiceFor(lang.tag).isDefault, isTrue);
-    }
+  test('catalogue has voices and exactly one overall default', () {
+    expect(kTtsVoiceCatalog, isNotEmpty);
+    expect(kTtsVoiceCatalog.where((v) => v.isDefault).length, 1);
+    expect(defaultVoice().isDefault, isTrue);
+    expect(kTtsVoiceCatalog.every((v) => v.languageTag == 'en-US'), isTrue);
   });
 
-  test('each language ships both an online and an offline voice', () {
-    for (final lang in AssistantLanguage.values) {
-      final engines = voicesFor(lang.tag).map((v) => v.engine).toSet();
-      expect(engines, containsAll([TtsEngine.edge, TtsEngine.kokoro]),
-          reason: lang.tag);
-    }
+  test('ships both an online (Edge) and an offline (Kokoro) voice', () {
+    final engines = kTtsVoiceCatalog.map((v) => v.engine).toSet();
+    expect(engines, containsAll([TtsEngine.edge, TtsEngine.kokoro]));
+  });
+
+  test('catalogueVoicesFor filters by engine, default first', () {
+    final edge = catalogueVoicesFor(TtsEngine.edge);
+    expect(edge, isNotEmpty);
+    expect(edge.every((v) => v.engine == TtsEngine.edge), isTrue);
+    expect(edge.first.isDefault, isTrue);
   });
 
   test('voiceById round-trips and rejects unknowns', () {
-    expect(voiceById('pt-BR-FranciscaNeural')?.languageTag, 'pt-BR');
+    expect(voiceById('en-US-AvaNeural')?.engine, TtsEngine.edge);
     expect(voiceById('nope'), isNull);
     expect(voiceById(null), isNull);
   });

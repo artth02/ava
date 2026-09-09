@@ -221,7 +221,7 @@ final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
     log.success('Intent engine: keyword-first, Ollama on miss');
     // Warm the model so the first real LLM call isn't a 2–5s cold start.
     unawaited(ollama
-        .parse('warm up', language: IntentLanguage.en)
+        .parse('warm up')
         .then((_) => log.info('Ollama warmed'))
         .catchError((_) => VoiceIntent.none));
   }
@@ -343,7 +343,6 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
   Future<CommandResult?> build() async => null;
 
   Future<void> run(String transcript) async {
-    final lang = ref.read(assistantLanguageProvider);
     final console = ref.read(consoleLogProvider);
 
     // Always surface the raw input text, verbose or not.
@@ -351,7 +350,7 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
 
     // Require "[ship name / 'ship'] + [command]". A transcript without a
     // recognised call word is not a command — do nothing.
-    final command = await _stripAddress(transcript, lang.intentLanguage);
+    final command = await _stripAddress(transcript);
     if (command == null) {
       console.transcript('Ignored — no call word: "$transcript"');
       return;
@@ -360,7 +359,7 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     state = const AsyncLoading<CommandResult?>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       final usecase = ref.read(executeVoiceCommandProvider);
-      return usecase.call(command, language: lang.intentLanguage);
+      return usecase.call(command);
     });
 
     final result = state.valueOrNull;
@@ -375,7 +374,7 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
 
   /// Returns the command portion when [transcript] is `[call] + [command]`,
   /// else null. Degrades to "no gate" only if the lexicon asset fails to load.
-  Future<String?> _stripAddress(String transcript, IntentLanguage lang) async {
+  Future<String?> _stripAddress(String transcript) async {
     final ShipLexicon lexicon;
     try {
       lexicon = await ref.read(shipLexiconProvider.future);
@@ -383,8 +382,7 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
       ref.read(consoleLogProvider).warning('Ship lexicon unavailable ($e)');
       return transcript;
     }
-    final parsed =
-        parseAddressedCommand(transcript, language: lang, lexicon: lexicon);
+    final parsed = parseAddressedCommand(transcript, lexicon: lexicon);
     return parsed.addressed ? parsed.command : null;
   }
 }

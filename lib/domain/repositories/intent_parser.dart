@@ -8,8 +8,5 @@ import '../entities/voice_intent.dart';
 abstract interface class IntentParser {
   /// Parses [transcript] into an intent. Must never throw for ordinary input;
   /// on failure return [VoiceIntent.none]. May throw only on programmer error.
-  Future<VoiceIntent> parse(
-    String transcript, {
-    IntentLanguage language = IntentLanguage.unknown,
-  });
+  Future<VoiceIntent> parse(String transcript);
 }

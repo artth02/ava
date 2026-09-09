@@ -30,10 +30,7 @@ class OllamaIntentParser implements IntentParser {
   final http.Client _client;
 
   @override
-  Future<VoiceIntent> parse(
-    String transcript, {
-    IntentLanguage language = IntentLanguage.unknown,
-  }) async {
+  Future<VoiceIntent> parse(String transcript) async {
     final body = jsonEncode(<String, Object?>{
       'model': model,
       'stream': false,
@@ -67,18 +64,14 @@ class OllamaIntentParser implements IntentParser {
         return VoiceIntent.none.copyWith(sourceText: transcript);
       }
 
-      return _decode(content, transcript, language);
+      return _decode(content, transcript);
     } catch (e) {
       log?.warning('Ollama parse failed: $e');
       return VoiceIntent.none.copyWith(sourceText: transcript);
     }
   }
 
-  VoiceIntent _decode(
-    String content,
-    String transcript,
-    IntentLanguage language,
-  ) {
+  VoiceIntent _decode(String content, String transcript) {
     final Map<String, dynamic> json;
     try {
       json = jsonDecode(content) as Map<String, dynamic>;
@@ -108,7 +101,6 @@ class OllamaIntentParser implements IntentParser {
       params: (json['params'] as Map<String, dynamic>?) ?? const {},
       confidence: confidence.toDouble(),
       sourceText: transcript,
-      language: language,
     );
   }
 

@@ -8,8 +8,7 @@ class _Stub implements IntentParser {
   final VoiceIntent result;
   int calls = 0;
   @override
-  Future<VoiceIntent> parse(String t,
-      {IntentLanguage language = IntentLanguage.unknown}) async {
+  Future<VoiceIntent> parse(String t) async {
     calls++;
     return result.copyWith(sourceText: t);
   }
@@ -59,7 +58,6 @@ void main() {
 
 class _Throwing implements IntentParser {
   @override
-  Future<VoiceIntent> parse(String t,
-          {IntentLanguage language = IntentLanguage.unknown}) async =>
+  Future<VoiceIntent> parse(String t) async =>
       throw StateError('boom');
 }

@@ -12,10 +12,11 @@ import 'pcm.dart';
 /// continuous listening.
 ///
 /// Must be given its **own** [MicrophoneService] instance, never the one the
-/// listening pipeline uses: on macOS a shared `record` handle means whichever
-/// of the two stops last tears down the other's capture ("Mic stream ended").
-/// Distinct handles are safe because the probe only runs while the pipeline is
-/// idle.
+/// listening pipeline uses. Even with distinct handles the probe must not
+/// capture while continuous listening is enabled — two `record` sessions on one
+/// macOS device drop each other. The meter (`MicLevelMeter`) gates it on the
+/// continuous-listening toggle, not on the pipeline's `running` flag (which lags
+/// while the whisper server boots).
 class MicLevelProbe {
   MicLevelProbe({required this.mic, this.log});
 

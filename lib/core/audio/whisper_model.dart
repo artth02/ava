@@ -6,42 +6,39 @@ import 'package:path_provider/path_provider.dart';
 /// Shared whisper.cpp resolution + output helpers, used by both the persistent
 /// [WhisperServerManager] and the fallback [WhisperCliTranscriber].
 
-/// Model-size preference persisted in settings.
+/// English-only whisper.cpp model tier, persisted in settings. STT is English
+/// only — the `.en` models are faster and more accurate at English than the
+/// multilingual builds of the same size.
 enum WhisperModelPref {
-  /// `ggml-tiny*` — fastest; weak on non-English, fine for short EN commands.
-  tiny,
+  /// `ggml-tiny.en` (~75 MB) — near-instant.
+  fast,
 
-  /// `ggml-base*` — slower encode, more robust on unusual phrasing.
-  base,
+  /// `ggml-base.en` (~142 MB) — the default.
+  standard,
 
-  /// `ggml-small*` — big accuracy jump for Portuguese/other languages.
-  small,
-
-  /// `ggml-large-v3-turbo*` — near-large accuracy, ~5x faster than large.
-  turbo,
-
-  /// Whatever is on disk, ranked turbo > medium > small > base > tiny.
-  auto;
+  /// `ggml-small.en` (~466 MB) — best accuracy, still well ahead of the
+  /// multilingual `small` on speed.
+  accurate;
 
   static WhisperModelPref fromId(String? id) => switch (id) {
-        'tiny' => WhisperModelPref.tiny,
-        'base' => WhisperModelPref.base,
-        'small' => WhisperModelPref.small,
-        'turbo' => WhisperModelPref.turbo,
-        _ => WhisperModelPref.auto,
+        'fast' => WhisperModelPref.fast,
+        'accurate' => WhisperModelPref.accurate,
+        // legacy values ('small', 'turbo', 'tiny', 'base') land here
+        _ => WhisperModelPref.standard,
       };
 
   String get id => name;
 
-  /// Beam width to pass whisper.cpp. Greedy on `tiny` (speed); wide beam on
-  /// `base`/`small` where the decode cost is small next to the Portuguese
-  /// accuracy gain; narrow on `turbo`, whose 4-layer decoder is built to run
-  /// near-greedy and whose encoder already dominates latency.
-  int get beamSize => switch (this) {
-        WhisperModelPref.tiny => 1,
-        WhisperModelPref.turbo => 2,
-        _ => 5,
+  /// Substring `resolveWhisperModel` looks for in a ggml filename.
+  String get fileToken => switch (this) {
+        WhisperModelPref.fast => 'tiny.en',
+        WhisperModelPref.standard => 'base.en',
+        WhisperModelPref.accurate => 'small.en',
       };
+
+  /// Beam width for whisper.cpp. English `.en` decode is cheap at every size, so
+  /// a wide beam costs little and helps on the command vocabulary.
+  int get beamSize => 5;
 }
 
 /// Directories a ggml `*.bin` may live in, most-preferred first.
@@ -66,14 +63,16 @@ Future<String?> resolveWhisperModel(
         .toList();
     if (bins.isEmpty) continue;
 
-    // Exact preference first.
-    if (pref != WhisperModelPref.auto) {
-      final want = pref.id; // 'tiny' | 'base'
-      final hit = bins.where((f) =>
-          p.basename(f.path).toLowerCase().contains(want));
-      if (hit.isNotEmpty) return hit.first.path;
-    }
+    // Exact preference first. When several files match (a full-precision and a
+    // quantized copy, say), take the smallest.
+    final want = pref.fileToken; // 'tiny.en' | 'base.en' | 'small.en'
+    final hit = bins
+        .where((f) => p.basename(f.path).toLowerCase().contains(want))
+        .toList()
+      ..sort((a, b) => a.lengthSync().compareTo(b.lengthSync()));
+    if (hit.isNotEmpty) return hit.first.path;
 
+    // Nothing matched the preference — fall back to the best model present.
     bins.sort((a, b) => _autoRank(a.path).compareTo(_autoRank(b.path)));
     return bins.first.path;
   }
@@ -82,12 +81,19 @@ Future<String?> resolveWhisperModel(
 
 int _autoRank(String path) {
   final n = p.basename(path).toLowerCase();
-  if (n.contains('turbo') || n.contains('large')) return 0;
-  if (n.contains('medium')) return 1;
-  if (n.contains('small')) return 2;
-  if (n.contains('base')) return 3;
-  if (n.contains('tiny')) return 4;
-  return 5;
+  // Prefer English `.en` families; larger = better when the preferred file is
+  // missing.
+  if (n.contains('medium.en')) return 0;
+  if (n.contains('small.en')) return 1;
+  if (n.contains('base.en')) return 2;
+  if (n.contains('tiny.en')) return 3;
+  // then any multilingual model that happens to be lying around
+  if (n.contains('turbo') || n.contains('large')) return 4;
+  if (n.contains('medium')) return 5;
+  if (n.contains('small')) return 6;
+  if (n.contains('base')) return 7;
+  if (n.contains('tiny')) return 8;
+  return 9;
 }
 
 /// Resolve a whisper.cpp executable named [exe] (no extension): bundled next to
@@ -128,9 +134,38 @@ int whisperThreads() => Platform.numberOfProcessors.clamp(1, 16);
 String cleanWhisperText(String raw) {
   final t = raw
       .replaceAll(RegExp(r'\[[^\]]*\]'), '')
+      // parenthetical sound-effect captions: "(blank_audio)", "(dramatic
+      // music)", "(bell dings)", "(applause)", …
       .replaceAll(
-          RegExp(r'\((?:blank_audio|music|silence)\)', caseSensitive: false), '')
+          RegExp(
+              r'\([^)]*(?:blank_audio|audio|music|silence|ding|dings|bell|'
+              r'applause|laughter|noise|beep|click|clatter|wind)[^)]*\)',
+              caseSensitive: false),
+          '')
       .trim();
   if (t.isEmpty || RegExp(r'^[.\s]*$').hasMatch(t)) return '';
+  return t;
+}
+
+/// Phrases Whisper hallucinates almost verbatim when fed noise / silence
+/// (training-data bleed from YouTube captions & subtitle credits). Matched
+/// against the whole cleaned utterance, never as a substring — the command
+/// grammar needs `[call] + [command]`, so none of these can be real input.
+final Set<String> _whisperGhosts = {
+  'you', 'thank you', 'thank you.', 'thanks for watching',
+  'thanks for watching!', 'thank you for watching', 'please subscribe',
+  'like and subscribe', 'see you next time', 'bye', 'bye bye', 'okay', 'so',
+  'the', 'uh', 'um', 'yeah', 'hmm', 'i', "i'm sorry",
+  'subtitles by the amara.org community', 'transcription by castingwords',
+};
+
+/// [cleanWhisperText] plus a hallucination gate. Use this on real STT output;
+/// [cleanWhisperText] stays for unit-level bracket stripping.
+String filterWhisperText(String raw) {
+  final t = cleanWhisperText(raw);
+  if (t.isEmpty) return '';
+  final norm = t.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+  final bare = norm.replaceAll(RegExp(r'[.!?,…]+$'), '');
+  if (_whisperGhosts.contains(norm) || _whisperGhosts.contains(bare)) return '';
   return t;
 }

@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:math';
-import 'dart:ui' show Locale;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,64 +10,14 @@ import '../../core/audio/kokoro_tts_speaker.dart';
 import '../../core/audio/system_tts_speaker.dart';
 import '../../core/audio/tts_capability_service.dart';
 import '../../core/audio/tts_speaker.dart';
-import '../../domain/entities/assistant_language.dart';
 import '../../domain/entities/tts_voice.dart';
 import '../../domain/tts_test_phrases.dart';
 import '../../domain/tts_voice_catalog.dart';
 import 'app_providers.dart';
 import 'listening_providers.dart';
 
-// ---------------------------------------------------------------------------
-// UI display language — persisted, independent of the assistant language.
-// ---------------------------------------------------------------------------
-
-final uiLocaleProvider =
-    NotifierProvider<UiLocaleController, Locale?>(UiLocaleController.new);
-
-class UiLocaleController extends Notifier<Locale?> {
-  @override
-  Locale? build() {
-    final code = ref.watch(settingsStoreProvider).uiLocaleCode;
-    return code == null ? null : Locale(code);
-  }
-
-  /// [locale] null = follow the OS.
-  Future<void> select(Locale? locale) async {
-    await ref.read(settingsStoreProvider).setUiLocaleCode(locale?.languageCode);
-    state = locale;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Assistant language — what A.V.A listens & speaks. Independent of the UI.
-// ---------------------------------------------------------------------------
-
-final assistantLanguageProvider =
-    NotifierProvider<AssistantLanguageController, AssistantLanguage>(
-  AssistantLanguageController.new,
-);
-
-class AssistantLanguageController extends Notifier<AssistantLanguage> {
-  @override
-  AssistantLanguage build() {
-    final saved = ref.watch(settingsStoreProvider).assistantLanguageTag;
-    if (saved != null) return AssistantLanguage.fromTag(saved);
-
-    // First run: seed from the UI locale, else the OS locale.
-    final ui = ref.watch(uiLocaleProvider);
-    final code =
-        ui?.languageCode ?? Platform.localeName.split(RegExp('[_-]')).first;
-    return AssistantLanguage.fromLocaleCode(code);
-  }
-
-  Future<void> select(AssistantLanguage language) async {
-    await ref
-        .read(settingsStoreProvider)
-        .setAssistantLanguageTag(language.tag);
-    state = language;
-    ref.read(consoleLogProvider).info('Assistant language: ${language.tag}');
-  }
-}
+/// A.V.A speaks English only.
+const String kSpeechLanguageTag = 'en-US';
 
 // ---------------------------------------------------------------------------
 // TTS: source (engine) · voice · volume · speakers.
@@ -161,15 +110,13 @@ class SpokenReplies extends Notifier<bool> {
 
 typedef VoiceOption = ({TtsVoice voice, VoiceAvailability availability});
 
-/// Voices for the active source × assistant language, each with live
-/// availability.
+/// Voices for the active source, each with live availability.
 final voiceOptionsProvider = FutureProvider<List<VoiceOption>>((ref) async {
   final source = ref.watch(speechSourceProvider);
-  final lang = ref.watch(assistantLanguageProvider);
   final speaker = ref.watch(ttsSpeakerProvider(source));
   final caps = await ref.watch(ttsCapabilitiesProvider.future);
   final speakerOk = await speaker.isAvailable();
-  final voices = await speaker.voicesFor(lang.tag);
+  final voices = await speaker.voicesFor(kSpeechLanguageTag);
 
   VoiceAvailability avail(TtsVoice v) => switch (source) {
         TtsEngine.kokoro => VoiceAvailability.unsupported,
@@ -181,8 +128,7 @@ final voiceOptionsProvider = FutureProvider<List<VoiceOption>>((ref) async {
   return [for (final v in voices) (voice: v, availability: avail(v))];
 });
 
-/// Chosen reply voice for the active source + assistant language. Remembered
-/// per (source, language).
+/// Chosen reply voice for the active source. Remembered per source.
 final selectedVoiceProvider =
     NotifierProvider<SelectedVoice, TtsVoice>(SelectedVoice.new);
 
@@ -190,41 +136,35 @@ class SelectedVoice extends Notifier<TtsVoice> {
   @override
   TtsVoice build() {
     final source = ref.watch(speechSourceProvider);
-    final lang = ref.watch(assistantLanguageProvider);
-    final savedId =
-        ref.watch(settingsStoreProvider).ttsVoiceId(source.name, lang.tag);
+    final savedId = ref.watch(settingsStoreProvider).ttsVoiceId(source.name);
 
     final hit = voiceById(savedId);
-    if (hit != null && hit.engine == source && hit.languageTag == lang.tag) {
-      return hit;
-    }
+    if (hit != null && hit.engine == source) return hit;
+
     if (source == TtsEngine.system) {
       return TtsVoice(
         id: savedId ?? '',
         label: savedId ?? 'System default',
-        languageTag: lang.tag,
+        languageTag: kSpeechLanguageTag,
         engine: TtsEngine.system,
         gender: VoiceGender.neutral,
         isDefault: savedId == null,
       );
     }
-    final catalogue = catalogueVoicesFor(lang.tag, source);
-    return catalogue.isNotEmpty ? catalogue.first : defaultVoiceFor(lang.tag);
+    final catalogue = catalogueVoicesFor(source);
+    return catalogue.isNotEmpty ? catalogue.first : defaultVoice();
   }
 
   Future<void> select(TtsVoice voice) async {
     final source = ref.read(speechSourceProvider);
-    final lang = ref.read(assistantLanguageProvider);
-    await ref
-        .read(settingsStoreProvider)
-        .setTtsVoiceId(source.name, lang.tag, voice.id);
+    await ref.read(settingsStoreProvider).setTtsVoiceId(source.name, voice.id);
     state = voice;
     ref.read(consoleLogProvider).info('Voice: ${voice.id}');
   }
 }
 
-/// Current "test voice" sample line for the assistant language. [roll] moves to
-/// a different one; the UI shows it and speaks it on tap.
+/// Current "test voice" sample line. [roll] moves to a different one; the UI
+/// shows it and speaks it on tap.
 final ttsTestPhraseProvider =
     NotifierProvider<TtsTestPhrase, String>(TtsTestPhrase.new);
 
@@ -234,19 +174,16 @@ class TtsTestPhrase extends Notifier<String> {
 
   @override
   String build() {
-    final list = testPhrasesFor(ref.watch(assistantLanguageProvider).iso6391);
-    _index %= list.length;
-    return list[_index];
+    _index %= kTtsTestPhrases.length;
+    return kTtsTestPhrases[_index];
   }
 
   void roll() {
-    final list =
-        testPhrasesFor(ref.read(assistantLanguageProvider).iso6391);
-    if (list.length < 2) return;
-    var next = _rng.nextInt(list.length);
-    if (next == _index) next = (next + 1) % list.length;
+    if (kTtsTestPhrases.length < 2) return;
+    var next = _rng.nextInt(kTtsTestPhrases.length);
+    if (next == _index) next = (next + 1) % kTtsTestPhrases.length;
     _index = next;
-    state = list[_index];
+    state = kTtsTestPhrases[_index];
   }
 }
 
@@ -279,22 +216,22 @@ class ConfirmationSpeaker {
     }
     final voice = _ref.read(selectedVoiceProvider);
     final volume = _ref.read(ttsVolumeProvider);
-    final lang = _ref.read(assistantLanguageProvider);
 
-    // Deafen the trigger loop while we talk, or A.V.A hears itself and the
-    // reply becomes the next command.
+    // Close capture entirely while we talk: on macOS the audio output would
+    // drop the `record` stream anyway, and this also removes the self-hearing
+    // path (A.V.A transcribing its own reply into the next command).
     final listener = _ref.read(voiceListenerProvider);
-    listener.mute();
+    await listener.pauseForPlayback();
     try {
       await speaker.speak(
         phrase,
         voiceId: voice.id,
-        languageTag: lang.tag,
+        languageTag: kSpeechLanguageTag,
         volume: volume,
       );
     } finally {
       await Future<void>.delayed(_tail);
-      listener.unmute();
+      await listener.resumeAfterPlayback();
     }
   }
 }

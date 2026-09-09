@@ -3,16 +3,6 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'voice_intent.freezed.dart';
 part 'voice_intent.g.dart';
 
-/// Query language detected / declared for a [VoiceIntent].
-enum IntentLanguage {
-  @JsonValue('en')
-  en,
-  @JsonValue('pt')
-  pt,
-  @JsonValue('unknown')
-  unknown,
-}
-
 /// Structured output of Layer 2 (Cognitive Processing).
 ///
 /// The LLM (or [FakeIntentParser]) is constrained to emit exactly this shape.
@@ -41,8 +31,6 @@ abstract class VoiceIntent with _$VoiceIntent {
 
     /// Original transcript this intent was derived from.
     @Default('') String sourceText,
-
-    @Default(IntentLanguage.unknown) IntentLanguage language,
   }) = _VoiceIntent;
 
   factory VoiceIntent.fromJson(Map<String, dynamic> json) =>

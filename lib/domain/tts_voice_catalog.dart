@@ -1,6 +1,6 @@
 import 'entities/tts_voice.dart';
 
-/// Static catalogue of voices A.V.A can speak with, per supported language.
+/// Static catalogue of (English) voices A.V.A can speak with.
 ///
 /// Edge voices (online) are Microsoft neural voice ids. Kokoro voices (offline)
 /// are voicepack ids from the Kokoro v1.0 ONNX model. Availability is resolved
@@ -66,70 +66,21 @@ const List<TtsVoice> kTtsVoiceCatalog = <TtsVoice>[
     engine: TtsEngine.kokoro,
     gender: VoiceGender.male,
   ),
-
-  // ---- Português (Brasil) — Edge ----
-  TtsVoice(
-    id: 'pt-BR-FranciscaNeural',
-    label: 'Francisca — quente (padrão)',
-    languageTag: 'pt-BR',
-    engine: TtsEngine.edge,
-    gender: VoiceGender.female,
-    isDefault: true,
-  ),
-  TtsVoice(
-    id: 'pt-BR-ThalitaNeural',
-    label: 'Thalita — clara',
-    languageTag: 'pt-BR',
-    engine: TtsEngine.edge,
-    gender: VoiceGender.female,
-  ),
-  TtsVoice(
-    id: 'pt-BR-BrendaNeural',
-    label: 'Brenda — jovem',
-    languageTag: 'pt-BR',
-    engine: TtsEngine.edge,
-    gender: VoiceGender.female,
-  ),
-  TtsVoice(
-    id: 'pt-BR-AntonioNeural',
-    label: 'Antônio — firme',
-    languageTag: 'pt-BR',
-    engine: TtsEngine.edge,
-    gender: VoiceGender.male,
-  ),
-  // ---- Português (Brasil) — Kokoro (offline) ----
-  TtsVoice(
-    id: 'pf_dora',
-    label: 'Dora — natural',
-    languageTag: 'pt-BR',
-    engine: TtsEngine.kokoro,
-    gender: VoiceGender.female,
-  ),
-  TtsVoice(
-    id: 'pm_alex',
-    label: 'Alex — neutro',
-    languageTag: 'pt-BR',
-    engine: TtsEngine.kokoro,
-    gender: VoiceGender.male,
-  ),
 ];
 
-Iterable<TtsVoice> voicesFor(String languageTag) =>
-    kTtsVoiceCatalog.where((v) => v.languageTag == languageTag);
-
-/// Catalogue voices for one language limited to a single engine, in catalogue
-/// order (default first).
-List<TtsVoice> catalogueVoicesFor(String languageTag, TtsEngine engine) => [
+/// Catalogue voices limited to a single engine, in catalogue order (default
+/// first).
+List<TtsVoice> catalogueVoicesFor(TtsEngine engine) => [
       for (final v in kTtsVoiceCatalog)
-        if (v.languageTag == languageTag && v.engine == engine) v,
+        if (v.engine == engine) v,
     ]..sort((a, b) {
         if (a.isDefault != b.isDefault) return a.isDefault ? -1 : 1;
         return a.label.compareTo(b.label);
       });
 
-TtsVoice defaultVoiceFor(String languageTag) => voicesFor(languageTag).firstWhere(
+TtsVoice defaultVoice() => kTtsVoiceCatalog.firstWhere(
       (v) => v.isDefault,
-      orElse: () => voicesFor(languageTag).first,
+      orElse: () => kTtsVoiceCatalog.first,
     );
 
 TtsVoice? voiceById(String? id) {

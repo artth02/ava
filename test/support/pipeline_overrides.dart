@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// names, no asset load.
 Override get testShipLexiconOverride => shipLexiconProvider.overrideWith(
       (ref) async => ShipLexicon.fromJson(
-        '{"generic":{"en":["ship"],"pt":["nave"]},'
+        '{"generic":["ship"],'
         '"ships":[{"name":"Perseus","aka":["percy"]},{"name":"Gladius"}]}',
       ),
     );

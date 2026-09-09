@@ -49,6 +49,7 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
   }
 
   Future<void> _resync({
+    required bool listeningEnabled,
     required bool running,
     required bool permitted,
     required String? deviceId,
@@ -58,11 +59,15 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
     final probe = _probe;
     if (probe == null) return;
 
-    if (running || !permitted) {
+    // The probe opens its own `record` handle. Never run it while continuous
+    // listening is enabled — the pipeline owns the mic then (even during the
+    // seconds before it reaches `running`), and two capture sessions on one
+    // macOS device drop each other.
+    if (listeningEnabled || !permitted) {
       await probe.stop();
-      if (running) {
-        _sub = ref.read(voiceListenerProvider).levels.listen(_onLevel);
-      }
+      _sub = running
+          ? ref.read(voiceListenerProvider).levels.listen(_onLevel)
+          : null;
       _setDisplay(0);
       return;
     }
@@ -87,16 +92,22 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     _probe = ref.watch(micLevelProbeProvider); // keep the autoDispose alive
+    final listeningEnabled = ref.watch(continuousListeningProvider);
     final running = ref.watch(voicePipelineProvider.select((s) => s.running));
     final permitted = ref.watch(micPermissionProvider).valueOrNull ?? false;
     final deviceId = ref.watch(selectedMicProvider).valueOrNull?.id;
 
-    final sig = '$running|$permitted|$deviceId';
+    final sig = '$listeningEnabled|$running|$permitted|$deviceId';
     if (sig != _sig) {
       _sig = sig;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _resync(running: running, permitted: permitted, deviceId: deviceId);
+          _resync(
+            listeningEnabled: listeningEnabled,
+            running: running,
+            permitted: permitted,
+            deviceId: deviceId,
+          );
         }
       });
     }

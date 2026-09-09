@@ -1,9 +1,6 @@
-import 'dart:ui';
-
 import 'package:ava/core/audio/fake_tts_capability_service.dart';
 import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/data/settings/settings_store.dart';
-import 'package:ava/domain/entities/assistant_language.dart';
 import 'package:ava/domain/entities/tts_voice.dart';
 import 'package:ava/domain/tts_voice_catalog.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
@@ -39,47 +36,19 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('UI language and assistant language are independent', () async {
+  test('default voice: catalogue default for the source (Edge)', () async {
     final c = await make();
-    await c.read(uiLocaleProvider.notifier).select(const Locale('pt'));
-    await c
-        .read(assistantLanguageProvider.notifier)
-        .select(AssistantLanguage.enUS);
-
-    expect(c.read(uiLocaleProvider), const Locale('pt'));
-    expect(c.read(assistantLanguageProvider), AssistantLanguage.enUS);
+    expect(c.read(selectedVoiceProvider).id, 'en-US-AvaNeural');
   });
 
-  test('assistant language persists across containers', () async {
-    final c1 = await make();
-    await c1
-        .read(assistantLanguageProvider.notifier)
-        .select(AssistantLanguage.ptBR);
-
-    final c2 = await make();
-    expect(c2.read(assistantLanguageProvider), AssistantLanguage.ptBR);
-  });
-
-  test('default voice: catalogue default for the source + language', () async {
+  test('voice choice is remembered per source', () async {
     final c = await make();
-    await c
-        .read(assistantLanguageProvider.notifier)
-        .select(AssistantLanguage.ptBR);
-    // Source defaults to Edge.
-    expect(c.read(selectedVoiceProvider).id, 'pt-BR-FranciscaNeural');
-  });
-
-  test('voice choice is remembered per (source, language)', () async {
-    final c = await make();
-    await c
-        .read(assistantLanguageProvider.notifier)
-        .select(AssistantLanguage.ptBR);
     await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
     await c.read(selectedVoiceProvider.notifier).select(
           const TtsVoice(
-            id: 'pm_alex',
-            label: 'Alex',
-            languageTag: 'pt-BR',
+            id: 'am_michael',
+            label: 'Michael',
+            languageTag: 'en-US',
             engine: TtsEngine.kokoro,
             gender: VoiceGender.male,
           ),
@@ -87,11 +56,11 @@ void main() {
 
     // Back to Edge → its own default, not the kokoro pick.
     await c.read(speechSourceProvider.notifier).select(TtsEngine.edge);
-    expect(c.read(selectedVoiceProvider).id, 'pt-BR-FranciscaNeural');
+    expect(c.read(selectedVoiceProvider).id, 'en-US-AvaNeural');
 
     // Kokoro again → restores the remembered pick.
     await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
-    expect(c.read(selectedVoiceProvider).id, 'pm_alex');
+    expect(c.read(selectedVoiceProvider).id, 'am_michael');
   });
 
   test('source + volume persist across containers', () async {

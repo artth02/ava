@@ -6,7 +6,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
-import 'app_localizations_pt.dart';
 
 // ignore_for_file: type=lint
 
@@ -92,10 +91,7 @@ abstract class AppL10n {
       ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[
-    Locale('en'),
-    Locale('pt'),
-  ];
+  static const List<Locale> supportedLocales = <Locale>[Locale('en')];
 
   /// No description provided for @appTitle.
   ///
@@ -244,7 +240,7 @@ abstract class AppL10n {
   /// No description provided for @tacticalSettings.
   ///
   /// In en, this message translates to:
-  /// **'Voice & Language'**
+  /// **'Voice'**
   String get tacticalSettings;
 
   /// No description provided for @micIdle.
@@ -349,24 +345,6 @@ abstract class AppL10n {
   /// **'Ollama offline — keyword mode'**
   String get ollamaOffline;
 
-  /// No description provided for @languageEnglish.
-  ///
-  /// In en, this message translates to:
-  /// **'English'**
-  String get languageEnglish;
-
-  /// No description provided for @languagePortuguese.
-  ///
-  /// In en, this message translates to:
-  /// **'Português'**
-  String get languagePortuguese;
-
-  /// No description provided for @settingsLanguage.
-  ///
-  /// In en, this message translates to:
-  /// **'Language'**
-  String get settingsLanguage;
-
   /// No description provided for @settingsTtsEngine.
   ///
   /// In en, this message translates to:
@@ -421,30 +399,6 @@ abstract class AppL10n {
   /// **'Grant access'**
   String get settingsMicGrant;
 
-  /// No description provided for @settingsUiLanguage.
-  ///
-  /// In en, this message translates to:
-  /// **'Interface language'**
-  String get settingsUiLanguage;
-
-  /// No description provided for @settingsUiLanguageHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Language of menus and labels'**
-  String get settingsUiLanguageHint;
-
-  /// No description provided for @settingsAssistantLanguage.
-  ///
-  /// In en, this message translates to:
-  /// **'Assistant language'**
-  String get settingsAssistantLanguage;
-
-  /// No description provided for @settingsAssistantLanguageHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Language you speak commands in and A.V.A replies in'**
-  String get settingsAssistantLanguageHint;
-
   /// No description provided for @settingsVoice.
   ///
   /// In en, this message translates to:
@@ -454,7 +408,7 @@ abstract class AppL10n {
   /// No description provided for @settingsVoiceHint.
   ///
   /// In en, this message translates to:
-  /// **'Reply voice for the selected assistant language'**
+  /// **'Reply voice'**
   String get settingsVoiceHint;
 
   /// No description provided for @settingsSpokenReplies.
@@ -601,35 +555,35 @@ abstract class AppL10n {
   /// **'Speech model'**
   String get settingsSttModel;
 
-  /// No description provided for @sttModelTiny.
+  /// No description provided for @sttModelFast.
   ///
   /// In en, this message translates to:
-  /// **'tiny — fastest'**
-  String get sttModelTiny;
+  /// **'fast — tiny, near-instant'**
+  String get sttModelFast;
 
-  /// No description provided for @sttModelBase.
+  /// No description provided for @sttModelStandard.
   ///
   /// In en, this message translates to:
-  /// **'base — more accurate'**
-  String get sttModelBase;
+  /// **'standard — recommended'**
+  String get sttModelStandard;
 
-  /// No description provided for @sttModelSmall.
+  /// No description provided for @sttModelAccurate.
   ///
   /// In en, this message translates to:
-  /// **'small — best for Portuguese'**
-  String get sttModelSmall;
+  /// **'accurate — larger, slower'**
+  String get sttModelAccurate;
 
-  /// No description provided for @sttModelTurbo.
+  /// No description provided for @sttModelMoonshine.
   ///
   /// In en, this message translates to:
-  /// **'turbo — most accurate, larger'**
-  String get sttModelTurbo;
+  /// **'moonshine — sherpa, fastest'**
+  String get sttModelMoonshine;
 
-  /// No description provided for @sttModelAuto.
+  /// No description provided for @sttModelTransducer.
   ///
   /// In en, this message translates to:
-  /// **'auto — largest installed'**
-  String get sttModelAuto;
+  /// **'transducer — sherpa, command-biased'**
+  String get sttModelTransducer;
 
   /// No description provided for @settingsSttDelay.
   ///
@@ -654,7 +608,7 @@ class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en', 'pt'].contains(locale.languageCode);
+      <String>['en'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppL10nDelegate old) => false;
@@ -665,8 +619,6 @@ AppL10n lookupAppL10n(Locale locale) {
   switch (locale.languageCode) {
     case 'en':
       return AppL10nEn();
-    case 'pt':
-      return AppL10nPt();
   }
 
   throw FlutterError(

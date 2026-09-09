@@ -6,7 +6,6 @@ import 'package:ava/core/process/ollama_process_manager.dart';
 import 'package:ava/data/intent/fake_intent_parser.dart';
 import 'package:ava/data/keybind/default_keymap_repository.dart';
 import 'package:ava/data/settings/settings_store.dart';
-import 'package:ava/domain/entities/assistant_language.dart';
 import 'package:ava/domain/entities/tts_voice.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
@@ -66,17 +65,16 @@ void main() {
     expect(edge.spoken.single.volume, 0.5);
   });
 
-  test('the confirmation is spoken in the assistant language', () async {
+  test('the confirmation text is the catalogue reply', () async {
     final speakers = <TtsEngine, FakeTtsSpeaker>{};
     final c = await boot(speakers);
-    await c
-        .read(assistantLanguageProvider.notifier)
-        .select(AssistantLanguage.ptBR);
 
-    await c.read(commandRunnerProvider.notifier).run('nave, baixar o trem de pouso');
+    await c
+        .read(commandRunnerProvider.notifier)
+        .run('ship, lower the landing gear');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(speakers[TtsEngine.edge]!.spoken.single.text, 'Trem acionado.');
+    expect(speakers[TtsEngine.edge]!.spoken.single.text, 'Gear cycled.');
   });
 
   test('switching source routes speech to the other engine', () async {

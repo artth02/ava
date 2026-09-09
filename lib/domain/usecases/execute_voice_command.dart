@@ -77,13 +77,10 @@ class ExecuteVoiceCommand {
   final ConsoleLog? log;
   final Duration latch;
 
-  Future<CommandResult> call(
-    String transcript, {
-    IntentLanguage language = IntentLanguage.unknown,
-  }) async {
+  Future<CommandResult> call(String transcript) async {
     log?.transcript(transcript);
 
-    final intent = await parser.parse(transcript, language: language);
+    final intent = await parser.parse(transcript);
     if (!intent.isActionable) {
       log?.warning('No intent recognised');
       return const CommandResult(
@@ -171,7 +168,7 @@ class ExecuteVoiceCommand {
     return CommandResult(
       CommandOutcome.executed,
       spec.label,
-      spokenReply: spec.reply(language),
+      spokenReply: spec.reply,
       intent: intent,
       keybind: keybind,
     );

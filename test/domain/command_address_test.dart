@@ -1,11 +1,10 @@
 import 'package:ava/domain/command_address.dart';
-import 'package:ava/domain/entities/voice_intent.dart';
 import 'package:ava/domain/ship_lexicon.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _lex = ShipLexicon.fromJson('''
 {
-  "generic": { "en": ["ship", "the ship"], "pt": ["nave", "a nave"] },
+  "generic": ["ship", "the ship"],
   "assistant": ["ava", "computer", "ai", "assistant"],
   "ships": [
     { "name": "Perseus", "aka": ["percy"] },
@@ -15,8 +14,7 @@ final _lex = ShipLexicon.fromJson('''
 }
 ''');
 
-AddressParse parse(String t, [IntentLanguage l = IntentLanguage.en]) =>
-    parseAddressedCommand(t, language: l, lexicon: _lex);
+AddressParse parse(String t) => parseAddressedCommand(t, lexicon: _lex);
 
 void main() {
   test('generic word + command', () {
@@ -55,16 +53,6 @@ void main() {
   test('call word but nothing after -> not a command', () {
     expect(parse('ship').addressed, isFalse);
     expect(parse('Perseus').addressed, isFalse);
-  });
-
-  test('English ship name is recognised under the pt model', () {
-    final r = parse('Perseus liga as luzes', IntentLanguage.pt);
-    expect(r.addressed, isTrue);
-    expect(r.command, 'liga as luzes');
-  });
-
-  test('portuguese generic word', () {
-    expect(parse('nave, ligar motor', IntentLanguage.pt).addressed, isTrue);
   });
 
   test('fuzzy: a mis-transcribed name still lands', () {

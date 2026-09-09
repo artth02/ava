@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:ava/domain/entities/audio_input_device.dart';
 import 'package:ava/core/audio/fake_microphone_service.dart';
 import 'package:ava/core/audio/fake_speech_transcriber.dart';
 import 'package:ava/core/audio/fake_tts_speaker.dart';
@@ -42,6 +44,7 @@ void main() {
     required FakeMicrophoneService mic,
     required SpeechTranscriber stt,
     required FakeInputInjector injector,
+    ConsoleLog? log,
   }) async {
     final store = await SettingsStore.open();
     final keybinds = DefaultKeymapRepository(
@@ -53,7 +56,7 @@ void main() {
     final c = ProviderContainer(
       overrides: [
         settingsStoreProvider.overrideWithValue(store),
-        consoleLogProvider.overrideWithValue(ConsoleLog()),
+        consoleLogProvider.overrideWithValue(log ?? ConsoleLog()),
         microphoneServiceProvider.overrideWithValue(mic),
         speechTranscriberProvider.overrideWithValue(stt),
         speechEngineBootProvider.overrideWith((ref) async {}),
@@ -139,5 +142,37 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(mic.isStreaming, isFalse);
     expect(c.read(voicePipelineProvider).running, isFalse);
+  });
+
+  test('rapid dependency churn never trips the mic-drop guard', () async {
+    final mic = FakeMicrophoneService();
+    final log = ConsoleLog();
+    final c = await make(
+      mic: mic,
+      stt: FakeSpeechTranscriber(fallback: 'x'),
+      injector: FakeInputInjector(),
+      log: log,
+    );
+    c.listen(voicePipelineProvider, (_, _) {});
+
+    // hammer the toggle + device selection, the way settling providers do
+    for (var i = 0; i < 6; i++) {
+      unawaited(c.read(continuousListeningProvider.notifier).set(i.isEven));
+      final id = i.isEven ? 'mic-usb-01' : 'mic-array-01';
+      unawaited(c.read(selectedMicProvider.notifier).select(
+            AudioInputDevice(id: id, label: id),
+          ));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    // settle ON
+    await c.read(continuousListeningProvider.notifier).set(true);
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+
+    expect(c.read(voicePipelineProvider).running, isTrue);
+    expect(mic.isStreaming, isTrue);
+    expect(
+      log.history.where((e) => e.message.contains('keeps dropping')),
+      isEmpty,
+    );
   });
 }

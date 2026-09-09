@@ -1,20 +1,18 @@
 import 'dart:convert';
 
-import 'entities/voice_intent.dart';
+import '../core/text/edit_distance.dart';
+import '../core/text/phonetic.dart';
 
 /// Recognises the "[call]" part of a "[call] + [command]" voice request — the
-/// literal word for a ship in the speech language, or any Star Citizen ship
-/// name / nickname (matched cross-language, so an English name still lands
-/// under the Portuguese Whisper model).
+/// literal word for a ship, or any Star Citizen ship name / nickname.
 ///
 /// Built from `assets/data/sc_ships.json`. Matching is accent-insensitive with
 /// a small edit-distance tolerance, and the last word of a multi-word name is
 /// also accepted (`Andromeda` → `Constellation Andromeda`).
 class ShipLexicon {
-  ShipLexicon._(this._genericEn, this._genericPt, this._names, this._fuzzy);
+  ShipLexicon._(this._generic, this._names, this._fuzzy);
 
-  final Set<String> _genericEn;
-  final Set<String> _genericPt;
+  final Set<String> _generic;
 
   /// Exact (normalised) ship names, nicknames and trailing-word tokens.
   final Set<String> _names;
@@ -24,13 +22,17 @@ class ShipLexicon {
 
   int get size => _names.length;
 
+  /// Every recognised call word — the generic term(s) plus all ship
+  /// names / nicknames / assistant names. Used to build STT hotwords.
+  Iterable<String> get callWords => {..._generic, ..._names};
+
   factory ShipLexicon.fromJson(String jsonStr) {
     final root = jsonDecode(jsonStr) as Map<String, dynamic>;
 
-    Set<String> gen(String lang) => {
-          for (final w in (((root['generic'] as Map?)?[lang]) as List? ?? []))
-            _normalize(w.toString()),
-        }..removeWhere((s) => s.isEmpty);
+    final generic = <String>{
+      for (final w in (root['generic'] as List? ?? const []))
+        if (_normalize(w.toString()).isNotEmpty) _normalize(w.toString()),
+    };
 
     final names = <String>{
       for (final w in (root['assistant'] as List? ?? const []))
@@ -42,7 +44,11 @@ class ShipLexicon {
       if (name.isEmpty) continue;
       names.add(name);
       final parts = name.split(' ');
-      if (parts.length > 1 && parts.last.length >= 3) names.add(parts.last);
+      if (parts.length > 1 &&
+          parts.last.length >= 3 &&
+          !_trailingStopwords.contains(parts.last)) {
+        names.add(parts.last);
+      }
       for (final a in (entry['aka'] as List? ?? const [])) {
         final na = _normalize(a.toString());
         if (na.isNotEmpty) names.add(na);
@@ -50,32 +56,43 @@ class ShipLexicon {
     }
 
     return ShipLexicon._(
-      gen('en'),
-      gen('pt'),
+      generic,
       names,
       names.where((s) => s.length >= 4).toList(growable: false),
     );
   }
 
   /// Whether [phrase] (1–3 words) names a ship or is the generic call word.
-  bool isCall(String phrase, IntentLanguage language) {
+  bool isCall(String phrase) {
     final n = _normalize(phrase);
     if (n.isEmpty) return false;
 
-    // Generic term — accept either language's word, not just the active one.
-    if (_genericEn.contains(n) || _genericPt.contains(n)) return true;
+    if (_generic.contains(n)) return true;
     if (_names.contains(n)) return true;
 
-    // Fuzzy — tolerate Whisper mis-spelling an English name. Guard against
-    // short words matching everything.
+    // Fuzzy — tolerate the recogniser mis-spelling a name. Guard against short
+    // words matching everything.
     if (n.length < 4) return false;
     final budget = n.length <= 6 ? 1 : 2;
+    final nKey = phoneticKey(n);
     for (final cand in _fuzzy) {
-      if ((cand.length - n.length).abs() > budget) continue;
-      if (_editDistance(n, cand, budget) <= budget) return true;
+      if ((cand.length - n.length).abs() <= budget &&
+          levenshtein(n, cand, max: budget) <= budget) {
+        return true;
+      }
+      // Phonetic — "perseus" vs "persius", "gladius" vs "gladios".
+      if (nKey.length >= 4 && phoneticKey(cand) == nKey) return true;
     }
     return false;
   }
+
+  /// Generic trim/variant words that must not become standalone call tokens
+  /// via the "last word of a multi-word name" rule (e.g. "Retaliator Base",
+  /// "Gladius Pirate Edition", "C8X Pisces Expedition").
+  static const Set<String> _trailingStopwords = {
+    'base', 'edition', 'expedition', 'executive', 'pirate', 'renegade',
+    'best', 'show', 'void', 'mk', 'series', 'variant',
+  };
 
   // --- helpers -----------------------------------------------------------
 
@@ -99,31 +116,5 @@ class ShipLexicon {
         .replaceAll(RegExp(r"[^a-z0-9 ]"), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-  }
-
-  /// Levenshtein, short-circuiting once it exceeds [max].
-  static int _editDistance(String a, String b, int max) {
-    final n = a.length, m = b.length;
-    if ((n - m).abs() > max) return max + 1;
-    var prev = List<int>.generate(m + 1, (i) => i);
-    var cur = List<int>.filled(m + 1, 0);
-    for (var i = 1; i <= n; i++) {
-      cur[0] = i;
-      var rowMin = cur[0];
-      for (var j = 1; j <= m; j++) {
-        final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
-        cur[j] = [
-          cur[j - 1] + 1,
-          prev[j] + 1,
-          prev[j - 1] + cost,
-        ].reduce((x, y) => x < y ? x : y);
-        if (cur[j] < rowMin) rowMin = cur[j];
-      }
-      if (rowMin > max) return max + 1;
-      final tmp = prev;
-      prev = cur;
-      cur = tmp;
-    }
-    return prev[m];
   }
 }

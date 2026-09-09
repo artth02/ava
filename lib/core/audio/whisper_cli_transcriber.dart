@@ -18,7 +18,7 @@ import 'whisper_model.dart';
 class WhisperCliTranscriber implements SpeechTranscriber {
   WhisperCliTranscriber({
     this.log,
-    this.modelPref = WhisperModelPref.auto,
+    this.modelPref = WhisperModelPref.standard,
   });
 
   final ConsoleLog? log;
@@ -57,10 +57,7 @@ class WhisperCliTranscriber implements SpeechTranscriber {
   }
 
   @override
-  Future<String> transcribe(
-    Uint8List pcm16, {
-    required String language,
-  }) async {
+  Future<String> transcribe(Uint8List pcm16) async {
     if (!await isReady()) return '';
 
     final Directory tmpDir;
@@ -81,7 +78,7 @@ class WhisperCliTranscriber implements SpeechTranscriber {
       final r = await Process.run(_binary!, <String>[
         '-m', _model!,
         '-f', wav.path,
-        '-l', language,
+        '-l', 'en',
         '-nt', // no timestamps
         '-np', // no progress prints
         '-bs', '${modelPref.beamSize}',
@@ -93,7 +90,7 @@ class WhisperCliTranscriber implements SpeechTranscriber {
       if (r.exitCode != 0) {
         log?.warning('whisper-cli exit ${r.exitCode}: ${r.stderr}');
       }
-      return cleanWhisperText(r.stdout as String);
+      return filterWhisperText(r.stdout as String);
     } catch (e) {
       log?.warning('whisper-cli failed: $e');
       return '';

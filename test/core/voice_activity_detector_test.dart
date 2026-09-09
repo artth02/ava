@@ -75,6 +75,34 @@ void main() {
       expect(vad.isSpeaking, isFalse);
     });
 
+    test('steady low background noise never opens an utterance', () {
+      final vad = VoiceActivityDetector();
+      // ~0.004 RMS hiss, above the raw floor but the adaptive gate outruns it.
+      expect(vad.add(_pcm(4000, amp: 0.006)), isEmpty);
+      expect(vad.isSpeaking, isFalse);
+    });
+
+    test('a one-frame transient in noise is debounced away', () {
+      final vad = VoiceActivityDetector();
+      final out = vad.add(_concat([
+        _pcm(2000, amp: 0.006),
+        _pcm(30, amp: 0.6), // single loud click
+        _pcm(2000, amp: 0.006),
+      ]));
+      expect(out, isEmpty);
+    });
+
+    test('still segments speech that sits on top of background noise', () {
+      final vad = VoiceActivityDetector();
+      final out = vad.add(_concat([
+        _pcm(600, amp: 0.006),
+        _pcm(900, amp: 0.3),
+        _pcm(1200, amp: 0.006),
+      ]));
+      expect(out, hasLength(1));
+      expect(pcm16Rms(out.single), greaterThan(0.05));
+    });
+
     test('handles arbitrary chunk boundaries', () {
       final vad = VoiceActivityDetector();
       final audio = _concat([_pcm(400), _pcm(700, amp: 0.3), _pcm(1000)]);

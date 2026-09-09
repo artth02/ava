@@ -16,8 +16,6 @@ class SettingsStore {
 
   static const _kMicDeviceId = 'audio.input.deviceId';
   static const _kContinuousListening = 'audio.input.continuousListening';
-  static const _kAssistantLanguage = 'assistant.languageTag';
-  static const _kUiLocale = 'ui.localeCode';
   static const _kTtsVoicePrefix = 'tts.voice.';
   static const _kTtsSource = 'tts.source';
   static const _kTtsVolume = 'tts.volume';
@@ -42,20 +40,7 @@ class SettingsStore {
   Future<void> setContinuousListening(bool on) =>
       _prefs.setBool(_kContinuousListening, on);
 
-  // ---- languages (UI and assistant are independent) -----------------------
-
-  /// UI display locale code (`en`, `pt`), or null to follow the OS.
-  String? get uiLocaleCode => _prefs.getString(_kUiLocale);
-
-  Future<void> setUiLocaleCode(String? code) => _write(_kUiLocale, code);
-
-  /// Language A.V.A listens/speaks in, as a BCP-47 tag. Null = not yet chosen.
-  String? get assistantLanguageTag => _prefs.getString(_kAssistantLanguage);
-
-  Future<void> setAssistantLanguageTag(String? tag) =>
-      _write(_kAssistantLanguage, tag);
-
-  // ---- TTS voice (remembered per source + assistant language) -------------
+  // ---- TTS voice (remembered per source) --------------------------------
 
   /// Voice source id (`edge` / `kokoro` / `system`), or null (not chosen).
   String? get ttsSource => _prefs.getString(_kTtsSource);
@@ -75,15 +60,11 @@ class SettingsStore {
   Future<void> setSpokenReplies(bool on) =>
       _prefs.setBool(_kSpokenReplies, on);
 
-  String? ttsVoiceId(String sourceId, String languageTag) =>
-      _prefs.getString('$_kTtsVoicePrefix$sourceId.$languageTag');
+  String? ttsVoiceId(String sourceId) =>
+      _prefs.getString('$_kTtsVoicePrefix$sourceId');
 
-  Future<void> setTtsVoiceId(
-    String sourceId,
-    String languageTag,
-    String? voiceId,
-  ) =>
-      _write('$_kTtsVoicePrefix$sourceId.$languageTag', voiceId);
+  Future<void> setTtsVoiceId(String sourceId, String? voiceId) =>
+      _write('$_kTtsVoicePrefix$sourceId', voiceId);
 
   // ---- console ------------------------------------------------------------
 
@@ -111,8 +92,8 @@ class SettingsStore {
 
   // ---- speech-to-text ---------------------------------------------------
 
-  /// Whisper model size preference: `tiny` (default, fastest) / `base` / `auto`.
-  String get sttModel => _prefs.getString(_kSttModel) ?? 'tiny';
+  /// English STT model tier: `fast` / `standard` (default) / `accurate`.
+  String get sttModel => _prefs.getString(_kSttModel) ?? 'standard';
 
   Future<void> setSttModel(String id) => _prefs.setString(_kSttModel, id);
 

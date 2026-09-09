@@ -15,9 +15,7 @@ class _FixedParser implements IntentParser {
   _FixedParser(this.intent);
   final VoiceIntent intent;
   @override
-  Future<VoiceIntent> parse(String t,
-          {IntentLanguage language = IntentLanguage.unknown}) async =>
-      intent.copyWith(sourceText: t);
+  Future<VoiceIntent> parse(String t) async => intent.copyWith(sourceText: t);
 }
 
 class _EmptyKeybinds implements KeybindRepository {
@@ -74,15 +72,15 @@ void main() {
     expect(r.spokenReply, 'Gear cycled.');
   });
 
-  test('spoken reply is in the requested language', () async {
+  test('spoken reply comes from the catalogue', () async {
     final usecase = _build(
       parser: _FixedParser(
         const VoiceIntent(action: 'request_atc', confidence: 0.9),
       ),
       keybinds: await _defaultKeybinds(),
     );
-    final r = await usecase.call('pedir pouso', language: IntentLanguage.pt);
-    expect(r.spokenReply, 'Permissão solicitada.');
+    final r = await usecase.call('request landing');
+    expect(r.spokenReply, 'Clearance requested.');
   });
 
   test('modifier chord: Left Alt + N for ATC', () async {

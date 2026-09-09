@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:ava/domain/entities/voice_intent.dart';
 import 'package:ava/domain/ship_lexicon.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,20 +10,37 @@ void main() {
     expect(lex.size, greaterThan(150));
 
     // generic word, a full name, a nickname, a trailing word
-    expect(lex.isCall('ship', IntentLanguage.en), isTrue);
-    expect(lex.isCall('nave', IntentLanguage.pt), isTrue);
-    expect(lex.isCall('perseus', IntentLanguage.en), isTrue);
-    expect(lex.isCall('percy', IntentLanguage.en), isTrue);
-    expect(lex.isCall('andromeda', IntentLanguage.pt), isTrue);
-    expect(lex.isCall('cutlass black', IntentLanguage.en), isTrue);
+    expect(lex.isCall('ship'), isTrue);
+    expect(lex.isCall('perseus'), isTrue);
+    expect(lex.isCall('percy'), isTrue);
+    expect(lex.isCall('andromeda'), isTrue);
+    expect(lex.isCall('cutlass black'), isTrue);
+
+    // roster additions from the manufacturer roster
+    expect(lex.isCall('lightning'), isTrue);
+    expect(lex.isCall('vindicator'), isTrue);
+    expect(lex.isCall('mantis'), isTrue);
+  });
+
+  test('generic trim words are not call tokens', () {
+    final lex = ShipLexicon.fromJson(
+      '{"generic":["ship"],"ships":['
+      '{"name":"Retaliator Base"},{"name":"Gladius Pirate Edition"},'
+      '{"name":"C8X Pisces Expedition"}]}',
+    );
+    expect(lex.isCall('base'), isFalse);
+    expect(lex.isCall('edition'), isFalse);
+    expect(lex.isCall('expedition'), isFalse);
+    // the real name still resolves
+    expect(lex.isCall('retaliator base'), isTrue);
   });
 
   test('does not match arbitrary words', () {
     final lex = ShipLexicon.fromJson(
-      '{"generic":{"en":["ship"],"pt":[]},"ships":[{"name":"Gladius"}]}',
+      '{"generic":["ship"],"ships":[{"name":"Gladius"}]}',
     );
-    expect(lex.isCall('turn', IntentLanguage.en), isFalse);
-    expect(lex.isCall('engine', IntentLanguage.en), isFalse);
-    expect(lex.isCall('the', IntentLanguage.en), isFalse);
+    expect(lex.isCall('turn'), isFalse);
+    expect(lex.isCall('engine'), isFalse);
+    expect(lex.isCall('the'), isFalse);
   });
 }
