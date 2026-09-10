@@ -65,7 +65,7 @@ class ActionmapsLocator {
 
     for (final root in _installRoots()) {
       for (final channel in _channels) {
-        final path = p.join(root, channel, _relPath.replaceAll(r'\', '/'));
+        final path = p.joinAll([root, channel, ..._relPath.split(r'\')]);
         final f = File(path);
         if (!f.existsSync()) continue;
         if (out.any((e) => p.equals(e.path, f.path))) continue;

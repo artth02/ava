@@ -37,6 +37,7 @@ void main() {
           (ref, engine) => speakers[engine] ??= FakeTtsSpeaker(engine: engine),
         ),
         testShipLexiconOverride,
+        testFocusGuardOverride,
         runtimeProvider.overrideWith(
           (ref) async => AvaRuntime(
             ollamaStatus: OllamaStatus.unavailable,

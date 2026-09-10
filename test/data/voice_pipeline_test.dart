@@ -64,6 +64,7 @@ void main() {
         ttsSpeakerProvider
             .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
         testShipLexiconOverride,
+        testFocusGuardOverride,
         runtimeProvider.overrideWith(
           (ref) async => AvaRuntime(
             ollamaStatus: OllamaStatus.unavailable,

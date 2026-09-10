@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:ava/core/audio/stt_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   test('fromId: new ids, legacy migration, unknown → whisperStandard', () {
@@ -36,8 +37,8 @@ void main() {
   test('resolveSherpaDir finds a folder with tokens.txt', () async {
     final root = Directory.systemTemp.createTempSync('ava-sherpa');
     addTearDown(() => root.deleteSync(recursive: true));
-    final dir = Directory('${root.path}/transducer')..createSync();
-    File('${dir.path}/tokens.txt').writeAsStringSync('x');
+    final dir = Directory(p.join(root.path, 'transducer'))..createSync();
+    File(p.join(dir.path, 'tokens.txt')).writeAsStringSync('x');
 
     expect(
       await resolveSherpaDir(SttModel.sherpaTransducer, dirs: [root.path]),

@@ -34,6 +34,7 @@ Future<ProviderContainer> _boot(FakeInputInjector injector, ConsoleLog log) asyn
       ttsSpeakerProvider
           .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
       testShipLexiconOverride,
+      testFocusGuardOverride,
       runtimeProvider.overrideWith(
         (ref) async => AvaRuntime(
           ollamaStatus: OllamaStatus.unavailable,
