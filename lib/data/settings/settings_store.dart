@@ -26,6 +26,8 @@ class SettingsStore {
   static const _kSttModel = 'stt.model';
   static const _kSttHangoverMs = 'stt.silenceHangoverMs';
   static const _kEnabledCommands = 'commands.enabled';
+  static const _kIntentEngine = 'intent.engine';
+  static const _kSetupCompleted = 'setup.completed';
 
   // ---- microphone ----------------------------------------------------------
 
@@ -121,6 +123,25 @@ class SettingsStore {
 
   Future<void> setEnabledCommandIds(Set<String> ids) =>
       _prefs.setStringList(_kEnabledCommands, ids.toList()..sort());
+
+  // ---- intent engine ---------------------------------------------------
+
+  /// Layer-2 engine id: `keyword` / `embedding` (default) / `llama` / `ollama`.
+  /// Read through `IntentEngine.fromId`.
+  String? get intentEngine => _prefs.getString(_kIntentEngine);
+
+  Future<void> setIntentEngine(String id) =>
+      _prefs.setString(_kIntentEngine, id);
+
+  // ---- first-run setup ------------------------------------------------
+
+  /// True once the user has finished or explicitly skipped the setup wizard.
+  /// The wizard is also suppressed when every needed dependency already
+  /// resolves (a hand-installed rig), in which case this is set silently.
+  bool get setupCompleted => _prefs.getBool(_kSetupCompleted) ?? false;
+
+  Future<void> setSetupCompleted(bool done) =>
+      _prefs.setBool(_kSetupCompleted, done);
 
   Future<void> _write(String key, String? value) async {
     if (value == null) {

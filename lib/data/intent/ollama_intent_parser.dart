@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../core/logging/console_log.dart';
 import '../../domain/entities/voice_intent.dart';
 import '../../domain/intent_catalog.dart';
+import '../../domain/intent_engine.dart' show kOllamaIntentModel;
 import '../../domain/repositories/intent_parser.dart';
 
 /// Layer 2 primary: local Ollama chat completion constrained to JSON (ADR-02).
@@ -15,7 +16,7 @@ import '../../domain/repositories/intent_parser.dart';
 class OllamaIntentParser implements IntentParser {
   OllamaIntentParser({
     required this.systemPrompt,
-    this.model = 'qwen2.5:1.5b',
+    this.model = kOllamaIntentModel,
     this.baseUrl = 'http://127.0.0.1:11434',
     // A warm qwen2.5:1.5b answers a one-line JSON extraction in well under a
     // second; this only bounds a hung / cold call so it can't wedge the command
