@@ -109,10 +109,17 @@ class SherpaTranscriber implements SpeechTranscriber {
     final tokens = p.join(dir, 'tokens.txt');
     final threads = whisperThreads().clamp(1, 4);
 
+    // Hotword biasing needs a real `bpe.vocab` (the sentencepiece `bpe.model`
+    // is not accepted here — feeding it aborts recogniser init). Without it the
+    // transducer still runs, just unbiased.
+    final bpeVocab = firstExisting(dir, const ['bpe.vocab']);
+    final canBias = model.supportsHotwords && bpeVocab.isNotEmpty;
+
     final sherpa.OfflineModelConfig modelConfig;
-    var decoding = 'greedy_search';
+    final String decoding;
 
     if (model == SttModel.sherpaMoonshine) {
+      decoding = 'greedy_search';
       modelConfig = sherpa.OfflineModelConfig(
         moonshine: sherpa.OfflineMoonshineModelConfig(
           preprocessor: firstExisting(dir, const [
@@ -135,7 +142,7 @@ class SherpaTranscriber implements SpeechTranscriber {
         modelType: 'moonshine',
       );
     } else {
-      decoding = model.supportsHotwords ? 'modified_beam_search' : 'greedy_search';
+      decoding = canBias ? 'modified_beam_search' : 'greedy_search';
       modelConfig = sherpa.OfflineModelConfig(
         transducer: sherpa.OfflineTransducerModelConfig(
           encoder: firstExisting(dir, const [
@@ -152,13 +159,17 @@ class SherpaTranscriber implements SpeechTranscriber {
         numThreads: threads,
         debug: false,
         modelType: 'transducer',
-        modelingUnit: 'bpe',
-        bpeVocab: firstExisting(dir, const ['bpe.vocab', 'bpe.model']),
+        modelingUnit: canBias ? 'bpe' : '',
+        bpeVocab: canBias ? bpeVocab : '',
       );
+      if (model.supportsHotwords && !canBias) {
+        log?.warning('sherpa transducer: no bpe.vocab in $dir — hotword biasing '
+            'off (run tool/fetch_sherpa.dart to generate it)');
+      }
     }
 
     var hotwordsPath = '';
-    if (model.supportsHotwords && hotwords.trim().isNotEmpty) {
+    if (canBias && hotwords.trim().isNotEmpty) {
       _hotwordsFile = File(p.join(
         Directory.systemTemp.path,
         'ava-hotwords-${model.name}.txt',

@@ -21,6 +21,8 @@ class OllamaIntentParser implements IntentParser {
     // second; this only bounds a hung / cold call so it can't wedge the command
     // pipeline (the caller falls back to the fuzzy/phonetic parser on timeout).
     this.timeout = const Duration(milliseconds: 1500),
+    // Off the hot path: the first call pays a 2–5s VRAM load. Give it room.
+    this.warmupTimeout = const Duration(seconds: 30),
     this.log,
     http.Client? client,
   }) : _client = client ?? http.Client();
@@ -29,8 +31,35 @@ class OllamaIntentParser implements IntentParser {
   final String model;
   final String baseUrl;
   final Duration timeout;
+  final Duration warmupTimeout;
   final ConsoleLog? log;
   final http.Client _client;
+
+  /// Loads the model into memory so the first real command isn't a cold start.
+  /// Returns whether Ollama answered 200. Never throws.
+  Future<bool> warmUp() async {
+    try {
+      final res = await _client
+          .post(
+            Uri.parse('$baseUrl/api/chat'),
+            headers: const {'content-type': 'application/json'},
+            body: jsonEncode(<String, Object?>{
+              'model': model,
+              'stream': false,
+              'keep_alive': '10m',
+              'options': <String, Object?>{'num_predict': 1},
+              'messages': const [
+                {'role': 'user', 'content': 'ok'},
+              ],
+            }),
+          )
+          .timeout(warmupTimeout);
+      return res.statusCode == 200;
+    } catch (e) {
+      log?.warning('Ollama warm-up failed: $e');
+      return false;
+    }
+  }
 
   @override
   Future<VoiceIntent> parse(String transcript) async {

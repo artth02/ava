@@ -27,7 +27,6 @@ import '../../data/keybind/xml_keybind_repository.dart';
 import '../../data/settings/settings_store.dart';
 import '../../domain/command_address.dart';
 import '../../domain/entities/game_profile.dart';
-import '../../domain/entities/voice_intent.dart';
 import '../../domain/intent_catalog.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../domain/repositories/keybind_repository.dart';
@@ -220,10 +219,8 @@ final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
     intentParser = FastPathIntentParser(fast: fake, slow: ollama, log: log);
     log.success('Intent engine: keyword-first, Ollama on miss');
     // Warm the model so the first real LLM call isn't a 2–5s cold start.
-    unawaited(ollama
-        .parse('warm up')
-        .then((_) => log.info('Ollama warmed'))
-        .catchError((_) => VoiceIntent.none));
+    unawaited(ollama.warmUp().then((ok) =>
+        ok ? log.info('Ollama warmed') : log.warning('Ollama warm-up missed')));
   }
 
   // Bundled canonical defaults, with the player's actionmaps.xml merged on top

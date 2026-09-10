@@ -107,13 +107,19 @@ final speechTranscriberProvider = Provider<SpeechTranscriber>((ref) {
   final model = ref.watch(sttModelProvider);
 
   if (model.engine == SttEngine.sherpa) {
-    final t = SherpaTranscriber(
+    final sherpa = SherpaTranscriber(
       model: model,
       hotwords: ref.watch(sherpaHotwordsProvider).valueOrNull ?? '',
       log: log,
     );
-    ref.onDispose(t.dispose);
-    return t;
+    ref.onDispose(sherpa.dispose);
+    // If the model folder isn't installed, keep voice alive on whisper-cli
+    // instead of dead-ending the pipeline. No whisper-server here — the ADR
+    // keeps it unspawned while a sherpa model is selected.
+    return _SherpaOrCli(
+      sherpa: sherpa,
+      cli: WhisperCliTranscriber(log: log, modelPref: model.whisperPref),
+    );
   }
 
   return _AutoTranscriber(
@@ -127,6 +133,30 @@ final speechTranscriberProvider = Provider<SpeechTranscriber>((ref) {
     ),
   );
 });
+
+/// Prefers the chosen sherpa model; when its folder isn't installed, degrades
+/// to `whisper-cli` so the voice pipeline still runs. Once [SherpaTranscriber]
+/// has resolved (model present or not) the choice is stable.
+class _SherpaOrCli implements SpeechTranscriber {
+  _SherpaOrCli({required this.sherpa, required this.cli});
+
+  final SherpaTranscriber sherpa;
+  final WhisperCliTranscriber cli;
+
+  Future<SpeechTranscriber> _pick() async =>
+      await sherpa.isReady() ? sherpa : cli;
+
+  @override
+  Future<bool> isReady() async =>
+      await sherpa.isReady() || await cli.isReady();
+
+  @override
+  Future<String> describe() => _pick().then((t) => t.describe());
+
+  @override
+  Future<String> transcribe(Uint8List pcm16) =>
+      _pick().then((t) => t.transcribe(pcm16));
+}
 
 /// Prefers the resident server; falls back to a per-call `whisper-cli`.
 class _AutoTranscriber implements SpeechTranscriber {
