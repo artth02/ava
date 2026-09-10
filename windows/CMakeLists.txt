@@ -32,6 +32,12 @@ set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
 
+# VS 2022 17.13+/VS 2026 MSVC turned STL1011 into a hard error: the old
+# <experimental/coroutine> header (pulled in by audioplayers_windows' vendored
+# WIL 1.0.210803.1 via wil/cppwinrt.h) no longer compiles without this opt-out.
+# Applies to every target declared below, including the generated plugin targets.
+add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+
 # Compilation settings that should be applied to most targets.
 #
 # Be cautious about adding new options here, as plugins use this function by
