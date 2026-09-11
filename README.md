@@ -42,6 +42,10 @@ flowchart LR
 - ✅ Continuous listening (VAD → whisper.cpp/sherpa-onnx → command)
 - ✅ Spoken confirmations (System/Edge/Kokoro-stub)
 - ✅ Custom keybinds: auto-scans + watches your `actionmaps.xml`, merges over CIG defaults
+- ✅ On-device embedding classifier as the default intent engine (no Ollama, no cloud)
+- 🚧 No auto-installer yet — embedding/whisper/sherpa models are all manual placement
+- 🚧 No accuracy/latency eval harness (`tool/eval_intent.dart`) for the intent classifier
+- 🚧 No engine-picker UI — `llama.cpp` intent path exists as a stub, unreachable
 - 🚧 Push-to-talk hotkey, Kokoro-TTS weights, full universe DB (Erkul import), lore RAG ingest
 
 ## Quick start
