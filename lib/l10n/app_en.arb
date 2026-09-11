@@ -84,12 +84,12 @@
   "@bindingsFoundCount": {
     "placeholders": { "count": { "type": "int" } }
   },
-  "ollamaReady": "Ollama ready",
-  "@ollamaReady": {},
-  "ollamaExternal": "Ollama (external)",
-  "@ollamaExternal": {},
-  "ollamaOffline": "Ollama offline — keyword mode",
-  "@ollamaOffline": {},
+  "intentEngineReady": "Intent: {engine} ready",
+  "@intentEngineReady": {
+    "placeholders": { "engine": { "type": "String" } }
+  },
+  "intentEngineOffline": "Intent: keyword only",
+  "@intentEngineOffline": {},
   "settingsTtsEngine": "TTS engine",
   "@settingsTtsEngine": {},
   "settingsTtsStub": "edge-tts / Kokoro-TTS — configured in a later build",

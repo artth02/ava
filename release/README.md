@@ -30,13 +30,14 @@ Each folder also gets a `checksums.txt` (SHA-256). The script runs
 
 The local engines are **not** packaged (they're large and licensed separately):
 
-- **Ollama** — install it, or drop `ollama[.exe]` next to the app executable
-  (`…/ava.app/Contents/MacOS/` on macOS). A.V.A also reuses a running instance.
 - **whisper.cpp** — put `whisper-server` + `whisper-cli` next to the executable
   or on `PATH`, and a ggml model in
   `<app-support>/com.ava.ava/models/` (`ggml-tiny.bin` / `ggml-base.bin`).
+- **Embedding classifier** (intent parsing) — drop `model_quantized.onnx` +
+  `vocab.txt` (`Xenova/all-MiniLM-L6-v2`) into `<app-support>/embedding/`.
 
-Voice trigger stays off until both are found; the dev command field works
+Voice trigger stays off until whisper.cpp is found; intent parsing degrades to
+keyword-only until the embedding model is found; the dev command field works
 regardless.
 
 ## macOS Gatekeeper

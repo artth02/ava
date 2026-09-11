@@ -139,13 +139,12 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
-  String get ollamaReady => 'Ollama ready';
+  String intentEngineReady(String engine) {
+    return 'Intent: $engine ready';
+  }
 
   @override
-  String get ollamaExternal => 'Ollama (external)';
-
-  @override
-  String get ollamaOffline => 'Ollama offline — keyword mode';
+  String get intentEngineOffline => 'Intent: keyword only';
 
   @override
   String get settingsTtsEngine => 'TTS engine';

@@ -59,6 +59,8 @@ dependencies:
   crypto: ^3.0.7
   file_picker: ^12.2.0
   sherpa_onnx: ^1.13.7
+  archive: ^4.2.0            # zip/tar extraction for the dependency auto-installer
+  flutter_onnxruntime: ^1.8.5
 
 dev_dependencies:
   flutter_test:
@@ -93,11 +95,10 @@ flutter:
 
   assets:
     - assets/models/
-    - assets/defaults/
-    - assets/samples/
-    - assets/prompts/
     - assets/database/
-    - assets/data/
+    - assets/game/defaults/
+    - assets/game/samples/
+    - assets/game/data/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

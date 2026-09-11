@@ -10,6 +10,13 @@ set(BINARY_NAME "ava")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
+# objectbox_flutter_libs' own CMakeLists.txt still calls the deprecated
+# FetchContent_Populate() (CMP0169) — a `cmake_policy(SET CMP0169 OLD)` here
+# wouldn't reach it: its own cmake_minimum_required() resets policy state in
+# its subdirectory scope regardless of what the parent sets. This CACHE
+# variable is global (the actual -Wno-dev equivalent), so it survives that.
+set(CMAKE_SUPPRESS_DEVELOPER_WARNINGS ON CACHE BOOL "" FORCE)
+
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)
@@ -31,6 +38,27 @@ set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
+
+# VS 2022 17.13+/VS 2026 MSVC turned STL1011 into a hard error: the old
+# <experimental/coroutine> header (pulled in by audioplayers_windows' vendored
+# WIL 1.0.210803.1 via wil/cppwinrt.h) no longer compiles without this opt-out.
+# Applies to every target declared below, including the generated plugin targets.
+add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+
+# flutter_onnxruntime's CMakeLists defaults USE_SYSTEM_ONNXRUNTIME to ON, which
+# lets find_library/find_path pick up whatever ONNX Runtime headers happen to be
+# discoverable on the machine (this box resolved a build with ORT_API_VERSION 27,
+# not the 1.22.0/API-22 build its own CMake would otherwise download) to compile
+# against — independent of, and possibly newer than, whatever onnxruntime.dll
+# actually ends up copied into the shared runner output directory (sherpa_onnx
+# bundles its own same-named onnxruntime.dll there too). A plugin compiled against
+# a newer API than the DLL that's actually loaded crashes on the first
+# Ort::GetApi() call (ORT_INVALID_ARGUMENT: requested API version not available).
+# Force it to always download and link one specific, internally-consistent build
+# instead of trusting whatever's ambient on this machine.
+set(USE_SYSTEM_ONNXRUNTIME OFF CACHE BOOL
+  "Force flutter_onnxruntime to bundle its own pinned ONNX Runtime, not whatever is ambient on the machine"
+  FORCE)
 
 # Compilation settings that should be applied to most targets.
 #
@@ -83,6 +111,22 @@ install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
 
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
+
+# sherpa_onnx and flutter_onnxruntime both bundle a same-named onnxruntime.dll
+# into this same output directory; which one's copy step runs last is NOT
+# deterministic across builds (observed both orderings across otherwise
+# identical incremental builds), and a mismatched pair crashes on the first
+# ONNX Runtime session (Ort::GetApi() requests an API version the loaded DLL
+# doesn't implement). sherpa's bundled build (1.27.1) is newer and satisfies
+# both plugins' requests, so pin it as the deterministic last word, run after
+# every other install step touching this directory.
+set(SHERPA_ONNXRUNTIME_DLL
+  "${CMAKE_CURRENT_SOURCE_DIR}/flutter/ephemeral/.plugin_symlinks/sherpa_onnx_windows/windows/onnxruntime.dll")
+if(EXISTS "${SHERPA_ONNXRUNTIME_DLL}")
+  install(FILES "${SHERPA_ONNXRUNTIME_DLL}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()

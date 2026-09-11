@@ -5,10 +5,10 @@ import '../../../core/audio/voice_listener.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
-import 'commands_view.dart';
+import '../../../game/presentation/screens/commands_view.dart';
 import 'console_log_view.dart';
 import 'dev_query_field.dart';
-import 'keybind_search_view.dart';
+import '../../../game/presentation/screens/keybind_search_view.dart';
 import 'mic_level_meter.dart';
 import 'voice_settings_view.dart';
 

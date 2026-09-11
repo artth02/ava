@@ -2,13 +2,14 @@ import '../../core/logging/console_log.dart';
 import '../../domain/entities/voice_intent.dart';
 import '../../domain/repositories/intent_parser.dart';
 
-/// Tries the instant keyword parser first and only pays for the LLM when it
-/// has to.
+/// Tries the instant keyword parser first and only pays for the slower engine
+/// when it has to.
 ///
 ///  * [fast] ([FakeIntentParser]) runs synchronously-fast. If it returns an
 ///    actionable intent at or above [keywordCutoff] confidence, that wins — no
-///    LLM round-trip.
-///  * otherwise [slow] ([OllamaIntentParser]) runs; an actionable result wins.
+///    slow-path round-trip.
+///  * otherwise [slow] (e.g. `EmbeddingIntentParser`) runs; an actionable
+///    result wins.
 ///  * otherwise the [fast] result is returned — a weak keyword hit still beats
 ///    nothing.
 class FastPathIntentParser implements IntentParser {

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<!--
-	  A.V.A is NOT sandboxed: it must spawn local engines (Ollama, whisper.cpp),
+	  A.V.A is NOT sandboxed: it must spawn local engines (whisper-server),
 	  read game config files anywhere on disk, and synthesise global keyboard
 	  input. Mic / accessibility access is still gated by macOS TCC prompts.
 	-->

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../domain/entities/game_profile.dart';
+import '../../../data/intent/fast_path_intent_parser.dart';
+import '../../../domain/intent_engine.dart';
+import '../../../game/domain/entities/game_profile.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/ava_theme.dart';
@@ -52,7 +54,7 @@ class ProfileSidebar extends ConsumerWidget {
             ),
           const Spacer(),
           const Divider(height: 1),
-          const _OllamaStatusRow(),
+          const _IntentStatusRow(),
         ],
       ),
     );
@@ -127,20 +129,23 @@ class _ProfileTile extends StatelessWidget {
   }
 }
 
-class _OllamaStatusRow extends ConsumerWidget {
-  const _OllamaStatusRow();
+class _IntentStatusRow extends ConsumerWidget {
+  const _IntentStatusRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
-    final runtime = ref.watch(runtimeProvider);
+    final engine = ref.watch(intentEngineProvider);
+    final parserAsync = ref.watch(intentParserProvider);
 
-    final (Color c, String text) = runtime.maybeWhen(
-      data: (r) => switch (r.ollamaStatus.name) {
-        'spawned' => (AvaTheme.ok, l10n.ollamaReady),
-        'externalRunning' => (AvaTheme.ok, l10n.ollamaExternal),
-        _ => (AvaTheme.warn, l10n.ollamaOffline),
-      },
+    // `keyword` is a deliberate choice, not a degradation — anything else
+    // resolving to a bare FakeIntentParser means its real engine didn't load
+    // (e.g. the embedding model isn't installed) and we fell back.
+    final (Color c, String text) = parserAsync.maybeWhen(
+      data: (parser) => (engine == IntentEngine.keyword ||
+              parser is FastPathIntentParser)
+          ? (AvaTheme.ok, l10n.intentEngineReady(engine.name))
+          : (AvaTheme.warn, l10n.intentEngineOffline),
       orElse: () => (AvaTheme.textDim, '…'),
     );
 
