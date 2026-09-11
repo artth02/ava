@@ -10,8 +10,8 @@ enum WhisperServerStatus { ready, unavailable }
 /// Lifecycle owner for a persistent `whisper-server` (whisper.cpp).
 ///
 /// Keeps the ggml model resident so each command costs one HTTP round-trip
-/// instead of a fresh `Process.run` + model load. Mirrors
-/// [OllamaProcessManager]: spawn on boot, kill only what we spawned.
+/// instead of a fresh `Process.run` + model load (ADR-01: spawn on boot,
+/// kill only what we spawned).
 class WhisperServerManager {
   WhisperServerManager({
     required this.modelPref,

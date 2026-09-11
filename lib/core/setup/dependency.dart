@@ -16,12 +16,6 @@ enum DependencyId {
   /// GGUF weights for `llama-server` (`IntentEngine.llama`).
   llamaModel,
 
-  /// Ollama daemon binary (`IntentEngine.ollama`, when no external instance).
-  ollamaRuntime,
-
-  /// `qwen2.5:1.5b` pulled into a running Ollama daemon.
-  ollamaModel,
-
   /// `whisper-server` + `whisper-cli` (`whisper.cpp` release zip, Windows).
   whisperBinary,
 
@@ -40,10 +34,6 @@ enum DependencyId {
   /// sherpa-onnx Zipformer transducer folder (+ derived `bpe.vocab`) —
   /// `SttModel.sherpaTransducer`.
   sherpaTransducer;
-
-  /// Whether this id is a model pulled through the Ollama daemon API rather
-  /// than a file A.V.A downloads directly.
-  bool get isOllamaPull => this == DependencyId.ollamaModel;
 }
 
 /// Result of probing one [DependencyId] on disk.

@@ -12,7 +12,8 @@ import '../../../domain/repositories/intent_parser.dart';
 ///  2. edit-distance similarity over a sliding token window,
 ///  3. phonetic-key match over the same window ("landing queer" → "gear").
 ///
-/// Deterministic, zero-dependency — always available when Ollama is not.
+/// Deterministic, zero-dependency — always available regardless of which
+/// slower engine is configured.
 class FakeIntentParser implements IntentParser {
   const FakeIntentParser({this.matchFloor = 0.8});
 

@@ -44,12 +44,11 @@ Future<void> main() async {
   );
 }
 
-/// Kills the child processes A.V.A spawned (Ollama daemon, whisper-server).
+/// Kills the child processes A.V.A spawned (whisper-server, …).
 /// Bounded by the caller — a lingering child beats a hung close.
 Future<void> _killEngines(ProviderContainer container) async {
   try {
     await Future.wait<void>([
-      container.read(ollamaManagerProvider).dispose(),
       container.read(whisperServerManagerProvider).dispose(),
       // TODO(intent-engine): add llamaServerManagerProvider.dispose() here.
     ]);

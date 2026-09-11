@@ -27,7 +27,7 @@ are generated — do not hand-edit.
 ## Layer boundaries (Clean Architecture)
 
 ```
-lib/core/         Win32 FFI, scancodes, FIFO queue, Ollama process, logging.
+lib/core/         Win32 FFI, scancodes, FIFO queue, ONNX Runtime embedder, logging.
                   Pure Dart + dart:ffi/dart:io. No Flutter, no data/domain imports.
                   Generic — no Star Citizen concepts.
 lib/domain/       Entities, repository interfaces, use cases. Depends on core only.
@@ -80,9 +80,10 @@ nothing runs. Each `IntentCatalog` action also has an on/off switch
 
 `IntentCatalog` (`lib/game/domain/intent_catalog.dart`) is the single source of truth:
 semantic action id ↔ **CIG-canonical** binding id (`v_toggle_landing_gear`) ↔
-English `keywords` ↔ a terse English `reply`. It feeds the Ollama system prompt
-(`{{ACTIONS}}` placeholder, filled at boot), the offline `FakeIntentParser`, and
-the Tactical Core resolver in `ExecuteVoiceCommand`.
+English `keywords` ↔ a terse English `reply`. Each spec's `[label, ...keywords]`
+are embedded as classifier anchors by `EmbeddingIntentParser`, matched directly
+by the offline `FakeIntentParser`, and the whole catalogue feeds the Tactical
+Core resolver in `ExecuteVoiceCommand`.
 `default_keymap_repository_test` asserts every `bindingId` resolves in the
 default keymap and is injectable. The app is **English-only** — no
 `IntentLanguage`, no assistant-language / UI-locale switch.
@@ -147,8 +148,14 @@ Whisper emits on noise ("thank you", "subtitles by…", "(dramatic music)", …)
 `record` platform AEC/NS stays **off** (the macOS voice-processing I/O unit
 drops the stream mid-session).
 
-Intent parsing is `FastPathIntentParser`: keyword parser first, Ollama only when
-it misses / is under 0.8 confidence; Ollama is warmed at boot. `FakeIntentParser`
+Intent parsing is `FastPathIntentParser`: keyword parser first, the configured
+`IntentEngine`'s slow parser only when it misses / is under 0.8 confidence.
+Default engine is `embedding` — a 384-dim ONNX sentence classifier
+(`EmbeddingIntentParser`) that cosine-matches the transcript against every
+catalogue anchor phrase, in-process, no subprocess; it degrades to keyword-only
+when `<app-support>/embedding/` has no model. `keyword` and (WIP) `llama` are
+the other `IntentEngine` values — there is no settings UI to pick them yet, so
+`embedding` is what actually runs. `FakeIntentParser`
 matches each catalogue keyword by exact substring **then** edit-distance
 similarity **then** phonetic key (`core/text/{edit_distance,phonetic}.dart`), so
 a mis-transcription ("landing gears", "quantom drive") still resolves without

@@ -23,9 +23,6 @@ enum InstallKind {
 
   /// A single `.tar.gz` / `.tgz` is extracted into the install dir.
   untarGz,
-
-  /// No download — `POST /api/pull` against a running Ollama daemon.
-  ollamaPull,
 }
 
 /// One remote file to fetch.
@@ -80,8 +77,7 @@ class ManifestEntry {
   final Map<TargetOs, List<RemoteArtifact>>? _perOs;
   final List<RemoteArtifact>? _shared;
 
-  /// Artifacts to fetch for [os]; empty for [InstallKind.ollamaPull] or an
-  /// unsupported OS.
+  /// Artifacts to fetch for [os]; empty for an unsupported OS.
   List<RemoteArtifact> artifactsFor(TargetOs os) {
     if (!platforms.contains(os)) return const [];
     return _perOs?[os] ?? _shared ?? const [];
@@ -94,8 +90,6 @@ class ManifestEntry {
 const String kWhisperCppTag = 'b4938'; // TODO(pin): confirm latest with server bin
 /// `github.com/ggml-org/llama.cpp` release tag.
 const String kLlamaCppTag = 'b4938'; // TODO(pin)
-/// `github.com/ollama/ollama` release tag.
-const String kOllamaTag = 'v0.33.3'; // TODO(pin)
 
 const _hfWhisper = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main';
 const _hfEmbed = 'https://huggingface.co/$kEmbeddingModelRepo/resolve/main';
@@ -308,46 +302,5 @@ const Map<DependencyId, ManifestEntry> kManifest = {
         sizeBytes: 400 * 1024 * 1024,
       ),
     ],
-  ),
-
-  DependencyId.ollamaRuntime: ManifestEntry(
-    spec: DependencySpec(
-      id: DependencyId.ollamaRuntime,
-      title: 'Intent engine — Ollama',
-      downloadBytes: 1469175900,
-      installBytes: 1600 * 1024 * 1024,
-    ),
-    kind: InstallKind.unzip,
-    installSubdir: 'bin/ollama',
-    platforms: {TargetOs.windows, TargetOs.macos},
-    perOs: {
-      TargetOs.windows: [
-        RemoteArtifact(
-          url: 'https://github.com/ollama/ollama/releases/download/'
-              '$kOllamaTag/ollama-windows-amd64.zip',
-          destName: 'ollama-windows-amd64.zip',
-          sizeBytes: 1469175900,
-        ),
-      ],
-      TargetOs.macos: [
-        RemoteArtifact(
-          url: 'https://github.com/ollama/ollama/releases/download/'
-              '$kOllamaTag/ollama-darwin.tgz',
-          destName: 'ollama-darwin.tgz',
-          sizeBytes: 159 * 1024 * 1024,
-        ),
-      ],
-    },
-  ),
-  DependencyId.ollamaModel: ManifestEntry(
-    spec: DependencySpec(
-      id: DependencyId.ollamaModel,
-      title: 'Intent model — $kOllamaIntentModel',
-      downloadBytes: 986 * 1024 * 1024,
-      installBytes: 986 * 1024 * 1024,
-    ),
-    kind: InstallKind.ollamaPull,
-    installSubdir: '', // managed by the daemon
-    shared: [],
   ),
 };

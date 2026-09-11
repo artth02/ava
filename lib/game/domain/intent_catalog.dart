@@ -1,8 +1,8 @@
 /// Static catalogue of semantic intents A.V.A understands for Star Citizen.
 ///
 /// Single source of truth shared by:
-///  * the Ollama system prompt generator (enumerates allowed `action` values),
-///  * [FakeIntentParser] (keyword matching, offline fallback),
+///  * `EmbeddingIntentParser` (embeds each spec's anchor phrases) and
+///    [FakeIntentParser] (keyword matching, offline fallback),
 ///  * the Tactical Core, which resolves [IntentSpec.bindingId] against the
 ///    active [KeybindRepository] and speaks [IntentSpec.reply] after the
 ///    keystroke lands.

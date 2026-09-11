@@ -1,6 +1,5 @@
 import 'package:ava/core/setup/artifact_manifest.dart';
 import 'package:ava/core/setup/dependency.dart';
-import 'package:ava/game/data/intent/ollama_intent_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -30,13 +29,10 @@ void main() {
     }
   });
 
-  test('ollamaPull entry has no artifacts; archive entries have exactly one', () {
+  test('archive entries have exactly one artifact on Windows', () {
     for (final entry in kManifest.values) {
       final win = entry.artifactsFor(TargetOs.windows);
       switch (entry.kind) {
-        case InstallKind.ollamaPull:
-          expect(entry.artifactsFor(TargetOs.macos), isEmpty);
-          expect(win, isEmpty);
         case InstallKind.unzip:
         case InstallKind.untarGz:
           if (entry.platforms.contains(TargetOs.windows)) {
@@ -54,14 +50,5 @@ void main() {
     expect(whisper.artifactsFor(TargetOs.linux), isEmpty);
     expect(whisper.artifactsFor(TargetOs.macos), isEmpty);
     expect(whisper.artifactsFor(TargetOs.windows), isNotEmpty);
-  });
-
-  test('Ollama model id matches OllamaIntentParser default (no drift)', () {
-    final parser = OllamaIntentParser(systemPrompt: 'x');
-    addTearDown(parser.dispose);
-    expect(
-      kManifest[DependencyId.ollamaModel]!.spec.title,
-      contains(parser.model),
-    );
   });
 }

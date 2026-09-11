@@ -16,11 +16,7 @@ enum IntentEngine {
 
   /// Grammar-constrained JSON extraction from a local `llama-server`
   /// (`llama.cpp`). Needs the binary + a small GGUF.
-  llama,
-
-  /// JSON extraction from a local Ollama daemon — bundled binary or an
-  /// instance the user already runs.
-  ollama;
+  llama;
 
   /// Used for an unknown / unset persisted value.
   static const fallback = IntentEngine.embedding;
@@ -30,18 +26,13 @@ enum IntentEngine {
   static IntentEngine fromId(String? id) => switch (id) {
         'keyword' => IntentEngine.keyword,
         'llama' => IntentEngine.llama,
-        'ollama' => IntentEngine.ollama,
-        // 'embedding' / null / unknown / any legacy value
+        // 'embedding' / null / unknown / any legacy value (incl. old 'ollama')
         _ => IntentEngine.embedding,
       };
 
   /// True when the engine can run with nothing downloaded.
   bool get isSelfContained => this == IntentEngine.keyword;
 }
-
-/// Ollama model tag the [IntentEngine.ollama] path pulls and queries. Single
-/// source of truth — `OllamaIntentParser` and the setup manifest both read this.
-const String kOllamaIntentModel = 'qwen2.5:1.5b';
 
 /// llama.cpp GGUF file name the [IntentEngine.llama] path loads.
 const String kLlamaIntentModel = 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf';

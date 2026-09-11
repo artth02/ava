@@ -126,7 +126,7 @@ class SettingsStore {
 
   // ---- intent engine ---------------------------------------------------
 
-  /// Layer-2 engine id: `keyword` / `embedding` (default) / `llama` / `ollama`.
+  /// Layer-2 engine id: `keyword` / `embedding` (default) / `llama`.
   /// Read through `IntentEngine.fromId`.
   String? get intentEngine => _prefs.getString(_kIntentEngine);
 

@@ -18,7 +18,7 @@ presses the key for you — then talks back.
 flowchart LR
     Mic["🎙️ Mic"] --> VAD["VAD\nnoise-adaptive gate\n+ hallucination filter"]
     VAD --> STT["STT\nwhisper.cpp / sherpa-onnx"]
-    STT --> Intent["Intent Engine\nkeyword fast-path\n→ SLM (Ollama) on a miss"]
+    STT --> Intent["Intent Engine\nkeyword fast-path\n→ embedding classifier on a miss"]
     Intent --> Keymap["Keybind Resolver\nactionmaps.xml + defaults"]
     Keymap --> Inject["Win32 Key Injection\nSendInput scancodes"]
     Intent --> TTS["🔊 Spoken reply\nSystem / Edge / Kokoro"]
@@ -31,7 +31,7 @@ flowchart LR
 | App | Flutter Desktop (Dart), Riverpod |
 | STT | whisper.cpp (`whisper-server` subprocess) **or** sherpa-onnx (in-process ONNX Runtime FFI) |
 | Noise handling | Energy-based VAD (adapts to room noise floor) + Whisper no-speech scoring + caption-hallucination filter — **not** classic AEC/denoising |
-| Intent (SLM) | Keyword/edit-distance/phonetic matcher first; **Ollama** (`qwen2.5:1.5b`) for semantic fallback |
+| Intent | Keyword/edit-distance/phonetic matcher first; a **384-dim ONNX sentence-embedding classifier** (`all-MiniLM-L6-v2`, in-process, no subprocess) for semantic fallback |
 | Input injection | Win32 `SendInput` (hardware scancodes) via `dart:ffi` |
 | TTS | System (`flutter_tts`), Microsoft Edge neural voices, Kokoro-ONNX (offline, stubbed) |
 | Storage | Drift (SQLite) for the universe DB; ObjectBox (HNSW vector index) for lore RAG (scaffold) |
@@ -57,14 +57,16 @@ flutter run -d windows     # or -d macos / -d linux
 flutter analyze && flutter test
 ```
 
-### Local SLM (optional — enables semantic intent, not just keywords)
+### Semantic intent (optional — enables paraphrase matching, not just keywords)
 
-```bash
-ollama pull qwen2.5:1.5b   # https://ollama.com
-```
+Without it, A.V.A still resolves most commands via keyword/edit-distance/phonetic
+matching alone. For the smarter fallback, drop the embedding model into
+`<app-support>/embedding/`:
 
-A.V.A reuses an already-running Ollama, or spawns `assets/bin/ollama[.exe]` /
-`ollama` on `PATH`. It only kills a daemon it started itself (ADR-01).
+| File | Source | Size |
+|---|---|---|
+| `model_quantized.onnx` | `huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/onnx/model_quantized.onnx` | ~23 MB |
+| `vocab.txt` | `huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/vocab.txt` | ~230 KB |
 
 ### Speech-to-text (required for voice, not just the dev text field)
 

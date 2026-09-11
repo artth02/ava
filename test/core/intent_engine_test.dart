@@ -6,8 +6,7 @@ void main() {
     expect(IntentEngine.fromId('keyword'), IntentEngine.keyword);
     expect(IntentEngine.fromId('embedding'), IntentEngine.embedding);
     expect(IntentEngine.fromId('llama'), IntentEngine.llama);
-    expect(IntentEngine.fromId('ollama'), IntentEngine.ollama);
-    for (final legacy in [null, '', 'garbage', 'fast_path', 'qwen']) {
+    for (final legacy in [null, '', 'garbage', 'fast_path', 'qwen', 'ollama']) {
       expect(IntentEngine.fromId(legacy), IntentEngine.embedding, reason: '$legacy');
     }
   });
@@ -30,7 +29,6 @@ void main() {
   });
 
   test('model-id constants are non-empty and stable-looking', () {
-    expect(kOllamaIntentModel, 'qwen2.5:1.5b');
     expect(kLlamaIntentModel, endsWith('.gguf'));
     expect(kEmbeddingModelRepo, contains('/'));
   });
