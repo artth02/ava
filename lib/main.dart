@@ -44,14 +44,14 @@ Future<void> main() async {
   );
 }
 
-/// Kills the child processes A.V.A spawned (Ollama daemon, whisper-server). Their
-/// `ref.onDispose` hooks are async, so `container.dispose()` alone would race
-/// the app exit — await them explicitly first.
+/// Kills the child processes A.V.A spawned (Ollama daemon, whisper-server).
+/// Bounded by the caller — a lingering child beats a hung close.
 Future<void> _killEngines(ProviderContainer container) async {
   try {
     await Future.wait<void>([
       container.read(ollamaManagerProvider).dispose(),
       container.read(whisperServerManagerProvider).dispose(),
+      // TODO(intent-engine): add llamaServerManagerProvider.dispose() here.
     ]);
   } catch (_) {/* best effort */}
 }
@@ -66,12 +66,18 @@ class _ShutdownGuard extends WindowListener {
   Future<void> onWindowClose() async {
     if (_closing) return;
     _closing = true;
-    try {
-      await _killEngines(_container);
-    } finally {
-      _container.dispose();
-      await windowManager.setPreventClose(false);
-      await windowManager.destroy();
-    }
+
+    // Paint the scrim before anything blocks, so the window doesn't just freeze.
+    shuttingDown.value = true;
+    await WidgetsBinding.instance.endOfFrame;
+
+    // The only teardown that must happen is reaping the spawned engines; the
+    // process dies in destroy() so container.dispose() (and its synchronous
+    // sherpa recognizer.free(), Drift close, …) is skipped deliberately.
+    await _killEngines(_container)
+        .timeout(const Duration(milliseconds: 2500), onTimeout: () {});
+
+    await windowManager.setPreventClose(false);
+    await windowManager.destroy();
   }
 }

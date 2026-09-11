@@ -15,6 +15,7 @@ class AvaTheme {
   static const Color _text = Color(0xFFD7DEE8);
   static const Color _textDim = Color(0xFF8A94A3);
 
+  static Color get bg => _bg;
   static Color get ok => _ok;
   static Color get warn => _warn;
   static Color get danger => _danger;

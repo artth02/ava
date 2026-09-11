@@ -38,6 +38,7 @@ class OllamaProcessManager {
   final Duration startupTimeout;
 
   Process? _process;
+  StreamSubscription<String>? _stderrSub;
   OllamaStatus _status = OllamaStatus.unavailable;
 
   OllamaStatus get status => _status;
@@ -86,7 +87,7 @@ class OllamaProcessManager {
       <String>['serve'],
       environment: <String, String>{'OLLAMA_HOST': authority},
     );
-    _process!.stderr
+    _stderrSub = _process!.stderr
         .transform(utf8.decoder)
         .transform(const LineSplitter())
         .listen((l) {
@@ -100,6 +101,7 @@ class OllamaProcessManager {
         log?.success('Ollama daemon ready (pid ${_process!.pid})');
         return _status;
       }
+      if (_process == null) break; // disposed during startup (window closed)
       await Future<void>.delayed(const Duration(milliseconds: 400));
     }
 
@@ -128,16 +130,18 @@ class OllamaProcessManager {
   }
 
   /// Kills the managed daemon (if any). Safe to call multiple times.
+  ///
+  /// SIGKILL-first (like [WhisperServerManager]) with a short ceiling: this runs
+  /// on the window-close path and a lingering child beats a frozen window.
   Future<void> dispose() async {
     final p = _process;
     _process = null;
+    // Stop draining stderr first so `exitCode` can't stall on pipe handling.
+    unawaited(_stderrSub?.cancel());
+    _stderrSub = null;
     if (p == null) return;
     log?.info('Stopping Ollama daemon (pid ${p.pid})');
-    p.kill();
-    await p.exitCode
-        .timeout(const Duration(seconds: 3), onTimeout: () {
-      p.kill(ProcessSignal.sigkill);
-      return -1;
-    });
+    p.kill(ProcessSignal.sigkill);
+    await p.exitCode.timeout(const Duration(milliseconds: 800), onTimeout: () => -1);
   }
 }
