@@ -51,7 +51,15 @@ flowchart LR
 - 🚧 No auto-installer yet. Embedding/whisper/sherpa models are all manual placement
 - 🚧 No accuracy/latency eval harness (`tool/eval_intent.dart`) for the intent classifier
 - 🚧 No engine-picker UI. A `llama.cpp` intent path exists as a stub, unreachable today
-- 🚧 Push-to-talk hotkey, Kokoro-TTS weights, full universe DB (Erkul import), lore RAG ingest
+- 🚧 Push-to-talk hotkey, Kokoro-TTS weights
+- 🚧 Universe lore RAG: ask A.V.A about ships, weapons, components (Erkul-derived data)
+  and "where do I buy or find X" questions, answered from a local vector DB, not the
+  keybind pipeline. `LoreChunk`/`LoreStore` (ObjectBox, HNSW) are scaffolded for this;
+  the embedding model this session added for intent parsing is the same one this
+  needs. Missing: the Erkul data import, the ingest pipeline (chunk, embed, store),
+  retrieval + answer synthesis (the `llama.cpp` intent path above is also the
+  generation backend this would use), and a way to ask a question without it being
+  parsed as a keybind command
 
 ## Quick start
 
