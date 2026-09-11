@@ -1,16 +1,21 @@
-# A.V.A — Automated Flight Assistant
+# A.V.A
 
-Open-source, zero-cost, **local** voice co-pilot for space-sim cockpits
-(primary target: **Star Citizen**). Speak a command in English; A.V.A
-transcribes it, classifies the intent, resolves it against your keybinds, and
-presses the key for you — then talks back.
+Open-source, zero-cost, **local** voice co-pilot for space-sim cockpits. Speak
+a command in English: A.V.A transcribes it, classifies the intent, resolves it
+against your keybinds, presses the key for you, and talks back.
+
+Currently focused on **Star Citizen**, not limited to it. Everything
+Star-Citizen-specific (keybinds, ship lexicon, intent catalog) lives in its
+own `lib/game/` layer; the rest (speech, intent classification, TTS, key
+injection) is a game-agnostic shell that could support another title later.
 
 100% on-device by default: no cloud STT, no cloud LLM, no telemetry.
 
-> **On anti-cheat:** input automation on par with
+> **On anti-cheat (Star Citizen):** input automation on par with
 > [VoiceAttack](https://voiceattack.com/) (which CIG explicitly permits),
-> AutoHotkey, and joystick remappers. A.V.A **never** reads/writes game memory
-> or attaches to the game process — it only synthesises OS-level key events.
+> AutoHotkey, and joystick remappers. A.V.A never reads or writes game memory,
+> and never attaches to the game process. It only synthesises OS-level key
+> events.
 
 ## Pipeline
 
@@ -18,7 +23,7 @@ presses the key for you — then talks back.
 flowchart LR
     Mic["🎙️ Mic"] --> VAD["VAD\nnoise-adaptive gate\n+ hallucination filter"]
     VAD --> STT["STT\nwhisper.cpp / sherpa-onnx"]
-    STT --> Intent["Intent Engine\nkeyword fast-path\n→ embedding classifier on a miss"]
+    STT --> Intent["Intent Engine\nkeyword fast-path\nthen embedding classifier"]
     Intent --> Keymap["Keybind Resolver\nactionmaps.xml + defaults"]
     Keymap --> Inject["Win32 Key Injection\nSendInput scancodes"]
     Intent --> TTS["🔊 Spoken reply\nSystem / Edge / Kokoro"]
@@ -29,23 +34,23 @@ flowchart LR
 | Layer | Tech |
 |---|---|
 | App | Flutter Desktop (Dart), Riverpod |
-| STT | whisper.cpp (`whisper-server` subprocess) **or** sherpa-onnx (in-process ONNX Runtime FFI) |
-| Noise handling | Energy-based VAD (adapts to room noise floor) + Whisper no-speech scoring + caption-hallucination filter — **not** classic AEC/denoising |
-| Intent | Keyword/edit-distance/phonetic matcher first; a **384-dim ONNX sentence-embedding classifier** (`all-MiniLM-L6-v2`, in-process, no subprocess) for semantic fallback |
+| STT | whisper.cpp (`whisper-server` subprocess) or sherpa-onnx (in-process ONNX Runtime FFI) |
+| Noise handling | Energy-based VAD (adapts to room noise floor), Whisper no-speech scoring, caption-hallucination filter. Not classic AEC/denoising |
+| Intent | Keyword/edit-distance/phonetic matcher first, then a 384-dim ONNX sentence-embedding classifier (`all-MiniLM-L6-v2`, in-process, no subprocess) |
 | Input injection | Win32 `SendInput` (hardware scancodes) via `dart:ffi` |
 | TTS | System (`flutter_tts`), Microsoft Edge neural voices, Kokoro-ONNX (offline, stubbed) |
 | Storage | Drift (SQLite) for the universe DB; ObjectBox (HNSW vector index) for lore RAG (scaffold) |
 
 ## Status
 
-- ✅ `text/voice → intent → keymap → FIFO queue → inject` — full vertical slice
-- ✅ Continuous listening (VAD → whisper.cpp/sherpa-onnx → command)
+- ✅ `text/voice → intent → keymap → FIFO queue → inject`, full vertical slice
+- ✅ Continuous listening (VAD, whisper.cpp/sherpa-onnx, command)
 - ✅ Spoken confirmations (System/Edge/Kokoro-stub)
-- ✅ Custom keybinds: auto-scans + watches your `actionmaps.xml`, merges over CIG defaults
-- ✅ On-device embedding classifier as the default intent engine (no Ollama, no cloud)
-- 🚧 No auto-installer yet — embedding/whisper/sherpa models are all manual placement
+- ✅ Custom keybinds: auto-scans and watches your `actionmaps.xml`, merges over CIG defaults
+- ✅ On-device embedding classifier as the default intent engine, no cloud, no local LLM daemon
+- 🚧 No auto-installer yet. Embedding/whisper/sherpa models are all manual placement
 - 🚧 No accuracy/latency eval harness (`tool/eval_intent.dart`) for the intent classifier
-- 🚧 No engine-picker UI — `llama.cpp` intent path exists as a stub, unreachable
+- 🚧 No engine-picker UI. A `llama.cpp` intent path exists as a stub, unreachable today
 - 🚧 Push-to-talk hotkey, Kokoro-TTS weights, full universe DB (Erkul import), lore RAG ingest
 
 ## Quick start
@@ -61,11 +66,11 @@ flutter run -d windows     # or -d macos / -d linux
 flutter analyze && flutter test
 ```
 
-### Semantic intent (optional — enables paraphrase matching, not just keywords)
+### Semantic intent (optional)
 
-Without it, A.V.A still resolves most commands via keyword/edit-distance/phonetic
-matching alone. For the smarter fallback, drop the embedding model into
-`<app-support>/embedding/`:
+Enables paraphrase matching, not just exact keywords. Without it, A.V.A still
+resolves most commands via keyword/edit-distance/phonetic matching alone. For
+the smarter fallback, drop the embedding model into `<app-support>/embedding/`:
 
 | File | Source | Size |
 |---|---|---|
@@ -79,7 +84,7 @@ Pick one engine in **Voice ▸ Speech model**:
 | Engine | Default model | Install |
 |---|---|---|
 | whisper.cpp | `ggml-base.en.bin` (~148 MB) | `whisper-server`/`whisper-cli` next to the exe or on `PATH`; model in app-support `models/` |
-| sherpa-onnx | Zipformer transducer (offline, hotword-biased) | model folder in `<app-support>/sherpa/{moonshine,transducer}/` — native lib ships with the app, no binary needed |
+| sherpa-onnx | Zipformer transducer (offline, hotword-biased) | model folder in `<app-support>/sherpa/{moonshine,transducer}/`, native lib ships with the app, no binary needed |
 
 Model sources: `huggingface.co/ggerganov/whisper.cpp`,
 `k2-fsa/sherpa-onnx` releases (`asr-models` tag). Probe a sherpa folder before
@@ -87,11 +92,12 @@ wiring it up: `dart run tool/sherpa_probe.dart <folder> some.wav`.
 
 ## Architecture
 
-Clean Architecture (`core → domain → data → presentation`), with everything
-Star-Citizen-specific isolated under `lib/game/` (same layering, nested) so the
-voice/STT/TTS/LLM shell stays game-agnostic. See [CLAUDE.md](CLAUDE.md) for the
-full layer-boundary rules and codegen commands.
+Clean Architecture (`core → domain → data → presentation`). Everything
+Star-Citizen-specific is isolated under `lib/game/` (same layering, nested),
+so the voice/STT/TTS/intent shell stays game-agnostic and reusable for a
+future title. See [CLAUDE.md](CLAUDE.md) for the full layer-boundary rules
+and codegen commands.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
