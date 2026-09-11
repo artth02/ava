@@ -1,141 +1,90 @@
 # A.V.A — Automated Flight Assistant
 
-Open-source, zero-cost, local voice co-pilot for space-sim cockpits (primary
-target: **Star Citizen**). Speak a command in English; A.V.A maps it to a game
-action and presses the key for you.
+Open-source, zero-cost, **local** voice co-pilot for space-sim cockpits
+(primary target: **Star Citizen**). Speak a command in English; A.V.A
+transcribes it, classifies the intent, resolves it against your keybinds, and
+presses the key for you — then talks back.
 
-> **On anti-cheat:** A.V.A is input automation on par with
+100% on-device by default: no cloud STT, no cloud LLM, no telemetry.
+
+> **On anti-cheat:** input automation on par with
 > [VoiceAttack](https://voiceattack.com/) (which CIG explicitly permits),
-> AutoHotkey, and joystick remappers. It **never** reads or writes game memory,
-> attaches to the game process, or inspects game state. It synthesises
-> hardware-level (`KEYEVENTF_SCANCODE`) key events into the OS input stream —
-> scancodes are used because CryEngine ignores some synthetic virtual-key
-> events, not to evade detection.
+> AutoHotkey, and joystick remappers. A.V.A **never** reads/writes game memory
+> or attaches to the game process — it only synthesises OS-level key events.
 
-## Status — core bootstrap
+## Pipeline
 
-Implemented:
+```mermaid
+flowchart LR
+    Mic["🎙️ Mic"] --> VAD["VAD\nnoise-adaptive gate\n+ hallucination filter"]
+    VAD --> STT["STT\nwhisper.cpp / sherpa-onnx"]
+    STT --> Intent["Intent Engine\nkeyword fast-path\n→ SLM (Ollama) on a miss"]
+    Intent --> Keymap["Keybind Resolver\nactionmaps.xml + defaults"]
+    Keymap --> Inject["Win32 Key Injection\nSendInput scancodes"]
+    Intent --> TTS["🔊 Spoken reply\nSystem / Edge / Kokoro"]
+```
 
-- Clean-architecture skeleton (`core` / `data` / `domain` / `presentation`).
-- **Ship Entity Layer** (`ShipConfig` / `ShipComponent`) with validation + tests.
-- One **live vertical slice**: `text → intent → keymap → FIFO queue → inject`.
-  - Real `actionmaps.xml` parser (runs against a bundled sample).
-  - Keyword-first intent parsing (instant); Ollama LLM only on a miss.
-  - Serial FIFO execution queue, 100 ms key latch, humanised inter-command gap.
-  - Win32 `SendInput` injector on Windows; console-logging fake elsewhere so the
-    whole app runs and is testable on macOS/Linux.
-- Dark "tactical" UI shell: profile sidebar, real-time console, `LIKE %text%`
-  binding search.
+## Tech stack
 
-- **Continuous voice trigger**: mic capture → energy VAD → whisper.cpp
-  transcription → command pipeline. English-only (`.en` models — fast and
-  accurate); offline; degrades to the dev field when Whisper isn't installed.
-- **Confirmation speech** via System (flutter_tts) / Edge / Kokoro sources, with
-  a volume slider (Kokoro engine is stubbed pending the ONNX runtime).
-- **Custom keybinds**: A.V.A auto-scans the SC install for your
-  `actionmaps.xml` (or point at it in the Bindings tab) and merges your rebinds
-  over the bundled CIG defaults; the file is watched for live changes.
+| Layer | Tech |
+|---|---|
+| App | Flutter Desktop (Dart), Riverpod |
+| STT | whisper.cpp (`whisper-server` subprocess) **or** sherpa-onnx (in-process ONNX Runtime FFI) |
+| Noise handling | Energy-based VAD (adapts to room noise floor) + Whisper no-speech scoring + caption-hallucination filter — **not** classic AEC/denoising |
+| Intent (SLM) | Keyword/edit-distance/phonetic matcher first; **Ollama** (`qwen2.5:1.5b`) for semantic fallback |
+| Input injection | Win32 `SendInput` (hardware scancodes) via `dart:ffi` |
+| TTS | System (`flutter_tts`), Microsoft Edge neural voices, Kokoro-ONNX (offline, stubbed) |
+| Storage | Drift (SQLite) for the universe DB; ObjectBox (HNSW vector index) for lore RAG (scaffold) |
 
-Not yet built (see **Roadmap**): push-to-talk hotkey, Kokoro-TTS output,
-full universe DB (Erkul import), lore RAG ingest.
+## Status
 
-## Run
+- ✅ `text/voice → intent → keymap → FIFO queue → inject` — full vertical slice
+- ✅ Continuous listening (VAD → whisper.cpp/sherpa-onnx → command)
+- ✅ Spoken confirmations (System/Edge/Kokoro-stub)
+- ✅ Custom keybinds: auto-scans + watches your `actionmaps.xml`, merges over CIG defaults
+- 🚧 Push-to-talk hotkey, Kokoro-TTS weights, full universe DB (Erkul import), lore RAG ingest
+
+## Quick start
 
 ```bash
 flutter pub get
 dart run build_runner build
 flutter gen-l10n
-flutter run -d macos     # or -d windows / -d linux
+flutter run -d windows     # or -d macos / -d linux
 ```
-
-### Local LLM (optional)
-
-Without Ollama, A.V.A uses offline keyword matching. For semantic intent
-parsing:
 
 ```bash
-# install Ollama (https://ollama.com), then:
-ollama pull qwen2.5:1.5b
+flutter analyze && flutter test
 ```
 
-A.V.A reuses a running Ollama, or spawns `assets/bin/ollama[.exe]` if you drop
-the binary there (git-ignored), or falls back to `ollama` on `PATH`. It kills
-only a daemon it started, on window close (ADR-01).
+### Local SLM (optional — enables semantic intent, not just keywords)
 
-### Voice trigger (speech-to-text)
+```bash
+ollama pull qwen2.5:1.5b   # https://ollama.com
+```
 
-The **Continuous listening** switch (Voice & Language tab) transcribes the mic
-and runs every spoken phrase as a command. It stays off until an offline
-Whisper engine is available:
+A.V.A reuses an already-running Ollama, or spawns `assets/bin/ollama[.exe]` /
+`ollama` on `PATH`. It only kills a daemon it started itself (ADR-01).
 
-STT is English-only, with two engines — pick a model in **Voice ▸ Speech
-model**:
+### Speech-to-text (required for voice, not just the dev text field)
 
-**whisper.cpp** (subprocess). Build / download it so `whisper-server` +
-`whisper-cli` are next to the app executable or on `PATH` (Homebrew's
-`whisper-cpp` ships both), then drop an `.en` ggml model in the app-support
-`models/` folder (git-ignored):
+Pick one engine in **Voice ▸ Speech model**:
 
-| Model | File | Size |
+| Engine | Default model | Install |
 |---|---|---|
-| `whisperFast` | `ggml-tiny.en.bin` | ~78 MB |
-| `whisperStandard` (**default**) | `ggml-base.en.bin` | ~148 MB |
-| `whisperAccurate` | `ggml-small.en.bin` | ~466 MB |
+| whisper.cpp | `ggml-base.en.bin` (~148 MB) | `whisper-server`/`whisper-cli` next to the exe or on `PATH`; model in app-support `models/` |
+| sherpa-onnx | Zipformer transducer (offline, hotword-biased) | model folder in `<app-support>/sherpa/{moonshine,transducer}/` — native lib ships with the app, no binary needed |
 
-**sherpa-onnx** (in-process — the native lib ships with the app, no binary to
-install). Extract a model folder to `<app-support>/sherpa/`:
-
-| Model | Folder | Files | Notes |
-|---|---|---|---|
-| `sherpaMoonshine` | `<app-support>/sherpa/moonshine/` | `preprocess.onnx`, `encode.int8.onnx`, `uncached_decode.int8.onnx`, `cached_decode.int8.onnx`, `tokens.txt` | fastest raw path (~90 ms/command) |
-| `sherpaTransducer` | `<app-support>/sherpa/transducer/` | `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt`, **`bpe.vocab`** | offline Zipformer + **hotword biasing** — the decoder is nudged toward the command vocabulary + ship names, so a mis-heard command still lands |
-
-Grab whisper models from `huggingface.co/ggerganov/whisper.cpp` and sherpa
-models from the `k2-fsa/sherpa-onnx` releases (`asr-models` tag — e.g.
-`sherpa-onnx-moonshine-tiny-en-int8`, `sherpa-onnx-zipformer-en-2023-04-01`).
-Rename the encoder/decoder/joiner `.onnx` files to the plain names above.
-
-The transducer's hotwords need **`bpe.vocab`**; if the model only ships
-`bpe.model`, generate it once:
-
-```bash
-pip install sentencepiece
-python -c "import sentencepiece as spm; sp=spm.SentencePieceProcessor(model_file='bpe.model'); open('bpe.vocab','w').writelines(f'{sp.id_to_piece(i)} {sp.get_score(i)}\n' for i in range(sp.vocab_size()))"
-```
-
-Check a model folder before wiring it up:
-`dart run tool/sherpa_probe.dart <folder> some.wav [hotword ...]`.
-
-On the Windows GPU rig, set the sherpa `provider` to `cuda`.
-
-A.V.A spawns `whisper-server` on boot so each command is one HTTP round-trip
-(no per-command model reload); `whisper-cli` covers the gap until it is up.
-Segmentation is an energy VAD (no wake word) that adapts its trigger to the
-room's background noise, ignores brief clicks/pops, and — together with
-Whisper's own no-speech score and a hallucination filter — drops audio that
-isn't you talking. The **End-of-speech delay** slider tunes how long it waits
-after you stop talking. Without Whisper the
-switch shows a hint and the dev command field remains the way in.
-
-## Test
-
-```bash
-flutter analyze
-flutter test
-```
+Model sources: `huggingface.co/ggerganov/whisper.cpp`,
+`k2-fsa/sherpa-onnx` releases (`asr-models` tag). Probe a sherpa folder before
+wiring it up: `dart run tool/sherpa_probe.dart <folder> some.wav`.
 
 ## Architecture
 
-5-layer unidirectional pipeline:
-
-```
-Audio/Input capture → Cognitive processing (LLM → JSON intent)
-  → Tactical core (intent → keybind) → Execution engine (FIFO queue)
-  → OS injection (Win32 scancodes) + TTS
-```
-
-See the ADRs in the project specification for rationale, and `CLAUDE.md` for
-layer boundaries and codegen commands.
+Clean Architecture (`core → domain → data → presentation`), with everything
+Star-Citizen-specific isolated under `lib/game/` (same layering, nested) so the
+voice/STT/TTS/LLM shell stays game-agnostic. See [CLAUDE.md](CLAUDE.md) for the
+full layer-boundary rules and codegen commands.
 
 ## License
 
