@@ -6,10 +6,10 @@ import '../../../domain/repositories/intent_parser.dart';
 import '../../domain/intent_catalog.dart';
 
 /// Semantic intent classification via cosine similarity against embedded
-/// catalogue anchor phrases — the default `embedding` [IntentEngine], meant
-/// to replace Ollama for the classification-only job `ExecuteVoiceCommand`
-/// actually needs (it only reads `action` + `confidence`, never generates
-/// text). ~5-15ms CPU, deterministic, no subprocess.
+/// catalogue anchor phrases — the default `embedding` [IntentEngine]. Fits
+/// the classification-only job `ExecuteVoiceCommand` actually needs (it only
+/// reads `action` + `confidence`, never generates text). ~5-15ms CPU,
+/// deterministic, no subprocess.
 class EmbeddingIntentParser implements IntentParser {
   EmbeddingIntentParser._(this._embedder, this._rowVectors, this._rowActions);
 

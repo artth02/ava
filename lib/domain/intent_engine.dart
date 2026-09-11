@@ -26,7 +26,7 @@ enum IntentEngine {
   static IntentEngine fromId(String? id) => switch (id) {
         'keyword' => IntentEngine.keyword,
         'llama' => IntentEngine.llama,
-        // 'embedding' / null / unknown / any legacy value (incl. old 'ollama')
+        // 'embedding' / null / unknown / any other persisted value
         _ => IntentEngine.embedding,
       };
 

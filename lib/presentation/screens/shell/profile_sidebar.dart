@@ -140,7 +140,7 @@ class _IntentStatusRow extends ConsumerWidget {
 
     // `keyword` is a deliberate choice, not a degradation — anything else
     // resolving to a bare FakeIntentParser means its real engine didn't load
-    // (model missing, Ollama unreachable, …) and we fell back.
+    // (e.g. the embedding model isn't installed) and we fell back.
     final (Color c, String text) = parserAsync.maybeWhen(
       data: (parser) => (engine == IntentEngine.keyword ||
               parser is FastPathIntentParser)

@@ -164,17 +164,11 @@ class ActiveProfile extends Notifier<GameProfile> {
 }
 
 // ---------------------------------------------------------------------------
-// Async runtime bootstrap
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Intent engine
 // ---------------------------------------------------------------------------
 
 /// Which classifier backs [intentParserProvider]. Persisted; defaults to
-/// [IntentEngine.embedding] — Ollama is opt-in only, never spawned unless
-/// explicitly selected (there is no picker UI for this yet, so in practice
-/// that means never, until one lands).
+/// [IntentEngine.embedding].
 final intentEngineProvider = Provider<IntentEngine>((ref) {
   return IntentEngine.fromId(ref.watch(settingsStoreProvider).intentEngine);
 });
