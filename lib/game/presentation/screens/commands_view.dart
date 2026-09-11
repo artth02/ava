@@ -27,7 +27,7 @@ class CommandsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
     final enabled = ref.watch(enabledCommandsProvider);
-    final keymap = ref.watch(runtimeProvider).valueOrNull?.keybinds;
+    final keymap = ref.watch(runtimeProvider).valueOrNull;
 
     String categoryLabel(String c) => switch (c) {
           'flight' => l10n.cmdCatFlight,

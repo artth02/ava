@@ -2,7 +2,6 @@ import 'package:ava/core/audio/fake_microphone_service.dart';
 import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
-import 'package:ava/core/process/ollama_process_manager.dart';
 import 'package:ava/game/data/intent/fake_intent_parser.dart';
 import 'package:ava/game/data/keybind/default_keymap_repository.dart';
 import 'package:ava/data/settings/settings_store.dart';
@@ -35,16 +34,12 @@ Future<ProviderContainer> _boot(FakeInputInjector injector, ConsoleLog log) asyn
           .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
       testShipLexiconOverride,
       testFocusGuardOverride,
-      runtimeProvider.overrideWith(
-        (ref) async => AvaRuntime(
-          ollamaStatus: OllamaStatus.unavailable,
-          keybinds: keybinds,
-          intentParser: const FakeIntentParser(),
-        ),
-      ),
+      runtimeProvider.overrideWith((ref) async => keybinds),
+      intentParserProvider.overrideWith((ref) async => const FakeIntentParser()),
     ],
   );
   await c.read(runtimeProvider.future);
+  await c.read(intentParserProvider.future);
   return c;
 }
 

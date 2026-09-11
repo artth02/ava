@@ -327,23 +327,17 @@ abstract class AppL10n {
   /// **'{count} found'**
   String bindingsFoundCount(int count);
 
-  /// No description provided for @ollamaReady.
+  /// No description provided for @intentEngineReady.
   ///
   /// In en, this message translates to:
-  /// **'Ollama ready'**
-  String get ollamaReady;
+  /// **'Intent: {engine} ready'**
+  String intentEngineReady(String engine);
 
-  /// No description provided for @ollamaExternal.
+  /// No description provided for @intentEngineOffline.
   ///
   /// In en, this message translates to:
-  /// **'Ollama (external)'**
-  String get ollamaExternal;
-
-  /// No description provided for @ollamaOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'Ollama offline — keyword mode'**
-  String get ollamaOffline;
+  /// **'Intent: keyword only'**
+  String get intentEngineOffline;
 
   /// No description provided for @settingsTtsEngine.
   ///

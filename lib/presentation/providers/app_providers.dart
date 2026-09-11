@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
+import '../../core/ml/text_embedder.dart';
 import '../../game/core/actionmaps_locator.dart';
 import '../../game/core/keymap_watcher.dart';
 import '../../core/logging/console_log.dart';
@@ -15,12 +17,12 @@ import '../../core/platform/global_hotkey_hook_fake.dart';
 import '../../core/platform/input_injector.dart';
 import '../../core/platform/input_injector_fake.dart';
 import '../../core/platform/input_injector_windows.dart';
-import '../../core/process/ollama_process_manager.dart';
 import '../../core/queue/serial_action_queue.dart';
+import '../../domain/intent_engine.dart';
 import '../../game/data/db/database.dart';
+import '../../game/data/intent/embedding_intent_parser.dart';
 import '../../game/data/intent/fake_intent_parser.dart';
 import '../../data/intent/fast_path_intent_parser.dart';
-import '../../game/data/intent/ollama_intent_parser.dart';
 import '../../game/data/keybind/default_keymap_repository.dart';
 import '../../game/data/keybind/merged_keymap_repository.dart';
 import '../../game/data/keybind/xml_keybind_repository.dart';
@@ -33,13 +35,6 @@ import '../../game/domain/repositories/keybind_repository.dart';
 import '../../game/domain/ship_lexicon.dart';
 import '../../game/domain/usecases/execute_voice_command.dart';
 import 'voice_providers.dart';
-
-/// Absolute path to `assets/bin/ollama[.exe]` inside the bundle dir.
-String _bundledOllamaPath() {
-  final exe = Platform.isWindows ? 'ollama.exe' : 'ollama';
-  final dir = File(Platform.resolvedExecutable).parent.path;
-  return '$dir/data/flutter_assets/assets/bin/$exe';
-}
 
 // ---------------------------------------------------------------------------
 // Infrastructure singletons
@@ -85,15 +80,6 @@ final universeDbProvider = Provider<UniverseDatabase>((ref) {
   final db = UniverseDatabase();
   ref.onDispose(db.close);
   return db;
-});
-
-final ollamaManagerProvider = Provider<OllamaProcessManager>((ref) {
-  final mgr = OllamaProcessManager(
-    binaryPath: _bundledOllamaPath(),
-    log: ref.watch(consoleLogProvider),
-  );
-  ref.onDispose(mgr.dispose);
-  return mgr;
 });
 
 // ---------------------------------------------------------------------------
@@ -181,47 +167,69 @@ class ActiveProfile extends Notifier<GameProfile> {
 // Async runtime bootstrap
 // ---------------------------------------------------------------------------
 
-class AvaRuntime {
-  const AvaRuntime({
-    required this.ollamaStatus,
-    required this.keybinds,
-    required this.intentParser,
-  });
+// ---------------------------------------------------------------------------
+// Intent engine
+// ---------------------------------------------------------------------------
 
-  final OllamaStatus ollamaStatus;
-  final KeybindRepository keybinds;
-  final IntentParser intentParser;
-}
+/// Which classifier backs [intentParserProvider]. Persisted; defaults to
+/// [IntentEngine.embedding] — Ollama is opt-in only, never spawned unless
+/// explicitly selected (there is no picker UI for this yet, so in practice
+/// that means never, until one lands).
+final intentEngineProvider = Provider<IntentEngine>((ref) {
+  return IntentEngine.fromId(ref.watch(settingsStoreProvider).intentEngine);
+});
 
-/// One-shot boot: start Ollama, load bindings, assemble the parser chain.
-final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
+/// The on-disk embedding model, if installed. Null (not an error) when
+/// `<app-support>/embedding/` doesn't have it yet — callers degrade to
+/// keyword matching rather than throw.
+final textEmbedderProvider = FutureProvider<TextEmbedder?>((ref) async {
+  final dir = (await getApplicationSupportDirectory()).path;
+  if (!OnnxTextEmbedder.isInstalled(dir)) return null;
+  final embedder = await OnnxTextEmbedder.load(dir);
+  ref.onDispose(embedder.dispose);
+  return embedder;
+});
+
+/// Assembles the active [IntentParser] chain for [intentEngineProvider].
+final intentParserProvider = FutureProvider<IntentParser>((ref) async {
+  final log = ref.watch(consoleLogProvider);
+  const fake = FakeIntentParser();
+
+  switch (ref.watch(intentEngineProvider)) {
+    case IntentEngine.keyword:
+      log.info('Intent engine: offline keyword rules');
+      return fake;
+
+    case IntentEngine.embedding:
+      final embedder = await ref.watch(textEmbedderProvider.future);
+      if (embedder == null) {
+        log.warning(
+          'Intent engine: embedding model not installed — offline keyword rules',
+        );
+        return fake;
+      }
+      final embedding = await EmbeddingIntentParser.create(embedder);
+      ref.onDispose(embedding.dispose);
+      log.success('Intent engine: keyword-first, embedding classifier on miss');
+      return FastPathIntentParser(fast: fake, slow: embedding, log: log);
+
+    case IntentEngine.llama:
+      // Not implemented yet (Phase 5). Fall back rather than silently switch
+      // to a different engine than the one the user configured.
+      log.warning('Intent engine: llama.cpp not implemented yet — offline keyword rules');
+      return fake;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Async runtime bootstrap (keymap only — see intentParserProvider above)
+// ---------------------------------------------------------------------------
+
+/// One-shot boot: load the merged keymap for the active profile.
+final runtimeProvider = FutureProvider<KeybindRepository>((ref) async {
   final log = ref.watch(consoleLogProvider);
   final profile = ref.watch(activeProfileProvider);
   log.info('A.V.A booting — profile "${profile.displayName}"');
-
-  final promptTemplate =
-      await rootBundle.loadString('assets/game/prompts/star_citizen_intent.txt');
-  final systemPrompt = promptTemplate.replaceFirst(
-    '{{ACTIONS}}',
-    [for (final s in kIntentCatalog) '- ${s.action} : ${s.label}'].join('\n'),
-  );
-
-  final ollamaStatus = await ref.watch(ollamaManagerProvider).ensureRunning();
-
-  const fake = FakeIntentParser();
-  final IntentParser intentParser;
-  if (ollamaStatus == OllamaStatus.unavailable) {
-    intentParser = fake;
-    log.warning('Intent engine: offline keyword rules');
-  } else {
-    final ollama = OllamaIntentParser(systemPrompt: systemPrompt, log: log);
-    ref.onDispose(ollama.dispose);
-    intentParser = FastPathIntentParser(fast: fake, slow: ollama, log: log);
-    log.success('Intent engine: keyword-first, Ollama on miss');
-    // Warm the model so the first real LLM call isn't a 2–5s cold start.
-    unawaited(ollama.warmUp().then((ok) =>
-        ok ? log.info('Ollama warmed') : log.warning('Ollama warm-up missed')));
-  }
 
   // Bundled canonical defaults, with the player's actionmaps.xml merged on top
   // when we have one.
@@ -250,26 +258,22 @@ final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
     ref.onDispose(watcher.stop);
   }
 
-  return AvaRuntime(
-    ollamaStatus: ollamaStatus,
-    keybinds: keybinds,
-    intentParser: intentParser,
-  );
+  return keybinds;
 });
 
 final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
-  final runtime = ref.watch(runtimeProvider).requireValue;
+  final keybinds = ref.watch(runtimeProvider).requireValue;
+  final parser = ref.watch(intentParserProvider).requireValue;
   final profile = ref.watch(activeProfileProvider);
   final enabled = ref.watch(enabledCommandsProvider);
 
-  // Let the keyword-first parser skip the LLM for a confident hit on a command
-  // the user hasn't enabled (it would be rejected below regardless).
-  final parser = runtime.intentParser;
+  // Let the keyword-first parser skip the slow path for a confident hit on a
+  // command the user hasn't enabled (it would be rejected below regardless).
   if (parser is FastPathIntentParser) parser.allowedActions = enabled;
 
   return ExecuteVoiceCommand(
     parser: parser,
-    keybinds: runtime.keybinds,
+    keybinds: keybinds,
     focusGuard: ref.watch(focusGuardProvider),
     queue: ref.watch(serialQueueProvider),
     injector: ref.watch(inputInjectorProvider),

@@ -22,7 +22,7 @@ class KeybindSearchView extends ConsumerWidget {
       loading: () => const SizedBox.shrink(),
       error: (e, _) => Center(child: Text('$e')),
       data: (r) {
-        final results = r.keybinds.search(filter);
+        final results = r.search(filter);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
