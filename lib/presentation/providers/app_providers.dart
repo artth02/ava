@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/keybind/actionmaps_locator.dart';
-import '../../core/keybind/keymap_watcher.dart';
+import '../../game/core/actionmaps_locator.dart';
+import '../../game/core/keymap_watcher.dart';
 import '../../core/logging/console_log.dart';
 import '../../core/platform/focus_guard.dart';
 import '../../core/platform/focus_guard_fake.dart';
@@ -17,21 +17,21 @@ import '../../core/platform/input_injector_fake.dart';
 import '../../core/platform/input_injector_windows.dart';
 import '../../core/process/ollama_process_manager.dart';
 import '../../core/queue/serial_action_queue.dart';
-import '../../data/db/database.dart';
-import '../../data/intent/fake_intent_parser.dart';
+import '../../game/data/db/database.dart';
+import '../../game/data/intent/fake_intent_parser.dart';
 import '../../data/intent/fast_path_intent_parser.dart';
-import '../../data/intent/ollama_intent_parser.dart';
-import '../../data/keybind/default_keymap_repository.dart';
-import '../../data/keybind/merged_keymap_repository.dart';
-import '../../data/keybind/xml_keybind_repository.dart';
+import '../../game/data/intent/ollama_intent_parser.dart';
+import '../../game/data/keybind/default_keymap_repository.dart';
+import '../../game/data/keybind/merged_keymap_repository.dart';
+import '../../game/data/keybind/xml_keybind_repository.dart';
 import '../../data/settings/settings_store.dart';
-import '../../domain/command_address.dart';
-import '../../domain/entities/game_profile.dart';
-import '../../domain/intent_catalog.dart';
+import '../../game/domain/command_address.dart';
+import '../../game/domain/entities/game_profile.dart';
+import '../../game/domain/intent_catalog.dart';
 import '../../domain/repositories/intent_parser.dart';
-import '../../domain/repositories/keybind_repository.dart';
-import '../../domain/ship_lexicon.dart';
-import '../../domain/usecases/execute_voice_command.dart';
+import '../../game/domain/repositories/keybind_repository.dart';
+import '../../game/domain/ship_lexicon.dart';
+import '../../game/domain/usecases/execute_voice_command.dart';
 import 'voice_providers.dart';
 
 /// Absolute path to `assets/bin/ollama[.exe]` inside the bundle dir.
@@ -163,7 +163,7 @@ const _starCitizenProfile = GameProfile(
   id: 'star_citizen',
   displayName: 'Star Citizen',
   executableName: 'StarCitizen.exe',
-  keybindSourcePath: 'assets/defaults/star_citizen_keybinds.json',
+  keybindSourcePath: 'assets/game/defaults/star_citizen_keybinds.json',
   confidenceThreshold: 0.55,
 );
 
@@ -200,7 +200,7 @@ final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
   log.info('A.V.A booting — profile "${profile.displayName}"');
 
   final promptTemplate =
-      await rootBundle.loadString('assets/prompts/star_citizen_intent.txt');
+      await rootBundle.loadString('assets/game/prompts/star_citizen_intent.txt');
   final systemPrompt = promptTemplate.replaceFirst(
     '{{ACTIONS}}',
     [for (final s in kIntentCatalog) '- ${s.action} : ${s.label}'].join('\n'),
@@ -227,7 +227,7 @@ final runtimeProvider = FutureProvider<AvaRuntime>((ref) async {
   // when we have one.
   final base = DefaultKeymapRepository(
     assetKey: profile.keybindSourcePath.isEmpty
-        ? 'assets/defaults/star_citizen_keybinds.json'
+        ? 'assets/game/defaults/star_citizen_keybinds.json'
         : profile.keybindSourcePath,
     log: null,
   );
@@ -286,7 +286,7 @@ final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
 
 /// Ship-name / generic call-word lexicon for the address grammar. Bundled asset.
 final shipLexiconProvider = FutureProvider<ShipLexicon>((ref) async {
-  final json = await rootBundle.loadString('assets/data/sc_ships.json');
+  final json = await rootBundle.loadString('assets/game/data/sc_ships.json');
   return ShipLexicon.fromJson(json);
 });
 

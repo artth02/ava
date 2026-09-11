@@ -1,6 +1,6 @@
 import 'package:ava/core/setup/artifact_manifest.dart';
 import 'package:ava/core/setup/dependency.dart';
-import 'package:ava/data/intent/ollama_intent_parser.dart';
+import 'package:ava/game/data/intent/ollama_intent_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

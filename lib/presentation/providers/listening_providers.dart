@@ -16,8 +16,8 @@ import '../../core/audio/voice_listener.dart';
 import '../../core/audio/whisper_cli_transcriber.dart';
 import '../../core/audio/whisper_server_manager.dart';
 import '../../core/audio/whisper_server_transcriber.dart';
-import '../../domain/intent_catalog.dart';
-import '../../domain/stt_hotwords.dart';
+import '../../game/domain/intent_catalog.dart';
+import '../../game/domain/stt_hotwords.dart';
 import 'app_providers.dart';
 import 'audio_providers.dart';
 

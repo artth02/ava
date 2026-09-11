@@ -1,5 +1,5 @@
 import 'package:ava/core/platform/focus_guard_fake.dart';
-import 'package:ava/domain/ship_lexicon.dart';
+import 'package:ava/game/domain/ship_lexicon.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

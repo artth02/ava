@@ -3,10 +3,10 @@ import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/core/process/ollama_process_manager.dart';
-import 'package:ava/data/intent/fake_intent_parser.dart';
-import 'package:ava/data/keybind/default_keymap_repository.dart';
+import 'package:ava/game/data/intent/fake_intent_parser.dart';
+import 'package:ava/game/data/keybind/default_keymap_repository.dart';
 import 'package:ava/data/settings/settings_store.dart';
-import 'package:ava/domain/usecases/execute_voice_command.dart';
+import 'package:ava/game/domain/usecases/execute_voice_command.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
@@ -20,7 +20,7 @@ Future<ProviderContainer> _boot(FakeInputInjector injector, ConsoleLog log) asyn
   SharedPreferences.setMockInitialValues({});
   final store = await SettingsStore.open();
   final keybinds = DefaultKeymapRepository(
-    assetKey: 'assets/defaults/star_citizen_keybinds.json',
+    assetKey: 'assets/game/defaults/star_citizen_keybinds.json',
     fromAsset: false,
   );
   await keybinds.load();

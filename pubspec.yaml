@@ -94,11 +94,11 @@ flutter:
 
   assets:
     - assets/models/
-    - assets/defaults/
-    - assets/samples/
-    - assets/prompts/
     - assets/database/
-    - assets/data/
+    - assets/game/defaults/
+    - assets/game/samples/
+    - assets/game/prompts/
+    - assets/game/data/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

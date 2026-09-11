@@ -29,13 +29,22 @@ are generated — do not hand-edit.
 ```
 lib/core/         Win32 FFI, scancodes, FIFO queue, Ollama process, logging.
                   Pure Dart + dart:ffi/dart:io. No Flutter, no data/domain imports.
+                  Generic — no Star Citizen concepts.
 lib/domain/       Entities, repository interfaces, use cases. Depends on core only.
-lib/data/         Repository impls: actionmaps XML parser, Ollama/fake intent
-                  parsers, Drift DB, ObjectBox lore store (scaffold; ingest for
-                  `assets/data/sc_ship_matrix.json` lands with the RAG
-                  increment). Implements domain.
+                  Generic voice pipeline domain (VoiceIntent, IntentParser, TTS
+                  voice catalog) — nothing here hardcodes Star Citizen.
+lib/data/         Repository impls that are game-agnostic: fast/slow intent-parser
+                  composition, settings store. Implements domain.
 lib/presentation/ Riverpod providers + widgets. The only layer that wires
                   concrete impls to interfaces (see providers/app_providers.dart).
+lib/game/         Everything that only makes sense because this app targets Star
+                  Citizen specifically: the actionmaps.xml format, ship lexicon,
+                  intent catalog, keybind resolution, lore/universe DB. Mirrors
+                  the same core/domain/data/presentation layering internally
+                  (e.g. `lib/game/data/keybind/`, `lib/game/domain/entities/`).
+                  A new intent-parser impl that depends on `IntentCatalog` (e.g.
+                  an embedding or llama.cpp classifier) belongs in
+                  `lib/game/data/intent/`, not `lib/data/intent/`.
 ```
 
 Rules:
@@ -56,11 +65,11 @@ Rules:
 ## Command grammar
 
 Every command (voice **and** dev text field) must be `[call] + [command]`
-(English): `parseAddressedCommand` (`lib/domain/command_address.dart`) needs the
-utterance to open with a ship name / nickname, the generic word ("ship"), or an
+(English): `parseAddressedCommand` (`lib/game/domain/command_address.dart`) needs
+the utterance to open with a ship name / nickname, the generic word ("ship"), or an
 assistant name ("A.V.A" · "computer" · "AI" · …, the `assistant` list in the
 JSON) — accent-insensitive, small edit-distance — from `ShipLexicon`
-(`assets/data/sc_ships.json`). Lead-in fillers ("hey", "ok") are skipped; a
+(`assets/game/data/sc_ships.json`). Lead-in fillers ("hey", "ok") are skipped; a
 filler that is itself a call ("ava") still counts. No call word ⇒ ignored,
 nothing runs. Each `IntentCatalog` action also has an on/off switch
 (`enabledCommandsProvider`, persisted, **default off**, Commands tab);
@@ -69,7 +78,7 @@ nothing runs. Each `IntentCatalog` action also has an on/off switch
 
 ## Intent flow
 
-`IntentCatalog` (`lib/domain/intent_catalog.dart`) is the single source of truth:
+`IntentCatalog` (`lib/game/domain/intent_catalog.dart`) is the single source of truth:
 semantic action id ↔ **CIG-canonical** binding id (`v_toggle_landing_gear`) ↔
 English `keywords` ↔ a terse English `reply`. It feeds the Ollama system prompt
 (`{{ACTIONS}}` placeholder, filled at boot), the offline `FakeIntentParser`, and
@@ -81,7 +90,7 @@ default keymap and is injectable. The app is **English-only** — no
 ## Keymap resolution
 
 `MergedKeymapRepository` = `DefaultKeymapRepository` (bundled
-`assets/defaults/star_citizen_keybinds.json`, keyed by CIG-canonical
+`assets/game/defaults/star_citizen_keybinds.json`, keyed by CIG-canonical
 actionmap/action) with the player's `actionmaps.xml` merged on top
 (override-wins per action; new actions added). The player file is found by
 `ActionmapsLocator` (Windows install scan + `AVA_SC_ACTIONMAPS` env override) or

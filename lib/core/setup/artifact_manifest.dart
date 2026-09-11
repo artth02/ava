@@ -1,7 +1,7 @@
 /// Pinned download coordinates for every [DependencyId].
 ///
 /// **Checksums / release tags are best-effort and MUST be re-verified before a
-/// release** (like `assets/defaults/star_citizen_keybinds.json`). `sha256 ==
+/// release** (like `assets/game/defaults/star_citizen_keybinds.json`). `sha256 ==
 /// null` means "not pinned yet" — the downloader logs a warning and skips
 /// verification rather than blocking. `tool/verify_manifest.dart` HEAD-checks
 /// every URL and `tool/refresh_manifest.dart` re-pins sizes + hashes.
