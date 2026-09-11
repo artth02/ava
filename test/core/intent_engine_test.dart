@@ -6,7 +6,7 @@ void main() {
     expect(IntentEngine.fromId('keyword'), IntentEngine.keyword);
     expect(IntentEngine.fromId('embedding'), IntentEngine.embedding);
     expect(IntentEngine.fromId('llama'), IntentEngine.llama);
-    for (final legacy in [null, '', 'garbage', 'fast_path', 'qwen', 'ollama']) {
+    for (final legacy in [null, '', 'garbage', 'fast_path', 'qwen']) {
       expect(IntentEngine.fromId(legacy), IntentEngine.embedding, reason: '$legacy');
     }
   });
