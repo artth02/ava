@@ -25,6 +25,7 @@ import '../../game/data/intent/fake_intent_parser.dart';
 import '../../data/intent/fast_path_intent_parser.dart';
 import '../../game/data/keybind/default_keymap_repository.dart';
 import '../../game/data/keybind/merged_keymap_repository.dart';
+import '../../game/data/keybind/user_override_keymap_repository.dart';
 import '../../game/data/keybind/xml_keybind_repository.dart';
 import '../../data/settings/settings_store.dart';
 import '../../game/domain/command_address.dart';
@@ -226,7 +227,8 @@ final runtimeProvider = FutureProvider<KeybindRepository>((ref) async {
   log.info('A.V.A booting — profile "${profile.displayName}"');
 
   // Bundled canonical defaults, with the player's actionmaps.xml merged on top
-  // when we have one.
+  // when we have one, then the user's own Commands-tab customizations on top
+  // of that.
   final base = DefaultKeymapRepository(
     assetKey: profile.keybindSourcePath.isEmpty
         ? 'assets/game/defaults/star_citizen_keybinds.json'
@@ -234,12 +236,16 @@ final runtimeProvider = FutureProvider<KeybindRepository>((ref) async {
     log: null,
   );
   final overridePath = await ref.watch(activeActionmapsPathProvider.future);
-  final keybinds = MergedKeymapRepository(
+  final merged = MergedKeymapRepository(
     base: base,
     playerFile: overridePath == null
         ? null
         : XmlKeybindRepository(source: overridePath, fromAsset: false, log: log),
     log: log,
+  );
+  final keybinds = UserOverrideKeymapRepository(
+    base: merged,
+    overrides: ref.watch(customKeybindsProvider),
   );
   await keybinds.load();
 
@@ -315,6 +321,31 @@ class EnabledCommands extends Notifier<Set<String>> {
 
   Future<void> setAll(bool on) =>
       _persist(on ? kIntentActionIds.toSet() : <String>{});
+}
+
+/// User-typed key notation overriding a `bindingId`, keyed by CIG-canonical
+/// action name. Empty by default. Set from the Commands tab's customize
+/// dialog; [runtimeProvider] layers these over the merged keymap.
+final customKeybindsProvider =
+    NotifierProvider<CustomKeybinds, Map<String, String>>(CustomKeybinds.new);
+
+class CustomKeybinds extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() =>
+      ref.watch(settingsStoreProvider).customKeybinds;
+
+  /// Sets the override for [bindingId] to [rawInput], or clears it when
+  /// [rawInput] is null.
+  Future<void> set(String bindingId, String? rawInput) async {
+    final next = {...state};
+    if (rawInput == null || rawInput.trim().isEmpty) {
+      next.remove(bindingId);
+    } else {
+      next[bindingId] = rawInput.trim();
+    }
+    await ref.read(settingsStoreProvider).setCustomKeybinds(next);
+    state = next;
+  }
 }
 
 // ---------------------------------------------------------------------------

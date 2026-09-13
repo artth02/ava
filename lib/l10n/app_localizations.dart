@@ -231,12 +231,6 @@ abstract class AppL10n {
   /// **'{count} verbose {count, plural, one{line} other{lines}} hidden'**
   String consoleHiddenCount(int count);
 
-  /// No description provided for @tacticalKeybinds.
-  ///
-  /// In en, this message translates to:
-  /// **'Bindings'**
-  String get tacticalKeybinds;
-
   /// No description provided for @tacticalSettings.
   ///
   /// In en, this message translates to:
@@ -326,6 +320,48 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{count} found'**
   String bindingsFoundCount(int count);
+
+  /// No description provided for @keybindCustomizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize keybind'**
+  String get keybindCustomizeTitle;
+
+  /// No description provided for @keybindCustomizeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Left Alt + N'**
+  String get keybindCustomizeHint;
+
+  /// No description provided for @keybindCustomizeSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get keybindCustomizeSave;
+
+  /// No description provided for @keybindCustomizeReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get keybindCustomizeReset;
+
+  /// No description provided for @keybindCustomizeCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get keybindCustomizeCancel;
+
+  /// No description provided for @keybindCustomTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get keybindCustomTag;
+
+  /// No description provided for @keybindUnrecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'unrecognized'**
+  String get keybindUnrecognized;
 
   /// No description provided for @intentEngineReady.
   ///

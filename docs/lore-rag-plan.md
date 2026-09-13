@@ -440,8 +440,11 @@ legacy value), delete `kLlamaIntentModel`, drop the `llama` case in
 
 ## 8. UI (increments 3 and 6)
 
-- `TacticalPanel`: new `_Tab.lore` ("Lore") between Commands and Bindings; the
-  bottom `DevQueryField` is hidden on that tab (it has its own input).
+- `TacticalPanel`: new `_Tab.lore` ("Lore") next to Commands (Commands and
+  Bindings were merged into one tab in an earlier increment, so `_Tab` is
+  `console, commands, lore, settings`); the bottom `DevQueryField` is hidden
+  on the lore tab too (it has its own input) — the visibility condition
+  becomes `tab == _Tab.console`, same as it is for the merged Commands tab.
 - `lib/game/presentation/screens/lore_view.dart`: status row (`corpus v{n} ·
   SC {gameVersion}`; `LLM: ready | starting | not installed (template mode)`;
   lore on/off switch), transcript list of `LoreTurn` bubbles, a

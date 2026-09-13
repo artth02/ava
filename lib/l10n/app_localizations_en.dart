@@ -89,9 +89,6 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
-  String get tacticalKeybinds => 'Bindings';
-
-  @override
   String get tacticalSettings => 'Voice';
 
   @override
@@ -137,6 +134,27 @@ class AppL10nEn extends AppL10n {
   String bindingsFoundCount(int count) {
     return '$count found';
   }
+
+  @override
+  String get keybindCustomizeTitle => 'Customize keybind';
+
+  @override
+  String get keybindCustomizeHint => 'e.g. Left Alt + N';
+
+  @override
+  String get keybindCustomizeSave => 'Save';
+
+  @override
+  String get keybindCustomizeReset => 'Reset to default';
+
+  @override
+  String get keybindCustomizeCancel => 'Cancel';
+
+  @override
+  String get keybindCustomTag => 'Custom';
+
+  @override
+  String get keybindUnrecognized => 'unrecognized';
 
   @override
   String intentEngineReady(String engine) {

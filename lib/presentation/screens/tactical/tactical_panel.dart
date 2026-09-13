@@ -8,11 +8,10 @@ import '../../theme/ava_theme.dart';
 import '../../../game/presentation/screens/commands_view.dart';
 import 'console_log_view.dart';
 import 'dev_query_field.dart';
-import '../../../game/presentation/screens/keybind_search_view.dart';
 import 'mic_level_meter.dart';
 import 'voice_settings_view.dart';
 
-enum _Tab { console, commands, keybinds, settings }
+enum _Tab { console, commands, settings }
 
 final _tabProvider = StateProvider<_Tab>((_) => _Tab.console);
 
@@ -33,11 +32,10 @@ class TacticalPanel extends ConsumerWidget {
           child: switch (tab) {
             _Tab.console => const ConsoleLogView(),
             _Tab.commands => const CommandsView(),
-            _Tab.keybinds => const KeybindSearchView(),
             _Tab.settings => const VoiceSettingsView(),
           },
         ),
-        if (tab == _Tab.console || tab == _Tab.keybinds) ...[
+        if (tab == _Tab.console) ...[
           const Divider(height: 1),
           const Padding(
             padding: EdgeInsets.all(12),
@@ -82,12 +80,6 @@ class _Header extends ConsumerWidget {
                     selected: tab == _Tab.commands,
                     onTap: () =>
                         ref.read(_tabProvider.notifier).state = _Tab.commands,
-                  ),
-                  _TabButton(
-                    label: l10n.tacticalKeybinds,
-                    selected: tab == _Tab.keybinds,
-                    onTap: () =>
-                        ref.read(_tabProvider.notifier).state = _Tab.keybinds,
                   ),
                   _TabButton(
                     label: l10n.tacticalSettings,

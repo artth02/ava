@@ -50,8 +50,6 @@
   "@consoleHiddenCount": {
     "placeholders": { "count": { "type": "int" } }
   },
-  "tacticalKeybinds": "Bindings",
-  "@tacticalKeybinds": {},
   "tacticalSettings": "Voice",
   "@tacticalSettings": {},
   "micIdle": "Mic idle",
@@ -84,6 +82,20 @@
   "@bindingsFoundCount": {
     "placeholders": { "count": { "type": "int" } }
   },
+  "keybindCustomizeTitle": "Customize keybind",
+  "@keybindCustomizeTitle": {},
+  "keybindCustomizeHint": "e.g. Left Alt + N",
+  "@keybindCustomizeHint": {},
+  "keybindCustomizeSave": "Save",
+  "@keybindCustomizeSave": {},
+  "keybindCustomizeReset": "Reset to default",
+  "@keybindCustomizeReset": {},
+  "keybindCustomizeCancel": "Cancel",
+  "@keybindCustomizeCancel": {},
+  "keybindCustomTag": "Custom",
+  "@keybindCustomTag": {},
+  "keybindUnrecognized": "unrecognized",
+  "@keybindUnrecognized": {},
   "intentEngineReady": "Intent: {engine} ready",
   "@intentEngineReady": {
     "placeholders": { "engine": { "type": "String" } }

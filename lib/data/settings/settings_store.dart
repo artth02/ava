@@ -26,6 +26,7 @@ class SettingsStore {
   static const _kSttModel = 'stt.model';
   static const _kSttHangoverMs = 'stt.silenceHangoverMs';
   static const _kEnabledCommands = 'commands.enabled';
+  static const _kCustomKeybinds = 'keybind.customOverrides';
   static const _kIntentEngine = 'intent.engine';
   static const _kSetupCompleted = 'setup.completed';
 
@@ -123,6 +124,25 @@ class SettingsStore {
 
   Future<void> setEnabledCommandIds(Set<String> ids) =>
       _prefs.setStringList(_kEnabledCommands, ids.toList()..sort());
+
+  /// User-typed key notation overriding a CIG-canonical `bindingId`, e.g.
+  /// `{'v_toggle_landing_gear': 'Left Alt + N'}`. Empty by default — nothing
+  /// overridden until the user customizes a keybind in the Commands tab.
+  Map<String, String> get customKeybinds {
+    final blob = _prefs.getString(_kCustomKeybinds);
+    if (blob == null) return <String, String>{};
+    try {
+      return {
+        for (final e in (jsonDecode(blob) as Map).entries)
+          e.key.toString(): e.value.toString(),
+      };
+    } catch (_) {
+      return <String, String>{};
+    }
+  }
+
+  Future<void> setCustomKeybinds(Map<String, String> overrides) =>
+      _prefs.setString(_kCustomKeybinds, jsonEncode(overrides));
 
   // ---- intent engine ---------------------------------------------------
 
