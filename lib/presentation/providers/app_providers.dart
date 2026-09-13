@@ -18,6 +18,7 @@ import '../../core/platform/input_injector.dart';
 import '../../core/platform/input_injector_fake.dart';
 import '../../core/platform/input_injector_windows.dart';
 import '../../core/queue/serial_action_queue.dart';
+import '../../core/trace/command_trace.dart';
 import '../../domain/intent_engine.dart';
 import '../../game/data/db/database.dart';
 import '../../game/data/intent/embedding_intent_parser.dart';
@@ -30,6 +31,7 @@ import '../../game/data/keybind/xml_keybind_repository.dart';
 import '../../data/settings/settings_store.dart';
 import '../../game/domain/command_address.dart';
 import '../../game/domain/entities/game_profile.dart';
+import '../../game/domain/entities/keybind.dart';
 import '../../game/domain/intent_catalog.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../game/domain/repositories/keybind_repository.dart';
@@ -368,6 +370,10 @@ class ConsoleVerbose extends Notifier<bool> {
   }
 }
 
+/// Payload attached to a [LogKind.commandRun] entry — the finished trace plus
+/// the keybind it resolved to (if any), for the Logs tab's chip + details.
+typedef CommandRunLogData = ({CommandTrace trace, Keybind? keybind});
+
 final commandRunnerProvider =
     AsyncNotifierProvider<CommandRunner, CommandResult?>(CommandRunner.new);
 
@@ -387,14 +393,28 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
   static const _dedupeWindow = Duration(milliseconds: 1500);
 
   /// Runs [transcript] as a command. Resolves to `true` only when a keystroke
-  /// was actually injected.
-  Future<bool> run(String transcript) {
-    final result = _lock.then((_) => _run(transcript));
+  /// was actually injected. [trace] carries Mic/VAD/STT steps already
+  /// recorded by [VoiceListener]; typed input (no spoken utterance behind it)
+  /// passes none, so those three stages are recorded as skipped here.
+  Future<bool> run(String transcript, {TraceRecorder? trace}) {
+    final effectiveTrace = trace ??
+        (TraceRecorder()
+          ..skip('Mic', 'typed input')
+          ..skip('VAD', 'typed input')
+          ..skip('Speech-to-text', 'typed input'));
+    final result = _lock.then((_) => _run(transcript, effectiveTrace));
     _lock = result.then<void>((_) {}, onError: (_) {});
     return result;
   }
 
-  Future<bool> _run(String transcript) async {
+  static const _preResolverStages = [
+    'Intent Engine',
+    'Keybind Resolver',
+    'Win32 Injection',
+    'Spoken reply',
+  ];
+
+  Future<bool> _run(String transcript, TraceRecorder trace) async {
     final console = ref.read(consoleLogProvider);
 
     // Always surface the raw input text, verbose or not.
@@ -404,14 +424,28 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     // recognised call word is not a command — do nothing.
     final command = await _stripAddress(transcript);
     if (command == null) {
+      const reason = 'no call word';
       console.transcript('Ignored — no call word: "$transcript"');
+      for (final stage in _preResolverStages) {
+        trace.skip(stage, reason);
+      }
+      const outcome = 'Ignored — no call word';
+      console.commandRun(outcome,
+          data: (trace: trace.finish(outcome), keybind: null));
       return false;
     }
 
     // Nothing is voice-runnable until the user enables commands — skip the
     // parse (and any LLM round-trip) entirely in that state.
     if (ref.read(enabledCommandsProvider).isEmpty) {
+      const reason = 'no commands enabled';
       console.transcript('Ignored — no commands enabled');
+      for (final stage in _preResolverStages) {
+        trace.skip(stage, reason);
+      }
+      const outcome = 'Ignored — no commands enabled';
+      console.commandRun(outcome,
+          data: (trace: trace.finish(outcome), keybind: null));
       return false;
     }
 
@@ -421,6 +455,7 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
       final usecase = ref.read(executeVoiceCommandProvider);
       return usecase.call(
         command,
+        trace: trace,
         isDuplicate: (action) =>
             action == _lastAction &&
             now.difference(_lastFiredAt) < _dedupeWindow,
@@ -428,17 +463,30 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     });
 
     final result = state.valueOrNull;
-    if (result == null || !result.didExecute) return false;
+    final executed = result != null && result.didExecute;
 
-    _lastAction = result.intent?.action;
-    _lastFiredAt = DateTime.now();
+    if (executed) {
+      _lastAction = result.intent?.action;
+      _lastFiredAt = DateTime.now();
+    }
 
-    if (ref.read(spokenRepliesProvider)) {
+    if (!ref.read(spokenRepliesProvider)) {
+      if (result != null) trace.disabled('Spoken reply', 'spoken replies turned off');
+    } else if (executed) {
+      trace.add('Spoken reply', TraceStepStatus.ok,
+          detail: result.spokenReply ?? result.message);
       unawaited(ref
           .read(confirmationSpeakerProvider)
           .speak(result.spokenReply ?? result.message));
+    } else if (result != null) {
+      trace.skip('Spoken reply', 'command did not execute');
     }
-    return true;
+
+    final outcome = result?.message ?? 'Command failed';
+    console.commandRun(outcome,
+        data: (trace: trace.finish(outcome), keybind: result?.keybind));
+
+    return executed;
   }
 
   /// Returns the command portion when [transcript] is `[call] + [command]`,

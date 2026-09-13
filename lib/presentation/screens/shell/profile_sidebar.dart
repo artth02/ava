@@ -6,6 +6,8 @@ import '../../../domain/intent_engine.dart';
 import '../../../game/domain/entities/game_profile.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/audio_providers.dart';
+import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
 
 /// Vertical profile selector with auto-discovery status overlays (spec §5).
@@ -42,7 +44,7 @@ class ProfileSidebar extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-            child: Text(l10n.sidebarProfiles.toUpperCase(),
+            child: Text(l10n.sidebarGames.toUpperCase(),
                 style: TextStyle(
                     color: AvaTheme.textDim, fontSize: 11, letterSpacing: 2)),
           ),
@@ -54,7 +56,7 @@ class ProfileSidebar extends ConsumerWidget {
             ),
           const Spacer(),
           const Divider(height: 1),
-          const _IntentStatusRow(),
+          const _StatusBlock(),
         ],
       ),
     );
@@ -74,26 +76,6 @@ class _ProfileTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppL10n.of(context);
-    final (IconData icon, Color color, String label) = switch (
-        profile.discoveryStatus) {
-      DiscoveryStatus.discovered => (
-          Icons.check_circle,
-          AvaTheme.ok,
-          l10n.statusDiscovered
-        ),
-      DiscoveryStatus.missing => (
-          Icons.warning_amber_rounded,
-          AvaTheme.warn,
-          l10n.statusMissing
-        ),
-      DiscoveryStatus.unknown => (
-          Icons.help_outline,
-          AvaTheme.textDim,
-          l10n.statusUnknown
-        ),
-    };
-
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -107,62 +89,93 @@ class _ProfileTile extends StatelessWidget {
           ),
           color: selected ? AvaTheme.surfaceHi : Colors.transparent,
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(profile.displayName,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Text(label,
-                      style: TextStyle(color: color, fontSize: 11)),
-                ],
-              ),
-            ),
-            Icon(icon, color: color, size: 16),
-          ],
-        ),
+        child: Text(profile.displayName,
+            style: const TextStyle(fontWeight: FontWeight.w600)),
       ),
     );
   }
 }
 
-class _IntentStatusRow extends ConsumerWidget {
-  const _IntentStatusRow();
+class _StatusBlock extends ConsumerWidget {
+  const _StatusBlock();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
-    final engine = ref.watch(intentEngineProvider);
-    final parserAsync = ref.watch(intentParserProvider);
 
     // `keyword` is a deliberate choice, not a degradation — anything else
     // resolving to a bare FakeIntentParser means its real engine didn't load
     // (e.g. the embedding model isn't installed) and we fell back.
-    final (Color c, String text) = parserAsync.maybeWhen(
-      data: (parser) => (engine == IntentEngine.keyword ||
-              parser is FastPathIntentParser)
-          ? (AvaTheme.ok, l10n.intentEngineReady(engine.name))
-          : (AvaTheme.warn, l10n.intentEngineOffline),
-      orElse: () => (AvaTheme.textDim, '…'),
+    final engine = ref.watch(intentEngineProvider);
+    final parserAsync = ref.watch(intentParserProvider);
+    final (Color intentColor, String intentText) = parserAsync.maybeWhen(
+      data: (parser) =>
+          (engine == IntentEngine.keyword || parser is FastPathIntentParser)
+              ? (AvaTheme.ok, l10n.intentEngineReady(engine.name))
+              : (AvaTheme.warn, l10n.intentEngineOffline),
+      orElse: () => (AvaTheme.textDim, l10n.statusChecking),
+    );
+
+    final micPermission = ref.watch(micPermissionProvider);
+    final devices = ref.watch(inputDevicesProvider);
+    final (Color micColor, String micText) = micPermission.maybeWhen(
+      data: (granted) => !granted
+          ? (AvaTheme.warn, l10n.statusMicBlocked)
+          : devices.maybeWhen(
+              data: (list) => list.isEmpty
+                  ? (AvaTheme.warn, l10n.statusMicNoDevice)
+                  : (AvaTheme.ok, l10n.statusReady),
+              orElse: () => (AvaTheme.textDim, l10n.statusChecking),
+            ),
+      orElse: () => (AvaTheme.textDim, l10n.statusChecking),
+    );
+
+    final sttReady = ref.watch(speechReadyProvider);
+    final (Color sttColor, String sttText) = sttReady.maybeWhen(
+      data: (ready) => ready
+          ? (AvaTheme.ok, l10n.statusReady)
+          : (AvaTheme.warn, l10n.statusNotReady),
+      orElse: () => (AvaTheme.textDim, l10n.statusChecking),
     );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(
-            color: c, shape: BoxShape.circle,
-          )),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text,
-                style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
-          ),
+          _StatusLine(
+              color: intentColor, text: '${l10n.statusIntentLabel} $intentText'),
+          const SizedBox(height: 6),
+          _StatusLine(color: micColor, text: '${l10n.statusMicLabel} $micText'),
+          const SizedBox(height: 6),
+          _StatusLine(color: sttColor, text: '${l10n.statusSttLabel} $sttText'),
         ],
       ),
+    );
+  }
+}
+
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({required this.color, required this.text});
+
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(text,
+              style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+        ),
+      ],
     );
   }
 }

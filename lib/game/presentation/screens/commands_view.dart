@@ -10,6 +10,7 @@ import '../../domain/repositories/keybind_repository.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../presentation/providers/app_providers.dart';
 import '../../../presentation/theme/ava_theme.dart';
+import '../widgets/keybind_chip.dart';
 
 const _categoryOrder = <String>[
   'flight',
@@ -98,17 +99,17 @@ class CommandsView extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
+              Text(
+                l10n.cmdEnabledCount(enabled.length, kIntentCatalog.length),
+                style: TextStyle(color: AvaTheme.textDim, fontSize: 11),
+              ),
+              const Spacer(),
               Switch(
                 value: enabled.length == kIntentCatalog.length &&
                     kIntentCatalog.isNotEmpty,
                 onChanged: (v) =>
                     ref.read(enabledCommandsProvider.notifier).setAll(v),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                l10n.cmdEnabledCount(enabled.length, kIntentCatalog.length),
-                style: TextStyle(color: AvaTheme.textDim, fontSize: 11),
               ),
             ],
           ),
@@ -238,13 +239,6 @@ class _CommandRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    final b = bind;
-    final rawInput = b?.rawInput ?? '';
-    final (Color badgeColor, String badge) = (b == null || !b.isBound)
-        ? (AvaTheme.textDim, l10n.bindingsUnbound)
-        : b.isInjectable
-            ? (AvaTheme.ok, l10n.bindingsInjectable)
-            : (AvaTheme.warn, b.device.name);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -297,21 +291,12 @@ class _CommandRow extends StatelessWidget {
           InkWell(
             onTap: onTapKey,
             borderRadius: BorderRadius.circular(4),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              margin: const EdgeInsets.only(right: 8),
-              decoration: BoxDecoration(
-                color: AvaTheme.surfaceHi,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(rawInput.isEmpty ? '—' : rawInput,
-                  style: const TextStyle(
-                      fontFamily: 'monospace', fontSize: 12)),
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: KeybindChip(bind: bind),
             ),
           ),
-          Text(badge.toUpperCase(),
-              style:
-                  TextStyle(color: badgeColor, fontSize: 10, letterSpacing: 1)),
+          KeybindBadge(bind: bind),
         ],
       ),
     );
@@ -441,8 +426,16 @@ class _CustomizeKeybindDialog extends ConsumerStatefulWidget {
 
 class _CustomizeKeybindDialogState
     extends ConsumerState<_CustomizeKeybindDialog> {
+  /// Windows sends a synthetic Left Ctrl keydown immediately before AltGr
+  /// (Right Alt) on this layout — an OS/driver-level quirk, not something
+  /// Flutter or this app generates. If Right Alt lands within this window of
+  /// a Left Ctrl keydown, treat the pair as AltGr alone rather than a real
+  /// Ctrl+Alt chord.
+  static const _altGrWindow = Duration(milliseconds: 60);
+
   late final FocusNode _focusNode;
   final Set<LogicalKeyboardKey> _heldModifiers = {};
+  Duration? _controlLeftDownAt;
   String? _captured;
   bool _capturing = false;
   bool _unsupported = false;
@@ -465,6 +458,7 @@ class _CustomizeKeybindDialogState
       _capturing = true;
       _unsupported = false;
       _heldModifiers.clear();
+      _controlLeftDownAt = null;
     });
     _focusNode.requestFocus();
   }
@@ -476,9 +470,17 @@ class _CustomizeKeybindDialogState
     if (_captureModifiers.containsKey(key)) {
       setState(() {
         if (event is KeyDownEvent) {
+          if (key == LogicalKeyboardKey.controlLeft) {
+            _controlLeftDownAt = event.timeStamp;
+          } else if (key == LogicalKeyboardKey.altRight &&
+              _controlLeftDownAt != null &&
+              event.timeStamp - _controlLeftDownAt! <= _altGrWindow) {
+            _heldModifiers.remove(LogicalKeyboardKey.controlLeft);
+          }
           _heldModifiers.add(key);
         } else if (event is KeyUpEvent) {
           _heldModifiers.remove(key);
+          if (key == LogicalKeyboardKey.controlLeft) _controlLeftDownAt = null;
         }
       });
       return KeyEventResult.handled;

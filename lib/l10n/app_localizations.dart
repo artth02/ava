@@ -99,41 +99,59 @@ abstract class AppL10n {
   /// **'A.V.A'**
   String get appTitle;
 
-  /// No description provided for @sidebarProfiles.
+  /// No description provided for @sidebarGames.
   ///
   /// In en, this message translates to:
-  /// **'Profiles'**
-  String get sidebarProfiles;
-
-  /// No description provided for @statusDiscovered.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-discovered'**
-  String get statusDiscovered;
-
-  /// No description provided for @statusMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Not found'**
-  String get statusMissing;
-
-  /// No description provided for @statusUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'Not scanned'**
-  String get statusUnknown;
+  /// **'Games'**
+  String get sidebarGames;
 
   /// No description provided for @tacticalConsole.
   ///
   /// In en, this message translates to:
-  /// **'Console'**
+  /// **'Logs'**
   String get tacticalConsole;
 
   /// No description provided for @tacticalCommands.
   ///
   /// In en, this message translates to:
-  /// **'Commands'**
+  /// **'Keybinds'**
   String get tacticalCommands;
+
+  /// No description provided for @logsDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get logsDetails;
+
+  /// No description provided for @traceDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Command trace'**
+  String get traceDialogTitle;
+
+  /// No description provided for @traceTotalMs.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms}ms total'**
+  String traceTotalMs(int ms);
+
+  /// No description provided for @traceClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get traceClose;
+
+  /// No description provided for @traceStatusSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get traceStatusSkipped;
+
+  /// No description provided for @traceStatusDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get traceStatusDisabled;
 
   /// No description provided for @cmdEnabledCount.
   ///
@@ -366,14 +384,62 @@ abstract class AppL10n {
   /// No description provided for @intentEngineReady.
   ///
   /// In en, this message translates to:
-  /// **'Intent: {engine} ready'**
+  /// **'ready ({engine})'**
   String intentEngineReady(String engine);
 
   /// No description provided for @intentEngineOffline.
   ///
   /// In en, this message translates to:
-  /// **'Intent: keyword only'**
+  /// **'offline'**
   String get intentEngineOffline;
+
+  /// No description provided for @statusIntentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Intent'**
+  String get statusIntentLabel;
+
+  /// No description provided for @statusMicLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone'**
+  String get statusMicLabel;
+
+  /// No description provided for @statusSttLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech model'**
+  String get statusSttLabel;
+
+  /// No description provided for @statusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'ready'**
+  String get statusReady;
+
+  /// No description provided for @statusNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'not ready'**
+  String get statusNotReady;
+
+  /// No description provided for @statusMicBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'blocked'**
+  String get statusMicBlocked;
+
+  /// No description provided for @statusMicNoDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'unavailable'**
+  String get statusMicNoDevice;
+
+  /// No description provided for @statusChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'checking…'**
+  String get statusChecking;
 
   /// No description provided for @settingsTtsEngine.
   ///

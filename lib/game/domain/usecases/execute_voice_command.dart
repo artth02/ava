@@ -2,6 +2,7 @@ import '../../../core/logging/console_log.dart';
 import '../../../core/platform/focus_guard.dart';
 import '../../../core/platform/input_injector.dart';
 import '../../../core/queue/serial_action_queue.dart';
+import '../../../core/trace/command_trace.dart';
 import '../entities/keybind.dart';
 import '../../../domain/entities/voice_intent.dart';
 import '../intent_catalog.dart';
@@ -87,12 +88,24 @@ class ExecuteVoiceCommand {
   Future<CommandResult> call(
     String transcript, {
     bool Function(String action)? isDuplicate,
+    TraceRecorder? trace,
   }) async {
+    // Callers that don't care about tracing (most tests) needn't pass one.
+    trace ??= TraceRecorder();
     log?.transcript(transcript);
 
-    final intent = await parser.parse(transcript);
+    final intent = await trace.step(
+      'Intent Engine',
+      () => parser.parse(transcript),
+      detail: (i) => i.isActionable
+          ? '${i.action}  conf=${i.confidence.toStringAsFixed(2)}'
+          : 'no intent recognised',
+    );
     if (!intent.isActionable) {
       log?.warning('No intent recognised');
+      trace.skip('Keybind Resolver', 'no intent recognised');
+      trace.skip('Win32 Injection', 'no intent recognised');
+      trace.skip('Spoken reply', 'no intent recognised');
       return const CommandResult(
         CommandOutcome.parseFailed,
         'No intent recognised',
@@ -103,11 +116,19 @@ class ExecuteVoiceCommand {
       '${intent.target != null ? '  target=${intent.target}' : ''}',
     );
 
+    final resolverSw = Stopwatch()..start();
+
     if (intent.confidence < confidenceThreshold) {
       log?.warning(
         'Rejected: confidence ${intent.confidence.toStringAsFixed(2)} '
         '< threshold ${confidenceThreshold.toStringAsFixed(2)}',
       );
+      trace.add('Keybind Resolver', TraceStepStatus.error,
+          detail: 'confidence ${intent.confidence.toStringAsFixed(2)} '
+              '< threshold ${confidenceThreshold.toStringAsFixed(2)}',
+          durationMs: resolverSw.elapsedMilliseconds);
+      trace.skip('Win32 Injection', 'resolver failed');
+      trace.skip('Spoken reply', 'command did not execute');
       return CommandResult(
         CommandOutcome.lowConfidence,
         'Confidence below threshold',
@@ -117,6 +138,11 @@ class ExecuteVoiceCommand {
 
     final spec = kIntentByAction[intent.action];
     if (spec == null) {
+      trace.add('Keybind Resolver', TraceStepStatus.error,
+          detail: 'intent "${intent.action}" not in catalogue',
+          durationMs: resolverSw.elapsedMilliseconds);
+      trace.skip('Win32 Injection', 'resolver failed');
+      trace.skip('Spoken reply', 'command did not execute');
       return CommandResult(
         CommandOutcome.unknownIntent,
         'Intent "${intent.action}" not in catalogue',
@@ -126,6 +152,11 @@ class ExecuteVoiceCommand {
 
     if (isDuplicate?.call(intent.action) ?? false) {
       log?.info('Duplicate — "${spec.label}" just fired, ignored');
+      trace.add('Keybind Resolver', TraceStepStatus.error,
+          detail: '${spec.label} — repeated, ignored',
+          durationMs: resolverSw.elapsedMilliseconds);
+      trace.skip('Win32 Injection', 'resolver failed');
+      trace.skip('Spoken reply', 'command did not execute');
       return CommandResult(
         CommandOutcome.duplicate,
         '${spec.label} — repeated',
@@ -136,6 +167,11 @@ class ExecuteVoiceCommand {
     final allowed = allowedActions;
     if (allowed != null && !allowed.contains(intent.action)) {
       log?.warning('Command "${intent.action}" is disabled — ignored');
+      trace.add('Keybind Resolver', TraceStepStatus.disabled,
+          detail: '${spec.label} is disabled',
+          durationMs: resolverSw.elapsedMilliseconds);
+      trace.skip('Win32 Injection', 'resolver disabled');
+      trace.skip('Spoken reply', 'command did not execute');
       return CommandResult(
         CommandOutcome.commandDisabled,
         '${spec.label} is disabled',
@@ -146,6 +182,11 @@ class ExecuteVoiceCommand {
     final keybind = keybinds.byAction(spec.bindingId);
     if (keybind == null || !keybind.isBound) {
       log?.warning('Action ${spec.bindingId} is not bound in this profile');
+      trace.add('Keybind Resolver', TraceStepStatus.error,
+          detail: '${spec.bindingId} unbound',
+          durationMs: resolverSw.elapsedMilliseconds);
+      trace.skip('Win32 Injection', 'resolver failed');
+      trace.skip('Spoken reply', 'command did not execute');
       return CommandResult(
         CommandOutcome.unboundAction,
         '${spec.bindingId} unbound',
@@ -153,11 +194,18 @@ class ExecuteVoiceCommand {
         keybind: keybind,
       );
     }
-    log?.keybind('${spec.bindingId} -> ${keybind.rawInput}  '
+    log?.keybind(
+        '${spec.bindingId} -> ${keybind.rawInput}  '
         '[${keybind.scancodes.map((c) => c.toRadixString(16)).join(' ')}]'
-        '${keybind.holdMs != null ? '  hold ${keybind.holdMs}ms' : ''}');
+        '${keybind.holdMs != null ? '  hold ${keybind.holdMs}ms' : ''}',
+        data: keybind);
 
     if (!keybind.isInjectable) {
+      trace.add('Keybind Resolver', TraceStepStatus.error,
+          detail: '${keybind.rawInput} cannot be injected (device/scancode gap)',
+          durationMs: resolverSw.elapsedMilliseconds);
+      trace.skip('Win32 Injection', 'resolver failed');
+      trace.skip('Spoken reply', 'command did not execute');
       return CommandResult(
         CommandOutcome.notInjectable,
         '${keybind.rawInput} cannot be injected (device/scancode gap)',
@@ -168,6 +216,14 @@ class ExecuteVoiceCommand {
 
     if (!await focusGuard.isForeground(executableName)) {
       log?.warning('$executableName is not the foreground window — blocked');
+      // The resolver itself succeeded (a valid, injectable keybind was
+      // found) — it's the injection that's withheld because the game isn't
+      // focused, not a resolution failure.
+      trace.add('Keybind Resolver', TraceStepStatus.ok,
+          detail: '${spec.label} -> ${keybind.rawInput}',
+          durationMs: resolverSw.elapsedMilliseconds);
+      trace.skip('Win32 Injection', '$executableName not focused');
+      trace.skip('Spoken reply', 'command did not execute');
       return CommandResult(
         CommandOutcome.gameNotFocused,
         '$executableName not focused',
@@ -176,12 +232,20 @@ class ExecuteVoiceCommand {
       );
     }
 
+    trace.add('Keybind Resolver', TraceStepStatus.ok,
+        detail: '${spec.label} -> ${keybind.rawInput}',
+        durationMs: resolverSw.elapsedMilliseconds);
+
     final effectiveLatch = keybind.holdMs != null
         ? Duration(milliseconds: keybind.holdMs!)
         : latch;
-    await queue.enqueue(
-      spec.label,
-      () => injector.tapChord(keybind.scancodes, latch: effectiveLatch),
+    await trace.step(
+      'Win32 Injection',
+      () => queue.enqueue(
+        spec.label,
+        () => injector.tapChord(keybind.scancodes, latch: effectiveLatch),
+      ),
+      detail: (_) => '${keybind.scancodes.length} key(s)',
     );
     log?.success('Executed: ${spec.label}');
     return CommandResult(

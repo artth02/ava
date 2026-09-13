@@ -16,6 +16,7 @@ import '../../core/audio/voice_listener.dart';
 import '../../core/audio/whisper_cli_transcriber.dart';
 import '../../core/audio/whisper_server_manager.dart';
 import '../../core/audio/whisper_server_transcriber.dart';
+import '../../core/trace/command_trace.dart';
 import '../../game/domain/intent_catalog.dart';
 import '../../game/domain/stt_hotwords.dart';
 import 'app_providers.dart';
@@ -356,16 +357,17 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
           phase: phase,
           blockedBy: state.blockedBy,
         );
-      case VoiceTranscript(:final text):
-        unawaited(_dispatch(text));
+      case VoiceTranscript(:final text, :final trace):
+        unawaited(_dispatch(text, trace));
     }
   }
 
   /// A fired command means anything else the listener has queued or in flight is
   /// now stale — drop it so A.V.A doesn't run a backlog of chatter as further
   /// commands.
-  Future<void> _dispatch(String text) async {
-    final fired = await ref.read(commandRunnerProvider.notifier).run(text);
+  Future<void> _dispatch(String text, TraceRecorder trace) async {
+    final fired =
+        await ref.read(commandRunnerProvider.notifier).run(text, trace: trace);
     if (fired) {
       ref
           .read(voiceListenerProvider)

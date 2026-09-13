@@ -12,22 +12,33 @@ class AppL10nEn extends AppL10n {
   String get appTitle => 'A.V.A';
 
   @override
-  String get sidebarProfiles => 'Profiles';
+  String get sidebarGames => 'Games';
 
   @override
-  String get statusDiscovered => 'Auto-discovered';
+  String get tacticalConsole => 'Logs';
 
   @override
-  String get statusMissing => 'Not found';
+  String get tacticalCommands => 'Keybinds';
 
   @override
-  String get statusUnknown => 'Not scanned';
+  String get logsDetails => 'Details';
 
   @override
-  String get tacticalConsole => 'Console';
+  String get traceDialogTitle => 'Command trace';
 
   @override
-  String get tacticalCommands => 'Commands';
+  String traceTotalMs(int ms) {
+    return '${ms}ms total';
+  }
+
+  @override
+  String get traceClose => 'Close';
+
+  @override
+  String get traceStatusSkipped => 'Skipped';
+
+  @override
+  String get traceStatusDisabled => 'Disabled';
 
   @override
   String cmdEnabledCount(int enabled, int total) {
@@ -158,11 +169,35 @@ class AppL10nEn extends AppL10n {
 
   @override
   String intentEngineReady(String engine) {
-    return 'Intent: $engine ready';
+    return 'ready ($engine)';
   }
 
   @override
-  String get intentEngineOffline => 'Intent: keyword only';
+  String get intentEngineOffline => 'offline';
+
+  @override
+  String get statusIntentLabel => 'Intent';
+
+  @override
+  String get statusMicLabel => 'Microphone';
+
+  @override
+  String get statusSttLabel => 'Speech model';
+
+  @override
+  String get statusReady => 'ready';
+
+  @override
+  String get statusNotReady => 'not ready';
+
+  @override
+  String get statusMicBlocked => 'blocked';
+
+  @override
+  String get statusMicNoDevice => 'unavailable';
+
+  @override
+  String get statusChecking => 'checking…';
 
   @override
   String get settingsTtsEngine => 'TTS engine';
