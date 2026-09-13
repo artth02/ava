@@ -70,23 +70,51 @@ from the wiki behind a probe, and stock loadouts always give a truthful
 
 ---
 
-## 1. Storage reset (increment 1)
+## 1. Storage reset (increment 1) — done
 
-**Remove ObjectBox**: delete `lib/game/data/lore/lore_chunk.dart`,
-`lore_store.dart`, `lib/objectbox.g.dart`, `lib/objectbox-model.json`; drop
-`objectbox`, `objectbox_flutter_libs`, `objectbox_generator` from `pubspec.yaml`;
-drop the `CMAKE_SUPPRESS_DEVELOPER_WARNINGS` block in `windows/CMakeLists.txt`
-(it existed only for objectbox); drop objectbox lines from `.gitignore`;
-`flutter pub get` regenerates the plugin registrants (commit those in this
-increment). Delete `assets/game/data/sc_ship_matrix.json` and its test
-(superseded by scunpacked; `sc_ships.json` stays, it is the call-word
-lexicon). Remove the empty `assets/database/` and `assets/models/` dirs and
-their pubspec entries. `CLAUDE.md` codegen line drops "objectbox"; README
-tech-stack row updated.
+**ObjectBox removed**: `lib/game/data/lore/lore_chunk.dart`, `lore_store.dart`,
+`lib/objectbox.g.dart`, `lib/objectbox-model.json` deleted; `objectbox`,
+`objectbox_flutter_libs`, `objectbox_generator` dropped from `pubspec.yaml`;
+the `CMAKE_SUPPRESS_DEVELOPER_WARNINGS` block in `windows/CMakeLists.txt`
+removed (it existed only for objectbox); objectbox lines dropped from
+`.gitignore` (along with the already-stale `assets/{bin,voices,models,database}`
+entries left over from the asset-dir cleanup below); `flutter pub get`
+regenerated the plugin registrants (committed). `CLAUDE.md` codegen line drops
+"objectbox"; README tech-stack row and lore-RAG status bullet updated.
+Removing ObjectBox also freed `drift`/`drift_dev`/`build_runner`/`freezed` to
+upgrade to latest — they'd been capped by `objectbox_generator`'s
+`analyzer <11` ceiling, incompatible with those packages' `analyzer >=13`
+requirement.
 
-**Drift schema v2** in `lib/game/data/db/database.dart` (replace `ShipItems`,
-zero consumers). `*Norm` columns use `normalizeName()` extracted from
-`ShipLexicon`'s normalizer into `lib/core/text/normalize.dart` (reuse in both).
+Already done ahead of this increment, in a repo-wide dead-code pass:
+`assets/game/data/sc_ship_matrix.json` and its test deleted (superseded by
+scunpacked; `sc_ships.json` stays, it is the call-word lexicon); the empty
+`assets/database/`, `assets/models/`, `assets/bin/`, `assets/voices/` dirs and
+the first two's `pubspec.yaml` entries removed (models/whisper/sherpa/embedding
+all load from `<app-support>/...` at runtime, never from bundled assets, so
+these were leftover from an earlier design).
+
+**Drift schema v2** shipped in `lib/game/data/db/database.dart` (replaced
+`ShipItems`, zero consumers) exactly as specified below, with two deviations
+increment 3 should know about:
+
+- The `CorpusMeta` table is named `CorpusMetaTable` in code
+  (`@DataClassName('CorpusMetaEntry')`), not `CorpusMeta` — Drift derives the
+  database's generated table-accessor field from the class name, which
+  collided with the `UniverseDatabase.corpusMeta()` method name below. The SQL
+  table name and the method's public signature are unaffected.
+- The old `universeDbProvider` (dead scaffold, zero watchers, `Provider<UniverseDatabase>`
+  opened via `drift_flutter`'s `driftDatabase()`) was deleted from
+  `app_providers.dart` rather than migrated — `UniverseDatabase` now takes no
+  default executor (below), so there is nothing sensible for that provider to
+  construct. The real one is still increment 3/8's job, exactly as already
+  specified in §8: `lore_providers.dart`'s `universeDbProvider` as
+  `FutureProvider<UniverseDatabase?>`, opening `NativeDatabase(File(universeDbPath(...)))`
+  via the locator below (null when `isInstalled` is false).
+
+`*Norm` columns use `normalizeName()`, extracted from `ShipLexicon`'s
+normalizer into `lib/core/text/normalize.dart` (both reuse it now). Round-trip
+test: `test/game/data/db/universe_database_test.dart`.
 
 ```dart
 Manufacturers(id PK, name)
@@ -128,8 +156,6 @@ Future<List<LoreChunk>> chunksByIds(Iterable<int>);
 `lib/game/data/db/universe_db_locator.dart`: `String universeDbPath(appSupport)`
 equals `<app-support>/universe/universe.sqlite`; `bool isInstalled(appSupport)`.
 Missing DB is not an error at boot; lore reports "corpus not installed".
-
-Test: `UniverseDatabase(NativeDatabase.memory())` round-trip.
 
 ---
 
@@ -440,11 +466,16 @@ legacy value), delete `kLlamaIntentModel`, drop the `llama` case in
 
 ## 8. UI (increments 3 and 6)
 
-- `TacticalPanel`: new `_Tab.lore` ("Lore") next to Commands (Commands and
-  Bindings were merged into one tab in an earlier increment, so `_Tab` is
-  `console, commands, lore, settings`); the bottom `DevQueryField` is hidden
-  on the lore tab too (it has its own input) — the visibility condition
-  becomes `tab == _Tab.console`, same as it is for the merged Commands tab.
+- The shell no longer has a tabbed `TacticalPanel` (that tab bar — console/
+  commands/settings — was removed in a later session: `TacticalPanel` is now
+  Logs-only, `DevQueryField` unconditional, and Voice/Keybinds moved into a
+  Discord-style `SettingsDialog` modal opened from the sidebar's Settings row,
+  `lib/presentation/screens/settings/settings_dialog.dart`). Lore follows that
+  content, not the old tabs: `SettingsDialog`'s `_Section` enum (currently
+  `voice, keybinds`) gains `lore`, with its own row in the modal's left
+  section list (icon + "Lore" label) and its content pane showing
+  `lib/game/presentation/screens/lore_view.dart` in place of `VoiceSettingsView`/
+  `CommandsView`. `TacticalPanel` itself is untouched by this increment.
 - `lib/game/presentation/screens/lore_view.dart`: status row (`corpus v{n} ·
   SC {gameVersion}`; `LLM: ready | starting | not installed (template mode)`;
   lore on/off switch), transcript list of `LoreTurn` bubbles, a
@@ -485,7 +516,7 @@ legacy value), delete `kLlamaIntentModel`, drop the `llama` case in
 
 ## 10. Phasing (each increment green on `flutter analyze` and `flutter test`, own commit(s))
 
-1. **Storage reset**: ObjectBox removal, Drift v2 plus locator,
+1. **Storage reset — done**: ObjectBox removal, Drift v2 plus locator,
    `normalizeName` extraction, asset/dir cleanup, docs touch-ups.
 2. **Corpus builder**: `ingest/` plus tests, `fetch_sources.dart`,
    `build_universe_db.dart`, first corpus built locally into app-support,

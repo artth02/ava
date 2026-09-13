@@ -110,7 +110,7 @@ final speechTranscriberProvider = Provider<SpeechTranscriber>((ref) {
   if (model.engine == SttEngine.sherpa) {
     final sherpa = SherpaTranscriber(
       model: model,
-      hotwords: ref.watch(sherpaHotwordsProvider).valueOrNull ?? '',
+      hotwords: ref.watch(sherpaHotwordsProvider).value ?? '',
       log: log,
     );
     ref.onDispose(sherpa.dispose);
@@ -284,9 +284,9 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
 
     final enabled = ref.watch(continuousListeningProvider);
     final permitted =
-        ref.watch(micPermissionProvider).valueOrNull ?? false;
-    final ready = ref.watch(speechReadyProvider).valueOrNull ?? false;
-    final deviceId = ref.watch(selectedMicProvider).valueOrNull?.id;
+        ref.watch(micPermissionProvider).value ?? false;
+    final ready = ref.watch(speechReadyProvider).value ?? false;
+    final deviceId = ref.watch(selectedMicProvider).value?.id;
     final hangover = ref.watch(sttHangoverProvider);
 
     final shouldRun = enabled && permitted && ready;

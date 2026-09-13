@@ -39,7 +39,7 @@ flowchart LR
 | Intent | Keyword/edit-distance/phonetic matcher first, then a 384-dim ONNX sentence-embedding classifier (`all-MiniLM-L6-v2`, in-process, no subprocess) |
 | Input injection | Win32 `SendInput` (hardware scancodes) via `dart:ffi` |
 | TTS | System (`flutter_tts`), Microsoft Edge neural voices, Kokoro-ONNX (offline, stubbed) |
-| Storage | Drift (SQLite) for the universe DB; ObjectBox (HNSW vector index) for lore RAG (scaffold) |
+| Storage | Drift (SQLite) — universe DB, including lore RAG chunk embeddings stored as blobs, brute-force cosine search in Dart (no vector-DB dependency) |
 
 ## Status
 
@@ -53,13 +53,14 @@ flowchart LR
 - 🚧 No engine-picker UI. A `llama.cpp` intent path exists as a stub, unreachable today
 - 🚧 Push-to-talk hotkey, Kokoro-TTS weights
 - 🚧 Universe lore RAG: ask A.V.A about ships, weapons, components (Erkul-derived data)
-  and "where do I buy or find X" questions, answered from a local vector DB, not the
-  keybind pipeline. `LoreChunk`/`LoreStore` (ObjectBox, HNSW) are scaffolded for this;
-  the embedding model this session added for intent parsing is the same one this
-  needs. Missing: the Erkul data import, the ingest pipeline (chunk, embed, store),
-  retrieval + answer synthesis (the `llama.cpp` intent path above is also the
-  generation backend this would use), and a way to ask a question without it being
-  parsed as a keybind command
+  and "where do I buy or find X" questions, answered from a local Drift/SQLite corpus
+  (chunk embeddings as blobs, brute-force cosine in Dart), not the keybind pipeline.
+  The corpus schema is in place; the embedding model this session added for intent
+  parsing is the same one this needs. Missing: the corpus builder (scunpacked +
+  starcitizen.tools ingest), retrieval + answer synthesis (the `llama.cpp` intent path
+  above is also the generation backend this would use), and a way to ask a question
+  without it being parsed as a keybind command. Full design in
+  `docs/lore-rag-plan.md`
 
 ## Quick start
 

@@ -15,6 +15,9 @@ class AppL10nEn extends AppL10n {
   String get sidebarGames => 'Games';
 
   @override
+  String get sidebarSettings => 'Settings';
+
+  @override
   String get tacticalConsole => 'Logs';
 
   @override
@@ -207,7 +210,7 @@ class AppL10nEn extends AppL10n {
       'edge-tts / Kokoro-TTS — configured in a later build';
 
   @override
-  String get settingsMicrophone => 'Microphone';
+  String get settingsMicrophone => 'Voice input';
 
   @override
   String get settingsMicRefresh => 'Refresh device list';
@@ -228,10 +231,7 @@ class AppL10nEn extends AppL10n {
   String get settingsMicGrant => 'Grant access';
 
   @override
-  String get settingsVoice => 'Voice';
-
-  @override
-  String get settingsVoiceHint => 'Reply voice';
+  String get settingsVoice => 'Reply voice';
 
   @override
   String get settingsSpokenReplies => 'Spoken replies';
@@ -300,6 +300,13 @@ class AppL10nEn extends AppL10n {
       'Speak normally — bars must cross the line to trigger listening.';
 
   @override
+  String get settingsMicLevelError => 'Couldn\'t open this microphone.';
+
+  @override
+  String get settingsMicLevelWaiting =>
+      'Starts once continuous listening is running.';
+
+  @override
   String get settingsContinuousListening => 'Continuous listening';
 
   @override
@@ -310,19 +317,19 @@ class AppL10nEn extends AppL10n {
   String get settingsSttModel => 'Speech model';
 
   @override
-  String get sttModelFast => 'fast — tiny, near-instant';
+  String get sttModelFast => 'Whisper Tiny, near-instant';
 
   @override
-  String get sttModelStandard => 'standard — recommended';
+  String get sttModelStandard => 'Whisper Standard, recommended';
 
   @override
-  String get sttModelAccurate => 'accurate — larger, slower';
+  String get sttModelAccurate => 'Whisper Accurate, slower';
 
   @override
-  String get sttModelMoonshine => 'moonshine — sherpa, fastest';
+  String get sttModelMoonshine => 'Sherpa Moonshine, fastest';
 
   @override
-  String get sttModelTransducer => 'transducer — sherpa, command-biased';
+  String get sttModelTransducer => 'Sherpa Transducer, command-biased';
 
   @override
   String get settingsSttDelay => 'End-of-speech delay';

@@ -1,0 +1,84 @@
+import 'package:ava/game/data/db/database.dart';
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late UniverseDatabase db;
+
+  setUp(() => db = UniverseDatabase(NativeDatabase.memory()));
+  tearDown(() => db.close());
+
+  test('round-trips a manufacturer, item and ship with a stock loadout',
+      () async {
+    await db.into(db.manufacturers).insert(
+        ManufacturersCompanion.insert(id: 'klwe', name: 'Klaus & Werner'));
+    await db.into(db.items).insert(ItemsCompanion.insert(
+          id: 'klwe_laserrepeater_s3',
+          name: 'CF-337 Panther Repeater',
+          nameNorm: 'cf 337 panther repeater',
+          family: 'KLWE:WeaponGun:LaserRepeater',
+          kind: ItemKind.weaponGun.name,
+          type: 'LaserRepeater',
+          manufacturerId: const Value('klwe'),
+          dps: const Value(545.6),
+          description: 'A size 3 laser repeater.',
+          specsJson: '{}',
+        ));
+    await db.into(db.ships).insert(ShipsCompanion.insert(
+          id: 'aegs_gladius',
+          name: 'Gladius',
+          nameNorm: 'gladius',
+          role: 'Light Fighter',
+          description: 'A fast, agile fighter.',
+          hardpointSummary: '2x S3 weapon',
+          specsJson: '{}',
+        ));
+    await db.into(db.shipLoadouts).insert(ShipLoadoutsCompanion.insert(
+          shipId: 'aegs_gladius',
+          itemId: 'klwe_laserrepeater_s3',
+          port: 'hardpoint_weapon_left',
+        ));
+
+    final items = await db.itemsInFamily('KLWE:WeaponGun:LaserRepeater');
+    expect(items, hasLength(1));
+    expect(items.single.name, 'CF-337 Panther Repeater');
+
+    final ships = await db.shipsByIds(['aegs_gladius']);
+    expect(ships.single.name, 'Gladius');
+
+    final loadout = await db.shipsCarrying(['klwe_laserrepeater_s3']);
+    expect(loadout.single.shipId, 'aegs_gladius');
+
+    final names = await db.allEntityNames();
+    expect(names.map((e) => e.kind).toSet(), {'item', 'ship'});
+  });
+
+  test('corpusMeta round-trips as a key/value map', () async {
+    await db.into(db.corpusMetaTable).insert(
+        CorpusMetaTableCompanion.insert(key: 'corpusVersion', value: '1'));
+
+    expect(await db.corpusMeta(), {'corpusVersion': '1'});
+  });
+
+  test('chunk embeddings round-trip as blobs and stream back', () async {
+    final embedding = Uint8List.fromList(List.generate(384 * 4, (i) => i % 256));
+    await db.into(db.loreChunks).insert(LoreChunksCompanion.insert(
+          kind: 'item',
+          entityRef: const Value('klwe_laserrepeater_s3'),
+          title: 'Panther Repeater',
+          body: 'A size 3 laser repeater from Klaus & Werner.',
+          sourceRef: 'game-data',
+          license: 'game-data',
+          embedding: embedding,
+        ));
+
+    final vectors = await db.streamChunkVectors().toList();
+    expect(vectors, hasLength(1));
+    expect(vectors.single.embedding, embedding);
+    expect(vectors.single.entityRef, 'klwe_laserrepeater_s3');
+
+    final chunks = await db.chunksByIds([vectors.single.id]);
+    expect(chunks.single.title, 'Panther Repeater');
+  });
+}

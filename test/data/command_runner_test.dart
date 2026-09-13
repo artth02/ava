@@ -58,7 +58,7 @@ void main() {
         await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
 
     expect(fired, isTrue);
-    expect(c.read(commandRunnerProvider).valueOrNull?.outcome,
+    expect(c.read(commandRunnerProvider).value?.outcome,
         CommandOutcome.executed);
     expect(injector.events, ['+31', '-31']);
     final logText = log.history.map((e) => e.message).join('\n');

@@ -2,6 +2,7 @@ import 'package:ava/core/platform/focus_guard_fake.dart';
 import 'package:ava/game/domain/ship_lexicon.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 
 /// Minimal ship lexicon for pipeline tests — "ship" / "nave" plus a couple of
 /// names, no asset load.

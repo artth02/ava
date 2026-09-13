@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'ship_config.dart';
@@ -9,6 +9,7 @@ part of 'ship_config.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -29,16 +30,21 @@ $ShipConfigCopyWith<ShipConfig> get copyWith => _$ShipConfigCopyWithImpl<ShipCon
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShipConfig&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.manufacturer, manufacturer) || other.manufacturer == manufacturer)&&(identical(other.role, role) || other.role == role)&&(identical(other.size, size) || other.size == size)&&(identical(other.crewMin, crewMin) || other.crewMin == crewMin)&&(identical(other.crewMax, crewMax) || other.crewMax == crewMax)&&const DeepCollectionEquality().equals(other.components, components));
+  final _this = this as ShipConfig;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShipConfig&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.manufacturer, _this.manufacturer) || other.manufacturer == _this.manufacturer)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.size, _this.size) || other.size == _this.size)&&(identical(other.crewMin, _this.crewMin) || other.crewMin == _this.crewMin)&&(identical(other.crewMax, _this.crewMax) || other.crewMax == _this.crewMax)&&const DeepCollectionEquality().equals(other.components, _this.components));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,manufacturer,role,size,crewMin,crewMax,const DeepCollectionEquality().hash(components));
+int get hashCode {
+  final _this = this as ShipConfig;
+  return Object.hash(runtimeType,_this.id,_this.name,_this.manufacturer,_this.role,_this.size,_this.crewMin,_this.crewMax,const DeepCollectionEquality().hash(_this.components));
+}
 
 @override
 String toString() {
-  return 'ShipConfig(id: $id, name: $name, manufacturer: $manufacturer, role: $role, size: $size, crewMin: $crewMin, crewMax: $crewMax, components: $components)';
+  final _this = this as ShipConfig;
+  return 'ShipConfig(id: ${_this.id}, name: ${_this.name}, manufacturer: ${_this.manufacturer}, role: ${_this.role}, size: ${_this.size}, crewMin: ${_this.crewMin}, crewMax: ${_this.crewMax}, components: ${_this.components})';
 }
 
 
@@ -67,7 +73,7 @@ class _$ShipConfigCopyWithImpl<$Res>
 /// Create a copy of ShipConfig
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? manufacturer = null,Object? role = null,Object? size = null,Object? crewMin = null,Object? crewMax = null,Object? components = null,}) {
-  return _then(_self.copyWith(
+  return _then(ShipConfig(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,manufacturer: null == manufacturer ? _self.manufacturer : manufacturer // ignore: cast_nullable_to_non_nullable
@@ -217,7 +223,7 @@ return $default(_that.id,_that.name,_that.manufacturer,_that.role,_that.size,_th
 @JsonSerializable()
 
 class _ShipConfig extends ShipConfig {
-  const _ShipConfig({required this.id, required this.name, required this.manufacturer, this.role = '', this.size = ShipSize.small, this.crewMin = 1, this.crewMax = 1, final  List<ShipComponent> components = const <ShipComponent>[]}): assert(id != "", 'id must not be empty'),assert(name != "", 'name must not be empty'),assert(crewMin >= 0, 'crewMin must be >= 0'),assert(crewMax >= crewMin, 'crewMax must be >= crewMin'),_components = components,super._();
+  const _ShipConfig({required this.id, required this.name, required this.manufacturer, this.role = '', this.size = ShipSize.small, this.crewMin = 1, this.crewMax = 1,  List<ShipComponent> components = const <ShipComponent>[]}): assert(id != "", 'id must not be empty'),assert(name != "", 'name must not be empty'),assert(crewMin >= 0, 'crewMin must be >= 0'),assert(crewMax >= crewMin, 'crewMax must be >= crewMin'),_components = components,super._();
   factory _ShipConfig.fromJson(Map<String, dynamic> json) => _$ShipConfigFromJson(json);
 
 @override final  String id;
@@ -249,16 +255,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShipConfig&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.manufacturer, manufacturer) || other.manufacturer == manufacturer)&&(identical(other.role, role) || other.role == role)&&(identical(other.size, size) || other.size == size)&&(identical(other.crewMin, crewMin) || other.crewMin == crewMin)&&(identical(other.crewMax, crewMax) || other.crewMax == crewMax)&&const DeepCollectionEquality().equals(other._components, _components));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShipConfig&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.manufacturer, manufacturer) || other.manufacturer == manufacturer)&&(identical(other.role, role) || other.role == role)&&(identical(other.size, size) || other.size == size)&&(identical(other.crewMin, crewMin) || other.crewMin == crewMin)&&(identical(other.crewMax, crewMax) || other.crewMax == crewMax)&&const DeepCollectionEquality().equals(other.components, _components));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,manufacturer,role,size,crewMin,crewMax,const DeepCollectionEquality().hash(_components));
+int get hashCode {
+    return Object.hash(runtimeType,id,name,manufacturer,role,size,crewMin,crewMax,const DeepCollectionEquality().hash(_components));
+}
 
 @override
 String toString() {
-  return 'ShipConfig(id: $id, name: $name, manufacturer: $manufacturer, role: $role, size: $size, crewMin: $crewMin, crewMax: $crewMax, components: $components)';
+    return 'ShipConfig(id: $id, name: $name, manufacturer: $manufacturer, role: $role, size: $size, crewMin: $crewMin, crewMax: $crewMax, components: $components)';
 }
 
 

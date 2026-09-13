@@ -21,6 +21,7 @@ class SettingsStore {
   static const _kTtsVolume = 'tts.volume';
   static const _kSpokenReplies = 'tts.spokenReplies';
   static const _kConsoleVerbose = 'console.verbose';
+  static const _kSidebarCollapsed = 'shell.sidebarCollapsed';
   static const _kKeybindOverridePath = 'keybind.overridePath';
   static const _kKeybindAutoDiscover = 'keybind.autoDiscover';
   static const _kSttModel = 'stt.model';
@@ -76,6 +77,14 @@ class SettingsStore {
 
   Future<void> setConsoleVerbose(bool on) =>
       _prefs.setBool(_kConsoleVerbose, on);
+
+  // ---- shell ----------------------------------------------------------
+
+  /// Left sidebar collapsed to an icon rail. Default expanded.
+  bool get sidebarCollapsed => _prefs.getBool(_kSidebarCollapsed) ?? false;
+
+  Future<void> setSidebarCollapsed(bool on) =>
+      _prefs.setBool(_kSidebarCollapsed, on);
 
   // ---- keybinds ----------------------------------------------------------
 

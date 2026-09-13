@@ -8,6 +8,7 @@ import 'microphone_service.dart';
 class FakeMicrophoneService implements MicrophoneService {
   FakeMicrophoneService({
     this.permission = true,
+    this.failStart = false,
     List<AudioInputDevice>? devices,
   }) : devices = devices ??
             const [
@@ -20,6 +21,9 @@ class FakeMicrophoneService implements MicrophoneService {
   bool permission;
   List<AudioInputDevice> devices;
   int requestCount = 0;
+
+  /// Makes [startStream] throw, simulating a device-open failure.
+  bool failStart;
 
   StreamController<Uint8List>? _controller;
   String? lastDeviceId;
@@ -39,6 +43,7 @@ class FakeMicrophoneService implements MicrophoneService {
 
   @override
   Future<Stream<Uint8List>> startStream({String? deviceId}) async {
+    if (failStart) throw Exception('fake mic could not open device');
     await stopStream();
     lastDeviceId = deviceId;
     _controller = StreamController<Uint8List>();

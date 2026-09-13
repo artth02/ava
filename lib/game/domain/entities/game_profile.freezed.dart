@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'game_profile.dart';
@@ -9,6 +9,7 @@ part of 'game_profile.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -21,7 +22,11 @@ mixin _$GameProfile {
  String get llmSystemPrompt;/// Absolute path or bundled-asset key of the binding definition file.
  String get keybindSourcePath;/// Intents below this model confidence are discarded by the Tactical Core.
  double get confidenceThreshold; DiscoveryStatus get discoveryStatus;/// Resolved absolute path to the executable once discovered.
- String? get executablePath;
+ String? get executablePath;/// Bundled asset key for the game's icon, or null to fall back to
+/// [initials] in the sidebar's `GameIcon`.
+ String? get iconAssetPath;/// Curated short label shown when [iconAssetPath] is unset (e.g. `'SC'`).
+/// Null falls back to a generic first-letters guess from [displayName].
+ String? get initials;
 /// Create a copy of GameProfile
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -34,16 +39,21 @@ $GameProfileCopyWith<GameProfile> get copyWith => _$GameProfileCopyWithImpl<Game
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GameProfile&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.executableName, executableName) || other.executableName == executableName)&&(identical(other.llmSystemPrompt, llmSystemPrompt) || other.llmSystemPrompt == llmSystemPrompt)&&(identical(other.keybindSourcePath, keybindSourcePath) || other.keybindSourcePath == keybindSourcePath)&&(identical(other.confidenceThreshold, confidenceThreshold) || other.confidenceThreshold == confidenceThreshold)&&(identical(other.discoveryStatus, discoveryStatus) || other.discoveryStatus == discoveryStatus)&&(identical(other.executablePath, executablePath) || other.executablePath == executablePath));
+  final _this = this as GameProfile;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GameProfile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.executableName, _this.executableName) || other.executableName == _this.executableName)&&(identical(other.llmSystemPrompt, _this.llmSystemPrompt) || other.llmSystemPrompt == _this.llmSystemPrompt)&&(identical(other.keybindSourcePath, _this.keybindSourcePath) || other.keybindSourcePath == _this.keybindSourcePath)&&(identical(other.confidenceThreshold, _this.confidenceThreshold) || other.confidenceThreshold == _this.confidenceThreshold)&&(identical(other.discoveryStatus, _this.discoveryStatus) || other.discoveryStatus == _this.discoveryStatus)&&(identical(other.executablePath, _this.executablePath) || other.executablePath == _this.executablePath)&&(identical(other.iconAssetPath, _this.iconAssetPath) || other.iconAssetPath == _this.iconAssetPath)&&(identical(other.initials, _this.initials) || other.initials == _this.initials));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,displayName,executableName,llmSystemPrompt,keybindSourcePath,confidenceThreshold,discoveryStatus,executablePath);
+int get hashCode {
+  final _this = this as GameProfile;
+  return Object.hash(runtimeType,_this.id,_this.displayName,_this.executableName,_this.llmSystemPrompt,_this.keybindSourcePath,_this.confidenceThreshold,_this.discoveryStatus,_this.executablePath,_this.iconAssetPath,_this.initials);
+}
 
 @override
 String toString() {
-  return 'GameProfile(id: $id, displayName: $displayName, executableName: $executableName, llmSystemPrompt: $llmSystemPrompt, keybindSourcePath: $keybindSourcePath, confidenceThreshold: $confidenceThreshold, discoveryStatus: $discoveryStatus, executablePath: $executablePath)';
+  final _this = this as GameProfile;
+  return 'GameProfile(id: ${_this.id}, displayName: ${_this.displayName}, executableName: ${_this.executableName}, llmSystemPrompt: ${_this.llmSystemPrompt}, keybindSourcePath: ${_this.keybindSourcePath}, confidenceThreshold: ${_this.confidenceThreshold}, discoveryStatus: ${_this.discoveryStatus}, executablePath: ${_this.executablePath}, iconAssetPath: ${_this.iconAssetPath}, initials: ${_this.initials})';
 }
 
 
@@ -54,7 +64,7 @@ abstract mixin class $GameProfileCopyWith<$Res>  {
   factory $GameProfileCopyWith(GameProfile value, $Res Function(GameProfile) _then) = _$GameProfileCopyWithImpl;
 @useResult
 $Res call({
- String id, String displayName, String executableName, String llmSystemPrompt, String keybindSourcePath, double confidenceThreshold, DiscoveryStatus discoveryStatus, String? executablePath
+ String id, String displayName, String executableName, String llmSystemPrompt, String keybindSourcePath, double confidenceThreshold, DiscoveryStatus discoveryStatus, String? executablePath, String? iconAssetPath, String? initials
 });
 
 
@@ -71,8 +81,8 @@ class _$GameProfileCopyWithImpl<$Res>
 
 /// Create a copy of GameProfile
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? displayName = null,Object? executableName = null,Object? llmSystemPrompt = null,Object? keybindSourcePath = null,Object? confidenceThreshold = null,Object? discoveryStatus = null,Object? executablePath = freezed,}) {
-  return _then(_self.copyWith(
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? displayName = null,Object? executableName = null,Object? llmSystemPrompt = null,Object? keybindSourcePath = null,Object? confidenceThreshold = null,Object? discoveryStatus = null,Object? executablePath = freezed,Object? iconAssetPath = freezed,Object? initials = freezed,}) {
+  return _then(GameProfile(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,executableName: null == executableName ? _self.executableName : executableName // ignore: cast_nullable_to_non_nullable
@@ -81,6 +91,8 @@ as String,keybindSourcePath: null == keybindSourcePath ? _self.keybindSourcePath
 as String,confidenceThreshold: null == confidenceThreshold ? _self.confidenceThreshold : confidenceThreshold // ignore: cast_nullable_to_non_nullable
 as double,discoveryStatus: null == discoveryStatus ? _self.discoveryStatus : discoveryStatus // ignore: cast_nullable_to_non_nullable
 as DiscoveryStatus,executablePath: freezed == executablePath ? _self.executablePath : executablePath // ignore: cast_nullable_to_non_nullable
+as String?,iconAssetPath: freezed == iconAssetPath ? _self.iconAssetPath : iconAssetPath // ignore: cast_nullable_to_non_nullable
+as String?,initials: freezed == initials ? _self.initials : initials // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -166,10 +178,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String displayName,  String executableName,  String llmSystemPrompt,  String keybindSourcePath,  double confidenceThreshold,  DiscoveryStatus discoveryStatus,  String? executablePath)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String displayName,  String executableName,  String llmSystemPrompt,  String keybindSourcePath,  double confidenceThreshold,  DiscoveryStatus discoveryStatus,  String? executablePath,  String? iconAssetPath,  String? initials)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _GameProfile() when $default != null:
-return $default(_that.id,_that.displayName,_that.executableName,_that.llmSystemPrompt,_that.keybindSourcePath,_that.confidenceThreshold,_that.discoveryStatus,_that.executablePath);case _:
+return $default(_that.id,_that.displayName,_that.executableName,_that.llmSystemPrompt,_that.keybindSourcePath,_that.confidenceThreshold,_that.discoveryStatus,_that.executablePath,_that.iconAssetPath,_that.initials);case _:
   return orElse();
 
 }
@@ -187,10 +199,10 @@ return $default(_that.id,_that.displayName,_that.executableName,_that.llmSystemP
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String displayName,  String executableName,  String llmSystemPrompt,  String keybindSourcePath,  double confidenceThreshold,  DiscoveryStatus discoveryStatus,  String? executablePath)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String displayName,  String executableName,  String llmSystemPrompt,  String keybindSourcePath,  double confidenceThreshold,  DiscoveryStatus discoveryStatus,  String? executablePath,  String? iconAssetPath,  String? initials)  $default,) {final _that = this;
 switch (_that) {
 case _GameProfile():
-return $default(_that.id,_that.displayName,_that.executableName,_that.llmSystemPrompt,_that.keybindSourcePath,_that.confidenceThreshold,_that.discoveryStatus,_that.executablePath);case _:
+return $default(_that.id,_that.displayName,_that.executableName,_that.llmSystemPrompt,_that.keybindSourcePath,_that.confidenceThreshold,_that.discoveryStatus,_that.executablePath,_that.iconAssetPath,_that.initials);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -207,10 +219,10 @@ return $default(_that.id,_that.displayName,_that.executableName,_that.llmSystemP
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String displayName,  String executableName,  String llmSystemPrompt,  String keybindSourcePath,  double confidenceThreshold,  DiscoveryStatus discoveryStatus,  String? executablePath)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String displayName,  String executableName,  String llmSystemPrompt,  String keybindSourcePath,  double confidenceThreshold,  DiscoveryStatus discoveryStatus,  String? executablePath,  String? iconAssetPath,  String? initials)?  $default,) {final _that = this;
 switch (_that) {
 case _GameProfile() when $default != null:
-return $default(_that.id,_that.displayName,_that.executableName,_that.llmSystemPrompt,_that.keybindSourcePath,_that.confidenceThreshold,_that.discoveryStatus,_that.executablePath);case _:
+return $default(_that.id,_that.displayName,_that.executableName,_that.llmSystemPrompt,_that.keybindSourcePath,_that.confidenceThreshold,_that.discoveryStatus,_that.executablePath,_that.iconAssetPath,_that.initials);case _:
   return null;
 
 }
@@ -222,7 +234,7 @@ return $default(_that.id,_that.displayName,_that.executableName,_that.llmSystemP
 @JsonSerializable()
 
 class _GameProfile extends GameProfile {
-  const _GameProfile({required this.id, required this.displayName, required this.executableName, this.llmSystemPrompt = '', this.keybindSourcePath = '', this.confidenceThreshold = 0.55, this.discoveryStatus = DiscoveryStatus.unknown, this.executablePath}): assert(id != "", 'id must not be empty'),assert(executableName != "", 'executableName must not be empty'),assert(confidenceThreshold >= 0 && confidenceThreshold <= 1, 'confidenceThreshold must be 0..1'),super._();
+  const _GameProfile({required this.id, required this.displayName, required this.executableName, this.llmSystemPrompt = '', this.keybindSourcePath = '', this.confidenceThreshold = 0.55, this.discoveryStatus = DiscoveryStatus.unknown, this.executablePath, this.iconAssetPath, this.initials}): assert(id != "", 'id must not be empty'),assert(executableName != "", 'executableName must not be empty'),assert(confidenceThreshold >= 0 && confidenceThreshold <= 1, 'confidenceThreshold must be 0..1'),super._();
   factory _GameProfile.fromJson(Map<String, dynamic> json) => _$GameProfileFromJson(json);
 
 @override final  String id;
@@ -239,6 +251,12 @@ class _GameProfile extends GameProfile {
 @override@JsonKey() final  DiscoveryStatus discoveryStatus;
 /// Resolved absolute path to the executable once discovered.
 @override final  String? executablePath;
+/// Bundled asset key for the game's icon, or null to fall back to
+/// [initials] in the sidebar's `GameIcon`.
+@override final  String? iconAssetPath;
+/// Curated short label shown when [iconAssetPath] is unset (e.g. `'SC'`).
+/// Null falls back to a generic first-letters guess from [displayName].
+@override final  String? initials;
 
 /// Create a copy of GameProfile
 /// with the given fields replaced by the non-null parameter values.
@@ -253,16 +271,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _GameProfile&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.executableName, executableName) || other.executableName == executableName)&&(identical(other.llmSystemPrompt, llmSystemPrompt) || other.llmSystemPrompt == llmSystemPrompt)&&(identical(other.keybindSourcePath, keybindSourcePath) || other.keybindSourcePath == keybindSourcePath)&&(identical(other.confidenceThreshold, confidenceThreshold) || other.confidenceThreshold == confidenceThreshold)&&(identical(other.discoveryStatus, discoveryStatus) || other.discoveryStatus == discoveryStatus)&&(identical(other.executablePath, executablePath) || other.executablePath == executablePath));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GameProfile&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.executableName, executableName) || other.executableName == executableName)&&(identical(other.llmSystemPrompt, llmSystemPrompt) || other.llmSystemPrompt == llmSystemPrompt)&&(identical(other.keybindSourcePath, keybindSourcePath) || other.keybindSourcePath == keybindSourcePath)&&(identical(other.confidenceThreshold, confidenceThreshold) || other.confidenceThreshold == confidenceThreshold)&&(identical(other.discoveryStatus, discoveryStatus) || other.discoveryStatus == discoveryStatus)&&(identical(other.executablePath, executablePath) || other.executablePath == executablePath)&&(identical(other.iconAssetPath, iconAssetPath) || other.iconAssetPath == iconAssetPath)&&(identical(other.initials, initials) || other.initials == initials));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,displayName,executableName,llmSystemPrompt,keybindSourcePath,confidenceThreshold,discoveryStatus,executablePath);
+int get hashCode {
+    return Object.hash(runtimeType,id,displayName,executableName,llmSystemPrompt,keybindSourcePath,confidenceThreshold,discoveryStatus,executablePath,iconAssetPath,initials);
+}
 
 @override
 String toString() {
-  return 'GameProfile(id: $id, displayName: $displayName, executableName: $executableName, llmSystemPrompt: $llmSystemPrompt, keybindSourcePath: $keybindSourcePath, confidenceThreshold: $confidenceThreshold, discoveryStatus: $discoveryStatus, executablePath: $executablePath)';
+    return 'GameProfile(id: $id, displayName: $displayName, executableName: $executableName, llmSystemPrompt: $llmSystemPrompt, keybindSourcePath: $keybindSourcePath, confidenceThreshold: $confidenceThreshold, discoveryStatus: $discoveryStatus, executablePath: $executablePath, iconAssetPath: $iconAssetPath, initials: $initials)';
 }
 
 
@@ -273,7 +293,7 @@ abstract mixin class _$GameProfileCopyWith<$Res> implements $GameProfileCopyWith
   factory _$GameProfileCopyWith(_GameProfile value, $Res Function(_GameProfile) _then) = __$GameProfileCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String displayName, String executableName, String llmSystemPrompt, String keybindSourcePath, double confidenceThreshold, DiscoveryStatus discoveryStatus, String? executablePath
+ String id, String displayName, String executableName, String llmSystemPrompt, String keybindSourcePath, double confidenceThreshold, DiscoveryStatus discoveryStatus, String? executablePath, String? iconAssetPath, String? initials
 });
 
 
@@ -290,7 +310,7 @@ class __$GameProfileCopyWithImpl<$Res>
 
 /// Create a copy of GameProfile
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? displayName = null,Object? executableName = null,Object? llmSystemPrompt = null,Object? keybindSourcePath = null,Object? confidenceThreshold = null,Object? discoveryStatus = null,Object? executablePath = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? displayName = null,Object? executableName = null,Object? llmSystemPrompt = null,Object? keybindSourcePath = null,Object? confidenceThreshold = null,Object? discoveryStatus = null,Object? executablePath = freezed,Object? iconAssetPath = freezed,Object? initials = freezed,}) {
   return _then(_GameProfile(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -300,6 +320,8 @@ as String,keybindSourcePath: null == keybindSourcePath ? _self.keybindSourcePath
 as String,confidenceThreshold: null == confidenceThreshold ? _self.confidenceThreshold : confidenceThreshold // ignore: cast_nullable_to_non_nullable
 as double,discoveryStatus: null == discoveryStatus ? _self.discoveryStatus : discoveryStatus // ignore: cast_nullable_to_non_nullable
 as DiscoveryStatus,executablePath: freezed == executablePath ? _self.executablePath : executablePath // ignore: cast_nullable_to_non_nullable
+as String?,iconAssetPath: freezed == iconAssetPath ? _self.iconAssetPath : iconAssetPath // ignore: cast_nullable_to_non_nullable
+as String?,initials: freezed == initials ? _self.initials : initials // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

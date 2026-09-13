@@ -95,7 +95,7 @@ void main() {
 
     expect(speakers[TtsEngine.edge]?.spoken ?? const [], isEmpty);
     // command still executed
-    expect(c.read(commandRunnerProvider).valueOrNull?.didExecute, isTrue);
+    expect(c.read(commandRunnerProvider).value?.didExecute, isTrue);
   });
 
   test('nothing is spoken when the speaker is unavailable', () async {

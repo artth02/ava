@@ -57,7 +57,7 @@ class CommandsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
     final enabled = ref.watch(enabledCommandsProvider);
-    final keymap = ref.watch(runtimeProvider).valueOrNull;
+    final keymap = ref.watch(runtimeProvider).value;
     final customOverrides = ref.watch(customKeybindsProvider);
     final filter = ref.watch(keybindFilterProvider);
 
@@ -624,7 +624,7 @@ class _BindingsSourceBar extends ConsumerWidget {
     final active = ref.watch(activeActionmapsPathProvider);
     final discovered = ref.watch(discoveredActionmapsProvider);
 
-    final activePath = active.valueOrNull;
+    final activePath = active.value;
     final (IconData icon, Color color, String text) = activePath == null
         ? (Icons.folder_off, AvaTheme.textDim, l10n.bindingsUsingDefaults)
         : (
@@ -716,7 +716,7 @@ class _BindingsSourceBar extends ConsumerWidget {
     AsyncValue<List<ActionmapsFile>> discovered,
     String path,
   ) {
-    final list = discovered.valueOrNull;
+    final list = discovered.value;
     if (list == null) return '';
     for (final f in list) {
       if (f.path == path && f.channel.isNotEmpty) return ' · ${f.channel}';

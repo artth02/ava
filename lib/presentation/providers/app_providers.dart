@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/ml/text_embedder.dart';
@@ -20,7 +21,6 @@ import '../../core/platform/input_injector_windows.dart';
 import '../../core/queue/serial_action_queue.dart';
 import '../../core/trace/command_trace.dart';
 import '../../domain/intent_engine.dart';
-import '../../game/data/db/database.dart';
 import '../../game/data/intent/embedding_intent_parser.dart';
 import '../../game/data/intent/fake_intent_parser.dart';
 import '../../data/intent/fast_path_intent_parser.dart';
@@ -77,12 +77,6 @@ final serialQueueProvider = Provider<SerialActionQueue>((ref) {
   final queue = SerialActionQueue(log: ref.watch(consoleLogProvider));
   ref.onDispose(queue.close);
   return queue;
-});
-
-final universeDbProvider = Provider<UniverseDatabase>((ref) {
-  final db = UniverseDatabase();
-  ref.onDispose(db.close);
-  return db;
 });
 
 // ---------------------------------------------------------------------------
@@ -154,6 +148,8 @@ const _starCitizenProfile = GameProfile(
   executableName: 'StarCitizen.exe',
   keybindSourcePath: 'assets/game/defaults/star_citizen_keybinds.json',
   confidenceThreshold: 0.55,
+  initials: 'SC',
+  iconAssetPath: 'assets/game/icons/star_citizen.png',
 );
 
 final activeProfileProvider =
@@ -370,6 +366,21 @@ class ConsoleVerbose extends Notifier<bool> {
   }
 }
 
+/// Left sidebar collapsed to an icon rail (persisted).
+final sidebarCollapsedProvider =
+    NotifierProvider<SidebarCollapsed, bool>(SidebarCollapsed.new);
+
+class SidebarCollapsed extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(settingsStoreProvider).sidebarCollapsed;
+
+  Future<void> toggle() async {
+    final next = !state;
+    await ref.read(settingsStoreProvider).setSidebarCollapsed(next);
+    state = next;
+  }
+}
+
 /// Payload attached to a [LogKind.commandRun] entry — the finished trace plus
 /// the keybind it resolved to (if any), for the Logs tab's chip + details.
 typedef CommandRunLogData = ({CommandTrace trace, Keybind? keybind});
@@ -450,6 +461,9 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     }
 
     final now = DateTime.now();
+    // copyWithPrevious went @internal in riverpod 3.0 but is still the only way
+    // to keep .value showing the last result while isLoading flips true.
+    // ignore: invalid_use_of_internal_member
     state = const AsyncLoading<CommandResult?>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       final usecase = ref.read(executeVoiceCommandProvider);
@@ -462,7 +476,7 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
       );
     });
 
-    final result = state.valueOrNull;
+    final result = state.value;
     final executed = result != null && result.didExecute;
 
     if (executed) {

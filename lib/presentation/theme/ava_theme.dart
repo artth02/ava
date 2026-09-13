@@ -14,8 +14,11 @@ class AvaTheme {
   static const Color _ok = Color(0xFF4FE07A);
   static const Color _text = Color(0xFFD7DEE8);
   static const Color _textDim = Color(0xFF8A94A3);
+  static const Color _dividerLow = Color(0x33232B38); // same hue, lower opacity
 
   static Color get bg => _bg;
+  static Color get surface => _surface;
+  static Color get dividerLow => _dividerLow;
   static Color get ok => _ok;
   static Color get warn => _warn;
   static Color get danger => _danger;

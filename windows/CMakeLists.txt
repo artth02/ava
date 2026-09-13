@@ -10,13 +10,6 @@ set(BINARY_NAME "ava")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
-# objectbox_flutter_libs' own CMakeLists.txt still calls the deprecated
-# FetchContent_Populate() (CMP0169) — a `cmake_policy(SET CMP0169 OLD)` here
-# wouldn't reach it: its own cmake_minimum_required() resets policy state in
-# its subdirectory scope regardless of what the parent sets. This CACHE
-# variable is global (the actual -Wno-dev equivalent), so it survives that.
-set(CMAKE_SUPPRESS_DEVELOPER_WARNINGS ON CACHE BOOL "" FORCE)
-
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)

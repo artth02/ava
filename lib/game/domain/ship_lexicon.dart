@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../core/text/edit_distance.dart';
+import '../../core/text/normalize.dart';
 import '../../core/text/phonetic.dart';
 
 /// Recognises the "[call]" part of a "[call] + [command]" voice request — the
@@ -31,16 +32,16 @@ class ShipLexicon {
 
     final generic = <String>{
       for (final w in (root['generic'] as List? ?? const []))
-        if (_normalize(w.toString()).isNotEmpty) _normalize(w.toString()),
+        if (normalizeName(w.toString()).isNotEmpty) normalizeName(w.toString()),
     };
 
     final names = <String>{
       for (final w in (root['assistant'] as List? ?? const []))
-        if (_normalize(w.toString()).isNotEmpty) _normalize(w.toString()),
+        if (normalizeName(w.toString()).isNotEmpty) normalizeName(w.toString()),
     };
     for (final entry in (root['ships'] as List? ?? const [])) {
       if (entry is! Map) continue;
-      final name = _normalize((entry['name'] ?? '').toString());
+      final name = normalizeName((entry['name'] ?? '').toString());
       if (name.isEmpty) continue;
       names.add(name);
       final parts = name.split(' ');
@@ -50,7 +51,7 @@ class ShipLexicon {
         names.add(parts.last);
       }
       for (final a in (entry['aka'] as List? ?? const [])) {
-        final na = _normalize(a.toString());
+        final na = normalizeName(a.toString());
         if (na.isNotEmpty) names.add(na);
       }
     }
@@ -64,7 +65,7 @@ class ShipLexicon {
 
   /// Whether [phrase] (1–3 words) names a ship or is the generic call word.
   bool isCall(String phrase) {
-    final n = _normalize(phrase);
+    final n = normalizeName(phrase);
     if (n.isEmpty) return false;
 
     if (_generic.contains(n)) return true;
@@ -93,28 +94,4 @@ class ShipLexicon {
     'base', 'edition', 'expedition', 'executive', 'pirate', 'renegade',
     'best', 'show', 'void', 'mk', 'series', 'variant',
   };
-
-  // --- helpers -----------------------------------------------------------
-
-  static const Map<String, String> _accents = {
-    'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a',
-    'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
-    'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
-    'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o',
-    'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u',
-    'ç': 'c', 'ñ': 'n',
-  };
-
-  static String _normalize(String s) {
-    final lower = s.toLowerCase().trim();
-    final buf = StringBuffer();
-    for (final ch in lower.split('')) {
-      buf.write(_accents[ch] ?? ch);
-    }
-    return buf
-        .toString()
-        .replaceAll(RegExp(r"[^a-z0-9 ]"), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-  }
 }

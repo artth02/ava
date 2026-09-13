@@ -5,124 +5,46 @@ import '../../../core/audio/voice_listener.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
-import '../../../game/presentation/screens/commands_view.dart';
 import 'console_log_view.dart';
 import 'dev_query_field.dart';
 import 'mic_level_meter.dart';
-import 'voice_settings_view.dart';
 
-enum _Tab { console, commands, settings }
-
-final _tabProvider = StateProvider<_Tab>((_) => _Tab.console);
-
-/// Right-hand host panel for the active profile (spec §5).
+/// Right-hand host panel for the active profile (spec §5). Keybinds and
+/// Voice moved into the Settings modal — this is just the log stream + its
+/// dev command field now.
 class TacticalPanel extends ConsumerWidget {
   const TacticalPanel({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tab = ref.watch(_tabProvider);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Header(tab: tab),
-        const Divider(height: 1),
-        Expanded(
-          child: switch (tab) {
-            _Tab.console => const ConsoleLogView(),
-            _Tab.commands => const CommandsView(),
-            _Tab.settings => const VoiceSettingsView(),
-          },
+        const _Header(),
+        Divider(height: 1, color: AvaTheme.dividerLow),
+        const Expanded(child: ConsoleLogView()),
+        Divider(height: 1, color: AvaTheme.dividerLow),
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: DevQueryField(),
         ),
-        if (tab == _Tab.console) ...[
-          const Divider(height: 1),
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: DevQueryField(),
-          ),
-        ],
       ],
     );
   }
 }
 
-class _Header extends ConsumerWidget {
-  const _Header({required this.tab});
-
-  final _Tab tab;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-      child: Row(
-        children: [
-          const _MicIndicator(),
-          const MicLevelMini(),
-          const SizedBox(width: 12),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              reverse: true,
-              child: Row(
-                children: [
-                  _TabButton(
-                    label: l10n.tacticalConsole,
-                    selected: tab == _Tab.console,
-                    onTap: () =>
-                        ref.read(_tabProvider.notifier).state = _Tab.console,
-                  ),
-                  _TabButton(
-                    label: l10n.tacticalCommands,
-                    selected: tab == _Tab.commands,
-                    onTap: () =>
-                        ref.read(_tabProvider.notifier).state = _Tab.commands,
-                  ),
-                  _TabButton(
-                    label: l10n.tacticalSettings,
-                    selected: tab == _Tab.settings,
-                    onTap: () =>
-                        ref.read(_tabProvider.notifier).state = _Tab.settings,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TabButton extends StatelessWidget {
-  const _TabButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+class _Header extends StatelessWidget {
+  const _Header();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 4),
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          foregroundColor: selected ? AvaTheme.accent : AvaTheme.textDim,
-          backgroundColor:
-              selected ? AvaTheme.surfaceHi : Colors.transparent,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          minimumSize: const Size(0, 36),
-        ),
-        child: Text(label.toUpperCase(),
-            style: const TextStyle(fontSize: 11, letterSpacing: 1.2)),
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(16, 12, 8, 12),
+      child: Row(
+        children: [
+          _MicIndicator(),
+          MicLevelMini(),
+        ],
       ),
     );
   }
@@ -155,6 +77,7 @@ class _MicIndicator extends ConsumerWidget {
     };
 
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 16, color: color),
         const SizedBox(width: 6),

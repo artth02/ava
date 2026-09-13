@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'voice_intent.dart';
@@ -9,6 +9,7 @@ part of 'voice_intent.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -34,16 +35,21 @@ $VoiceIntentCopyWith<VoiceIntent> get copyWith => _$VoiceIntentCopyWithImpl<Voic
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is VoiceIntent&&(identical(other.action, action) || other.action == action)&&(identical(other.target, target) || other.target == target)&&const DeepCollectionEquality().equals(other.params, params)&&(identical(other.confidence, confidence) || other.confidence == confidence)&&(identical(other.sourceText, sourceText) || other.sourceText == sourceText));
+  final _this = this as VoiceIntent;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is VoiceIntent&&(identical(other.action, _this.action) || other.action == _this.action)&&(identical(other.target, _this.target) || other.target == _this.target)&&const DeepCollectionEquality().equals(other.params, _this.params)&&(identical(other.confidence, _this.confidence) || other.confidence == _this.confidence)&&(identical(other.sourceText, _this.sourceText) || other.sourceText == _this.sourceText));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,action,target,const DeepCollectionEquality().hash(params),confidence,sourceText);
+int get hashCode {
+  final _this = this as VoiceIntent;
+  return Object.hash(runtimeType,_this.action,_this.target,const DeepCollectionEquality().hash(_this.params),_this.confidence,_this.sourceText);
+}
 
 @override
 String toString() {
-  return 'VoiceIntent(action: $action, target: $target, params: $params, confidence: $confidence, sourceText: $sourceText)';
+  final _this = this as VoiceIntent;
+  return 'VoiceIntent(action: ${_this.action}, target: ${_this.target}, params: ${_this.params}, confidence: ${_this.confidence}, sourceText: ${_this.sourceText})';
 }
 
 
@@ -72,7 +78,7 @@ class _$VoiceIntentCopyWithImpl<$Res>
 /// Create a copy of VoiceIntent
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? action = null,Object? target = freezed,Object? params = null,Object? confidence = null,Object? sourceText = null,}) {
-  return _then(_self.copyWith(
+  return _then(VoiceIntent(
 action: null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
 as String,target: freezed == target ? _self.target : target // ignore: cast_nullable_to_non_nullable
 as String?,params: null == params ? _self.params : params // ignore: cast_nullable_to_non_nullable
@@ -219,7 +225,7 @@ return $default(_that.action,_that.target,_that.params,_that.confidence,_that.so
 @JsonSerializable()
 
 class _VoiceIntent extends VoiceIntent {
-  const _VoiceIntent({required this.action, this.target, final  Map<String, Object?> params = const <String, Object?>{}, this.confidence = 0.0, this.sourceText = ''}): assert(confidence >= 0 && confidence <= 1, 'confidence must be 0..1'),assert(action != "", 'action must not be empty'),_params = params,super._();
+  const _VoiceIntent({required this.action, this.target,  Map<String, Object?> params = const <String, Object?>{}, this.confidence = 0.0, this.sourceText = ''}): assert(confidence >= 0 && confidence <= 1, 'confidence must be 0..1'),assert(action != "", 'action must not be empty'),_params = params,super._();
   factory _VoiceIntent.fromJson(Map<String, dynamic> json) => _$VoiceIntentFromJson(json);
 
 /// Semantic action id, e.g. `toggle_landing_gear`. See [IntentCatalog].
@@ -254,16 +260,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _VoiceIntent&&(identical(other.action, action) || other.action == action)&&(identical(other.target, target) || other.target == target)&&const DeepCollectionEquality().equals(other._params, _params)&&(identical(other.confidence, confidence) || other.confidence == confidence)&&(identical(other.sourceText, sourceText) || other.sourceText == sourceText));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _VoiceIntent&&(identical(other.action, action) || other.action == action)&&(identical(other.target, target) || other.target == target)&&const DeepCollectionEquality().equals(other.params, _params)&&(identical(other.confidence, confidence) || other.confidence == confidence)&&(identical(other.sourceText, sourceText) || other.sourceText == sourceText));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,action,target,const DeepCollectionEquality().hash(_params),confidence,sourceText);
+int get hashCode {
+    return Object.hash(runtimeType,action,target,const DeepCollectionEquality().hash(_params),confidence,sourceText);
+}
 
 @override
 String toString() {
-  return 'VoiceIntent(action: $action, target: $target, params: $params, confidence: $confidence, sourceText: $sourceText)';
+    return 'VoiceIntent(action: $action, target: $target, params: $params, confidence: $confidence, sourceText: $sourceText)';
 }
 
 

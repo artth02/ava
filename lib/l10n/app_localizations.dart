@@ -105,6 +105,12 @@ abstract class AppL10n {
   /// **'Games'**
   String get sidebarGames;
 
+  /// No description provided for @sidebarSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get sidebarSettings;
+
   /// No description provided for @tacticalConsole.
   ///
   /// In en, this message translates to:
@@ -456,7 +462,7 @@ abstract class AppL10n {
   /// No description provided for @settingsMicrophone.
   ///
   /// In en, this message translates to:
-  /// **'Microphone'**
+  /// **'Voice input'**
   String get settingsMicrophone;
 
   /// No description provided for @settingsMicRefresh.
@@ -498,14 +504,8 @@ abstract class AppL10n {
   /// No description provided for @settingsVoice.
   ///
   /// In en, this message translates to:
-  /// **'Voice'**
-  String get settingsVoice;
-
-  /// No description provided for @settingsVoiceHint.
-  ///
-  /// In en, this message translates to:
   /// **'Reply voice'**
-  String get settingsVoiceHint;
+  String get settingsVoice;
 
   /// No description provided for @settingsSpokenReplies.
   ///
@@ -633,6 +633,18 @@ abstract class AppL10n {
   /// **'Speak normally — bars must cross the line to trigger listening.'**
   String get settingsMicLevelHint;
 
+  /// No description provided for @settingsMicLevelError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this microphone.'**
+  String get settingsMicLevelError;
+
+  /// No description provided for @settingsMicLevelWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts once continuous listening is running.'**
+  String get settingsMicLevelWaiting;
+
   /// No description provided for @settingsContinuousListening.
   ///
   /// In en, this message translates to:
@@ -654,31 +666,31 @@ abstract class AppL10n {
   /// No description provided for @sttModelFast.
   ///
   /// In en, this message translates to:
-  /// **'fast — tiny, near-instant'**
+  /// **'Whisper Tiny, near-instant'**
   String get sttModelFast;
 
   /// No description provided for @sttModelStandard.
   ///
   /// In en, this message translates to:
-  /// **'standard — recommended'**
+  /// **'Whisper Standard, recommended'**
   String get sttModelStandard;
 
   /// No description provided for @sttModelAccurate.
   ///
   /// In en, this message translates to:
-  /// **'accurate — larger, slower'**
+  /// **'Whisper Accurate, slower'**
   String get sttModelAccurate;
 
   /// No description provided for @sttModelMoonshine.
   ///
   /// In en, this message translates to:
-  /// **'moonshine — sherpa, fastest'**
+  /// **'Sherpa Moonshine, fastest'**
   String get sttModelMoonshine;
 
   /// No description provided for @sttModelTransducer.
   ///
   /// In en, this message translates to:
-  /// **'transducer — sherpa, command-biased'**
+  /// **'Sherpa Transducer, command-biased'**
   String get sttModelTransducer;
 
   /// No description provided for @settingsSttDelay.

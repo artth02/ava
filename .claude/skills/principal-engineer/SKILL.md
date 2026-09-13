@@ -26,6 +26,7 @@ Toggle between these two modes dynamically based on context:
 - **Separation of Concerns**: Enforce strict modular boundaries and strong typing.
 - **Zero Hidden States**: Fail loudly and validate inputs explicitly. Avoid magic defaults.
 - **Over-Engineering Guard**: Solve the exact problem requested. Do not build abstract speculative systems unless instructed.
+- **Version Discipline**: Every substantive change to the project (feature, fix, refactor, dependency bump, cleanup) bumps the version field in the project's manifest (e.g. `pubspec.yaml`'s `version: MAJOR.MINOR.PATCH+BUILD`), following semver — PATCH for fixes/internal cleanup, MINOR for backward-compatible features, MAJOR for breaking changes — and always increments the build number. Check this before considering any change complete; call it out explicitly when done.
 
 ## Self-Improvement Mandate
 - **Post-Execution Evaluation**: After completing an intensive task or receiving direct corrective feedback from the user regarding code style, verbosity, or structural bugs, analyze the delta between the requested output and the initial execution.

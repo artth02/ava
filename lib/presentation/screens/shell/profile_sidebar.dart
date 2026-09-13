@@ -4,13 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/intent/fast_path_intent_parser.dart';
 import '../../../domain/intent_engine.dart';
 import '../../../game/domain/entities/game_profile.dart';
+import '../../../game/presentation/widgets/game_icon.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/audio_providers.dart';
 import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
+import '../settings/settings_dialog.dart';
 
-/// Vertical profile selector with auto-discovery status overlays (spec §5).
+/// Vertical game selector with auto-discovery status overlays (spec §5).
+/// Collapsible to an icon rail; reads as a layer sitting above the tactical
+/// panel (shadow toward the panel, on `AvaTheme.surface`).
 class ProfileSidebar extends ConsumerWidget {
   const ProfileSidebar({super.key});
 
@@ -18,68 +22,136 @@ class ProfileSidebar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
     final active = ref.watch(activeProfileProvider);
+    final collapsed = ref.watch(sidebarCollapsedProvider);
 
     // Single profile in this build; list-driven for when more are added.
     final profiles = <GameProfile>[active];
 
     return Container(
-      color: const Color(0xFF141922),
+      decoration: BoxDecoration(
+        color: AvaTheme.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 16,
+            offset: const Offset(4, 0),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-            child: Row(
-              children: [
-                Icon(Icons.travel_explore, color: AvaTheme.accent, size: 18),
-                const SizedBox(width: 8),
-                Text('A.V.A',
-                    style: TextStyle(
-                      color: AvaTheme.accent,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 3,
-                    )),
-              ],
+          _Header(collapsed: collapsed),
+          if (!collapsed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+              child: Text(l10n.sidebarGames.toUpperCase(),
+                  style: TextStyle(
+                      color: AvaTheme.textDim, fontSize: 11, letterSpacing: 2)),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-            child: Text(l10n.sidebarGames.toUpperCase(),
-                style: TextStyle(
-                    color: AvaTheme.textDim, fontSize: 11, letterSpacing: 2)),
-          ),
           for (final p in profiles)
-            _ProfileTile(
+            _GameTile(
               profile: p,
               selected: p.id == active.id,
+              collapsed: collapsed,
               onTap: () => ref.read(activeProfileProvider.notifier).select(p),
             ),
           const Spacer(),
-          const Divider(height: 1),
-          const _StatusBlock(),
+          if (!collapsed) ...[
+            Divider(height: 1, color: AvaTheme.dividerLow),
+            const _StatusBlock(),
+          ],
+          Divider(height: 1, color: AvaTheme.dividerLow),
+          _SettingsRow(collapsed: collapsed),
         ],
       ),
     );
   }
 }
 
-class _ProfileTile extends StatelessWidget {
-  const _ProfileTile({
+class _Header extends ConsumerWidget {
+  const _Header({required this.collapsed});
+
+  final bool collapsed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    void toggle() => ref.read(sidebarCollapsedProvider.notifier).toggle();
+    final logo = Icon(Icons.travel_explore, color: AvaTheme.accent, size: 18);
+
+    if (collapsed) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
+        child: Column(
+          children: [
+            logo,
+            const SizedBox(height: 6),
+            IconButton(
+              icon: const Icon(Icons.chevron_right, size: 16),
+              color: AvaTheme.textDim,
+              visualDensity: VisualDensity.compact,
+              onPressed: toggle,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 8, 8),
+      // Sidebar width and this Row's layout switch on independent clocks —
+      // AnimatedContainer eases the width over 180ms while `collapsed`
+      // flips this branch instantly — so mid-animation frames can be
+      // narrower than this Row's natural size. Clip rather than error.
+      child: ClipRect(
+        child: Row(
+          children: [
+            logo,
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text('A.V.A',
+                  overflow: TextOverflow.clip,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: AvaTheme.accent,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 3,
+                  )),
+            ),
+            const Spacer(),
+            IconButton(
+              icon: const Icon(Icons.chevron_left, size: 16),
+              color: AvaTheme.textDim,
+              visualDensity: VisualDensity.compact,
+              onPressed: toggle,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GameTile extends StatelessWidget {
+  const _GameTile({
     required this.profile,
     required this.selected,
+    required this.collapsed,
     required this.onTap,
   });
 
   final GameProfile profile;
   final bool selected;
+  final bool collapsed;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final tile = InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: EdgeInsets.symmetric(
+            horizontal: collapsed ? 0 : 16, vertical: collapsed ? 10 : 12),
         decoration: BoxDecoration(
           border: Border(
             left: BorderSide(
@@ -89,10 +161,50 @@ class _ProfileTile extends StatelessWidget {
           ),
           color: selected ? AvaTheme.surfaceHi : Colors.transparent,
         ),
-        child: Text(profile.displayName,
-            style: const TextStyle(fontWeight: FontWeight.w600)),
+        child: collapsed
+            ? Center(child: GameIcon(profile: profile, size: 44))
+            : Row(
+                children: [
+                  GameIcon(profile: profile, size: 40),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(profile.displayName,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
       ),
     );
+    return collapsed ? Tooltip(message: profile.displayName, child: tile) : tile;
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({required this.collapsed});
+
+  final bool collapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final row = InkWell(
+      onTap: () => showSettingsDialog(context),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+            horizontal: collapsed ? 0 : 16, vertical: collapsed ? 10 : 12),
+        child: collapsed
+            ? Center(child: Icon(Icons.settings, size: 20, color: AvaTheme.textDim))
+            : Row(
+                children: [
+                  Icon(Icons.settings, size: 18, color: AvaTheme.textDim),
+                  const SizedBox(width: 10),
+                  Text(l10n.sidebarSettings,
+                      style: TextStyle(color: AvaTheme.textDim, fontWeight: FontWeight.w500)),
+                ],
+              ),
+      ),
+    );
+    return collapsed ? Tooltip(message: l10n.sidebarSettings, child: row) : row;
   }
 }
 
