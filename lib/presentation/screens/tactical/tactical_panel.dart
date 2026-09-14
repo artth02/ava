@@ -5,6 +5,7 @@ import '../../../core/audio/voice_listener.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
+import '../../widgets/ava_state_logo.dart';
 import 'console_log_view.dart';
 import 'dev_query_field.dart';
 import 'mic_level_meter.dart';
@@ -42,7 +43,22 @@ class _Header extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(16, 12, 8, 12),
       child: Row(
         children: [
-          _MicIndicator(),
+          // Balances MicLevelMini's trailing width so the centered cluster
+          // below sits in the middle of the header, not the middle of the
+          // leftover space after it.
+          SizedBox(width: 56),
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AvaStateLogo(size: 40),
+                  SizedBox(height: 4),
+                  _MicIndicator(),
+                ],
+              ),
+            ),
+          ),
           MicLevelMini(),
         ],
       ),

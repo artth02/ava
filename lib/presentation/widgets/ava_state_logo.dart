@@ -1,0 +1,270 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../providers/ava_state_provider.dart';
+import '../providers/listening_providers.dart';
+import '../theme/ava_theme.dart';
+
+/// Bar-visualizer parameters for one state — an audio-equalizer look
+/// (fixed bar positions, animated heights) instead of a single traveling
+/// line, per the reference image: a persistent bar row under the wordmark,
+/// flat/dotted at rest and reactive while actually listening.
+class _BarProfile {
+  const _BarProfile({
+    required this.activity,
+    required this.phaseSpeed,
+    required this.micReactive,
+  });
+
+  final double activity; // 0..1, overall bar-height envelope scale
+  final double phaseSpeed; // cycles/sec for the synthetic ripple animation
+  final bool micReactive; // true only while actually hearing speech
+
+  static _BarProfile lerp(_BarProfile a, _BarProfile b, double t) =>
+      _BarProfile(
+        activity: lerpDouble(a.activity, b.activity, t)!,
+        phaseSpeed: lerpDouble(a.phaseSpeed, b.phaseSpeed, t)!,
+        micReactive: t < 0.5 ? a.micReactive : b.micReactive,
+      );
+}
+
+// Idle/executed: tiny, flat — the "always-visible dotted line" at rest.
+const _idleProfile =
+    _BarProfile(activity: 0.10, phaseSpeed: 0, micReactive: false);
+const _listeningProfile =
+    _BarProfile(activity: 1.0, phaseSpeed: 0, micReactive: true);
+const _processingProfile =
+    _BarProfile(activity: 0.85, phaseSpeed: 5, micReactive: false);
+const _speakingProfile =
+    _BarProfile(activity: 0.65, phaseSpeed: 2.5, micReactive: false);
+
+_BarProfile _profileFor(AvaVisualState state) => switch (state) {
+      AvaVisualState.idle || AvaVisualState.executed => _idleProfile,
+      AvaVisualState.listening => _listeningProfile,
+      AvaVisualState.processing => _processingProfile,
+      AvaVisualState.speaking => _speakingProfile,
+    };
+
+Color _colorFor(AvaVisualState state, AvaOutcomeColor? outcome) =>
+    switch (state) {
+      AvaVisualState.executed => switch (outcome) {
+          AvaOutcomeColor.red => AvaTheme.danger,
+          AvaOutcomeColor.yellow => AvaTheme.warn,
+          AvaOutcomeColor.green || null => AvaTheme.ok,
+        },
+      AvaVisualState.listening => AvaTheme.ok,
+      AvaVisualState.processing ||
+      AvaVisualState.speaking ||
+      AvaVisualState.idle =>
+        AvaTheme.accent,
+    };
+
+// Fixed per-bar relative heights (0..1) giving the cluster silhouette an
+// audio waveform reads as, rather than a plain dome or uniform bars.
+const _barEnvelope = [
+  0.25, 0.45, 0.75, 0.95, 0.6, 0.35, 0.55, //
+  0.85, 1.0, 0.7, 0.4, 0.6, 0.8, 0.5,
+];
+
+/// The A.V.A state logo: the "ΛVΛ" wordmark, always visible, with a
+/// persistent audio-bar row underneath — flat/dotted at rest, reactive to
+/// live mic level while listening, an animated ripple during
+/// processing/speaking. Color (both wordmark and bars) eases between
+/// states via the same [_morph] controller, snapshotting the current
+/// on-screen value as the new starting point on every state change so a
+/// transition mid-flight redirects smoothly instead of jumping back.
+///
+/// Depends only on [avaVisualStateProvider] and app-wide providers — no
+/// `Scaffold`, sidebar, or screen context — so this same widget can be
+/// dropped into a future overlay window with no changes.
+class AvaStateLogo extends ConsumerStatefulWidget {
+  const AvaStateLogo({super.key, this.size = 28});
+
+  final double size;
+
+  @override
+  ConsumerState<AvaStateLogo> createState() => _AvaStateLogoState();
+}
+
+class _AvaStateLogoState extends ConsumerState<AvaStateLogo>
+    with TickerProviderStateMixin {
+  // Free-running phase clock: accumulates continuously rather than looping
+  // 0..1, so `phaseSpeed` can change mid-morph with no wraparound seam to
+  // hide. Lives in a ValueNotifier (not setState) so only the painter
+  // rebuilds every frame, not the whole widget.
+  late final Ticker _phaseTicker;
+  final ValueNotifier<double> _phase = ValueNotifier(0);
+  Duration _lastTick = Duration.zero;
+
+  late final AnimationController _morph;
+  _BarProfile _fromProfile = _idleProfile;
+  _BarProfile _toProfile = _idleProfile;
+  Color _fromColor = AvaTheme.accent;
+  Color _toColor = AvaTheme.accent;
+  AvaVisualState? _lastState;
+
+  StreamSubscription<double>? _levelSub;
+  double _level = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _phaseTicker = createTicker(_onPhaseTick)..start();
+    _morph = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    );
+  }
+
+  void _onPhaseTick(Duration elapsed) {
+    final dt = (elapsed - _lastTick).inMicroseconds / 1e6;
+    _lastTick = elapsed;
+    final speed =
+        _BarProfile.lerp(_fromProfile, _toProfile, _morph.value).phaseSpeed;
+    _phase.value += dt * speed;
+  }
+
+  @override
+  void dispose() {
+    _levelSub?.cancel();
+    _phaseTicker.dispose();
+    _morph.dispose();
+    _phase.dispose();
+    super.dispose();
+  }
+
+  // The probe/pipeline level stream is only meaningful while actually
+  // listening — mirrors mic_level_meter.dart's own subscribe/cancel dance.
+  void _syncLevelSub(bool wantLevel) {
+    if (wantLevel && _levelSub == null) {
+      _levelSub = ref.read(voiceListenerProvider).levels.listen((v) {
+        // Instant attack, faster decay (0.55) so the bars actually track
+        // speech dynamics instead of slowly settling after every peak.
+        if (mounted) setState(() => _level = math.max(v, _level * 0.55));
+      });
+    } else if (!wantLevel && _levelSub != null) {
+      _levelSub?.cancel();
+      _levelSub = null;
+      _level = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(avaVisualStateProvider);
+    final outcome = state == AvaVisualState.executed
+        ? avaOutcomeColorFor(ref.watch(lastCommandOutcomeProvider))
+        : null;
+    _syncLevelSub(state == AvaVisualState.listening);
+
+    if (state != _lastState) {
+      // Snapshot whatever's currently on screen (even mid-morph) as the new
+      // starting point, so a state change during a transition redirects
+      // smoothly instead of jumping back to the old target first.
+      _fromProfile = _BarProfile.lerp(_fromProfile, _toProfile, _morph.value);
+      _fromColor = Color.lerp(_fromColor, _toColor, _morph.value)!;
+      _toProfile = _profileFor(state);
+      _toColor = _colorFor(state, outcome);
+      _lastState = state;
+      _morph.forward(from: 0);
+    }
+
+    // Same perceptual curve as mic_level_meter.dart's _scale: raw speech RMS
+    // rarely exceeds ~0.15, so a linear mapping barely moves for anything
+    // but a shout — this gives quieter, typical speech real visible travel.
+    final micLevelFactor = state == AvaVisualState.listening
+        ? math.pow((_level / 0.15).clamp(0.0, 1.0), 0.55).toDouble()
+        : 0.0;
+    final width = widget.size * 1.8;
+    final barsHeight = widget.size * 0.4;
+
+    return AnimatedBuilder(
+      animation: Listenable.merge([_morph, _phase]),
+      builder: (context, _) {
+        final t = _morph.value;
+        final color = Color.lerp(_fromColor, _toColor, t)!;
+        final profile = _BarProfile.lerp(_fromProfile, _toProfile, t);
+
+        return SizedBox(
+          width: width,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'ΛVΛ',
+                style: TextStyle(
+                  color: color,
+                  fontSize: widget.size * 0.55,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: widget.size * 0.05,
+                ),
+              ),
+              SizedBox(height: widget.size * 0.12),
+              CustomPaint(
+                size: Size(width, barsHeight),
+                painter: _BarsPainter(
+                  color: color,
+                  profile: profile,
+                  micLevelFactor: micLevelFactor,
+                  phase: _phase.value,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _BarsPainter extends CustomPainter {
+  _BarsPainter({
+    required this.color,
+    required this.profile,
+    required this.micLevelFactor,
+    required this.phase,
+  });
+
+  final Color color;
+  final _BarProfile profile;
+  final double micLevelFactor; // live mic level, only set while listening
+  final double phase; // free-running cycle accumulator
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = _barEnvelope.length;
+    final barWidth = math.max(1.5, size.width / (n * 1.8));
+    final gap = (size.width - barWidth * n) / (n - 1);
+    final mid = size.height / 2;
+    final maxHalf = size.height / 2;
+    final minHalf = math.max(1.0, size.height * 0.1);
+
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = barWidth
+      ..strokeCap = StrokeCap.round;
+
+    for (var i = 0; i < n; i++) {
+      // Mic level is one scalar — the per-bar sine offset keeps every bar
+      // from moving in perfect lockstep, so it still reads as an
+      // equalizer rather than a single pulsing block. Processing/speaking
+      // (no mic signal) use the same idea as a pure synthetic ripple.
+      final dynamicFactor = profile.micReactive
+          ? micLevelFactor * (0.75 + 0.25 * math.sin(phase * 8 * math.pi + i * 0.9))
+          : 0.5 + 0.5 * math.sin(phase * 2 * math.pi + i * 0.8);
+      final activeHalf = maxHalf *
+          (_barEnvelope[i] * profile.activity * dynamicFactor).clamp(0.0, 1.0);
+      final half = math.max(minHalf, activeHalf);
+      final x = i * (barWidth + gap) + barWidth / 2;
+      canvas.drawLine(Offset(x, mid - half), Offset(x, mid + half), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BarsPainter old) => true;
+}

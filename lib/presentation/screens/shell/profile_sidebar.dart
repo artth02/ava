@@ -20,7 +20,6 @@ class ProfileSidebar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
     final active = ref.watch(activeProfileProvider);
     final collapsed = ref.watch(sidebarCollapsedProvider);
 
@@ -42,13 +41,6 @@ class ProfileSidebar extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Header(collapsed: collapsed),
-          if (!collapsed)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-              child: Text(l10n.sidebarGames.toUpperCase(),
-                  style: TextStyle(
-                      color: AvaTheme.textDim, fontSize: 11, letterSpacing: 2)),
-            ),
           for (final p in profiles)
             _GameTile(
               profile: p,
@@ -69,6 +61,10 @@ class ProfileSidebar extends ConsumerWidget {
   }
 }
 
+// Game-selector only — no A.V.A branding or voice feedback here (spec §5):
+// the state logo and mic status live in the tactical panel's header instead.
+// The whole row (label + chevron) is one tap target for the collapse
+// toggle, not just the icon — a plain Icon here, not a nested IconButton.
 class _Header extends ConsumerWidget {
   const _Header({required this.collapsed});
 
@@ -76,55 +72,32 @@ class _Header extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
     void toggle() => ref.read(sidebarCollapsedProvider.notifier).toggle();
-    final logo = Icon(Icons.travel_explore, color: AvaTheme.accent, size: 18);
 
     if (collapsed) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
-        child: Column(
-          children: [
-            logo,
-            const SizedBox(height: 6),
-            IconButton(
-              icon: const Icon(Icons.chevron_right, size: 16),
-              color: AvaTheme.textDim,
-              visualDensity: VisualDensity.compact,
-              onPressed: toggle,
-            ),
-          ],
+      return InkWell(
+        onTap: toggle,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
+          child: Center(
+            child: Icon(Icons.chevron_right, size: 16, color: AvaTheme.textDim),
+          ),
         ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 8, 8),
-      // Sidebar width and this Row's layout switch on independent clocks —
-      // AnimatedContainer eases the width over 180ms while `collapsed`
-      // flips this branch instantly — so mid-animation frames can be
-      // narrower than this Row's natural size. Clip rather than error.
-      child: ClipRect(
+    return InkWell(
+      onTap: toggle,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
         child: Row(
           children: [
-            logo,
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text('A.V.A',
-                  overflow: TextOverflow.clip,
-                  softWrap: false,
-                  style: TextStyle(
-                    color: AvaTheme.accent,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 3,
-                  )),
-            ),
+            Text(l10n.sidebarGames.toUpperCase(),
+                style: TextStyle(
+                    color: AvaTheme.textDim, fontSize: 11, letterSpacing: 2)),
             const Spacer(),
-            IconButton(
-              icon: const Icon(Icons.chevron_left, size: 16),
-              color: AvaTheme.textDim,
-              visualDensity: VisualDensity.compact,
-              onPressed: toggle,
-            ),
+            Icon(Icons.chevron_left, size: 16, color: AvaTheme.textDim),
           ],
         ),
       ),

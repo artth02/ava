@@ -37,6 +37,7 @@ import '../../domain/repositories/intent_parser.dart';
 import '../../game/domain/repositories/keybind_repository.dart';
 import '../../game/domain/ship_lexicon.dart';
 import '../../game/domain/usecases/execute_voice_command.dart';
+import 'ava_state_provider.dart';
 import 'voice_providers.dart';
 
 // ---------------------------------------------------------------------------
@@ -478,6 +479,10 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
 
     final result = state.value;
     final executed = result != null && result.didExecute;
+
+    if (result != null) {
+      ref.read(lastCommandOutcomeProvider.notifier).report(result.outcome);
+    }
 
     if (executed) {
       _lastAction = result.intent?.action;
