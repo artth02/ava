@@ -2,6 +2,7 @@ import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/platform/focus_guard_fake.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/core/queue/serial_action_queue.dart';
+import 'package:ava/core/trace/command_trace.dart';
 import 'package:ava/game/data/intent/fake_intent_parser.dart';
 import 'package:ava/game/data/keybind/default_keymap_repository.dart';
 import 'package:ava/game/domain/entities/keybind.dart';
@@ -195,5 +196,49 @@ void main() {
 
     final r = await usecase.call('tell me a joke');
     expect(r.outcome, CommandOutcome.parseFailed);
+  });
+
+  test('trace: successful run records ok steps with timing', () async {
+    final usecase = _build(
+      parser: const FakeIntentParser(),
+      keybinds: await _defaultKeybinds(),
+    );
+    final trace = TraceRecorder();
+
+    final r = await usecase.call('raise the landing gear', trace: trace);
+    expect(r.outcome, CommandOutcome.executed);
+
+    final finished = trace.finish(r.message);
+    final byLabel = {for (final s in finished.steps) s.label: s};
+    expect(byLabel['Intent Engine']!.status, TraceStepStatus.ok);
+    expect(byLabel['Keybind Resolver']!.status, TraceStepStatus.ok);
+    expect(byLabel['Keybind Resolver']!.detail, contains('N'));
+    expect(byLabel['Win32 Injection']!.status, TraceStepStatus.ok);
+    expect(finished.totalMs, greaterThanOrEqualTo(0));
+  });
+
+  test('trace: a disabled command records the resolver step as disabled '
+      'and injection as skipped', () async {
+    final disabled = ExecuteVoiceCommand(
+      parser: _FixedParser(
+        const VoiceIntent(action: 'toggle_lights', confidence: 0.9),
+      ),
+      keybinds: await _defaultKeybinds(),
+      focusGuard: FakeFocusGuard(),
+      queue: SerialActionQueue(minGap: Duration.zero, maxGap: Duration.zero),
+      injector: FakeInputInjector(),
+      executableName: 'StarCitizen.exe',
+      confidenceThreshold: 0.55,
+      allowedActions: const {'toggle_landing_gear'}, // not toggle_lights
+    );
+    final trace = TraceRecorder();
+
+    final r = await disabled.call('lights', trace: trace);
+    expect(r.outcome, CommandOutcome.commandDisabled);
+
+    final finished = trace.finish(r.message);
+    final byLabel = {for (final s in finished.steps) s.label: s};
+    expect(byLabel['Keybind Resolver']!.status, TraceStepStatus.disabled);
+    expect(byLabel['Win32 Injection']!.status, TraceStepStatus.skipped);
   });
 }

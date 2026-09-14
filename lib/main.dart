@@ -27,8 +27,13 @@ Future<void> main() async {
     windowManager.addListener(_ShutdownGuard(container));
 
     // Window close / Cmd-Q go through _ShutdownGuard; a terminal kill does not,
-    // so also reap the children on SIGINT/SIGTERM.
-    for (final signal in [ProcessSignal.sigint, ProcessSignal.sigterm]) {
+    // so also reap the children on SIGINT/SIGTERM. Windows can't watch
+    // SIGTERM (ProcessSignal.sigterm.watch() throws errno 50, "not
+    // supported") — SIGINT is the only one it implements.
+    final signals = Platform.isWindows
+        ? [ProcessSignal.sigint]
+        : [ProcessSignal.sigint, ProcessSignal.sigterm];
+    for (final signal in signals) {
       signal.watch().listen((_) async {
         await _killEngines(container);
         exit(0);

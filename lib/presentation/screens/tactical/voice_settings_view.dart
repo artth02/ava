@@ -54,7 +54,7 @@ class _MicrophoneSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (permission.valueOrNull == false)
+          if (permission.value == false)
             _PermissionRow(onGrant: notifier.grantPermission)
           else ...[
             devices.when(
@@ -62,7 +62,7 @@ class _MicrophoneSection extends ConsumerWidget {
               error: (e, _) => _ErrorText('$e'),
               data: (list) => _MicDropdown(
                 devices: list,
-                selectedId: selected.valueOrNull?.id,
+                selectedId: selected.value?.id,
                 onChanged: (id) => notifier.select(
                   id == null ? null : list.firstWhere((d) => d.id == id),
                 ),
@@ -185,7 +185,6 @@ class _VoiceSection extends ConsumerWidget {
 
     return _Section(
       label: l10n.settingsVoice,
-      hint: l10n.settingsVoiceHint,
       action: _RefreshButton(
         tooltip: l10n.settingsVoiceRefresh,
         onPressed: () {
@@ -480,13 +479,11 @@ class _Section extends StatelessWidget {
   const _Section({
     required this.label,
     required this.child,
-    this.hint,
     this.action,
   });
 
   final String label;
   final Widget child;
-  final String? hint;
   final Widget? action;
 
   @override
@@ -503,11 +500,6 @@ class _Section extends StatelessWidget {
             ?action,
           ],
         ),
-        if (hint != null) ...[
-          const SizedBox(height: 2),
-          Text(hint!,
-              style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
-        ],
         const SizedBox(height: 8),
         child,
       ],

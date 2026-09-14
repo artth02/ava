@@ -10,16 +10,25 @@ import 'profile_sidebar.dart';
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key});
 
+  static const _expandedWidth = 232.0;
+  static const _collapsedWidth = 72.0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final runtime = ref.watch(runtimeProvider);
+    final collapsed = ref.watch(sidebarCollapsedProvider);
 
     return Scaffold(
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(width: 232, child: ProfileSidebar()),
-          const VerticalDivider(width: 1),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            width: collapsed ? _collapsedWidth : _expandedWidth,
+            child: const ProfileSidebar(),
+          ),
+          VerticalDivider(width: 1, color: AvaTheme.dividerLow),
           Expanded(
             child: runtime.when(
               loading: () => const _Booting(),

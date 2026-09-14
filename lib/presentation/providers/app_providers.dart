@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/ml/text_embedder.dart';
@@ -18,17 +19,19 @@ import '../../core/platform/input_injector.dart';
 import '../../core/platform/input_injector_fake.dart';
 import '../../core/platform/input_injector_windows.dart';
 import '../../core/queue/serial_action_queue.dart';
+import '../../core/trace/command_trace.dart';
 import '../../domain/intent_engine.dart';
-import '../../game/data/db/database.dart';
 import '../../game/data/intent/embedding_intent_parser.dart';
 import '../../game/data/intent/fake_intent_parser.dart';
 import '../../data/intent/fast_path_intent_parser.dart';
 import '../../game/data/keybind/default_keymap_repository.dart';
 import '../../game/data/keybind/merged_keymap_repository.dart';
+import '../../game/data/keybind/user_override_keymap_repository.dart';
 import '../../game/data/keybind/xml_keybind_repository.dart';
 import '../../data/settings/settings_store.dart';
 import '../../game/domain/command_address.dart';
 import '../../game/domain/entities/game_profile.dart';
+import '../../game/domain/entities/keybind.dart';
 import '../../game/domain/intent_catalog.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../game/domain/repositories/keybind_repository.dart';
@@ -74,12 +77,6 @@ final serialQueueProvider = Provider<SerialActionQueue>((ref) {
   final queue = SerialActionQueue(log: ref.watch(consoleLogProvider));
   ref.onDispose(queue.close);
   return queue;
-});
-
-final universeDbProvider = Provider<UniverseDatabase>((ref) {
-  final db = UniverseDatabase();
-  ref.onDispose(db.close);
-  return db;
 });
 
 // ---------------------------------------------------------------------------
@@ -151,6 +148,8 @@ const _starCitizenProfile = GameProfile(
   executableName: 'StarCitizen.exe',
   keybindSourcePath: 'assets/game/defaults/star_citizen_keybinds.json',
   confidenceThreshold: 0.55,
+  initials: 'SC',
+  iconAssetPath: 'assets/game/icons/star_citizen.png',
 );
 
 final activeProfileProvider =
@@ -226,7 +225,8 @@ final runtimeProvider = FutureProvider<KeybindRepository>((ref) async {
   log.info('A.V.A booting — profile "${profile.displayName}"');
 
   // Bundled canonical defaults, with the player's actionmaps.xml merged on top
-  // when we have one.
+  // when we have one, then the user's own Commands-tab customizations on top
+  // of that.
   final base = DefaultKeymapRepository(
     assetKey: profile.keybindSourcePath.isEmpty
         ? 'assets/game/defaults/star_citizen_keybinds.json'
@@ -234,12 +234,16 @@ final runtimeProvider = FutureProvider<KeybindRepository>((ref) async {
     log: null,
   );
   final overridePath = await ref.watch(activeActionmapsPathProvider.future);
-  final keybinds = MergedKeymapRepository(
+  final merged = MergedKeymapRepository(
     base: base,
     playerFile: overridePath == null
         ? null
         : XmlKeybindRepository(source: overridePath, fromAsset: false, log: log),
     log: log,
+  );
+  final keybinds = UserOverrideKeymapRepository(
+    base: merged,
+    overrides: ref.watch(customKeybindsProvider),
   );
   await keybinds.load();
 
@@ -317,6 +321,31 @@ class EnabledCommands extends Notifier<Set<String>> {
       _persist(on ? kIntentActionIds.toSet() : <String>{});
 }
 
+/// User-typed key notation overriding a `bindingId`, keyed by CIG-canonical
+/// action name. Empty by default. Set from the Commands tab's customize
+/// dialog; [runtimeProvider] layers these over the merged keymap.
+final customKeybindsProvider =
+    NotifierProvider<CustomKeybinds, Map<String, String>>(CustomKeybinds.new);
+
+class CustomKeybinds extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() =>
+      ref.watch(settingsStoreProvider).customKeybinds;
+
+  /// Sets the override for [bindingId] to [rawInput], or clears it when
+  /// [rawInput] is null.
+  Future<void> set(String bindingId, String? rawInput) async {
+    final next = {...state};
+    if (rawInput == null || rawInput.trim().isEmpty) {
+      next.remove(bindingId);
+    } else {
+      next[bindingId] = rawInput.trim();
+    }
+    await ref.read(settingsStoreProvider).setCustomKeybinds(next);
+    state = next;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // UI-facing state
 // ---------------------------------------------------------------------------
@@ -337,6 +366,25 @@ class ConsoleVerbose extends Notifier<bool> {
   }
 }
 
+/// Left sidebar collapsed to an icon rail (persisted).
+final sidebarCollapsedProvider =
+    NotifierProvider<SidebarCollapsed, bool>(SidebarCollapsed.new);
+
+class SidebarCollapsed extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(settingsStoreProvider).sidebarCollapsed;
+
+  Future<void> toggle() async {
+    final next = !state;
+    await ref.read(settingsStoreProvider).setSidebarCollapsed(next);
+    state = next;
+  }
+}
+
+/// Payload attached to a [LogKind.commandRun] entry — the finished trace plus
+/// the keybind it resolved to (if any), for the Logs tab's chip + details.
+typedef CommandRunLogData = ({CommandTrace trace, Keybind? keybind});
+
 final commandRunnerProvider =
     AsyncNotifierProvider<CommandRunner, CommandResult?>(CommandRunner.new);
 
@@ -356,14 +404,28 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
   static const _dedupeWindow = Duration(milliseconds: 1500);
 
   /// Runs [transcript] as a command. Resolves to `true` only when a keystroke
-  /// was actually injected.
-  Future<bool> run(String transcript) {
-    final result = _lock.then((_) => _run(transcript));
+  /// was actually injected. [trace] carries Mic/VAD/STT steps already
+  /// recorded by [VoiceListener]; typed input (no spoken utterance behind it)
+  /// passes none, so those three stages are recorded as skipped here.
+  Future<bool> run(String transcript, {TraceRecorder? trace}) {
+    final effectiveTrace = trace ??
+        (TraceRecorder()
+          ..skip('Mic', 'typed input')
+          ..skip('VAD', 'typed input')
+          ..skip('Speech-to-text', 'typed input'));
+    final result = _lock.then((_) => _run(transcript, effectiveTrace));
     _lock = result.then<void>((_) {}, onError: (_) {});
     return result;
   }
 
-  Future<bool> _run(String transcript) async {
+  static const _preResolverStages = [
+    'Intent Engine',
+    'Keybind Resolver',
+    'Win32 Injection',
+    'Spoken reply',
+  ];
+
+  Future<bool> _run(String transcript, TraceRecorder trace) async {
     final console = ref.read(consoleLogProvider);
 
     // Always surface the raw input text, verbose or not.
@@ -373,41 +435,72 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     // recognised call word is not a command — do nothing.
     final command = await _stripAddress(transcript);
     if (command == null) {
+      const reason = 'no call word';
       console.transcript('Ignored — no call word: "$transcript"');
+      for (final stage in _preResolverStages) {
+        trace.skip(stage, reason);
+      }
+      const outcome = 'Ignored — no call word';
+      console.commandRun(outcome,
+          data: (trace: trace.finish(outcome), keybind: null));
       return false;
     }
 
     // Nothing is voice-runnable until the user enables commands — skip the
     // parse (and any LLM round-trip) entirely in that state.
     if (ref.read(enabledCommandsProvider).isEmpty) {
+      const reason = 'no commands enabled';
       console.transcript('Ignored — no commands enabled');
+      for (final stage in _preResolverStages) {
+        trace.skip(stage, reason);
+      }
+      const outcome = 'Ignored — no commands enabled';
+      console.commandRun(outcome,
+          data: (trace: trace.finish(outcome), keybind: null));
       return false;
     }
 
     final now = DateTime.now();
+    // copyWithPrevious went @internal in riverpod 3.0 but is still the only way
+    // to keep .value showing the last result while isLoading flips true.
+    // ignore: invalid_use_of_internal_member
     state = const AsyncLoading<CommandResult?>().copyWithPrevious(state);
     state = await AsyncValue.guard(() async {
       final usecase = ref.read(executeVoiceCommandProvider);
       return usecase.call(
         command,
+        trace: trace,
         isDuplicate: (action) =>
             action == _lastAction &&
             now.difference(_lastFiredAt) < _dedupeWindow,
       );
     });
 
-    final result = state.valueOrNull;
-    if (result == null || !result.didExecute) return false;
+    final result = state.value;
+    final executed = result != null && result.didExecute;
 
-    _lastAction = result.intent?.action;
-    _lastFiredAt = DateTime.now();
+    if (executed) {
+      _lastAction = result.intent?.action;
+      _lastFiredAt = DateTime.now();
+    }
 
-    if (ref.read(spokenRepliesProvider)) {
+    if (!ref.read(spokenRepliesProvider)) {
+      if (result != null) trace.disabled('Spoken reply', 'spoken replies turned off');
+    } else if (executed) {
+      trace.add('Spoken reply', TraceStepStatus.ok,
+          detail: result.spokenReply ?? result.message);
       unawaited(ref
           .read(confirmationSpeakerProvider)
           .speak(result.spokenReply ?? result.message));
+    } else if (result != null) {
+      trace.skip('Spoken reply', 'command did not execute');
     }
-    return true;
+
+    final outcome = result?.message ?? 'Command failed';
+    console.commandRun(outcome,
+        data: (trace: trace.finish(outcome), keybind: result?.keybind));
+
+    return executed;
   }
 
   /// Returns the command portion when [transcript] is `[call] + [command]`,

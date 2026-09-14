@@ -16,6 +16,7 @@ import '../../core/audio/voice_listener.dart';
 import '../../core/audio/whisper_cli_transcriber.dart';
 import '../../core/audio/whisper_server_manager.dart';
 import '../../core/audio/whisper_server_transcriber.dart';
+import '../../core/trace/command_trace.dart';
 import '../../game/domain/intent_catalog.dart';
 import '../../game/domain/stt_hotwords.dart';
 import 'app_providers.dart';
@@ -109,7 +110,7 @@ final speechTranscriberProvider = Provider<SpeechTranscriber>((ref) {
   if (model.engine == SttEngine.sherpa) {
     final sherpa = SherpaTranscriber(
       model: model,
-      hotwords: ref.watch(sherpaHotwordsProvider).valueOrNull ?? '',
+      hotwords: ref.watch(sherpaHotwordsProvider).value ?? '',
       log: log,
     );
     ref.onDispose(sherpa.dispose);
@@ -283,9 +284,9 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
 
     final enabled = ref.watch(continuousListeningProvider);
     final permitted =
-        ref.watch(micPermissionProvider).valueOrNull ?? false;
-    final ready = ref.watch(speechReadyProvider).valueOrNull ?? false;
-    final deviceId = ref.watch(selectedMicProvider).valueOrNull?.id;
+        ref.watch(micPermissionProvider).value ?? false;
+    final ready = ref.watch(speechReadyProvider).value ?? false;
+    final deviceId = ref.watch(selectedMicProvider).value?.id;
     final hangover = ref.watch(sttHangoverProvider);
 
     final shouldRun = enabled && permitted && ready;
@@ -356,16 +357,17 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
           phase: phase,
           blockedBy: state.blockedBy,
         );
-      case VoiceTranscript(:final text):
-        unawaited(_dispatch(text));
+      case VoiceTranscript(:final text, :final trace):
+        unawaited(_dispatch(text, trace));
     }
   }
 
   /// A fired command means anything else the listener has queued or in flight is
   /// now stale — drop it so A.V.A doesn't run a backlog of chatter as further
   /// commands.
-  Future<void> _dispatch(String text) async {
-    final fired = await ref.read(commandRunnerProvider.notifier).run(text);
+  Future<void> _dispatch(String text, TraceRecorder trace) async {
+    final fired =
+        await ref.read(commandRunnerProvider.notifier).run(text, trace: trace);
     if (fired) {
       ref
           .read(voiceListenerProvider)

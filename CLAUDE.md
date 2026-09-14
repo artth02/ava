@@ -7,7 +7,7 @@ for dev). See `README.md` for scope and the spec for ADR rationale.
 
 ```bash
 flutter pub get
-dart run build_runner build          # freezed, json, drift, objectbox
+dart run build_runner build          # freezed, json, drift
 flutter gen-l10n                     # lib/l10n/*.arb -> AppL10n
 flutter analyze                      # must stay clean
 flutter test
@@ -20,9 +20,8 @@ tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only
 ```
 
 Regenerate codegen after touching any `@freezed` / `@JsonSerializable` /
-`@DriftDatabase` / `@Entity` type. `*.freezed.dart`, `*.g.dart`,
-`objectbox.g.dart`, `objectbox-model.json`, and `lib/l10n/app_localizations*`
-are generated — do not hand-edit.
+`@DriftDatabase` type. `*.freezed.dart`, `*.g.dart`, and
+`lib/l10n/app_localizations*` are generated — do not hand-edit.
 
 ## Layer boundaries (Clean Architecture)
 

@@ -1,0 +1,53 @@
+import 'package:flutter/material.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../../presentation/theme/ava_theme.dart';
+import '../../domain/entities/keybind.dart';
+
+/// The raw-input pill for a resolved keybind ("Left Alt + N"), or "—" when
+/// unbound — the same visual language used across the Keybinds tab and the
+/// Logs tab. Purely visual; wrap in `InkWell` at the call site for a
+/// tappable use (e.g. opening the customize dialog).
+class KeybindChip extends StatelessWidget {
+  const KeybindChip({super.key, required this.bind});
+
+  final Keybind? bind;
+
+  @override
+  Widget build(BuildContext context) {
+    final rawInput = bind?.rawInput ?? '';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AvaTheme.surfaceHi,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(rawInput.isEmpty ? '—' : rawInput,
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+    );
+  }
+}
+
+/// Injectable / mouse-device / unbound status color + label for [bind].
+(Color, String) keybindBadge(AppL10n l10n, Keybind? bind) {
+  return (bind == null || !bind.isBound)
+      ? (AvaTheme.textDim, l10n.bindingsUnbound)
+      : bind.isInjectable
+          ? (AvaTheme.ok, l10n.bindingsInjectable)
+          : (AvaTheme.warn, bind.device.name);
+}
+
+/// The uppercase status label that pairs with [KeybindChip].
+class KeybindBadge extends StatelessWidget {
+  const KeybindBadge({super.key, required this.bind});
+
+  final Keybind? bind;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final (color, text) = keybindBadge(l10n, bind);
+    return Text(text.toUpperCase(),
+        style: TextStyle(color: color, fontSize: 10, letterSpacing: 1));
+  }
+}

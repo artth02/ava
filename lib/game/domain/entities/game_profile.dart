@@ -52,6 +52,14 @@ abstract class GameProfile with _$GameProfile {
 
     /// Resolved absolute path to the executable once discovered.
     String? executablePath,
+
+    /// Bundled asset key for the game's icon, or null to fall back to
+    /// [initials] in the sidebar's `GameIcon`.
+    String? iconAssetPath,
+
+    /// Curated short label shown when [iconAssetPath] is unset (e.g. `'SC'`).
+    /// Null falls back to a generic first-letters guess from [displayName].
+    String? initials,
   }) = _GameProfile;
 
   factory GameProfile.fromJson(Map<String, dynamic> json) =>

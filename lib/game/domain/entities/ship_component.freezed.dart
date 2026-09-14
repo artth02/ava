@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'ship_component.dart';
@@ -9,6 +9,7 @@ part of 'ship_component.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $ShipComponentCopyWith<ShipComponent> get copyWith => _$ShipComponentCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShipComponent&&(identical(other.slotName, slotName) || other.slotName == slotName)&&(identical(other.type, type) || other.type == type)&&(identical(other.size, size) || other.size == size)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.itemClass, itemClass) || other.itemClass == itemClass)&&(identical(other.itemName, itemName) || other.itemName == itemName));
+  final _this = this as ShipComponent;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShipComponent&&(identical(other.slotName, _this.slotName) || other.slotName == _this.slotName)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.size, _this.size) || other.size == _this.size)&&(identical(other.grade, _this.grade) || other.grade == _this.grade)&&(identical(other.itemClass, _this.itemClass) || other.itemClass == _this.itemClass)&&(identical(other.itemName, _this.itemName) || other.itemName == _this.itemName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,slotName,type,size,grade,itemClass,itemName);
+int get hashCode {
+  final _this = this as ShipComponent;
+  return Object.hash(runtimeType,_this.slotName,_this.type,_this.size,_this.grade,_this.itemClass,_this.itemName);
+}
 
 @override
 String toString() {
-  return 'ShipComponent(slotName: $slotName, type: $type, size: $size, grade: $grade, itemClass: $itemClass, itemName: $itemName)';
+  final _this = this as ShipComponent;
+  return 'ShipComponent(slotName: ${_this.slotName}, type: ${_this.type}, size: ${_this.size}, grade: ${_this.grade}, itemClass: ${_this.itemClass}, itemName: ${_this.itemName})';
 }
 
 
@@ -66,7 +72,7 @@ class _$ShipComponentCopyWithImpl<$Res>
 /// Create a copy of ShipComponent
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? slotName = null,Object? type = null,Object? size = null,Object? grade = freezed,Object? itemClass = freezed,Object? itemName = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(ShipComponent(
 slotName: null == slotName ? _self.slotName : slotName // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as ComponentType,size: null == size ? _self.size : size // ignore: cast_nullable_to_non_nullable
@@ -237,16 +243,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShipComponent&&(identical(other.slotName, slotName) || other.slotName == slotName)&&(identical(other.type, type) || other.type == type)&&(identical(other.size, size) || other.size == size)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.itemClass, itemClass) || other.itemClass == itemClass)&&(identical(other.itemName, itemName) || other.itemName == itemName));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShipComponent&&(identical(other.slotName, slotName) || other.slotName == slotName)&&(identical(other.type, type) || other.type == type)&&(identical(other.size, size) || other.size == size)&&(identical(other.grade, grade) || other.grade == grade)&&(identical(other.itemClass, itemClass) || other.itemClass == itemClass)&&(identical(other.itemName, itemName) || other.itemName == itemName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,slotName,type,size,grade,itemClass,itemName);
+int get hashCode {
+    return Object.hash(runtimeType,slotName,type,size,grade,itemClass,itemName);
+}
 
 @override
 String toString() {
-  return 'ShipComponent(slotName: $slotName, type: $type, size: $size, grade: $grade, itemClass: $itemClass, itemName: $itemName)';
+    return 'ShipComponent(slotName: $slotName, type: $type, size: $size, grade: $grade, itemClass: $itemClass, itemName: $itemName)';
 }
 
 

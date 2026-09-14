@@ -12,22 +12,36 @@ class AppL10nEn extends AppL10n {
   String get appTitle => 'A.V.A';
 
   @override
-  String get sidebarProfiles => 'Profiles';
+  String get sidebarGames => 'Games';
 
   @override
-  String get statusDiscovered => 'Auto-discovered';
+  String get sidebarSettings => 'Settings';
 
   @override
-  String get statusMissing => 'Not found';
+  String get tacticalConsole => 'Logs';
 
   @override
-  String get statusUnknown => 'Not scanned';
+  String get tacticalCommands => 'Keybinds';
 
   @override
-  String get tacticalConsole => 'Console';
+  String get logsDetails => 'Details';
 
   @override
-  String get tacticalCommands => 'Commands';
+  String get traceDialogTitle => 'Command trace';
+
+  @override
+  String traceTotalMs(int ms) {
+    return '${ms}ms total';
+  }
+
+  @override
+  String get traceClose => 'Close';
+
+  @override
+  String get traceStatusSkipped => 'Skipped';
+
+  @override
+  String get traceStatusDisabled => 'Disabled';
 
   @override
   String cmdEnabledCount(int enabled, int total) {
@@ -89,9 +103,6 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
-  String get tacticalKeybinds => 'Bindings';
-
-  @override
   String get tacticalSettings => 'Voice';
 
   @override
@@ -139,12 +150,57 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
+  String get keybindCustomizeTitle => 'Customize keybind';
+
+  @override
+  String get keybindCustomizeHint => 'e.g. Left Alt + N';
+
+  @override
+  String get keybindCustomizeSave => 'Save';
+
+  @override
+  String get keybindCustomizeReset => 'Reset to default';
+
+  @override
+  String get keybindCustomizeCancel => 'Cancel';
+
+  @override
+  String get keybindCustomTag => 'Custom';
+
+  @override
+  String get keybindUnrecognized => 'unrecognized';
+
+  @override
   String intentEngineReady(String engine) {
-    return 'Intent: $engine ready';
+    return 'ready ($engine)';
   }
 
   @override
-  String get intentEngineOffline => 'Intent: keyword only';
+  String get intentEngineOffline => 'offline';
+
+  @override
+  String get statusIntentLabel => 'Intent';
+
+  @override
+  String get statusMicLabel => 'Microphone';
+
+  @override
+  String get statusSttLabel => 'Speech model';
+
+  @override
+  String get statusReady => 'ready';
+
+  @override
+  String get statusNotReady => 'not ready';
+
+  @override
+  String get statusMicBlocked => 'blocked';
+
+  @override
+  String get statusMicNoDevice => 'unavailable';
+
+  @override
+  String get statusChecking => 'checking…';
 
   @override
   String get settingsTtsEngine => 'TTS engine';
@@ -154,7 +210,7 @@ class AppL10nEn extends AppL10n {
       'edge-tts / Kokoro-TTS — configured in a later build';
 
   @override
-  String get settingsMicrophone => 'Microphone';
+  String get settingsMicrophone => 'Voice input';
 
   @override
   String get settingsMicRefresh => 'Refresh device list';
@@ -175,10 +231,7 @@ class AppL10nEn extends AppL10n {
   String get settingsMicGrant => 'Grant access';
 
   @override
-  String get settingsVoice => 'Voice';
-
-  @override
-  String get settingsVoiceHint => 'Reply voice';
+  String get settingsVoice => 'Reply voice';
 
   @override
   String get settingsSpokenReplies => 'Spoken replies';
@@ -247,6 +300,13 @@ class AppL10nEn extends AppL10n {
       'Speak normally — bars must cross the line to trigger listening.';
 
   @override
+  String get settingsMicLevelError => 'Couldn\'t open this microphone.';
+
+  @override
+  String get settingsMicLevelWaiting =>
+      'Starts once continuous listening is running.';
+
+  @override
   String get settingsContinuousListening => 'Continuous listening';
 
   @override
@@ -257,19 +317,19 @@ class AppL10nEn extends AppL10n {
   String get settingsSttModel => 'Speech model';
 
   @override
-  String get sttModelFast => 'fast — tiny, near-instant';
+  String get sttModelFast => 'Whisper Tiny, near-instant';
 
   @override
-  String get sttModelStandard => 'standard — recommended';
+  String get sttModelStandard => 'Whisper Standard, recommended';
 
   @override
-  String get sttModelAccurate => 'accurate — larger, slower';
+  String get sttModelAccurate => 'Whisper Accurate, slower';
 
   @override
-  String get sttModelMoonshine => 'moonshine — sherpa, fastest';
+  String get sttModelMoonshine => 'Sherpa Moonshine, fastest';
 
   @override
-  String get sttModelTransducer => 'transducer — sherpa, command-biased';
+  String get sttModelTransducer => 'Sherpa Transducer, command-biased';
 
   @override
   String get settingsSttDelay => 'End-of-speech delay';

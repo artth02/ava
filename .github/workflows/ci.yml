@@ -1,0 +1,33 @@
+name: ci
+
+# Runs on every commit and every PR — separate from release.yml, which only
+# fires on a version tag. Single windows-latest job: flutter build windows
+# needs that runner anyway, so there's no benefit to splitting a fast
+# analyze/test job onto Linux from a separate Windows build job.
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.47.4
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter gen-l10n
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build windows --debug

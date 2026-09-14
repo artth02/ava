@@ -21,11 +21,13 @@ class SettingsStore {
   static const _kTtsVolume = 'tts.volume';
   static const _kSpokenReplies = 'tts.spokenReplies';
   static const _kConsoleVerbose = 'console.verbose';
+  static const _kSidebarCollapsed = 'shell.sidebarCollapsed';
   static const _kKeybindOverridePath = 'keybind.overridePath';
   static const _kKeybindAutoDiscover = 'keybind.autoDiscover';
   static const _kSttModel = 'stt.model';
   static const _kSttHangoverMs = 'stt.silenceHangoverMs';
   static const _kEnabledCommands = 'commands.enabled';
+  static const _kCustomKeybinds = 'keybind.customOverrides';
   static const _kIntentEngine = 'intent.engine';
   static const _kSetupCompleted = 'setup.completed';
 
@@ -76,6 +78,14 @@ class SettingsStore {
   Future<void> setConsoleVerbose(bool on) =>
       _prefs.setBool(_kConsoleVerbose, on);
 
+  // ---- shell ----------------------------------------------------------
+
+  /// Left sidebar collapsed to an icon rail. Default expanded.
+  bool get sidebarCollapsed => _prefs.getBool(_kSidebarCollapsed) ?? false;
+
+  Future<void> setSidebarCollapsed(bool on) =>
+      _prefs.setBool(_kSidebarCollapsed, on);
+
   // ---- keybinds ----------------------------------------------------------
 
   /// Explicit path to the player's `actionmaps.xml`, or null (auto/none).
@@ -123,6 +133,25 @@ class SettingsStore {
 
   Future<void> setEnabledCommandIds(Set<String> ids) =>
       _prefs.setStringList(_kEnabledCommands, ids.toList()..sort());
+
+  /// User-typed key notation overriding a CIG-canonical `bindingId`, e.g.
+  /// `{'v_toggle_landing_gear': 'Left Alt + N'}`. Empty by default — nothing
+  /// overridden until the user customizes a keybind in the Commands tab.
+  Map<String, String> get customKeybinds {
+    final blob = _prefs.getString(_kCustomKeybinds);
+    if (blob == null) return <String, String>{};
+    try {
+      return {
+        for (final e in (jsonDecode(blob) as Map).entries)
+          e.key.toString(): e.value.toString(),
+      };
+    } catch (_) {
+      return <String, String>{};
+    }
+  }
+
+  Future<void> setCustomKeybinds(Map<String, String> overrides) =>
+      _prefs.setString(_kCustomKeybinds, jsonEncode(overrides));
 
   // ---- intent engine ---------------------------------------------------
 

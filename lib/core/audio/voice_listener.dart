@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../logging/console_log.dart';
+import '../trace/command_trace.dart';
 import 'microphone_service.dart';
 import 'pcm.dart';
 import 'speech_transcriber.dart';
@@ -19,8 +20,12 @@ class VoicePhaseChanged extends VoiceEvent {
 }
 
 class VoiceTranscript extends VoiceEvent {
-  const VoiceTranscript(this.text);
+  const VoiceTranscript(this.text, this.trace);
   final String text;
+
+  /// Mic/VAD/STT steps already recorded — the command pipeline continues
+  /// recording into this same trace.
+  final TraceRecorder trace;
 }
 
 /// One captured utterance awaiting transcription, tagged with the wall-clock
@@ -318,6 +323,11 @@ class VoiceListener {
     }
   }
 
+  /// Fixed pipeline audio format (mono 16-bit @ 16kHz — matches [pcm.dart]
+  /// and every transcriber). Used only to report a captured segment's
+  /// duration in the trace, not for decoding.
+  static const _sampleRate = 16000;
+
   Future<void> _drain() async {
     if (_draining) return;
     _draining = true;
@@ -332,9 +342,20 @@ class VoiceListener {
         final muteGen = _muteGen;
         final fireGen = _fireGen;
         _emitPhase(VoiceListenerPhase.transcribing);
+
+        final trace = TraceRecorder();
+        trace.add('Mic', TraceStepStatus.ok, detail: 'Continuous capture');
+        final segmentMs = (seg.pcm.lengthInBytes / 2 / _sampleRate * 1000).round();
+        trace.add('VAD', TraceStepStatus.ok,
+            detail: '${segmentMs}ms of speech captured');
+
         String text = '';
         try {
-          text = await transcriber.transcribe(seg.pcm);
+          text = await trace.step(
+            'Speech-to-text',
+            () => transcriber.transcribe(seg.pcm),
+            detail: (t) => t.trim().isEmpty ? 'no speech recognised' : '"${t.trim()}"',
+          );
         } catch (e) {
           // A transcriber must never wedge the pipeline on "transcribing".
           log?.warning('Transcription failed: $e');
@@ -346,7 +367,7 @@ class VoiceListener {
             muteGen == _muteGen &&
             fireGen == _fireGen &&
             text.trim().isNotEmpty) {
-          _emit(VoiceTranscript(text.trim()));
+          _emit(VoiceTranscript(text.trim(), trace));
         }
         _emitPhase(_running && (_vad?.isSpeaking ?? false)
             ? VoiceListenerPhase.hearing

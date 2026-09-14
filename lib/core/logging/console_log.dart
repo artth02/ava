@@ -10,7 +10,8 @@ enum LogKind {
   transcript, // Layer 1 STT text
   intent, // Layer 2 parsed JSON
   keybind, // Layer 3 match
-  inject; // Layer 4/5 OS injection
+  inject, // Layer 4/5 OS injection
+  commandRun; // one full command attempt — friendly summary + trace
 
   /// Shown when the console is in non-verbose mode: the command-pipeline
   /// lifecycle (ask → parse → match → inject → result) plus hard errors.
@@ -22,11 +23,17 @@ enum LogKind {
 }
 
 class LogEntry {
-  LogEntry(this.kind, this.message) : time = DateTime.now();
+  LogEntry(this.kind, this.message, {this.data}) : time = DateTime.now();
 
   final DateTime time;
   final LogKind kind;
   final String message;
+
+  /// Optional structured payload a UI layer can cast (e.g. a `Keybind` for
+  /// [LogKind.keybind]/[LogKind.commandRun], a `CommandTrace` for
+  /// [LogKind.commandRun]). Left untyped so this generic `core` file never
+  /// imports a domain/game type — see `lib/core/trace/command_trace.dart`.
+  final Object? data;
 }
 
 /// Process-wide sink for the real-time console (spec §5).
@@ -44,8 +51,8 @@ class ConsoleLog {
   Stream<LogEntry> get stream => _controller.stream;
   List<LogEntry> get history => List<LogEntry>.unmodifiable(_buffer);
 
-  void add(LogKind kind, String message) {
-    final entry = LogEntry(kind, message);
+  void add(LogKind kind, String message, {Object? data}) {
+    final entry = LogEntry(kind, message, data: data);
     _buffer.addLast(entry);
     while (_buffer.length > maxBuffer) {
       _buffer.removeFirst();
@@ -59,8 +66,10 @@ class ConsoleLog {
   void error(String m) => add(LogKind.error, m);
   void transcript(String m) => add(LogKind.transcript, m);
   void intent(String m) => add(LogKind.intent, m);
-  void keybind(String m) => add(LogKind.keybind, m);
+  void keybind(String m, {Object? data}) => add(LogKind.keybind, m, data: data);
   void inject(String m) => add(LogKind.inject, m);
+  void commandRun(String m, {Object? data}) =>
+      add(LogKind.commandRun, m, data: data);
 
   Future<void> dispose() => _controller.close();
 }

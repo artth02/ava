@@ -18,6 +18,8 @@ _GameProfile _$GameProfileFromJson(Map<String, dynamic> json) => _GameProfile(
       $enumDecodeNullable(_$DiscoveryStatusEnumMap, json['discoveryStatus']) ??
       DiscoveryStatus.unknown,
   executablePath: json['executablePath'] as String?,
+  iconAssetPath: json['iconAssetPath'] as String?,
+  initials: json['initials'] as String?,
 );
 
 Map<String, dynamic> _$GameProfileToJson(_GameProfile instance) =>
@@ -30,6 +32,8 @@ Map<String, dynamic> _$GameProfileToJson(_GameProfile instance) =>
       'confidenceThreshold': instance.confidenceThreshold,
       'discoveryStatus': _$DiscoveryStatusEnumMap[instance.discoveryStatus]!,
       'executablePath': instance.executablePath,
+      'iconAssetPath': instance.iconAssetPath,
+      'initials': instance.initials,
     };
 
 const _$DiscoveryStatusEnumMap = {

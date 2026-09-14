@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'keybind.dart';
@@ -9,6 +9,7 @@ part of 'keybind.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -34,16 +35,21 @@ $KeybindCopyWith<Keybind> get copyWith => _$KeybindCopyWithImpl<Keybind>(this as
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Keybind&&(identical(other.action, action) || other.action == action)&&(identical(other.actionMap, actionMap) || other.actionMap == actionMap)&&(identical(other.device, device) || other.device == device)&&(identical(other.rawInput, rawInput) || other.rawInput == rawInput)&&const DeepCollectionEquality().equals(other.keyTokens, keyTokens)&&const DeepCollectionEquality().equals(other.scancodes, scancodes)&&(identical(other.holdMs, holdMs) || other.holdMs == holdMs));
+  final _this = this as Keybind;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Keybind&&(identical(other.action, _this.action) || other.action == _this.action)&&(identical(other.actionMap, _this.actionMap) || other.actionMap == _this.actionMap)&&(identical(other.device, _this.device) || other.device == _this.device)&&(identical(other.rawInput, _this.rawInput) || other.rawInput == _this.rawInput)&&const DeepCollectionEquality().equals(other.keyTokens, _this.keyTokens)&&const DeepCollectionEquality().equals(other.scancodes, _this.scancodes)&&(identical(other.holdMs, _this.holdMs) || other.holdMs == _this.holdMs));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,action,actionMap,device,rawInput,const DeepCollectionEquality().hash(keyTokens),const DeepCollectionEquality().hash(scancodes),holdMs);
+int get hashCode {
+  final _this = this as Keybind;
+  return Object.hash(runtimeType,_this.action,_this.actionMap,_this.device,_this.rawInput,const DeepCollectionEquality().hash(_this.keyTokens),const DeepCollectionEquality().hash(_this.scancodes),_this.holdMs);
+}
 
 @override
 String toString() {
-  return 'Keybind(action: $action, actionMap: $actionMap, device: $device, rawInput: $rawInput, keyTokens: $keyTokens, scancodes: $scancodes, holdMs: $holdMs)';
+  final _this = this as Keybind;
+  return 'Keybind(action: ${_this.action}, actionMap: ${_this.actionMap}, device: ${_this.device}, rawInput: ${_this.rawInput}, keyTokens: ${_this.keyTokens}, scancodes: ${_this.scancodes}, holdMs: ${_this.holdMs})';
 }
 
 
@@ -72,7 +78,7 @@ class _$KeybindCopyWithImpl<$Res>
 /// Create a copy of Keybind
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? action = null,Object? actionMap = null,Object? device = null,Object? rawInput = null,Object? keyTokens = null,Object? scancodes = null,Object? holdMs = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(Keybind(
 action: null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
 as String,actionMap: null == actionMap ? _self.actionMap : actionMap // ignore: cast_nullable_to_non_nullable
 as String,device: null == device ? _self.device : device // ignore: cast_nullable_to_non_nullable
@@ -221,7 +227,7 @@ return $default(_that.action,_that.actionMap,_that.device,_that.rawInput,_that.k
 @JsonSerializable()
 
 class _Keybind extends Keybind {
-  const _Keybind({required this.action, this.actionMap = '', this.device = InputDevice.keyboard, this.rawInput = '', final  List<String> keyTokens = const <String>[], final  List<int> scancodes = const <int>[], this.holdMs}): assert(action != "", 'action must not be empty'),_keyTokens = keyTokens,_scancodes = scancodes,super._();
+  const _Keybind({required this.action, this.actionMap = '', this.device = InputDevice.keyboard, this.rawInput = '',  List<String> keyTokens = const <String>[],  List<int> scancodes = const <int>[], this.holdMs}): assert(action != "", 'action must not be empty'),_keyTokens = keyTokens,_scancodes = scancodes,super._();
   factory _Keybind.fromJson(Map<String, dynamic> json) => _$KeybindFromJson(json);
 
 /// Star Citizen binding string, e.g. `v_toggle_landing_gear`.
@@ -263,16 +269,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Keybind&&(identical(other.action, action) || other.action == action)&&(identical(other.actionMap, actionMap) || other.actionMap == actionMap)&&(identical(other.device, device) || other.device == device)&&(identical(other.rawInput, rawInput) || other.rawInput == rawInput)&&const DeepCollectionEquality().equals(other._keyTokens, _keyTokens)&&const DeepCollectionEquality().equals(other._scancodes, _scancodes)&&(identical(other.holdMs, holdMs) || other.holdMs == holdMs));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Keybind&&(identical(other.action, action) || other.action == action)&&(identical(other.actionMap, actionMap) || other.actionMap == actionMap)&&(identical(other.device, device) || other.device == device)&&(identical(other.rawInput, rawInput) || other.rawInput == rawInput)&&const DeepCollectionEquality().equals(other.keyTokens, _keyTokens)&&const DeepCollectionEquality().equals(other.scancodes, _scancodes)&&(identical(other.holdMs, holdMs) || other.holdMs == holdMs));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,action,actionMap,device,rawInput,const DeepCollectionEquality().hash(_keyTokens),const DeepCollectionEquality().hash(_scancodes),holdMs);
+int get hashCode {
+    return Object.hash(runtimeType,action,actionMap,device,rawInput,const DeepCollectionEquality().hash(_keyTokens),const DeepCollectionEquality().hash(_scancodes),holdMs);
+}
 
 @override
 String toString() {
-  return 'Keybind(action: $action, actionMap: $actionMap, device: $device, rawInput: $rawInput, keyTokens: $keyTokens, scancodes: $scancodes, holdMs: $holdMs)';
+    return 'Keybind(action: $action, actionMap: $actionMap, device: $device, rawInput: $rawInput, keyTokens: $keyTokens, scancodes: $scancodes, holdMs: $holdMs)';
 }
 
 

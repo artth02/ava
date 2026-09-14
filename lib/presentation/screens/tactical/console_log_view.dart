@@ -4,9 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/console_log.dart';
+import '../../../core/trace/command_trace.dart';
+import '../../../game/domain/entities/keybind.dart';
+import '../../../game/presentation/widgets/keybind_chip.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/ava_theme.dart';
+import 'command_trace_dialog.dart';
 
 /// Real-time console: STT text + pipeline status lines (spec §5).
 class ConsoleLogView extends ConsumerStatefulWidget {
@@ -131,6 +135,7 @@ class _Line extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
     final (Color color, String tag) = switch (entry.kind) {
       LogKind.info => (AvaTheme.textDim, 'INFO'),
       LogKind.success => (AvaTheme.ok, ' OK '),
@@ -140,12 +145,25 @@ class _Line extends StatelessWidget {
       LogKind.intent => (const Color(0xFFB98BE0), 'LLM '),
       LogKind.keybind => (const Color(0xFF8BB7E0), 'BIND'),
       LogKind.inject => (AvaTheme.ok, 'INJ '),
+      LogKind.commandRun => (AvaTheme.accent, 'CMD '),
     };
     final t = entry.time;
     String p2(int n) => n.toString().padLeft(2, '0');
     final ts = '${t.year}-${p2(t.month)}-${p2(t.day)} '
         '${p2(t.hour)}:${p2(t.minute)}:${p2(t.second)}.'
         '${t.millisecond.toString().padLeft(3, '0')}';
+
+    Keybind? chipKeybind;
+    CommandTrace? detailsTrace;
+    if (entry.kind == LogKind.keybind && entry.data is Keybind) {
+      chipKeybind = entry.data as Keybind;
+    } else if (entry.kind == LogKind.commandRun) {
+      // The chip is redundant here — the Details dialog already shows the
+      // resolved keybind on the Keybind Resolver step.
+      if (entry.data case (trace: final CommandTrace trace, keybind: Keybind? _)) {
+        detailsTrace = trace;
+      }
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
@@ -157,6 +175,19 @@ class _Line extends StatelessWidget {
             Text('$ts ', style: TextStyle(color: AvaTheme.textDim)),
             Text('[$tag] ', style: TextStyle(color: color)),
             Expanded(child: SelectableText(entry.message)),
+            if (chipKeybind != null) ...[
+              const SizedBox(width: 8),
+              KeybindChip(bind: chipKeybind),
+            ],
+            if (detailsTrace != null) ...[
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () => showCommandTraceDialog(context, detailsTrace!),
+                child: Text(l10n.logsDetails.toUpperCase(),
+                    style: TextStyle(
+                        color: AvaTheme.accent, fontSize: 10, letterSpacing: 1)),
+              ),
+            ],
           ],
         ),
       ),

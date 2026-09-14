@@ -27,4 +27,14 @@ void main() {
     final s = await SettingsStore.open();
     expect(s.setupCompleted, isFalse);
   });
+
+  test('customKeybinds: empty by default, persists across instances', () async {
+    final a = await SettingsStore.open();
+    expect(a.customKeybinds, isEmpty);
+
+    await a.setCustomKeybinds({'v_toggle_landing_gear': 'Left Alt + G'});
+
+    final b = await SettingsStore.open();
+    expect(b.customKeybinds, {'v_toggle_landing_gear': 'Left Alt + G'});
+  });
 }

@@ -20,6 +20,10 @@ double _scale(double rms) =>
 final double _startFrac = _scale(VoiceActivityDetector.kDefaultStartThreshold);
 final double _endFrac = _scale(VoiceActivityDetector.kDefaultEndThreshold);
 
+/// Overrides the meter's default hint line when it isn't actively capturing —
+/// so a failed device open and a genuinely silent room never look identical.
+enum _MeterCaption { waiting, error }
+
 /// Full VU meter for the microphone settings section.
 ///
 /// While continuous listening is running it mirrors the pipeline's own level
@@ -38,6 +42,7 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
   MicLevelProbe? _probe;
   double _display = 0;
   String _sig = '';
+  _MeterCaption? _caption;
 
   @override
   void dispose() {
@@ -65,17 +70,24 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
     // macOS device drop each other.
     if (listeningEnabled || !permitted) {
       await probe.stop();
-      _sub = running
-          ? ref.read(voiceListenerProvider).levels.listen(_onLevel)
-          : null;
-      _setDisplay(0);
+      if (running) {
+        _sub = ref.read(voiceListenerProvider).levels.listen(_onLevel);
+        _setCaption(null);
+      } else {
+        _setDisplay(0);
+        _setCaption(listeningEnabled ? _MeterCaption.waiting : null);
+      }
       return;
     }
     try {
       await probe.start(deviceId: deviceId);
       _sub = probe.levels.listen(_onLevel);
+      _setCaption(null);
     } catch (_) {
-      // MicLevelProbe already logged the failure.
+      // MicLevelProbe already logged the failure — still surface it here so a
+      // dead device and a silent room don't look identical.
+      _setDisplay(0);
+      _setCaption(_MeterCaption.error);
     }
   }
 
@@ -88,14 +100,18 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
     if (mounted) setState(() => _display = v);
   }
 
+  void _setCaption(_MeterCaption? c) {
+    if (mounted) setState(() => _caption = c);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     _probe = ref.watch(micLevelProbeProvider); // keep the autoDispose alive
     final listeningEnabled = ref.watch(continuousListeningProvider);
     final running = ref.watch(voicePipelineProvider.select((s) => s.running));
-    final permitted = ref.watch(micPermissionProvider).valueOrNull ?? false;
-    final deviceId = ref.watch(selectedMicProvider).valueOrNull?.id;
+    final permitted = ref.watch(micPermissionProvider).value ?? false;
+    final deviceId = ref.watch(selectedMicProvider).value?.id;
 
     final sig = '$listeningEnabled|$running|$permitted|$deviceId';
     if (sig != _sig) {
@@ -117,8 +133,19 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
       children: [
         SizedBox(height: 26, child: _LevelBars(fill: _scale(_display))),
         const SizedBox(height: 6),
-        Text(l10n.settingsMicLevelHint,
-            style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+        Text(
+          switch (_caption) {
+            _MeterCaption.waiting => l10n.settingsMicLevelWaiting,
+            _MeterCaption.error => l10n.settingsMicLevelError,
+            null => l10n.settingsMicLevelHint,
+          },
+          style: TextStyle(
+            color: _caption == _MeterCaption.error
+                ? AvaTheme.danger
+                : AvaTheme.textDim,
+            fontSize: 11,
+          ),
+        ),
       ],
     );
   }
@@ -133,7 +160,7 @@ class MicLevelMini extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final running = ref.watch(voicePipelineProvider.select((s) => s.running));
     if (!running) return const SizedBox.shrink();
-    final level = ref.watch(voiceInputLevelsProvider).valueOrNull ?? 0;
+    final level = ref.watch(voiceInputLevelsProvider).value ?? 0;
 
     return Padding(
       padding: const EdgeInsets.only(left: 10),

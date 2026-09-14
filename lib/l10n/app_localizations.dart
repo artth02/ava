@@ -99,41 +99,65 @@ abstract class AppL10n {
   /// **'A.V.A'**
   String get appTitle;
 
-  /// No description provided for @sidebarProfiles.
+  /// No description provided for @sidebarGames.
   ///
   /// In en, this message translates to:
-  /// **'Profiles'**
-  String get sidebarProfiles;
+  /// **'Games'**
+  String get sidebarGames;
 
-  /// No description provided for @statusDiscovered.
+  /// No description provided for @sidebarSettings.
   ///
   /// In en, this message translates to:
-  /// **'Auto-discovered'**
-  String get statusDiscovered;
-
-  /// No description provided for @statusMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Not found'**
-  String get statusMissing;
-
-  /// No description provided for @statusUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'Not scanned'**
-  String get statusUnknown;
+  /// **'Settings'**
+  String get sidebarSettings;
 
   /// No description provided for @tacticalConsole.
   ///
   /// In en, this message translates to:
-  /// **'Console'**
+  /// **'Logs'**
   String get tacticalConsole;
 
   /// No description provided for @tacticalCommands.
   ///
   /// In en, this message translates to:
-  /// **'Commands'**
+  /// **'Keybinds'**
   String get tacticalCommands;
+
+  /// No description provided for @logsDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get logsDetails;
+
+  /// No description provided for @traceDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Command trace'**
+  String get traceDialogTitle;
+
+  /// No description provided for @traceTotalMs.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms}ms total'**
+  String traceTotalMs(int ms);
+
+  /// No description provided for @traceClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get traceClose;
+
+  /// No description provided for @traceStatusSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get traceStatusSkipped;
+
+  /// No description provided for @traceStatusDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get traceStatusDisabled;
 
   /// No description provided for @cmdEnabledCount.
   ///
@@ -231,12 +255,6 @@ abstract class AppL10n {
   /// **'{count} verbose {count, plural, one{line} other{lines}} hidden'**
   String consoleHiddenCount(int count);
 
-  /// No description provided for @tacticalKeybinds.
-  ///
-  /// In en, this message translates to:
-  /// **'Bindings'**
-  String get tacticalKeybinds;
-
   /// No description provided for @tacticalSettings.
   ///
   /// In en, this message translates to:
@@ -327,17 +345,107 @@ abstract class AppL10n {
   /// **'{count} found'**
   String bindingsFoundCount(int count);
 
+  /// No description provided for @keybindCustomizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize keybind'**
+  String get keybindCustomizeTitle;
+
+  /// No description provided for @keybindCustomizeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Left Alt + N'**
+  String get keybindCustomizeHint;
+
+  /// No description provided for @keybindCustomizeSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get keybindCustomizeSave;
+
+  /// No description provided for @keybindCustomizeReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get keybindCustomizeReset;
+
+  /// No description provided for @keybindCustomizeCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get keybindCustomizeCancel;
+
+  /// No description provided for @keybindCustomTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get keybindCustomTag;
+
+  /// No description provided for @keybindUnrecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'unrecognized'**
+  String get keybindUnrecognized;
+
   /// No description provided for @intentEngineReady.
   ///
   /// In en, this message translates to:
-  /// **'Intent: {engine} ready'**
+  /// **'ready ({engine})'**
   String intentEngineReady(String engine);
 
   /// No description provided for @intentEngineOffline.
   ///
   /// In en, this message translates to:
-  /// **'Intent: keyword only'**
+  /// **'offline'**
   String get intentEngineOffline;
+
+  /// No description provided for @statusIntentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Intent'**
+  String get statusIntentLabel;
+
+  /// No description provided for @statusMicLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone'**
+  String get statusMicLabel;
+
+  /// No description provided for @statusSttLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech model'**
+  String get statusSttLabel;
+
+  /// No description provided for @statusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'ready'**
+  String get statusReady;
+
+  /// No description provided for @statusNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'not ready'**
+  String get statusNotReady;
+
+  /// No description provided for @statusMicBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'blocked'**
+  String get statusMicBlocked;
+
+  /// No description provided for @statusMicNoDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'unavailable'**
+  String get statusMicNoDevice;
+
+  /// No description provided for @statusChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'checking…'**
+  String get statusChecking;
 
   /// No description provided for @settingsTtsEngine.
   ///
@@ -354,7 +462,7 @@ abstract class AppL10n {
   /// No description provided for @settingsMicrophone.
   ///
   /// In en, this message translates to:
-  /// **'Microphone'**
+  /// **'Voice input'**
   String get settingsMicrophone;
 
   /// No description provided for @settingsMicRefresh.
@@ -396,14 +504,8 @@ abstract class AppL10n {
   /// No description provided for @settingsVoice.
   ///
   /// In en, this message translates to:
-  /// **'Voice'**
-  String get settingsVoice;
-
-  /// No description provided for @settingsVoiceHint.
-  ///
-  /// In en, this message translates to:
   /// **'Reply voice'**
-  String get settingsVoiceHint;
+  String get settingsVoice;
 
   /// No description provided for @settingsSpokenReplies.
   ///
@@ -531,6 +633,18 @@ abstract class AppL10n {
   /// **'Speak normally — bars must cross the line to trigger listening.'**
   String get settingsMicLevelHint;
 
+  /// No description provided for @settingsMicLevelError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this microphone.'**
+  String get settingsMicLevelError;
+
+  /// No description provided for @settingsMicLevelWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts once continuous listening is running.'**
+  String get settingsMicLevelWaiting;
+
   /// No description provided for @settingsContinuousListening.
   ///
   /// In en, this message translates to:
@@ -552,31 +666,31 @@ abstract class AppL10n {
   /// No description provided for @sttModelFast.
   ///
   /// In en, this message translates to:
-  /// **'fast — tiny, near-instant'**
+  /// **'Whisper Tiny, near-instant'**
   String get sttModelFast;
 
   /// No description provided for @sttModelStandard.
   ///
   /// In en, this message translates to:
-  /// **'standard — recommended'**
+  /// **'Whisper Standard, recommended'**
   String get sttModelStandard;
 
   /// No description provided for @sttModelAccurate.
   ///
   /// In en, this message translates to:
-  /// **'accurate — larger, slower'**
+  /// **'Whisper Accurate, slower'**
   String get sttModelAccurate;
 
   /// No description provided for @sttModelMoonshine.
   ///
   /// In en, this message translates to:
-  /// **'moonshine — sherpa, fastest'**
+  /// **'Sherpa Moonshine, fastest'**
   String get sttModelMoonshine;
 
   /// No description provided for @sttModelTransducer.
   ///
   /// In en, this message translates to:
-  /// **'transducer — sherpa, command-biased'**
+  /// **'Sherpa Transducer, command-biased'**
   String get sttModelTransducer;
 
   /// No description provided for @settingsSttDelay.

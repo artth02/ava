@@ -44,18 +44,7 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# A.V.A — large / local-only binaries and generated DBs
-assets/bin/*
-!assets/bin/.gitkeep
-assets/voices/*
-!assets/voices/.gitkeep
-assets/models/*
-!assets/models/.gitkeep
-assets/database/*.db
 *.g.dart.bak
-
-# ObjectBox generated model (kept — needed for builds); lock is transient
-objectbox-model.json.lock
 
 # Release bundles — built locally, not committed
 /release/*
