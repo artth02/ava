@@ -64,12 +64,19 @@ Color _colorFor(AvaVisualState state, AvaOutcomeColor? outcome) =>
         AvaTheme.accent,
     };
 
-// Fixed per-bar relative heights (0..1) giving the cluster silhouette an
-// audio waveform reads as, rather than a plain dome or uniform bars.
-const _barEnvelope = [
-  0.25, 0.45, 0.75, 0.95, 0.6, 0.35, 0.55, //
-  0.85, 1.0, 0.7, 0.4, 0.6, 0.8, 0.5,
-];
+const _barCount = 22;
+
+// Per-bar relative height (0..1): a gentle dome (taller mid, shorter ends)
+// plus a fixed per-index wobble, so it reads as an audio waveform cluster
+// rather than a plain smooth dome or uniform bars — scales to any bar
+// count, unlike a hand-typed list.
+double _envelopeAt(int i, int n) {
+  final center = (n - 1) / 2;
+  final dist = center == 0 ? 0.0 : (i - center).abs() / center;
+  final dome = 1 - dist * dist * 0.55;
+  final wobble = 0.15 * math.sin(i * 2.4);
+  return (dome + wobble).clamp(0.22, 1.0);
+}
 
 /// The A.V.A state logo: the "ΛVΛ" wordmark, always visible, with a
 /// persistent audio-bar row underneath — flat/dotted at rest, reactive to
@@ -143,9 +150,9 @@ class _AvaStateLogoState extends ConsumerState<AvaStateLogo>
   void _syncLevelSub(bool wantLevel) {
     if (wantLevel && _levelSub == null) {
       _levelSub = ref.read(voiceListenerProvider).levels.listen((v) {
-        // Instant attack, faster decay (0.55) so the bars actually track
+        // Instant attack, fast decay (0.4) so the bars actually track
         // speech dynamics instead of slowly settling after every peak.
-        if (mounted) setState(() => _level = math.max(v, _level * 0.55));
+        if (mounted) setState(() => _level = math.max(v, _level * 0.4));
       });
     } else if (!wantLevel && _levelSub != null) {
       _levelSub?.cancel();
@@ -180,7 +187,7 @@ class _AvaStateLogoState extends ConsumerState<AvaStateLogo>
     final micLevelFactor = state == AvaVisualState.listening
         ? math.pow((_level / 0.15).clamp(0.0, 1.0), 0.55).toDouble()
         : 0.0;
-    final width = widget.size * 1.8;
+    final width = widget.size * 3.4;
     final barsHeight = widget.size * 0.4;
 
     return AnimatedBuilder(
@@ -237,8 +244,8 @@ class _BarsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final n = _barEnvelope.length;
-    final barWidth = math.max(1.5, size.width / (n * 1.8));
+    const n = _barCount;
+    final barWidth = math.max(1.2, size.width / (n * 2.6));
     final gap = (size.width - barWidth * n) / (n - 1);
     final mid = size.height / 2;
     final maxHalf = size.height / 2;
@@ -253,12 +260,19 @@ class _BarsPainter extends CustomPainter {
       // Mic level is one scalar — the per-bar sine offset keeps every bar
       // from moving in perfect lockstep, so it still reads as an
       // equalizer rather than a single pulsing block. Processing/speaking
-      // (no mic signal) use the same idea as a pure synthetic ripple.
+      // (no mic signal) use the same idea as a pure synthetic ripple. A
+      // faster second harmonic layered on top of the main sweep gives a
+      // jittery, distorted texture instead of one clean, smooth wobble.
+      final wobble = profile.micReactive
+          ? math.sin(phase * 11 * math.pi + i * 1.3) * 0.65 +
+              math.sin(phase * 27 * math.pi + i * 2.9) * 0.35
+          : math.sin(phase * 2.4 * math.pi + i * 1.1) * 0.65 +
+              math.sin(phase * 6.2 * math.pi + i * 2.3) * 0.35;
       final dynamicFactor = profile.micReactive
-          ? micLevelFactor * (0.75 + 0.25 * math.sin(phase * 8 * math.pi + i * 0.9))
-          : 0.5 + 0.5 * math.sin(phase * 2 * math.pi + i * 0.8);
+          ? micLevelFactor * (0.5 + 0.5 * wobble).clamp(0.0, 1.0)
+          : 0.5 + 0.5 * wobble;
       final activeHalf = maxHalf *
-          (_barEnvelope[i] * profile.activity * dynamicFactor).clamp(0.0, 1.0);
+          (_envelopeAt(i, n) * profile.activity * dynamicFactor).clamp(0.0, 1.0);
       final half = math.max(minHalf, activeHalf);
       final x = i * (barWidth + gap) + barWidth / 2;
       canvas.drawLine(Offset(x, mid - half), Offset(x, mid + half), paint);

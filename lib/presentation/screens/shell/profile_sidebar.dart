@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/audio/voice_listener.dart';
 import '../../../data/intent/fast_path_intent_parser.dart';
 import '../../../domain/intent_engine.dart';
 import '../../../game/domain/entities/game_profile.dart';
@@ -223,11 +224,37 @@ class _StatusBlock extends ConsumerWidget {
       orElse: () => (AvaTheme.textDim, l10n.statusChecking),
     );
 
+    // Live listening state — an icon (not a dot, unlike the lines above)
+    // since it already has its own icon per phase, moved here from the
+    // tactical panel header.
+    final voiceState = ref.watch(voicePipelineProvider);
+    final (IconData micStateIcon, Color micStateColor, String micStateText) =
+        switch (voiceState) {
+      _ when !voiceState.enabled => (Icons.mic_off, AvaTheme.textDim, l10n.micIdle),
+      _ when voiceState.blockedBy == VoiceBlock.permission =>
+        (Icons.mic_off, AvaTheme.warn, l10n.micBlocked),
+      _ when voiceState.blockedBy == VoiceBlock.engine =>
+        (Icons.mic_none, AvaTheme.textDim, l10n.micNoEngine),
+      _ => switch (voiceState.phase) {
+          VoiceListenerPhase.hearing =>
+            (Icons.graphic_eq, AvaTheme.ok, l10n.micHearing),
+          VoiceListenerPhase.transcribing =>
+            (Icons.pending, AvaTheme.accent, l10n.micTranscribing),
+          VoiceListenerPhase.listening =>
+            (Icons.mic, AvaTheme.ok, l10n.micListening),
+          VoiceListenerPhase.stopped =>
+            (Icons.mic_off, AvaTheme.textDim, l10n.micIdle),
+        },
+    };
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _StatusIconLine(
+              icon: micStateIcon, color: micStateColor, text: micStateText),
+          const SizedBox(height: 6),
           _StatusLine(
               color: intentColor, text: '${l10n.statusIntentLabel} $intentText'),
           const SizedBox(height: 6),
@@ -236,6 +263,29 @@ class _StatusBlock extends ConsumerWidget {
           _StatusLine(color: sttColor, text: '${l10n.statusSttLabel} $sttText'),
         ],
       ),
+    );
+  }
+}
+
+class _StatusIconLine extends StatelessWidget {
+  const _StatusIconLine(
+      {required this.icon, required this.color, required this.text});
+
+  final IconData icon;
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 12, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(text,
+              style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+        ),
+      ],
     );
   }
 }
