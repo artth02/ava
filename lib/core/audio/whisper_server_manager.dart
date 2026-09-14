@@ -130,9 +130,14 @@ class WhisperServerManager {
     _status = WhisperServerStatus.unavailable;
     if (proc == null) return;
     log?.info('Stopping whisper-server (pid ${proc.pid})');
-    // SIGKILL so the port frees promptly for a relaunch.
+    // SIGKILL (TerminateProcess on Windows) is synchronous — fire it and
+    // return immediately rather than waiting on exitCode, which only ever
+    // delayed shutdown for no benefit. Nothing downstream depends on this
+    // resolving: _waitForPortFree() in _spawn() already re-polls the port
+    // before the next launch.
     proc.kill(ProcessSignal.sigkill);
-    await proc.exitCode.timeout(const Duration(seconds: 2), onTimeout: () => -1);
+    unawaited(proc.exitCode.then((code) => log?.info(
+        'whisper-server (pid ${proc.pid}) exited ($code)')));
   }
 
   String _basename(String path) =>

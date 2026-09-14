@@ -20,7 +20,7 @@ Future<void> main() async {
   final isDesktop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
   if (isDesktop) {
     await windowManager.ensureInitialized();
-    await windowManager.setTitle('A.V.A');
+    await windowManager.setTitle('');
     await windowManager.setMinimumSize(const Size(940, 600));
     // ADR-01: own shutdown so the child engines are always killed.
     await windowManager.setPreventClose(true);
@@ -76,12 +76,14 @@ class _ShutdownGuard extends WindowListener {
     await WidgetsBinding.instance.endOfFrame;
 
     // The only teardown that must happen is reaping the spawned engines; the
-    // process dies in destroy() so container.dispose() (and its synchronous
+    // process dies via exit(0) so container.dispose() (and its synchronous
     // sherpa recognizer.free(), Drift close, …) is skipped deliberately.
     await _killEngines(_container)
-        .timeout(const Duration(milliseconds: 2500), onTimeout: () {});
+        .timeout(const Duration(milliseconds: 500), onTimeout: () {});
 
-    await windowManager.setPreventClose(false);
-    await windowManager.destroy();
+    // exit(0), not windowManager.destroy() — same fast path the
+    // SIGINT/SIGTERM handler above already uses; destroy()'s own
+    // window/engine teardown was the actual source of a slow-feeling close.
+    exit(0);
   }
 }

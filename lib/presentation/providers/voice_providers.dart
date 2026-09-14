@@ -14,6 +14,7 @@ import '../../domain/entities/tts_voice.dart';
 import '../../domain/tts_test_phrases.dart';
 import '../../domain/tts_voice_catalog.dart';
 import 'app_providers.dart';
+import 'ava_state_provider.dart';
 import 'listening_providers.dart';
 
 /// A.V.A speaks English only.
@@ -222,6 +223,10 @@ class ConfirmationSpeaker {
     // path (A.V.A transcribing its own reply into the next command).
     final listener = _ref.read(voiceListenerProvider);
     await listener.pauseForPlayback();
+    // _ref.mounted: this provider can be disposed mid-playback (container
+    // teardown, pipeline rebuild) — reading it after that async gap would
+    // throw rather than just being a no-op.
+    if (_ref.mounted) _ref.read(isSpeakingProvider.notifier).state = true;
     try {
       await speaker.speak(
         phrase,
@@ -232,6 +237,7 @@ class ConfirmationSpeaker {
     } finally {
       await Future<void>.delayed(_tail);
       await listener.resumeAfterPlayback();
+      if (_ref.mounted) _ref.read(isSpeakingProvider.notifier).state = false;
     }
   }
 }
