@@ -15,6 +15,10 @@ concurrency:
 env:
   FLUTTER_VERSION: 3.47.4
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   build-and-test:
     runs-on: windows-latest
@@ -29,5 +33,67 @@ jobs:
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter gen-l10n
       - run: flutter analyze
-      - run: flutter test
+      - run: flutter test --coverage
+
+      - name: Compute line coverage %
+        id: coverage
+        run: |
+          $lines = Get-Content coverage/lcov.info
+          $found = 0
+          $hit = 0
+          foreach ($line in $lines) {
+            if ($line.StartsWith('LF:')) { $found += [int]$line.Substring(3) }
+            if ($line.StartsWith('LH:')) { $hit += [int]$line.Substring(3) }
+          }
+          $pct = 0
+          if ($found -gt 0) { $pct = [math]::Round(($hit / $found) * 100, 1) }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "pct=$pct" -Encoding utf8
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "**Coverage:** $pct% ($hit/$found lines)" -Encoding utf8
+
+      # Sticky comment (edits its own prior comment instead of piling up new
+      # ones) so the MR always shows the latest run's coverage.
+      - name: Comment coverage on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- coverage-report -->';
+            const pct = '${{ steps.coverage.outputs.pct }}';
+            const body = `${marker}\n**Coverage:** ${pct}%`;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      # README badge reads this gist via shields.io's dynamic endpoint —
+      # only refreshed on main so the badge reflects released state, not
+      # every in-flight branch. Needs a one-time manual setup: see README.
+      - name: Update coverage badge gist
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: schneegans/dynamic-badges-action@v1.7.0
+        with:
+          auth: ${{ secrets.GIST_SECRET }}
+          gistID: ${{ vars.COVERAGE_GIST_ID }}
+          filename: ava-coverage.json
+          label: coverage
+          message: ${{ steps.coverage.outputs.pct }}%
+          color: brightgreen
+
       - run: flutter build windows --debug

@@ -1,5 +1,7 @@
 # A.V.A
 
+[![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/artth02/COVERAGE_GIST_ID/raw/ava-coverage.json)](https://github.com/artth02/ava/actions/workflows/ci.yml)
+
 Open-source, zero-cost, **local** voice co-pilot for space-sim cockpits. Speak
 a command in English: A.V.A transcribes it, classifies the intent, resolves it
 against your keybinds, presses the key for you, and talks back.
