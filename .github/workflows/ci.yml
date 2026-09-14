@@ -1,9 +1,10 @@
 name: ci
 
 # Runs on every commit and every PR — separate from release.yml, which only
-# fires on a version tag. Single windows-latest job: flutter build windows
-# needs that runner anyway, so there's no benefit to splitting a fast
-# analyze/test job onto Linux from a separate Windows build job.
+# fires on a version tag and does the actual windows/macos/linux compile
+# check. analyze/test need no Windows APIs (CLAUDE.md's Fake-vs-Windows
+# split guarantees that), so this stays a fast ubuntu-latest job — no
+# native build step here.
 on:
   push:
   pull_request:
@@ -15,9 +16,13 @@ concurrency:
 env:
   FLUTTER_VERSION: 3.47.4
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
-  build-and-test:
-    runs-on: windows-latest
+  test:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -29,5 +34,68 @@ jobs:
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter gen-l10n
       - run: flutter analyze
-      - run: flutter test
-      - run: flutter build windows --debug
+      - run: flutter test --coverage
+
+      - name: Compute line coverage %
+        id: coverage
+        run: |
+          found=0
+          hit=0
+          while IFS= read -r line; do
+            case "$line" in
+              LF:*) found=$((found + ${line#LF:})) ;;
+              LH:*) hit=$((hit + ${line#LH:})) ;;
+            esac
+          done < coverage/lcov.info
+          pct=0
+          if [ "$found" -gt 0 ]; then
+            pct=$(awk "BEGIN { printf \"%.1f\", ($hit / $found) * 100 }")
+          fi
+          echo "pct=$pct" >> "$GITHUB_OUTPUT"
+          echo "**Coverage:** $pct% ($hit/$found lines)" >> "$GITHUB_STEP_SUMMARY"
+
+      # Sticky comment (edits its own prior comment instead of piling up new
+      # ones) so the MR always shows the latest run's coverage.
+      - name: Comment coverage on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- coverage-report -->';
+            const pct = '${{ steps.coverage.outputs.pct }}';
+            const body = `${marker}\n**Coverage:** ${pct}%`;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      # README badge reads this gist via shields.io's dynamic endpoint —
+      # only refreshed on main so the badge reflects released state, not
+      # every in-flight branch. Needs a one-time manual setup: see README.
+      - name: Update coverage badge gist
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: schneegans/dynamic-badges-action@v1.7.0
+        with:
+          auth: ${{ secrets.GIST_SECRET }}
+          gistID: ${{ vars.COVERAGE_GIST_ID }}
+          filename: ava-coverage.json
+          label: coverage
+          message: ${{ steps.coverage.outputs.pct }}%
+          color: brightgreen

@@ -204,7 +204,7 @@ class _LevelBars extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: _barColor((i + 1) / bars, (i + 1) / bars <= fill),
-                        borderRadius: BorderRadius.circular(1),
+                        borderRadius: BorderRadius.circular(3),
                       ),
                     ),
                   ),

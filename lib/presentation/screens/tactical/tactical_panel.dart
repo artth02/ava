@@ -18,8 +18,28 @@ class TacticalPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _Header(),
-        Divider(height: 1, color: AvaTheme.dividerLow),
-        const Expanded(child: ConsoleLogView()),
+        Expanded(
+          child: Stack(
+            children: [
+              const Positioned.fill(child: ConsoleLogView()),
+              // Replaces the hard divider under the header with a soft
+              // fade, so log entries scrolling up dissolve into the header
+              // instead of cutting off at a line.
+              IgnorePointer(
+                child: Container(
+                  height: 20,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [AvaTheme.surface, AvaTheme.surface.withValues(alpha: 0)],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         Divider(height: 1, color: AvaTheme.dividerLow),
         const Padding(
           padding: EdgeInsets.all(12),

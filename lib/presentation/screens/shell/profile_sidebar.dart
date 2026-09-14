@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -50,10 +52,8 @@ class ProfileSidebar extends ConsumerWidget {
               onTap: () => ref.read(activeProfileProvider.notifier).select(p),
             ),
           const Spacer(),
-          if (!collapsed) ...[
-            Divider(height: 1, color: AvaTheme.dividerLow),
-            const _StatusBlock(),
-          ],
+          Divider(height: 1, color: AvaTheme.dividerLow),
+          _StatusBlock(collapsed: collapsed),
           Divider(height: 1, color: AvaTheme.dividerLow),
           _SettingsRow(collapsed: collapsed),
         ],
@@ -76,11 +76,16 @@ class _Header extends ConsumerWidget {
     final l10n = AppL10n.of(context);
     void toggle() => ref.read(sidebarCollapsedProvider.notifier).toggle();
 
+    final splashColor = AvaTheme.accent.withValues(alpha: 0.08);
+    final highlightColor = AvaTheme.accent.withValues(alpha: 0.05);
+
     if (collapsed) {
       return InkWell(
         onTap: toggle,
+        splashColor: splashColor,
+        highlightColor: highlightColor,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
+          padding: const EdgeInsets.fromLTRB(0, 16, 0, 12),
           child: Center(
             child: Icon(Icons.chevron_right, size: 16, color: AvaTheme.textDim),
           ),
@@ -90,8 +95,10 @@ class _Header extends ConsumerWidget {
 
     return InkWell(
       onTap: toggle,
+      splashColor: splashColor,
+      highlightColor: highlightColor,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+        padding: const EdgeInsets.fromLTRB(16, 16, 0, 12),
         // Sidebar width and this Row's layout switch on independent
         // clocks — AnimatedContainer eases the width over 180ms
         // (home_shell.dart) while `collapsed` flips this branch instantly —
@@ -150,15 +157,42 @@ class _GameTile extends StatelessWidget {
         ),
         child: collapsed
             ? Center(child: GameIcon(profile: profile, size: 44))
-            : Row(
-                children: [
-                  GameIcon(profile: profile, size: 40),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(profile.displayName,
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                  ),
-                ],
+            // Unlike _Header/_SettingsRow (whose fixed leading elements are
+            // narrow enough to always fit), GameIcon(40) + the 10px gap
+            // alone exceed the ~38px the sidebar passes through mid
+            // expand/collapse animation — no Flexible/ClipRect can make
+            // non-flex children fit space smaller than their sum, so
+            // RenderFlex keeps logging an overflow every frame regardless
+            // of clipping. Measure the real available width instead of
+            // trusting the instantly-flipped `collapsed` flag, and fall
+            // back to a width-clamped icon (same as the collapsed branch)
+            // until there's actually room for the full row.
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  const rowMinWidth = 54.0; // icon(40) + gap(10) + a sliver of text
+                  if (constraints.maxWidth < rowMinWidth) {
+                    return Center(
+                      child: GameIcon(
+                        profile: profile,
+                        size: math.max(1.0, constraints.maxWidth),
+                      ),
+                    );
+                  }
+                  return Row(
+                    children: [
+                      GameIcon(profile: profile, size: 40),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(profile.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                            softWrap: false,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  );
+                },
               ),
       ),
     );
@@ -206,7 +240,9 @@ class _SettingsRow extends StatelessWidget {
 }
 
 class _StatusBlock extends ConsumerWidget {
-  const _StatusBlock();
+  const _StatusBlock({required this.collapsed});
+
+  final bool collapsed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -271,19 +307,32 @@ class _StatusBlock extends ConsumerWidget {
     };
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding:
+          EdgeInsets.symmetric(horizontal: collapsed ? 0 : 16, vertical: 12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            collapsed ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
           _StatusIconLine(
-              icon: micStateIcon, color: micStateColor, text: micStateText),
+              icon: micStateIcon,
+              color: micStateColor,
+              text: micStateText,
+              collapsed: collapsed),
           const SizedBox(height: 6),
           _StatusLine(
-              color: intentColor, text: '${l10n.statusIntentLabel} $intentText'),
+              color: intentColor,
+              text: '${l10n.statusIntentLabel} $intentText',
+              collapsed: collapsed),
           const SizedBox(height: 6),
-          _StatusLine(color: micColor, text: '${l10n.statusMicLabel} $micText'),
+          _StatusLine(
+              color: micColor,
+              text: '${l10n.statusMicLabel} $micText',
+              collapsed: collapsed),
           const SizedBox(height: 6),
-          _StatusLine(color: sttColor, text: '${l10n.statusSttLabel} $sttText'),
+          _StatusLine(
+              color: sttColor,
+              text: '${l10n.statusSttLabel} $sttText',
+              collapsed: collapsed),
         ],
       ),
     );
@@ -291,26 +340,35 @@ class _StatusBlock extends ConsumerWidget {
 }
 
 class _StatusIconLine extends StatelessWidget {
-  const _StatusIconLine(
-      {required this.icon, required this.color, required this.text});
+  const _StatusIconLine({
+    required this.icon,
+    required this.color,
+    required this.text,
+    required this.collapsed,
+  });
 
   final IconData icon;
   final Color color;
   final String text;
+  final bool collapsed;
 
   @override
   Widget build(BuildContext context) {
+    // Same fixed-width, centered leading column as _StatusLine's dot
+    // (see _kStatusLeadWidth) — the icon (12px) is wider than the dot
+    // (8px), so centering it in a box that size overflowed both edges
+    // and visually shifted it left of the dots above/below it.
+    final marker = SizedBox(
+      width: _kStatusLeadWidth,
+      height: _kStatusLeadWidth,
+      child: Center(child: Icon(icon, size: 12, color: color)),
+    );
+    // Collapsed: just the marker, centered in the icon rail — no label to
+    // show, same vertical slot as the expanded row.
+    if (collapsed) return marker;
     return Row(
       children: [
-        // Same fixed-width, centered leading column as _StatusLine's dot
-        // (see _kStatusLeadWidth) — the icon (12px) is wider than the dot
-        // (8px), so centering it in a box that size overflowed both edges
-        // and visually shifted it left of the dots above/below it.
-        SizedBox(
-          width: _kStatusLeadWidth,
-          height: _kStatusLeadWidth,
-          child: Center(child: Icon(icon, size: 12, color: color)),
-        ),
+        marker,
         const SizedBox(width: 8),
         Expanded(
           child: Text(text,
@@ -326,26 +384,30 @@ class _StatusIconLine extends StatelessWidget {
 const _kStatusLeadWidth = 14.0;
 
 class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.color, required this.text});
+  const _StatusLine(
+      {required this.color, required this.text, required this.collapsed});
 
   final Color color;
   final String text;
+  final bool collapsed;
 
   @override
   Widget build(BuildContext context) {
+    final marker = SizedBox(
+      width: _kStatusLeadWidth,
+      height: _kStatusLeadWidth,
+      child: Center(
+        child: Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+      ),
+    );
+    if (collapsed) return marker;
     return Row(
       children: [
-        SizedBox(
-          width: _kStatusLeadWidth,
-          height: _kStatusLeadWidth,
-          child: Center(
-            child: Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-          ),
-        ),
+        marker,
         const SizedBox(width: 8),
         Expanded(
           child: Text(text,
