@@ -44,7 +44,7 @@ class _Header extends StatelessWidget {
           // leftover space after it.
           SizedBox(width: 56),
           Expanded(
-            child: Center(child: AvaStateLogo(size: 40)),
+            child: Center(child: AvaStateLogo(size: 56)),
           ),
           MicLevelMini(),
         ],

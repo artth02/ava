@@ -20,7 +20,7 @@ Future<void> main() async {
   final isDesktop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
   if (isDesktop) {
     await windowManager.ensureInitialized();
-    await windowManager.setTitle('A.V.A');
+    await windowManager.setTitle('');
     await windowManager.setMinimumSize(const Size(940, 600));
     // ADR-01: own shutdown so the child engines are always killed.
     await windowManager.setPreventClose(true);

@@ -92,14 +92,27 @@ class _Header extends ConsumerWidget {
       onTap: toggle,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-        child: Row(
-          children: [
-            Text(l10n.sidebarGames.toUpperCase(),
-                style: TextStyle(
-                    color: AvaTheme.textDim, fontSize: 11, letterSpacing: 2)),
-            const Spacer(),
-            Icon(Icons.chevron_left, size: 16, color: AvaTheme.textDim),
-          ],
+        // Sidebar width and this Row's layout switch on independent
+        // clocks — AnimatedContainer eases the width over 180ms
+        // (home_shell.dart) while `collapsed` flips this branch instantly —
+        // so mid-animation frames can be narrower than this Row's natural
+        // size. Clip rather than error.
+        child: ClipRect(
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(l10n.sidebarGames.toUpperCase(),
+                    overflow: TextOverflow.clip,
+                    softWrap: false,
+                    style: TextStyle(
+                        color: AvaTheme.textDim,
+                        fontSize: 11,
+                        letterSpacing: 2)),
+              ),
+              const Spacer(),
+              Icon(Icons.chevron_left, size: 16, color: AvaTheme.textDim),
+            ],
+          ),
         ),
       ),
     );
@@ -168,13 +181,23 @@ class _SettingsRow extends StatelessWidget {
             horizontal: collapsed ? 0 : 16, vertical: collapsed ? 10 : 12),
         child: collapsed
             ? Center(child: Icon(Icons.settings, size: 20, color: AvaTheme.textDim))
-            : Row(
-                children: [
-                  Icon(Icons.settings, size: 18, color: AvaTheme.textDim),
-                  const SizedBox(width: 10),
-                  Text(l10n.sidebarSettings,
-                      style: TextStyle(color: AvaTheme.textDim, fontWeight: FontWeight.w500)),
-                ],
+            // Same width/collapsed-timing race as _Header above — clip
+            // rather than error during the collapse/expand animation.
+            : ClipRect(
+                child: Row(
+                  children: [
+                    Icon(Icons.settings, size: 18, color: AvaTheme.textDim),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(l10n.sidebarSettings,
+                          overflow: TextOverflow.clip,
+                          softWrap: false,
+                          style: TextStyle(
+                              color: AvaTheme.textDim,
+                              fontWeight: FontWeight.w500)),
+                    ),
+                  ],
+                ),
               ),
       ),
     );
@@ -279,7 +302,15 @@ class _StatusIconLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 12, color: color),
+        // Same fixed-width, centered leading column as _StatusLine's dot
+        // (see _kStatusLeadWidth) — the icon (12px) is wider than the dot
+        // (8px), so centering it in a box that size overflowed both edges
+        // and visually shifted it left of the dots above/below it.
+        SizedBox(
+          width: _kStatusLeadWidth,
+          height: _kStatusLeadWidth,
+          child: Center(child: Icon(icon, size: 12, color: color)),
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(text,
@@ -289,6 +320,10 @@ class _StatusIconLine extends StatelessWidget {
     );
   }
 }
+
+// Shared leading-column width for _StatusLine's dot and _StatusIconLine's
+// icon, so both center on the same axis and neither overflows its column.
+const _kStatusLeadWidth = 14.0;
 
 class _StatusLine extends StatelessWidget {
   const _StatusLine({required this.color, required this.text});
@@ -300,10 +335,16 @@ class _StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        SizedBox(
+          width: _kStatusLeadWidth,
+          height: _kStatusLeadWidth,
+          child: Center(
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+          ),
         ),
         const SizedBox(width: 8),
         Expanded(

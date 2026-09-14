@@ -37,7 +37,7 @@ class _BarProfile {
 const _idleProfile =
     _BarProfile(activity: 0.10, phaseSpeed: 0, micReactive: false);
 const _listeningProfile =
-    _BarProfile(activity: 1.0, phaseSpeed: 0, micReactive: true);
+    _BarProfile(activity: 1.0, phaseSpeed: 4, micReactive: true);
 const _processingProfile =
     _BarProfile(activity: 0.85, phaseSpeed: 5, micReactive: false);
 const _speakingProfile =
@@ -64,7 +64,7 @@ Color _colorFor(AvaVisualState state, AvaOutcomeColor? outcome) =>
         AvaTheme.accent,
     };
 
-const _barCount = 22;
+const _barCount = 32;
 
 // Per-bar relative height (0..1): a gentle dome (taller mid, shorter ends)
 // plus a fixed per-index wobble, so it reads as an audio waveform cluster
@@ -150,9 +150,9 @@ class _AvaStateLogoState extends ConsumerState<AvaStateLogo>
   void _syncLevelSub(bool wantLevel) {
     if (wantLevel && _levelSub == null) {
       _levelSub = ref.read(voiceListenerProvider).levels.listen((v) {
-        // Instant attack, fast decay (0.4) so the bars actually track
+        // Instant attack, fast decay (0.28) so the bars actually track
         // speech dynamics instead of slowly settling after every peak.
-        if (mounted) setState(() => _level = math.max(v, _level * 0.4));
+        if (mounted) setState(() => _level = math.max(v, _level * 0.28));
       });
     } else if (!wantLevel && _levelSub != null) {
       _levelSub?.cancel();
@@ -187,7 +187,10 @@ class _AvaStateLogoState extends ConsumerState<AvaStateLogo>
     final micLevelFactor = state == AvaVisualState.listening
         ? math.pow((_level / 0.15).clamp(0.0, 1.0), 0.55).toDouble()
         : 0.0;
-    final width = widget.size * 3.4;
+    // Scaled up with _barCount (22 -> 32) so per-bar width/gap stay the
+    // same as before — more bars filling more space, not thinner bars
+    // crammed into the old width.
+    final width = widget.size * 4.95;
     final barsHeight = widget.size * 0.4;
 
     return AnimatedBuilder(
@@ -211,7 +214,7 @@ class _AvaStateLogoState extends ConsumerState<AvaStateLogo>
                   letterSpacing: widget.size * 0.05,
                 ),
               ),
-              SizedBox(height: widget.size * 0.12),
+              SizedBox(height: widget.size * 0.3),
               CustomPaint(
                 size: Size(width, barsHeight),
                 painter: _BarsPainter(
@@ -245,8 +248,12 @@ class _BarsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const n = _barCount;
-    final barWidth = math.max(1.2, size.width / (n * 2.6));
-    final gap = (size.width - barWidth * n) / (n - 1);
+    // Gap as a fraction of barWidth (not leftover space) so thinner bars
+    // also sit closer together, then center the whole row in the canvas.
+    final barWidth = math.max(1.0, size.width / (n * 3.6));
+    final gap = barWidth * 0.45;
+    final totalWidth = n * barWidth + (n - 1) * gap;
+    final xOffset = (size.width - totalWidth) / 2;
     final mid = size.height / 2;
     final maxHalf = size.height / 2;
     final minHalf = math.max(1.0, size.height * 0.1);
@@ -257,24 +264,21 @@ class _BarsPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     for (var i = 0; i < n; i++) {
-      // Mic level is one scalar — the per-bar sine offset keeps every bar
-      // from moving in perfect lockstep, so it still reads as an
-      // equalizer rather than a single pulsing block. Processing/speaking
-      // (no mic signal) use the same idea as a pure synthetic ripple. A
-      // faster second harmonic layered on top of the main sweep gives a
-      // jittery, distorted texture instead of one clean, smooth wobble.
-      final wobble = profile.micReactive
-          ? math.sin(phase * 11 * math.pi + i * 1.3) * 0.65 +
-              math.sin(phase * 27 * math.pi + i * 2.9) * 0.35
-          : math.sin(phase * 2.4 * math.pi + i * 1.1) * 0.65 +
-              math.sin(phase * 6.2 * math.pi + i * 2.3) * 0.35;
+      // A bounded wobble, not a full sweep: `shift` oscillates the ripple's
+      // position back and forth within a narrow range instead of
+      // continuously traveling across the whole row and wrapping around.
+      const wobbleSpeed = 0.35;
+      const wobbleRange = 0.12;
+      final shift =
+          wobbleRange * math.sin(phase * wobbleSpeed * 2 * math.pi);
+      final travel = math.sin(2 * math.pi * (i / n - shift));
       final dynamicFactor = profile.micReactive
-          ? micLevelFactor * (0.5 + 0.5 * wobble).clamp(0.0, 1.0)
-          : 0.5 + 0.5 * wobble;
+          ? micLevelFactor * (0.5 + 0.5 * travel)
+          : 0.5 + 0.5 * travel;
       final activeHalf = maxHalf *
           (_envelopeAt(i, n) * profile.activity * dynamicFactor).clamp(0.0, 1.0);
       final half = math.max(minHalf, activeHalf);
-      final x = i * (barWidth + gap) + barWidth / 2;
+      final x = xOffset + i * (barWidth + gap) + barWidth / 2;
       canvas.drawLine(Offset(x, mid - half), Offset(x, mid + half), paint);
     }
   }
