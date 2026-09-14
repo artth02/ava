@@ -1,11 +1,10 @@
 name: ci
 
 # Runs on every commit and every PR — separate from release.yml, which only
-# fires on a version tag. `test` runs on ubuntu-latest: analyze/test need no
-# Windows APIs (CLAUDE.md's Fake-vs-Windows split guarantees that), so this
-# job is the fast, cheap gate. `build-windows` — the actual native CMake
-# compile, the slow part — only runs as a merge-to-main gate, not on every
-# push/PR.
+# fires on a version tag and does the actual windows/macos/linux compile
+# check. analyze/test need no Windows APIs (CLAUDE.md's Fake-vs-Windows
+# split guarantees that), so this stays a fast ubuntu-latest job — no
+# native build step here.
 on:
   push:
   pull_request:
@@ -100,19 +99,3 @@ jobs:
           label: coverage
           message: ${{ steps.coverage.outputs.pct }}%
           color: brightgreen
-
-  build-windows:
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - run: dart run build_runner build --delete-conflicting-outputs
-      - run: flutter gen-l10n
-      - run: flutter build windows --debug
