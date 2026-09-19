@@ -705,11 +705,17 @@ abstract class AppL10n {
   /// **'Transcribe the mic and run every spoken phrase as a command'**
   String get settingsContinuousListeningHint;
 
-  /// No description provided for @settingsSttModel.
+  /// No description provided for @settingsSpeechProcessing.
   ///
   /// In en, this message translates to:
-  /// **'Speech model'**
-  String get settingsSttModel;
+  /// **'Speech processing'**
+  String get settingsSpeechProcessing;
+
+  /// No description provided for @settingsVoiceInteraction.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice interaction'**
+  String get settingsVoiceInteraction;
 
   /// No description provided for @sttModelFast.
   ///

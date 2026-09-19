@@ -31,6 +31,11 @@ class AvaTheme {
   static Color get textDim => _textDim;
   static Color get surfaceHi => _surfaceHi;
 
+  /// Input/field fill on a [surfaceHi] card — one tier lighter, so fields stay
+  /// distinct from the card they sit on.
+  static Color get fieldOnCard =>
+      Color.alphaBlend(const Color(0x0DFFFFFF), _surfaceHi);
+
   /// Hand pointer on anything clickable (arrow when disabled). Flutter's
   /// Material widgets default to the arrow on desktop, so every clickable
   /// must opt in: component themes below, and `mouseCursor:` on each
@@ -43,7 +48,19 @@ class AvaTheme {
   static ThemeData build() {
     final base = ThemeData.dark(useMaterial3: true);
     return base.copyWith(
-      switchTheme: const SwitchThemeData(mouseCursor: WidgetStateMouseCursor.clickable),
+      switchTheme: SwitchThemeData(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        thumbColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? _text : _textDim),
+        trackColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? _accent.withValues(alpha: 0.55)
+                : _surfaceHi),
+        trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? Colors.transparent
+                : const Color(0xFF2A3342)),
+      ),
       sliderTheme: const SliderThemeData(mouseCursor: WidgetStateMouseCursor.clickable),
       textButtonTheme: TextButtonThemeData(style: _clickableButton),
       outlinedButtonTheme: OutlinedButtonThemeData(style: _clickableButton),

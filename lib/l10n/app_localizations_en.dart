@@ -342,7 +342,10 @@ class AppL10nEn extends AppL10n {
       'Transcribe the mic and run every spoken phrase as a command';
 
   @override
-  String get settingsSttModel => 'Speech model';
+  String get settingsSpeechProcessing => 'Speech processing';
+
+  @override
+  String get settingsVoiceInteraction => 'Voice interaction';
 
   @override
   String get sttModelFast => 'Whisper Tiny, near-instant';
