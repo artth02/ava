@@ -16,6 +16,11 @@ class AvaTheme {
   static const Color _textDim = Color(0xFF8A94A3);
   static const Color _dividerLow = Color(0x33232B38); // same hue, lower opacity
 
+  /// Bundled fonts (pubspec `fonts:`). Inter is the UI font everywhere; the
+  /// AVA face is reserved for the home-screen logo wordmark.
+  static const String fontFamily = 'Inter';
+  static const String logoFontFamily = 'AVA';
+
   static Color get bg => _bg;
   static Color get surface => _surface;
   static Color get dividerLow => _dividerLow;
@@ -26,9 +31,29 @@ class AvaTheme {
   static Color get textDim => _textDim;
   static Color get surfaceHi => _surfaceHi;
 
+  /// Hand pointer on anything clickable (arrow when disabled). Flutter's
+  /// Material widgets default to the arrow on desktop, so every clickable
+  /// must opt in: component themes below, and `mouseCursor:` on each
+  /// `InkWell`/`DropdownButtonFormField`.
+  static const MouseCursor clickable = WidgetStateMouseCursor.clickable;
+
+  static final ButtonStyle _clickableButton =
+      ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable);
+
   static ThemeData build() {
     final base = ThemeData.dark(useMaterial3: true);
     return base.copyWith(
+      switchTheme: const SwitchThemeData(mouseCursor: WidgetStateMouseCursor.clickable),
+      sliderTheme: const SliderThemeData(mouseCursor: WidgetStateMouseCursor.clickable),
+      textButtonTheme: TextButtonThemeData(style: _clickableButton),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: _clickableButton),
+      filledButtonTheme: FilledButtonThemeData(style: _clickableButton),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: _clickableButton),
+      iconButtonTheme: IconButtonThemeData(style: _clickableButton),
+      listTileTheme: const ListTileThemeData(
+          mouseCursor: WidgetStatePropertyAll(WidgetStateMouseCursor.clickable)),
+      popupMenuTheme: const PopupMenuThemeData(
+          mouseCursor: WidgetStatePropertyAll(WidgetStateMouseCursor.clickable)),
       scaffoldBackgroundColor: _bg,
       colorScheme: const ColorScheme.dark(
         surface: _surface,
@@ -41,7 +66,7 @@ class AvaTheme {
       textTheme: base.textTheme.apply(
         bodyColor: _text,
         displayColor: _text,
-        fontFamily: 'monospace',
+        fontFamily: fontFamily,
       ),
       dividerColor: const Color(0xFF232B38),
       inputDecorationTheme: InputDecorationTheme(

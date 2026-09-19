@@ -168,11 +168,16 @@ class _Line extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
       child: DefaultTextStyle(
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.3),
+        style: const TextStyle(
+            fontFamily: AvaTheme.fontFamily, fontSize: 12, height: 1.3),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$ts ', style: TextStyle(color: AvaTheme.textDim)),
+            Text('$ts ',
+                style: TextStyle(
+                  color: AvaTheme.textDim,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                )),
             Text('[$tag] ', style: TextStyle(color: color)),
             Expanded(child: SelectableText(entry.message)),
             if (chipKeybind != null) ...[
@@ -182,6 +187,7 @@ class _Line extends StatelessWidget {
             if (detailsTrace != null) ...[
               const SizedBox(width: 8),
               InkWell(
+                mouseCursor: AvaTheme.clickable,
                 onTap: () => showCommandTraceDialog(context, detailsTrace!),
                 child: Text(l10n.logsDetails.toUpperCase(),
                     style: TextStyle(

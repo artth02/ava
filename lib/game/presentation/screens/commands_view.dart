@@ -48,7 +48,7 @@ class CommandsView extends ConsumerWidget {
     if (query.isEmpty) return true;
     final q = query.toLowerCase();
     return s.label.toLowerCase().contains(q) ||
-        s.bindingId.toLowerCase().contains(q) ||
+        s.bindingIds.any((b) => b.toLowerCase().contains(q)) ||
         catLabel.toLowerCase().contains(q) ||
         s.keywords.any((k) => k.toLowerCase().contains(q));
   }
@@ -196,8 +196,11 @@ class _CategorySection extends ConsumerWidget {
           _CommandRow(
             spec: spec,
             on: enabled.contains(spec.action),
-            bind: keymap?.byAction(spec.bindingId),
-            customized: customOverrides.containsKey(spec.bindingId),
+            // A macro's rebind dialog customizes only its first/primary
+            // bindingId — chaining multiple custom chords per macro step
+            // isn't supported by this UI yet.
+            bind: keymap?.byAction(spec.bindingIds.first),
+            customized: customOverrides.containsKey(spec.bindingIds.first),
             categoryLabel: categoryLabel,
             onChanged: (v) =>
                 ref.read(enabledCommandsProvider.notifier).toggle(spec.action, v),
@@ -205,10 +208,10 @@ class _CategorySection extends ConsumerWidget {
               context: context,
               builder: (_) => _CustomizeKeybindDialog(
                 spec: spec,
-                currentRaw: customOverrides[spec.bindingId] ??
-                    keymap?.byAction(spec.bindingId)?.rawInput ??
+                currentRaw: customOverrides[spec.bindingIds.first] ??
+                    keymap?.byAction(spec.bindingIds.first)?.rawInput ??
                     '',
-                hasOverride: customOverrides.containsKey(spec.bindingId),
+                hasOverride: customOverrides.containsKey(spec.bindingIds.first),
               ),
             ),
           ),
@@ -269,10 +272,9 @@ class _CommandRow extends StatelessWidget {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        spec.bindingId,
+                        spec.bindingIds.join(' + '),
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'monospace',
                           fontSize: 10.5,
                           color: AvaTheme.textDim,
                         ),
@@ -289,6 +291,7 @@ class _CommandRow extends StatelessWidget {
             const SizedBox(width: 6),
           ],
           InkWell(
+            mouseCursor: AvaTheme.clickable,
             onTap: onTapKey,
             borderRadius: BorderRadius.circular(4),
             child: Padding(
@@ -536,6 +539,7 @@ class _CustomizeKeybindDialogState
             focusNode: _focusNode,
             onKeyEvent: _onKey,
             child: InkWell(
+              mouseCursor: AvaTheme.clickable,
               onTap: _startCapture,
               borderRadius: BorderRadius.circular(6),
               child: Container(
@@ -555,7 +559,6 @@ class _CustomizeKeybindDialogState
                       : (_captured ?? l10n.keybindCustomizeHint),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontFamily: 'monospace',
                     fontSize: 13,
                     color: _captured == null ? AvaTheme.textDim : null,
                   ),
@@ -575,7 +578,7 @@ class _CustomizeKeybindDialogState
             onPressed: () {
               ref
                   .read(customKeybindsProvider.notifier)
-                  .set(widget.spec.bindingId, null);
+                  .set(widget.spec.bindingIds.first, null);
               Navigator.pop(context);
             },
             child: Text(l10n.keybindCustomizeReset),
@@ -590,7 +593,7 @@ class _CustomizeKeybindDialogState
               : () {
                   ref
                       .read(customKeybindsProvider.notifier)
-                      .set(widget.spec.bindingId, _captured);
+                      .set(widget.spec.bindingIds.first, _captured);
                   Navigator.pop(context);
                 },
           child: Text(l10n.keybindCustomizeSave),

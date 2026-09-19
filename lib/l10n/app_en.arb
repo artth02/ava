@@ -10,6 +10,24 @@
   "@tacticalConsole": {},
   "tacticalCommands": "Keybinds",
   "@tacticalCommands": {},
+  "commandStatusExecuted": "Executed",
+  "@commandStatusExecuted": {},
+  "commandStatusNotInjected": "Not injected",
+  "@commandStatusNotInjected": {},
+  "commandStatusIdle": "Idle",
+  "@commandStatusIdle": {},
+  "commandWaiting": "No command executed yet",
+  "@commandWaiting": {},
+  "configurationTitle": "Configuration",
+  "@configurationTitle": {},
+  "gameDetected": "{game} detected",
+  "@gameDetected": {
+    "placeholders": { "game": { "type": "String" } }
+  },
+  "gameNotDetected": "{game} not detected",
+  "@gameNotDetected": {
+    "placeholders": { "game": { "type": "String" } }
+  },
   "logsDetails": "Details",
   "@logsDetails": {},
   "traceDialogTitle": "Command trace",

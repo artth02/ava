@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../../core/logging/console_log.dart';
 import '../../../core/platform/focus_guard.dart';
 import '../../../core/platform/input_injector.dart';
@@ -65,6 +67,8 @@ class ExecuteVoiceCommand {
     this.log,
     this.latch = const Duration(milliseconds: 100),
     this.allowedActions,
+    this.minMacroGap = const Duration(milliseconds: 350),
+    this.maxMacroGap = const Duration(milliseconds: 700),
   });
 
   /// Semantic action ids the user has enabled as voice commands. `null` = no
@@ -81,6 +85,14 @@ class ExecuteVoiceCommand {
   final double confidenceThreshold;
   final ConsoleLog? log;
   final Duration latch;
+
+  /// Pause between successive keychords of a multi-[IntentSpec.bindingIds]
+  /// macro — distinct from [queue]'s own inter-keychord gap, which paces raw
+  /// scancode timing rather than whole commands. Randomized per pair so a
+  /// macro doesn't fire its steps back-to-back.
+  final Duration minMacroGap;
+  final Duration maxMacroGap;
+  static final Random _rng = Random();
 
   /// [isDuplicate] is consulted once the action is known — return `true` to
   /// suppress injection because the same command just fired (streaming
@@ -179,48 +191,54 @@ class ExecuteVoiceCommand {
       );
     }
 
-    final keybind = keybinds.byAction(spec.bindingId);
-    if (keybind == null || !keybind.isBound) {
-      log?.warning('Action ${spec.bindingId} is not bound in this profile');
-      trace.add('Keybind Resolver', TraceStepStatus.error,
-          detail: '${spec.bindingId} unbound',
-          durationMs: resolverSw.elapsedMilliseconds);
-      trace.skip('Win32 Injection', 'resolver failed');
-      trace.skip('Spoken reply', 'command did not execute');
-      return CommandResult(
-        CommandOutcome.unboundAction,
-        '${spec.bindingId} unbound',
-        intent: intent,
-        keybind: keybind,
-      );
-    }
-    log?.keybind(
-        '${spec.bindingId} -> ${keybind.rawInput}  '
-        '[${keybind.scancodes.map((c) => c.toRadixString(16)).join(' ')}]'
-        '${keybind.holdMs != null ? '  hold ${keybind.holdMs}ms' : ''}',
-        data: keybind);
-
-    if (!keybind.isInjectable) {
-      trace.add('Keybind Resolver', TraceStepStatus.error,
-          detail: '${keybind.rawInput} cannot be injected (device/scancode gap)',
-          durationMs: resolverSw.elapsedMilliseconds);
-      trace.skip('Win32 Injection', 'resolver failed');
-      trace.skip('Spoken reply', 'command did not execute');
-      return CommandResult(
-        CommandOutcome.notInjectable,
-        '${keybind.rawInput} cannot be injected (device/scancode gap)',
-        intent: intent,
-        keybind: keybind,
-      );
+    // Resolve + validate every bindingId before injecting any of them — a
+    // multi-step macro is one semantic action, so a bad step should block
+    // the whole thing rather than fire only part of it.
+    final resolved = <Keybind>[];
+    for (final bindingId in spec.bindingIds) {
+      final keybind = keybinds.byAction(bindingId);
+      if (keybind == null || !keybind.isBound) {
+        log?.warning('Action $bindingId is not bound in this profile');
+        trace.add('Keybind Resolver', TraceStepStatus.error,
+            detail: '$bindingId unbound',
+            durationMs: resolverSw.elapsedMilliseconds);
+        trace.skip('Win32 Injection', 'resolver failed');
+        trace.skip('Spoken reply', 'command did not execute');
+        return CommandResult(
+          CommandOutcome.unboundAction,
+          '$bindingId unbound',
+          intent: intent,
+          keybind: keybind,
+        );
+      }
+      if (!keybind.isInjectable) {
+        trace.add('Keybind Resolver', TraceStepStatus.error,
+            detail: '${keybind.rawInput} cannot be injected (device/scancode gap)',
+            durationMs: resolverSw.elapsedMilliseconds);
+        trace.skip('Win32 Injection', 'resolver failed');
+        trace.skip('Spoken reply', 'command did not execute');
+        return CommandResult(
+          CommandOutcome.notInjectable,
+          '${keybind.rawInput} cannot be injected (device/scancode gap)',
+          intent: intent,
+          keybind: keybind,
+        );
+      }
+      log?.keybind(
+          '$bindingId -> ${keybind.rawInput}  '
+          '[${keybind.scancodes.map((c) => c.toRadixString(16)).join(' ')}]'
+          '${keybind.holdMs != null ? '  hold ${keybind.holdMs}ms' : ''}',
+          data: keybind);
+      resolved.add(keybind);
     }
 
     if (!await focusGuard.isForeground(executableName)) {
       log?.warning('$executableName is not the foreground window — blocked');
-      // The resolver itself succeeded (a valid, injectable keybind was
-      // found) — it's the injection that's withheld because the game isn't
-      // focused, not a resolution failure.
+      // The resolver itself succeeded (every keybind was valid and
+      // injectable) — it's the injection that's withheld because the game
+      // isn't focused, not a resolution failure.
       trace.add('Keybind Resolver', TraceStepStatus.ok,
-          detail: '${spec.label} -> ${keybind.rawInput}',
+          detail: '${spec.label} -> ${resolved.map((k) => k.rawInput).join(', ')}',
           durationMs: resolverSw.elapsedMilliseconds);
       trace.skip('Win32 Injection', '$executableName not focused');
       trace.skip('Spoken reply', 'command did not execute');
@@ -228,24 +246,30 @@ class ExecuteVoiceCommand {
         CommandOutcome.gameNotFocused,
         '$executableName not focused',
         intent: intent,
-        keybind: keybind,
+        keybind: resolved.last,
       );
     }
 
     trace.add('Keybind Resolver', TraceStepStatus.ok,
-        detail: '${spec.label} -> ${keybind.rawInput}',
+        detail: '${spec.label} -> ${resolved.map((k) => k.rawInput).join(', ')}',
         durationMs: resolverSw.elapsedMilliseconds);
 
-    final effectiveLatch = keybind.holdMs != null
-        ? Duration(milliseconds: keybind.holdMs!)
-        : latch;
     await trace.step(
       'Win32 Injection',
-      () => queue.enqueue(
-        spec.label,
-        () => injector.tapChord(keybind.scancodes, latch: effectiveLatch),
-      ),
-      detail: (_) => '${keybind.scancodes.length} key(s)',
+      () async {
+        for (var i = 0; i < resolved.length; i++) {
+          if (i > 0) await Future.delayed(_nextMacroGap());
+          final keybind = resolved[i];
+          final effectiveLatch = keybind.holdMs != null
+              ? Duration(milliseconds: keybind.holdMs!)
+              : latch;
+          await queue.enqueue(
+            spec.label,
+            () => injector.tapChord(keybind.scancodes, latch: effectiveLatch),
+          );
+        }
+      },
+      detail: (_) => '${resolved.length} chord(s)',
     );
     log?.success('Executed: ${spec.label}');
     return CommandResult(
@@ -253,7 +277,13 @@ class ExecuteVoiceCommand {
       spec.label,
       spokenReply: spec.reply,
       intent: intent,
-      keybind: keybind,
+      keybind: resolved.last,
     );
+  }
+
+  Duration _nextMacroGap() {
+    final spanMs = maxMacroGap.inMilliseconds - minMacroGap.inMilliseconds;
+    if (spanMs <= 0) return minMacroGap;
+    return minMacroGap + Duration(milliseconds: _rng.nextInt(spanMs + 1));
   }
 }

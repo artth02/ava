@@ -13,6 +13,9 @@ import '../../core/logging/console_log.dart';
 import '../../core/platform/focus_guard.dart';
 import '../../core/platform/focus_guard_fake.dart';
 import '../../core/platform/focus_guard_windows.dart';
+import '../../core/platform/game_process_detector.dart';
+import '../../core/platform/game_process_detector_fake.dart';
+import '../../core/platform/game_process_detector_windows.dart';
 import '../../core/platform/global_hotkey_hook.dart';
 import '../../core/platform/global_hotkey_hook_fake.dart';
 import '../../core/platform/input_injector.dart';
@@ -36,6 +39,7 @@ import '../../game/domain/intent_catalog.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../game/domain/repositories/keybind_repository.dart';
 import '../../game/domain/ship_lexicon.dart';
+import '../../game/domain/usecases/execute_command_chain.dart';
 import '../../game/domain/usecases/execute_voice_command.dart';
 import 'ava_state_provider.dart';
 import 'voice_providers.dart';
@@ -163,6 +167,40 @@ class ActiveProfile extends Notifier<GameProfile> {
   void select(GameProfile profile) => state = profile;
 }
 
+final gameProcessDetectorProvider = Provider<GameProcessDetector>((ref) {
+  return Platform.isWindows
+      ? WindowsGameProcessDetector()
+      : FakeGameProcessDetector();
+});
+
+/// Whether the active profile's game process is running, polled and emitted
+/// only on change. A failed probe is logged and reported as not running
+/// rather than ending the stream.
+final gameRunningProvider = StreamProvider.autoDispose<bool>((ref) async* {
+  const interval = Duration(seconds: 2);
+  final detector = ref.watch(gameProcessDetectorProvider);
+  final exe = ref.watch(activeProfileProvider).executableName;
+  final log = ref.read(consoleLogProvider);
+  var alive = true;
+  ref.onDispose(() => alive = false);
+
+  bool? last;
+  while (alive) {
+    var running = false;
+    try {
+      running = await detector.isRunning(exe);
+    } catch (e) {
+      log.warning('Game process probe failed ($e)');
+    }
+    if (!alive) return;
+    if (running != last) {
+      last = running;
+      yield running;
+    }
+    await Future<void>.delayed(interval);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Intent engine
 // ---------------------------------------------------------------------------
@@ -283,6 +321,12 @@ final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
   );
 });
 
+/// Splits an addressed transcript into clauses and runs each through
+/// [ExecuteVoiceCommand] in order — see [ExecuteCommandChain].
+final executeCommandChainProvider = Provider<ExecuteCommandChain>((ref) {
+  return ExecuteCommandChain(ref.watch(executeVoiceCommandProvider));
+});
+
 // ---------------------------------------------------------------------------
 // Command address grammar ("[ship] + [command]") + per-command enable set
 // ---------------------------------------------------------------------------
@@ -386,6 +430,46 @@ class SidebarCollapsed extends Notifier<bool> {
 /// the keybind it resolved to (if any), for the Logs tab's chip + details.
 typedef CommandRunLogData = ({CommandTrace trace, Keybind? keybind});
 
+/// Lifecycle of a command shown on the "last command" card. Transitory states
+/// (e.g. in progress) slot in here and in the card's status switch.
+enum CommandRunStatus {
+  /// A keystroke was injected.
+  succeeded,
+
+  /// Recognised and resolved, but injection was withheld (game not
+  /// running/focused).
+  notInjected,
+}
+
+/// A recognised command shown on the card — injected, or withheld with a
+/// warning ([CommandRunStatus.notInjected]).
+class ExecutedCommand {
+  const ExecutedCommand({
+    required this.label,
+    required this.trace,
+    required this.at,
+    this.status = CommandRunStatus.succeeded,
+  });
+
+  /// English label(s) of what ran; a chain's clauses joined with " · ".
+  final String label;
+  final CommandTrace trace;
+  final DateTime at;
+  final CommandRunStatus status;
+}
+
+/// Most recent successfully executed command, for the tactical panel card.
+final lastExecutedCommandProvider =
+    NotifierProvider<LastExecutedCommand, ExecutedCommand?>(
+        LastExecutedCommand.new);
+
+class LastExecutedCommand extends Notifier<ExecutedCommand?> {
+  @override
+  ExecutedCommand? build() => null;
+
+  void record(ExecutedCommand command) => state = command;
+}
+
 final commandRunnerProvider =
     AsyncNotifierProvider<CommandRunner, CommandResult?>(CommandRunner.new);
 
@@ -397,10 +481,13 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
   /// use case + injection queue. Chained, error-swallowing.
   Future<void> _lock = Future<void>.value();
 
-  /// Last action actually injected + when. An identical action inside
-  /// [_dedupeWindow] is a repeat of one utterance (the streaming path emits an
-  /// early *and* an endpoint transcript) and is not injected again.
-  String? _lastAction;
+  /// Last addressed command text actually run + when. An identical command
+  /// inside [_dedupeWindow] is a repeat of one utterance (the streaming path
+  /// emits an early *and* an endpoint transcript) and is not run again — kept
+  /// at the whole-chain level (not per clause/action) so a multi-command
+  /// chain's early clauses don't misfire a second time just because the
+  /// chain's *last* action differs from its first.
+  String? _lastCommand;
   DateTime _lastFiredAt = DateTime.fromMillisecondsSinceEpoch(0);
   static const _dedupeWindow = Duration(milliseconds: 1500);
 
@@ -462,48 +549,80 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     }
 
     final now = DateTime.now();
+    if (command == _lastCommand && now.difference(_lastFiredAt) < _dedupeWindow) {
+      const reason = 'Duplicate — repeated, ignored';
+      console.transcript('Ignored — $reason: "$transcript"');
+      for (final stage in _preResolverStages) {
+        trace.skip(stage, reason);
+      }
+      console.commandRun(reason,
+          data: (trace: trace.finish(reason), keybind: null));
+      return false;
+    }
+
     // copyWithPrevious went @internal in riverpod 3.0 but is still the only way
     // to keep .value showing the last result while isLoading flips true.
     // ignore: invalid_use_of_internal_member
     state = const AsyncLoading<CommandResult?>().copyWithPrevious(state);
-    state = await AsyncValue.guard(() async {
-      final usecase = ref.read(executeVoiceCommandProvider);
-      return usecase.call(
-        command,
-        trace: trace,
-        isDuplicate: (action) =>
-            action == _lastAction &&
-            now.difference(_lastFiredAt) < _dedupeWindow,
-      );
+    final chainState = await AsyncValue.guard(() async {
+      final chain = ref.read(executeCommandChainProvider);
+      return chain.call(command, trace: trace);
     });
+    final results = chainState.value?.results ?? const <CommandResult>[];
+    final lastResult = results.isEmpty ? null : results.last;
+    state = chainState.hasError
+        ? AsyncValue<CommandResult?>.error(
+            chainState.error!, chainState.stackTrace!)
+        : AsyncData<CommandResult?>(lastResult);
+    final executed = results.any((r) => r.didExecute);
 
-    final result = state.value;
-    final executed = result != null && result.didExecute;
-
-    if (result != null) {
-      ref.read(lastCommandOutcomeProvider.notifier).report(result.outcome);
+    if (lastResult != null) {
+      ref.read(lastCommandOutcomeProvider.notifier).report(lastResult.outcome);
     }
 
     if (executed) {
-      _lastAction = result.intent?.action;
+      _lastCommand = command;
       _lastFiredAt = DateTime.now();
     }
 
+    final combinedReply = chainState.value?.combinedReply;
     if (!ref.read(spokenRepliesProvider)) {
-      if (result != null) trace.disabled('Spoken reply', 'spoken replies turned off');
-    } else if (executed) {
-      trace.add('Spoken reply', TraceStepStatus.ok,
-          detail: result.spokenReply ?? result.message);
-      unawaited(ref
-          .read(confirmationSpeakerProvider)
-          .speak(result.spokenReply ?? result.message));
-    } else if (result != null) {
+      if (lastResult != null) trace.disabled('Spoken reply', 'spoken replies turned off');
+    } else if (executed && combinedReply != null) {
+      trace.add('Spoken reply', TraceStepStatus.ok, detail: combinedReply);
+      unawaited(ref.read(confirmationSpeakerProvider).speak(combinedReply));
+    } else if (lastResult != null) {
       trace.skip('Spoken reply', 'command did not execute');
     }
 
-    final outcome = result?.message ?? 'Command failed';
+    final outcome = results.isEmpty
+        ? 'Command failed'
+        : results.map((r) => r.message).join('; ');
+    final finished = trace.finish(outcome);
     console.commandRun(outcome,
-        data: (trace: trace.finish(outcome), keybind: result?.keybind));
+        data: (trace: finished, keybind: lastResult?.keybind));
+
+    // Recognised-but-not-injected (game not running/focused) still counts as
+    // a command run for the card, flagged with a warning instead of success.
+    final injected = results.where((r) => r.didExecute).toList();
+    final blocked = results
+        .where((r) => r.outcome == CommandOutcome.gameNotFocused)
+        .toList();
+    final shown = injected.isNotEmpty ? injected : blocked;
+    if (shown.isNotEmpty) {
+      ref.read(lastExecutedCommandProvider.notifier).record(
+            ExecutedCommand(
+              label: shown
+                  .map((r) => kIntentByAction[r.intent?.action]?.label ?? r.message)
+                  .join(' · '),
+              trace: finished,
+              at: DateTime.now(),
+              status: injected.isNotEmpty
+                  ? CommandRunStatus.succeeded
+                  : CommandRunStatus.notInjected,
+            ),
+          );
+    }
 
     return executed;
   }

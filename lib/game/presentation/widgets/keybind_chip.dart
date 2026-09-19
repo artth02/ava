@@ -23,7 +23,7 @@ class KeybindChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(rawInput.isEmpty ? '—' : rawInput,
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+          style: const TextStyle(fontSize: 12)),
     );
   }
 }

@@ -123,6 +123,48 @@ abstract class AppL10n {
   /// **'Keybinds'**
   String get tacticalCommands;
 
+  /// No description provided for @commandStatusExecuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Executed'**
+  String get commandStatusExecuted;
+
+  /// No description provided for @commandStatusNotInjected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not injected'**
+  String get commandStatusNotInjected;
+
+  /// No description provided for @commandStatusIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get commandStatusIdle;
+
+  /// No description provided for @commandWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'No command executed yet'**
+  String get commandWaiting;
+
+  /// No description provided for @configurationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration'**
+  String get configurationTitle;
+
+  /// No description provided for @gameDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'{game} detected'**
+  String gameDetected(String game);
+
+  /// No description provided for @gameNotDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'{game} not detected'**
+  String gameNotDetected(String game);
+
   /// No description provided for @logsDetails.
   ///
   /// In en, this message translates to:

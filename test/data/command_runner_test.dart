@@ -1,6 +1,7 @@
 import 'package:ava/core/audio/fake_microphone_service.dart';
 import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/core/logging/console_log.dart';
+import 'package:ava/core/platform/focus_guard_fake.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/game/data/intent/fake_intent_parser.dart';
 import 'package:ava/game/data/keybind/default_keymap_repository.dart';
@@ -15,7 +16,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/pipeline_overrides.dart';
 
-Future<ProviderContainer> _boot(FakeInputInjector injector, ConsoleLog log) async {
+Future<ProviderContainer> _boot(
+  FakeInputInjector injector,
+  ConsoleLog log, {
+  bool gameFocused = true,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final store = await SettingsStore.open();
   final keybinds = DefaultKeymapRepository(
@@ -33,7 +38,10 @@ Future<ProviderContainer> _boot(FakeInputInjector injector, ConsoleLog log) asyn
       ttsSpeakerProvider
           .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
       testShipLexiconOverride,
-      testFocusGuardOverride,
+      gameFocused
+          ? testFocusGuardOverride
+          : focusGuardProvider
+              .overrideWithValue(FakeFocusGuard(allow: false)),
       runtimeProvider.overrideWith((ref) async => keybinds),
       intentParserProvider.overrideWith((ref) async => const FakeIntentParser()),
     ],
@@ -63,6 +71,25 @@ void main() {
     expect(injector.events, ['+31', '-31']);
     final logText = log.history.map((e) => e.message).join('\n');
     expect(logText, contains('Executed: Toggle landing gear'));
+    expect(c.read(lastExecutedCommandProvider)?.label, 'Toggle landing gear');
+  });
+
+  test('game not focused: nothing injected, but the card records a warning',
+      () async {
+    final injector = FakeInputInjector();
+    final c = await _boot(injector, ConsoleLog(), gameFocused: false);
+    addTearDown(c.dispose);
+    await enableAllCommands(c);
+
+    final fired = await c
+        .read(commandRunnerProvider.notifier)
+        .run('ship, raise the landing gear');
+
+    expect(fired, isFalse);
+    expect(injector.events, isEmpty);
+    final last = c.read(lastExecutedCommandProvider);
+    expect(last?.status, CommandRunStatus.notInjected);
+    expect(last?.label, 'Toggle landing gear');
   });
 
   test('a transcript without a ship name is ignored', () async {

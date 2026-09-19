@@ -24,6 +24,31 @@ class AppL10nEn extends AppL10n {
   String get tacticalCommands => 'Keybinds';
 
   @override
+  String get commandStatusExecuted => 'Executed';
+
+  @override
+  String get commandStatusNotInjected => 'Not injected';
+
+  @override
+  String get commandStatusIdle => 'Idle';
+
+  @override
+  String get commandWaiting => 'No command executed yet';
+
+  @override
+  String get configurationTitle => 'Configuration';
+
+  @override
+  String gameDetected(String game) {
+    return '$game detected';
+  }
+
+  @override
+  String gameNotDetected(String game) {
+    return '$game not detected';
+  }
+
+  @override
   String get logsDetails => 'Details';
 
   @override

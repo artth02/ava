@@ -47,10 +47,12 @@ void main() {
   test('every catalogue bindingId resolves and is injectable', () async {
     final repo = await load();
     for (final spec in kIntentCatalog) {
-      final b = repo.byAction(spec.bindingId);
-      expect(b, isNotNull, reason: 'missing ${spec.bindingId}');
-      expect(b!.isInjectable, isTrue,
-          reason: '${spec.bindingId} (${b.rawInput}) not injectable');
+      for (final bindingId in spec.bindingIds) {
+        final b = repo.byAction(bindingId);
+        expect(b, isNotNull, reason: 'missing $bindingId');
+        expect(b!.isInjectable, isTrue,
+            reason: '$bindingId (${b.rawInput}) not injectable');
+      }
     }
   });
 

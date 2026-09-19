@@ -78,7 +78,7 @@ double _envelopeAt(int i, int n) {
   return (dome + wobble).clamp(0.22, 1.0);
 }
 
-/// The A.V.A state logo: the "ΛVΛ" wordmark, always visible, with a
+/// The A.V.A state logo: the "AVA" wordmark (set in the AVA face), always visible, with a
 /// persistent audio-bar row underneath — flat/dotted at rest, reactive to
 /// live mic level while listening, an animated ripple during
 /// processing/speaking. Color (both wordmark and bars) eases between
@@ -193,7 +193,8 @@ class _AvaStateLogoState extends ConsumerState<AvaStateLogo>
     final width = widget.size * 4.95;
     final barsHeight = widget.size * 0.4;
 
-    return AnimatedBuilder(
+    return ExcludeSemantics(
+      child: AnimatedBuilder(
       animation: Listenable.merge([_morph, _phase]),
       builder: (context, _) {
         final t = _morph.value;
@@ -205,16 +206,19 @@ class _AvaStateLogoState extends ConsumerState<AvaStateLogo>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // The AVA face draws "A" as a bar-less Λ; it is a single weight,
+              // so no fontWeight (a synthesized bold would smear the strokes).
               Text(
-                'ΛVΛ',
+                'AVA',
                 style: TextStyle(
+                  fontFamily: AvaTheme.logoFontFamily,
                   color: color,
-                  fontSize: widget.size * 0.55,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: widget.size * 0.05,
+                  fontSize: widget.size * 0.95,
+                  letterSpacing: widget.size * 0.1,
+                  height: 1.0,
                 ),
               ),
-              SizedBox(height: widget.size * 0.3),
+              SizedBox(height: widget.size * 0.2),
               CustomPaint(
                 size: Size(width, barsHeight),
                 painter: _BarsPainter(
@@ -228,6 +232,7 @@ class _AvaStateLogoState extends ConsumerState<AvaStateLogo>
           ),
         );
       },
+      ),
     );
   }
 }

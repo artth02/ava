@@ -25,6 +25,7 @@ class ProfileSidebar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(activeProfileProvider);
     final collapsed = ref.watch(sidebarCollapsedProvider);
+    final detected = ref.watch(gameRunningProvider).value ?? false;
 
     // Single profile in this build; list-driven for when more are added.
     final profiles = <GameProfile>[active];
@@ -48,6 +49,7 @@ class ProfileSidebar extends ConsumerWidget {
             _GameTile(
               profile: p,
               selected: p.id == active.id,
+              detected: detected,
               collapsed: collapsed,
               onTap: () => ref.read(activeProfileProvider.notifier).select(p),
             ),
@@ -81,6 +83,7 @@ class _Header extends ConsumerWidget {
 
     if (collapsed) {
       return InkWell(
+        mouseCursor: AvaTheme.clickable,
         onTap: toggle,
         splashColor: splashColor,
         highlightColor: highlightColor,
@@ -94,6 +97,7 @@ class _Header extends ConsumerWidget {
     }
 
     return InkWell(
+      mouseCursor: AvaTheme.clickable,
       onTap: toggle,
       splashColor: splashColor,
       highlightColor: highlightColor,
@@ -130,18 +134,40 @@ class _GameTile extends StatelessWidget {
   const _GameTile({
     required this.profile,
     required this.selected,
+    required this.detected,
     required this.collapsed,
     required this.onTap,
   });
 
   final GameProfile profile;
   final bool selected;
+
+  /// The game's process is running (independent of focus).
+  final bool detected;
   final bool collapsed;
   final VoidCallback onTap;
 
+  Widget _icon(double size) {
+    final icon = GameIcon(profile: profile, size: size);
+    // Too small mid-animation for a badge to read.
+    if (size < 30) return icon;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        icon,
+        Positioned(right: -3, bottom: -3, child: _DetectedBadge(detected)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final status = detected
+        ? l10n.gameDetected(profile.displayName)
+        : l10n.gameNotDetected(profile.displayName);
     final tile = InkWell(
+      mouseCursor: AvaTheme.clickable,
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(
@@ -156,7 +182,7 @@ class _GameTile extends StatelessWidget {
           color: selected ? AvaTheme.surfaceHi : Colors.transparent,
         ),
         child: collapsed
-            ? Center(child: GameIcon(profile: profile, size: 44))
+            ? Center(child: _icon(44))
             // Unlike _Header/_SettingsRow (whose fixed leading elements are
             // narrow enough to always fit), GameIcon(40) + the 10px gap
             // alone exceed the ~38px the sidebar passes through mid
@@ -172,15 +198,12 @@ class _GameTile extends StatelessWidget {
                   const rowMinWidth = 54.0; // icon(40) + gap(10) + a sliver of text
                   if (constraints.maxWidth < rowMinWidth) {
                     return Center(
-                      child: GameIcon(
-                        profile: profile,
-                        size: math.max(1.0, constraints.maxWidth),
-                      ),
+                      child: _icon(math.max(1.0, constraints.maxWidth)),
                     );
                   }
                   return Row(
                     children: [
-                      GameIcon(profile: profile, size: 40),
+                      _icon(40),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(profile.displayName,
@@ -196,7 +219,34 @@ class _GameTile extends StatelessWidget {
               ),
       ),
     );
-    return collapsed ? Tooltip(message: profile.displayName, child: tile) : tile;
+    return Tooltip(message: status, child: tile);
+  }
+}
+
+/// Small corner badge on the game icon: a green check when the game's process
+/// is detected, a dim empty ring when it isn't.
+class _DetectedBadge extends StatelessWidget {
+  const _DetectedBadge(this.detected);
+
+  final bool detected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 14,
+      height: 14,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: detected ? AvaTheme.ok : AvaTheme.surface,
+        border: Border.all(
+          color: detected ? AvaTheme.surface : AvaTheme.textDim,
+          width: detected ? 2 : 1.5,
+        ),
+      ),
+      child: detected
+          ? Icon(Icons.check, size: 8, color: AvaTheme.surface)
+          : null,
+    );
   }
 }
 
@@ -209,6 +259,7 @@ class _SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final row = InkWell(
+      mouseCursor: AvaTheme.clickable,
       onTap: () => showSettingsDialog(context),
       child: Padding(
         padding: EdgeInsets.symmetric(

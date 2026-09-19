@@ -9,6 +9,7 @@ import '../../providers/audio_providers.dart';
 import '../../providers/listening_providers.dart';
 import '../../providers/voice_providers.dart';
 import '../../theme/ava_theme.dart';
+import '../../widgets/ava_slider.dart';
 import 'mic_level_meter.dart';
 
 /// Voice configuration (spec §5). A.V.A is English-only; voice selection shows
@@ -120,6 +121,7 @@ class _SpeedSection extends ConsumerWidget {
                 color: AvaTheme.textDim, fontSize: 10, letterSpacing: 1.5)),
         const SizedBox(height: 6),
         DropdownButtonFormField<SttModel>(
+          mouseCursor: AvaTheme.clickable,
           initialValue: model,
           isExpanded: true,
           decoration: const InputDecoration(isDense: true),
@@ -142,7 +144,7 @@ class _SpeedSection extends ConsumerWidget {
                     fontSize: 10,
                     letterSpacing: 1.5)),
             Expanded(
-              child: Slider(
+              child: AvaSlider(
                 value: hangover.toDouble().clamp(200, 1200),
                 min: 200,
                 max: 1200,
@@ -215,6 +217,7 @@ class _VoiceSection extends ConsumerWidget {
           else ...[
           const SizedBox(height: 8),
           DropdownButtonFormField<TtsEngine>(
+            mouseCursor: AvaTheme.clickable,
             initialValue: source,
             isExpanded: true,
             decoration: InputDecoration(
@@ -251,7 +254,7 @@ class _VoiceSection extends ConsumerWidget {
                       fontSize: 10,
                       letterSpacing: 1.5)),
               Expanded(
-                child: Slider(
+                child: AvaSlider(
                   value: volume.clamp(0.0, 1.0),
                   onChanged: (v) =>
                       ref.read(ttsVolumeProvider.notifier).set(v),
@@ -355,6 +358,7 @@ class _MicDropdown extends StatelessWidget {
     if (devices.isEmpty) return _ErrorText(l10n.settingsMicNone, dim: true);
 
     return DropdownButtonFormField<String?>(
+      mouseCursor: AvaTheme.clickable,
       initialValue: selectedId,
       isExpanded: true,
       decoration: const InputDecoration(isDense: true),
@@ -409,6 +413,7 @@ class _VoiceDropdown extends StatelessWidget {
     }
 
     return DropdownButtonFormField<String>(
+      mouseCursor: AvaTheme.clickable,
       initialValue: options.any((o) => o.voice.id == selectedId)
           ? selectedId
           : options.first.voice.id,

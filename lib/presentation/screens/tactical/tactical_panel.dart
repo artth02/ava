@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../../game/presentation/screens/configuration_dialog.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/ava_state_logo.dart';
 import 'console_log_view.dart';
 import 'dev_query_field.dart';
-import 'mic_level_meter.dart';
+import 'last_command_card.dart';
 
-/// Right-hand host panel for the active profile (spec §5). Keybinds and
-/// Voice moved into the Settings modal — this is just the log stream + its
-/// dev command field now.
+/// Right-hand host panel for the active profile (spec §5): the log stream +
+/// its dev command field, with a header cog opening the game's Configuration
+/// modal. Voice settings live in the sidebar's Settings modal.
 class TacticalPanel extends StatelessWidget {
   const TacticalPanel({super.key});
 
@@ -18,6 +20,7 @@ class TacticalPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _Header(),
+        const LastCommandCard(),
         Expanded(
           child: Stack(
             children: [
@@ -55,18 +58,33 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(16, 12, 8, 12),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 8, 28),
+      // The logo (text + wave bars) sets the header height; the cog is
+      // Positioned.fill so it centers vertically without affecting it. The
+      // logo shrinks to fit rather than run under the cog on a narrow window.
+      child: Stack(
         children: [
-          // Balances MicLevelMini's trailing width so the centered cluster
-          // below sits in the middle of the header, not the middle of the
-          // leftover space after it.
-          SizedBox(width: 56),
-          Expanded(
-            child: Center(child: AvaStateLogo(size: 56)),
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 48),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AvaStateLogo(size: 88),
+              ),
+            ),
           ),
-          MicLevelMini(),
+          Positioned.fill(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                icon: Icon(Icons.settings_outlined,
+                    size: 20, color: AvaTheme.textDim),
+                tooltip: AppL10n.of(context).configurationTitle,
+                onPressed: () => showConfigurationDialog(context),
+              ),
+            ),
+          ),
         ],
       ),
     );

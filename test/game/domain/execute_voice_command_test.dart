@@ -2,6 +2,7 @@ import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/platform/focus_guard_fake.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/core/queue/serial_action_queue.dart';
+import 'package:ava/core/scancode/scancode_map.dart';
 import 'package:ava/core/trace/command_trace.dart';
 import 'package:ava/game/data/intent/fake_intent_parser.dart';
 import 'package:ava/game/data/keybind/default_keymap_repository.dart';
@@ -30,6 +31,23 @@ class _EmptyKeybinds implements KeybindRepository {
   List<Keybind> search(String query) => const [];
 }
 
+/// Wraps a real repository but pretends [missing] isn't bound — for testing
+/// a multi-bindingId macro where only one step fails to resolve.
+class _PartialKeybinds implements KeybindRepository {
+  _PartialKeybinds(this._real, this.missing);
+  final KeybindRepository _real;
+  final String missing;
+  @override
+  List<Keybind> all() => _real.all();
+  @override
+  Keybind? byAction(String scBinding) =>
+      scBinding == missing ? null : _real.byAction(scBinding);
+  @override
+  Future<void> load() async {}
+  @override
+  List<Keybind> search(String query) => _real.search(query);
+}
+
 Future<KeybindRepository> _defaultKeybinds() async {
   final repo = DefaultKeymapRepository(
     assetKey: 'assets/game/defaults/star_citizen_keybinds.json',
@@ -54,8 +72,23 @@ ExecuteVoiceCommand _build({
     executableName: 'StarCitizen.exe',
     confidenceThreshold: 0.55,
     log: ConsoleLog(),
+    minMacroGap: Duration.zero,
+    maxMacroGap: Duration.zero,
   );
 }
+
+/// Matches [FakeInputInjector]'s own event formatting exactly (raw byte,
+/// zero-padded, `E0:` prefix for an extended/[kExtendedBit] scancode).
+String _fmt(int code) {
+  final raw = rawScancode(code).toRadixString(16).padLeft(2, '0');
+  return isExtendedScancode(code) ? 'E0:$raw' : raw;
+}
+
+/// Down-in-order, up-in-reverse-order — matches [InputInjector.tapChord].
+List<String> _chordEvents(Keybind k) => [
+      ...k.scancodes.map((c) => '+${_fmt(c)}'),
+      ...k.scancodes.reversed.map((c) => '-${_fmt(c)}'),
+    ];
 
 void main() {
   test('happy path: transcript -> single keystroke', () async {
@@ -240,5 +273,55 @@ void main() {
     final byLabel = {for (final s in finished.steps) s.label: s};
     expect(byLabel['Keybind Resolver']!.status, TraceStepStatus.disabled);
     expect(byLabel['Win32 Injection']!.status, TraceStepStatus.skipped);
+  });
+
+  group('linked-command macro (multi-bindingId spec)', () {
+    test('injects every bindingId in order', () async {
+      final injector = FakeInputInjector();
+      final keybinds = await _defaultKeybinds();
+      final usecase = _build(
+        parser: _FixedParser(
+          const VoiceIntent(action: 'prep_for_takeoff', confidence: 0.9),
+        ),
+        keybinds: keybinds,
+        injector: injector,
+      );
+
+      final r = await usecase.call('get ready to take off');
+      expect(r.outcome, CommandOutcome.executed);
+      expect(r.spokenReply, 'Prepping for departure.');
+
+      final flightReady = keybinds.byAction('v_flight_ready')!;
+      final atc = keybinds.byAction('v_atc_request')!;
+      expect(injector.events,
+          [..._chordEvents(flightReady), ..._chordEvents(atc)]);
+    });
+
+    test('a keyword phrase resolves the macro via FakeIntentParser', () async {
+      final usecase = _build(
+        parser: const FakeIntentParser(),
+        keybinds: await _defaultKeybinds(),
+      );
+      final r = await usecase.call('get ready to take off');
+      expect(r.outcome, CommandOutcome.executed);
+      expect(r.intent!.action, 'prep_for_takeoff');
+    });
+
+    test('all-or-nothing: one unbound bindingId injects nothing', () async {
+      final injector = FakeInputInjector();
+      final keybinds = await _defaultKeybinds();
+      final usecase = _build(
+        parser: _FixedParser(
+          const VoiceIntent(action: 'prep_for_takeoff', confidence: 0.9),
+        ),
+        keybinds: _PartialKeybinds(keybinds, 'v_atc_request'),
+        injector: injector,
+      );
+
+      final r = await usecase.call('get ready to take off');
+      expect(r.outcome, CommandOutcome.unboundAction);
+      expect(r.message, contains('v_atc_request'));
+      expect(injector.events, isEmpty);
+    });
   });
 }
