@@ -92,6 +92,39 @@ void main() {
     expect(last?.label, 'Toggle landing gear');
   });
 
+  test('a disabled command logs the keys it would have pressed', () async {
+    final injector = FakeInputInjector();
+    final log = ConsoleLog();
+    final c = await _boot(injector, log);
+    addTearDown(c.dispose);
+    // Something must be enabled, else the runner skips before parsing.
+    await c.read(enabledCommandsProvider.notifier).toggle('toggle_landing_gear', true);
+
+    final fired = await c
+        .read(commandRunnerProvider.notifier)
+        .run('ship, toggle the lights');
+
+    expect(fired, isFalse);
+    expect(injector.events, isEmpty);
+    final data = log.history.lastWhere((e) => e.kind == LogKind.commandRun).data
+        as CommandRunLogData;
+    expect(data.notPressed, isNotEmpty);
+    expect(data.notPressed.single.rawInput, isNotEmpty);
+  });
+
+  test('an executed command logs no would-press keys', () async {
+    final log = ConsoleLog();
+    final c = await _boot(FakeInputInjector(), log);
+    addTearDown(c.dispose);
+    await enableAllCommands(c);
+
+    await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
+
+    final data = log.history.lastWhere((e) => e.kind == LogKind.commandRun).data
+        as CommandRunLogData;
+    expect(data.notPressed, isEmpty);
+  });
+
   test('a transcript without a ship name is ignored', () async {
     final injector = FakeInputInjector();
     final c = await _boot(injector, ConsoleLog());

@@ -155,13 +155,20 @@ class _Line extends StatelessWidget {
 
     Keybind? chipKeybind;
     CommandTrace? detailsTrace;
+    var notPressed = const <Keybind>[];
     if (entry.kind == LogKind.keybind && entry.data is Keybind) {
       chipKeybind = entry.data as Keybind;
     } else if (entry.kind == LogKind.commandRun) {
-      // The chip is redundant here — the Details dialog already shows the
-      // resolved keybind on the Keybind Resolver step.
-      if (entry.data case (trace: final CommandTrace trace, keybind: Keybind? _)) {
+      // A pressed key already has its own [BIND] line, so the chip here is
+      // only for keys a recognised command would have pressed but did not.
+      if (entry.data
+          case (
+            trace: final CommandTrace trace,
+            keybind: Keybind? _,
+            notPressed: final List<Keybind> keys,
+          )) {
         detailsTrace = trace;
+        notPressed = keys;
       }
     }
 
@@ -183,6 +190,26 @@ class _Line extends StatelessWidget {
             if (chipKeybind != null) ...[
               const SizedBox(width: 8),
               KeybindChip(bind: chipKeybind),
+            ],
+            if (notPressed.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              // Wraps rather than overflows: a macro adds several chords.
+              Flexible(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(l10n.commandNotPressed.toUpperCase(),
+                        style: TextStyle(
+                            color: AvaTheme.textDim,
+                            fontSize: 10,
+                            letterSpacing: 1)),
+                    for (final key in notPressed)
+                      KeybindChip(bind: key, muted: true),
+                  ],
+                ),
+              ),
             ],
             if (detailsTrace != null) ...[
               const SizedBox(width: 8),

@@ -18,6 +18,8 @@
   "@commandStatusIdle": {},
   "commandWaiting": "No command executed yet",
   "@commandWaiting": {},
+  "commandNotPressed": "not pressed",
+  "@commandNotPressed": {},
   "configurationTitle": "Configuration",
   "@configurationTitle": {},
   "gameDetected": "{game} detected",

@@ -147,6 +147,12 @@ abstract class AppL10n {
   /// **'No command executed yet'**
   String get commandWaiting;
 
+  /// No description provided for @commandNotPressed.
+  ///
+  /// In en, this message translates to:
+  /// **'not pressed'**
+  String get commandNotPressed;
+
   /// No description provided for @configurationTitle.
   ///
   /// In en, this message translates to:

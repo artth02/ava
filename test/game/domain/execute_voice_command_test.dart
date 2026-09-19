@@ -275,6 +275,74 @@ void main() {
     expect(byLabel['Win32 Injection']!.status, TraceStepStatus.skipped);
   });
 
+  group('wouldPress (recognised but not run)', () {
+    Future<ExecuteVoiceCommand> build(
+      String action,
+      double confidence, {
+      Set<String>? allowed,
+      KeybindRepository? keybinds,
+    }) async =>
+        ExecuteVoiceCommand(
+          parser: _FixedParser(VoiceIntent(action: action, confidence: confidence)),
+          keybinds: keybinds ?? await _defaultKeybinds(),
+          focusGuard: FakeFocusGuard(),
+          queue: SerialActionQueue(minGap: Duration.zero, maxGap: Duration.zero),
+          injector: FakeInputInjector(),
+          executableName: 'StarCitizen.exe',
+          confidenceThreshold: 0.55,
+          allowedActions: allowed,
+        );
+
+    test('a disabled macro carries both chords in press order', () async {
+      final keybinds = await _defaultKeybinds();
+      final usecase = await build('prep_for_takeoff', 0.61,
+          allowed: const {'toggle_landing_gear'}, keybinds: keybinds);
+
+      final r = await usecase.call('get ready to take off');
+
+      expect(r.outcome, CommandOutcome.commandDisabled);
+      expect(r.wouldPress, [
+        keybinds.byAction('v_flight_ready'),
+        keybinds.byAction('v_atc_request'),
+      ]);
+    });
+
+    test('low confidence and duplicate results carry the keys too', () async {
+      final keybinds = await _defaultKeybinds();
+      final lights = keybinds.byAction('v_lights')!;
+
+      final low = await (await build('toggle_lights', 0.2, keybinds: keybinds))
+          .call('lights');
+      expect(low.outcome, CommandOutcome.lowConfidence);
+      expect(low.wouldPress, [lights]);
+
+      final dup = await (await build('toggle_lights', 0.9, keybinds: keybinds))
+          .call('lights', isDuplicate: (_) => true);
+      expect(dup.outcome, CommandOutcome.duplicate);
+      expect(dup.wouldPress, [lights]);
+    });
+
+    test('an executed command has none', () async {
+      final r = await (await build('toggle_lights', 0.9)).call('lights');
+      expect(r.outcome, CommandOutcome.executed);
+      expect(r.wouldPress, isEmpty);
+    });
+
+    test('an intent outside the catalogue has none', () async {
+      final r = await (await build('no_such_action', 0.9)).call('nothing');
+      expect(r.outcome, CommandOutcome.unknownIntent);
+      expect(r.wouldPress, isEmpty);
+    });
+
+    test('unbound chords are left out', () async {
+      final usecase = await build('prep_for_takeoff', 0.61,
+          allowed: const {'toggle_landing_gear'}, keybinds: _EmptyKeybinds());
+      final r = await usecase.call('get ready to take off');
+      expect(r.outcome, CommandOutcome.commandDisabled);
+      expect(r.wouldPress, isEmpty);
+    });
+  });
+
   group('linked-command macro (multi-bindingId spec)', () {
     test('injects every bindingId in order', () async {
       final injector = FakeInputInjector();

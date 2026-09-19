@@ -427,8 +427,14 @@ class SidebarCollapsed extends Notifier<bool> {
 }
 
 /// Payload attached to a [LogKind.commandRun] entry — the finished trace plus
-/// the keybind it resolved to (if any), for the Logs tab's chip + details.
-typedef CommandRunLogData = ({CommandTrace trace, Keybind? keybind});
+/// the keybind it resolved to (if any), and — for a command that was
+/// recognised but not run — the chords it would have pressed, for the Logs
+/// tab's dimmed chips + details.
+typedef CommandRunLogData = ({
+  CommandTrace trace,
+  Keybind? keybind,
+  List<Keybind> notPressed,
+});
 
 /// Lifecycle of a command shown on the "last command" card. Transitory states
 /// (e.g. in progress) slot in here and in the card's status switch.
@@ -530,7 +536,11 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
       }
       const outcome = 'Ignored — no call word';
       console.commandRun(outcome,
-          data: (trace: trace.finish(outcome), keybind: null));
+          data: (
+            trace: trace.finish(outcome),
+            keybind: null,
+            notPressed: const [],
+          ));
       return false;
     }
 
@@ -544,7 +554,11 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
       }
       const outcome = 'Ignored — no commands enabled';
       console.commandRun(outcome,
-          data: (trace: trace.finish(outcome), keybind: null));
+          data: (
+            trace: trace.finish(outcome),
+            keybind: null,
+            notPressed: const [],
+          ));
       return false;
     }
 
@@ -556,7 +570,11 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
         trace.skip(stage, reason);
       }
       console.commandRun(reason,
-          data: (trace: trace.finish(reason), keybind: null));
+          data: (
+            trace: trace.finish(reason),
+            keybind: null,
+            notPressed: const [],
+          ));
       return false;
     }
 
@@ -599,8 +617,14 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
         ? 'Command failed'
         : results.map((r) => r.message).join('; ');
     final finished = trace.finish(outcome);
-    console.commandRun(outcome,
-        data: (trace: finished, keybind: lastResult?.keybind));
+    console.commandRun(outcome, data: (
+      trace: finished,
+      keybind: lastResult?.keybind,
+      notPressed: [
+        for (final r in results)
+          if (!r.didExecute) ...r.wouldPress,
+      ],
+    ));
 
     // Recognised-but-not-injected (game not running/focused) still counts as
     // a command run for the card, flagged with a warning instead of success.

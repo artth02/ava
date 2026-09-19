@@ -9,9 +9,12 @@ import '../../domain/entities/keybind.dart';
 /// Logs tab. Purely visual; wrap in `InkWell` at the call site for a
 /// tappable use (e.g. opening the customize dialog).
 class KeybindChip extends StatelessWidget {
-  const KeybindChip({super.key, required this.bind});
+  const KeybindChip({super.key, required this.bind, this.muted = false});
 
   final Keybind? bind;
+
+  /// Dimmed outline style for keys that were shown but not pressed.
+  final bool muted;
 
   @override
   Widget build(BuildContext context) {
@@ -19,11 +22,13 @@ class KeybindChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: AvaTheme.surfaceHi,
+        color: muted ? null : AvaTheme.surfaceHi,
+        border: muted ? Border.all(color: AvaTheme.surfaceHi) : null,
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(rawInput.isEmpty ? '—' : rawInput,
-          style: const TextStyle(fontSize: 12)),
+          style: TextStyle(
+              fontSize: 12, color: muted ? AvaTheme.textDim : null)),
     );
   }
 }

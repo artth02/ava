@@ -33,6 +33,7 @@ class CommandResult {
     this.intent,
     this.keybind,
     this.spokenReply,
+    this.wouldPress = const [],
   });
 
   final CommandOutcome outcome;
@@ -46,6 +47,11 @@ class CommandResult {
 
   final VoiceIntent? intent;
   final Keybind? keybind;
+
+  /// The chords the command would press, in order — for display only. Set
+  /// only when the command was recognised but deliberately not run
+  /// (low confidence, duplicate, disabled); empty otherwise.
+  final List<Keybind> wouldPress;
 
   bool get didExecute => outcome == CommandOutcome.executed;
 }
@@ -129,6 +135,7 @@ class ExecuteVoiceCommand {
     );
 
     final resolverSw = Stopwatch()..start();
+    final spec = kIntentByAction[intent.action];
 
     if (intent.confidence < confidenceThreshold) {
       log?.warning(
@@ -145,10 +152,10 @@ class ExecuteVoiceCommand {
         CommandOutcome.lowConfidence,
         'Confidence below threshold',
         intent: intent,
+        wouldPress: _wouldPress(spec),
       );
     }
 
-    final spec = kIntentByAction[intent.action];
     if (spec == null) {
       trace.add('Keybind Resolver', TraceStepStatus.error,
           detail: 'intent "${intent.action}" not in catalogue',
@@ -173,6 +180,7 @@ class ExecuteVoiceCommand {
         CommandOutcome.duplicate,
         '${spec.label} — repeated',
         intent: intent,
+        wouldPress: _wouldPress(spec),
       );
     }
 
@@ -188,6 +196,7 @@ class ExecuteVoiceCommand {
         CommandOutcome.commandDisabled,
         '${spec.label} is disabled',
         intent: intent,
+        wouldPress: _wouldPress(spec),
       );
     }
 
@@ -280,6 +289,13 @@ class ExecuteVoiceCommand {
       keybind: resolved.last,
     );
   }
+
+  /// Bound chords of [spec] in press order, without validating injectability —
+  /// only for showing what a rejected command would have pressed.
+  List<Keybind> _wouldPress(IntentSpec? spec) => [
+        for (final id in spec?.bindingIds ?? const <String>[])
+          if (keybinds.byAction(id) case final Keybind k when k.isBound) k,
+      ];
 
   Duration _nextMacroGap() {
     final spanMs = maxMacroGap.inMilliseconds - minMacroGap.inMilliseconds;
