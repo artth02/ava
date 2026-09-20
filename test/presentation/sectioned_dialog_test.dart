@@ -1,6 +1,7 @@
 import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
 import 'package:ava/presentation/widgets/sectioned_dialog.dart';
+import 'package:ava/presentation/widgets/tabbed_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -91,7 +92,7 @@ void main() {
       expect(tabTop(tester) - before, 48); // one row (44) + gap (4)
     });
 
-    testWidgets('the panel header names the section and closes the dialog',
+    testWidgets('the panel has no heading of its own and closes the dialog',
         (tester) async {
       await tester.pumpWidget(_app(
         Builder(
@@ -110,7 +111,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.text('Title'), findsOneWidget);
-      expect(find.text('First'), findsNWidgets(2)); // rail row + panel header
+      expect(find.text('First'), findsOneWidget); // the rail row only
 
       await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();

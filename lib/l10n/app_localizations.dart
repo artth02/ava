@@ -153,6 +153,18 @@ abstract class AppL10n {
   /// **'not pressed'**
   String get commandNotPressed;
 
+  /// No description provided for @logPanelToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get logPanelToggle;
+
+  /// No description provided for @appTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced Voice Assistant'**
+  String get appTagline;
+
   /// No description provided for @configurationTitle.
   ///
   /// In en, this message translates to:

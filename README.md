@@ -1,4 +1,6 @@
-# A.V.A
+<p align="center">
+  <img src="assets/branding/ava_wordmark.png" alt="A.V.A — Advanced Voice Assistant" width="427">
+</p>
 
 [![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/artth02/COVERAGE_GIST_ID/raw/ava-coverage.json)](https://github.com/artth02/ava/actions/workflows/ci.yml)
 
@@ -50,18 +52,30 @@ flowchart LR
 - ✅ Spoken confirmations (System/Edge/Kokoro-stub)
 - ✅ Custom keybinds: auto-scans and watches your `actionmaps.xml`, merges over CIG defaults
 - ✅ On-device embedding classifier as the default intent engine, no cloud, no local LLM daemon
+- ✅ Linked voice commands: "request take off, turn on lights and turn on quantum", plus
+  macros like "get ready to take off". Run in order with a short human-like pause between
+  keys, a failed clause is skipped, and one combined spoken reply
+- ✅ Last-command card: green when injected, yellow when withheld, an S·I·K·J·R pipeline
+  timeline, a Details trace, and the key(s) pressed shown as keycaps
+- ✅ Logs: per-command trace, the keys a recognised-but-disabled command *would* have
+  pressed, and a Logs switch that hides the history and the command field
+- ✅ Game detection badge in the sidebar, and a focus guard that still recognises
+  Star Citizen when EAC hides its process details
+- ✅ Per-game Configuration modal (keybinds) and a card-based Settings modal, both with a
+  curved tab that joins the selected item to its panel
+- ✅ Voice bars that grow from the middle to both sides with your voice, and a wordmark
+  with the app icon and bundled fonts (Inter for the UI, AVA for the logo)
 - 🚧 No auto-installer yet. Embedding/whisper/sherpa models are all manual placement
 - 🚧 No accuracy/latency eval harness (`tool/eval_intent.dart`) for the intent classifier
-- 🚧 No engine-picker UI. A `llama.cpp` intent path exists as a stub, unreachable today
-- 🚧 Push-to-talk hotkey, Kokoro-TTS weights
+- 🚧 Kokoro-TTS weights
 - 🚧 Universe lore RAG: ask A.V.A about ships, weapons, components (Erkul-derived data)
   and "where do I buy or find X" questions, answered from a local Drift/SQLite corpus
   (chunk embeddings as blobs, brute-force cosine in Dart), not the keybind pipeline.
   The corpus schema is in place; the embedding model this session added for intent
   parsing is the same one this needs. Missing: the corpus builder (scunpacked +
-  starcitizen.tools ingest), retrieval + answer synthesis (the `llama.cpp` intent path
-  above is also the generation backend this would use), and a way to ask a question
-  without it being parsed as a keybind command. Full design in
+  starcitizen.tools ingest), retrieval + answer synthesis (a `llama.cpp` intent path
+  exists as an unreachable stub and is the generation backend this would use), and a way
+  to ask a question without it being parsed as a keybind command. Full design in
   `docs/lore-rag-plan.md`
 
 ## Quick start

@@ -72,6 +72,9 @@ void main() {
     final logText = log.history.map((e) => e.message).join('\n');
     expect(logText, contains('Executed: Toggle landing gear'));
     expect(c.read(lastExecutedCommandProvider)?.label, 'Toggle landing gear');
+    // The card shows the key that was pressed.
+    expect(c.read(lastExecutedCommandProvider)!.keys.map((k) => k.rawInput),
+        ['N']);
   });
 
   test('game not focused: nothing injected, but the card records a warning',
@@ -90,6 +93,8 @@ void main() {
     final last = c.read(lastExecutedCommandProvider);
     expect(last?.status, CommandRunStatus.notInjected);
     expect(last?.label, 'Toggle landing gear');
+    // Withheld, but the card still shows which key it would have pressed.
+    expect(last?.keys.map((k) => k.rawInput), ['N']);
   });
 
   test('a disabled command logs the keys it would have pressed', () async {

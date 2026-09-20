@@ -13,11 +13,21 @@ import '../../providers/app_providers.dart';
 import '../../providers/audio_providers.dart';
 import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
+import '../../../game/presentation/screens/configuration_dialog.dart';
 import '../settings/settings_dialog.dart';
 
+// Sidebar geometry shared with HomeShell, whose panel tab is drawn from it: the
+// selected game tile must sit exactly at [kSidebarHeaderHeight] +
+// index * [kGameTileHeight].
+const double kSidebarExpandedWidth = 232;
+const double kSidebarCollapsedWidth = 72;
+const double kSidebarHeaderHeight = 48;
+const double kGameTileHeight = 64;
+const double kSidebarTabLeft = 8;
+
 /// Vertical game selector with auto-discovery status overlays (spec §5).
-/// Collapsible to an icon rail; reads as a layer sitting above the tactical
-/// panel (shadow toward the panel, on `AvaTheme.surface`).
+/// Collapsible to an icon rail. Sits on the window background; the selected
+/// game is joined to the tactical panel by HomeShell's curved tab.
 class ProfileSidebar extends ConsumerWidget {
   const ProfileSidebar({super.key});
 
@@ -27,39 +37,26 @@ class ProfileSidebar extends ConsumerWidget {
     final collapsed = ref.watch(sidebarCollapsedProvider);
     final detected = ref.watch(gameRunningProvider).value ?? false;
 
-    // Single profile in this build; list-driven for when more are added.
-    final profiles = <GameProfile>[active];
+    final profiles = ref.watch(availableProfilesProvider);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AvaTheme.surface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 16,
-            offset: const Offset(4, 0),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Header(collapsed: collapsed),
+        for (final p in profiles)
+          _GameTile(
+            profile: p,
+            selected: p.id == active.id,
+            detected: detected,
+            collapsed: collapsed,
+            onTap: () => ref.read(activeProfileProvider.notifier).select(p),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Header(collapsed: collapsed),
-          for (final p in profiles)
-            _GameTile(
-              profile: p,
-              selected: p.id == active.id,
-              detected: detected,
-              collapsed: collapsed,
-              onTap: () => ref.read(activeProfileProvider.notifier).select(p),
-            ),
-          const Spacer(),
-          Divider(height: 1, color: AvaTheme.dividerLow),
-          _StatusBlock(collapsed: collapsed),
-          Divider(height: 1, color: AvaTheme.dividerLow),
-          _SettingsRow(collapsed: collapsed),
-        ],
-      ),
+        const Spacer(),
+        Divider(height: 1, color: AvaTheme.dividerLow),
+        _StatusBlock(collapsed: collapsed),
+        Divider(height: 1, color: AvaTheme.dividerLow),
+        _SettingsRow(collapsed: collapsed),
+      ],
     );
   }
 }
@@ -87,8 +84,8 @@ class _Header extends ConsumerWidget {
         onTap: toggle,
         splashColor: splashColor,
         highlightColor: highlightColor,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 16, 0, 12),
+        child: SizedBox(
+          height: kSidebarHeaderHeight,
           child: Center(
             child: Icon(Icons.chevron_right, size: 16, color: AvaTheme.textDim),
           ),
@@ -101,28 +98,30 @@ class _Header extends ConsumerWidget {
       onTap: toggle,
       splashColor: splashColor,
       highlightColor: highlightColor,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 0, 12),
-        // Sidebar width and this Row's layout switch on independent
-        // clocks — AnimatedContainer eases the width over 180ms
-        // (home_shell.dart) while `collapsed` flips this branch instantly —
-        // so mid-animation frames can be narrower than this Row's natural
-        // size. Clip rather than error.
-        child: ClipRect(
-          child: Row(
-            children: [
-              Flexible(
-                child: Text(l10n.sidebarGames.toUpperCase(),
-                    overflow: TextOverflow.clip,
-                    softWrap: false,
-                    style: TextStyle(
-                        color: AvaTheme.textDim,
-                        fontSize: 11,
-                        letterSpacing: 2)),
-              ),
-              const Spacer(),
-              Icon(Icons.chevron_left, size: 16, color: AvaTheme.textDim),
-            ],
+      child: SizedBox(
+        height: kSidebarHeaderHeight,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 16),
+          // Sidebar width and this Row's layout switch on independent
+          // clocks — HomeShell eases the width over 180ms while `collapsed`
+          // flips this branch instantly — so mid-animation frames can be
+          // narrower than this Row's natural size. Clip rather than error.
+          child: ClipRect(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(l10n.sidebarGames.toUpperCase(),
+                      overflow: TextOverflow.clip,
+                      softWrap: false,
+                      style: TextStyle(
+                          color: AvaTheme.textDim,
+                          fontSize: 11,
+                          letterSpacing: 2)),
+                ),
+                const Spacer(),
+                Icon(Icons.chevron_left, size: 16, color: AvaTheme.textDim),
+              ],
+            ),
           ),
         ),
       ),
@@ -166,42 +165,33 @@ class _GameTile extends StatelessWidget {
     final status = detected
         ? l10n.gameDetected(profile.displayName)
         : l10n.gameNotDetected(profile.displayName);
-    final tile = InkWell(
-      mouseCursor: AvaTheme.clickable,
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-            horizontal: collapsed ? 0 : 16, vertical: collapsed ? 10 : 12),
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(
-              color: selected ? AvaTheme.accent : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          color: selected ? AvaTheme.surfaceHi : Colors.transparent,
-        ),
-        child: collapsed
-            ? Center(child: _icon(44))
-            // Unlike _Header/_SettingsRow (whose fixed leading elements are
-            // narrow enough to always fit), GameIcon(40) + the 10px gap
-            // alone exceed the ~38px the sidebar passes through mid
-            // expand/collapse animation — no Flexible/ClipRect can make
-            // non-flex children fit space smaller than their sum, so
-            // RenderFlex keeps logging an overflow every frame regardless
-            // of clipping. Measure the real available width instead of
-            // trusting the instantly-flipped `collapsed` flag, and fall
-            // back to a width-clamped icon (same as the collapsed branch)
-            // until there's actually room for the full row.
-            : LayoutBuilder(
-                builder: (context, constraints) {
-                  const rowMinWidth = 54.0; // icon(40) + gap(10) + a sliver of text
-                  if (constraints.maxWidth < rowMinWidth) {
-                    return Center(
-                      child: _icon(math.max(1.0, constraints.maxWidth)),
-                    );
-                  }
-                  return Row(
+    // The selected tile has no fill of its own: the panel's curved tab is
+    // painted behind it (see TabbedPanel), so it reads as part of the panel.
+    Widget row(BuildContext context) {
+      if (collapsed) return Center(child: _icon(44));
+      // Unlike _Header/_SettingsRow (whose fixed leading elements are
+      // narrow enough to always fit), GameIcon(40) + the 10px gap
+      // alone exceed the ~38px the sidebar passes through mid
+      // expand/collapse animation — no Flexible/ClipRect can make
+      // non-flex children fit space smaller than their sum, so
+      // RenderFlex keeps logging an overflow every frame regardless
+      // of clipping. Measure the real available width instead of
+      // trusting the instantly-flipped `collapsed` flag, and fall
+      // back to a width-clamped icon (same as the collapsed branch)
+      // until there's actually room for the full row.
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          const rowMinWidth = 54.0; // icon(40) + gap(10) + a sliver of text
+          const cogMinWidth = 160.0; // room for the name plus the cog
+          if (constraints.maxWidth < rowMinWidth) {
+            return Center(child: _icon(math.max(1.0, constraints.maxWidth)));
+          }
+          return Row(
+            children: [
+              Expanded(
+                child: Tooltip(
+                  message: status,
+                  child: Row(
                     children: [
                       _icon(40),
                       const SizedBox(width: 10),
@@ -214,12 +204,46 @@ class _GameTile extends StatelessWidget {
                                 const TextStyle(fontWeight: FontWeight.w600)),
                       ),
                     ],
-                  );
-                },
+                  ),
+                ),
               ),
+              // Game-specific configuration, right-aligned on the game's row.
+              if (constraints.maxWidth >= cogMinWidth)
+                IconButton(
+                  icon: Icon(Icons.settings_outlined,
+                      size: 18, color: AvaTheme.textDim),
+                  tooltip: l10n.configurationTitle,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => showConfigurationDialog(context),
+                ),
+            ],
+          );
+        },
+      );
+    }
+
+    final tile = SizedBox(
+      height: kGameTileHeight,
+      child: Padding(
+        padding: const EdgeInsets.only(left: kSidebarTabLeft),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            mouseCursor: AvaTheme.clickable,
+            borderRadius: BorderRadius.circular(10),
+            hoverColor: selected ? Colors.transparent : AvaTheme.surface,
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.only(left: collapsed ? 0 : 8, right: 4),
+              child: row(context),
+            ),
+          ),
+        ),
       ),
     );
-    return Tooltip(message: status, child: tile);
+    // Expanded: the status tooltip is on the name area (the cog has its own);
+    // collapsed: only the icon is left, so the whole tile carries it.
+    return collapsed ? Tooltip(message: status, child: tile) : tile;
   }
 }
 

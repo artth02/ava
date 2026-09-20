@@ -34,6 +34,7 @@ class CommandResult {
     this.keybind,
     this.spokenReply,
     this.wouldPress = const [],
+    this.chords = const [],
   });
 
   final CommandOutcome outcome;
@@ -52,6 +53,10 @@ class CommandResult {
   /// only when the command was recognised but deliberately not run
   /// (low confidence, duplicate, disabled); empty otherwise.
   final List<Keybind> wouldPress;
+
+  /// The chords this command sent, in press order — or would have sent had the
+  /// game been focused ([CommandOutcome.gameNotFocused]). Empty otherwise.
+  final List<Keybind> chords;
 
   bool get didExecute => outcome == CommandOutcome.executed;
 }
@@ -256,6 +261,7 @@ class ExecuteVoiceCommand {
         '$executableName not focused',
         intent: intent,
         keybind: resolved.last,
+        chords: resolved,
       );
     }
 
@@ -287,6 +293,7 @@ class ExecuteVoiceCommand {
       spokenReply: spec.reply,
       intent: intent,
       keybind: resolved.last,
+      chords: resolved,
     );
   }
 

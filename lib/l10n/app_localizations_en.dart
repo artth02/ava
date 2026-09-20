@@ -39,6 +39,12 @@ class AppL10nEn extends AppL10n {
   String get commandNotPressed => 'not pressed';
 
   @override
+  String get logPanelToggle => 'Logs';
+
+  @override
+  String get appTagline => 'Advanced Voice Assistant';
+
+  @override
   String get configurationTitle => 'Configuration';
 
   @override

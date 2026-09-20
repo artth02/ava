@@ -28,6 +28,16 @@ void main() {
     expect(s.setupCompleted, isFalse);
   });
 
+  test('logPanelVisible: shown by default, persists across instances', () async {
+    final a = await SettingsStore.open();
+    expect(a.logPanelVisible, isTrue);
+
+    await a.setLogPanelVisible(false);
+
+    final b = await SettingsStore.open();
+    expect(b.logPanelVisible, isFalse);
+  });
+
   test('customKeybinds: empty by default, persists across instances', () async {
     final a = await SettingsStore.open();
     expect(a.customKeybinds, isEmpty);

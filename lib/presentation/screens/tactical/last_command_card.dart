@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/trace/command_trace.dart';
+import '../../../game/domain/entities/keybind.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/ava_theme.dart';
@@ -36,13 +37,15 @@ Color _statusColor(TraceStepStatus? s) => switch (s) {
 /// Card under the header showing the last recognised command — green when
 /// injected, yellow when withheld (game not running) — or an idle placeholder
 /// before the first one. It has a status badge, the command, a compact
-/// S·I·K·J·R stage timeline, and a Details button opening the full trace.
+/// S·I·K·J·R stage timeline, a Details button opening the full trace, and a
+/// Logs switch that shows or hides the log history + command field below.
 class LastCommandCard extends ConsumerWidget {
   const LastCommandCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cmd = ref.watch(lastExecutedCommandProvider);
+    final showLogs = ref.watch(logPanelVisibleProvider);
 
     return AnimatedSize(
       duration: const Duration(milliseconds: 250),
@@ -53,7 +56,12 @@ class LastCommandCard extends ConsumerWidget {
         child: Padding(
           key: ValueKey(cmd?.at),
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: _Card(cmd: cmd),
+          child: _Card(
+            cmd: cmd,
+            showLogs: showLogs,
+            onShowLogsChanged: (v) =>
+                ref.read(logPanelVisibleProvider.notifier).set(v),
+          ),
         ),
       ),
     );
@@ -63,9 +71,15 @@ class LastCommandCard extends ConsumerWidget {
 /// [cmd] null = nothing executed yet: a dim placeholder so the card is always
 /// there to be found.
 class _Card extends StatelessWidget {
-  const _Card({required this.cmd});
+  const _Card({
+    required this.cmd,
+    required this.showLogs,
+    required this.onShowLogsChanged,
+  });
 
   final ExecutedCommand? cmd;
+  final bool showLogs;
+  final ValueChanged<bool> onShowLogsChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +121,11 @@ class _Card extends StatelessWidget {
         children: [
           _StatusBadge(color: color, icon: icon, label: statusText),
           const SizedBox(width: 16),
-          Expanded(
+          // Non-flex and width-capped (long labels ellipsize), so the Expanded
+          // below is exactly the free gap between this group and the buttons.
+          ConstrainedBox(
+            key: const ValueKey('card-left'),
+            constraints: const BoxConstraints(maxWidth: 280),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -127,24 +145,177 @@ class _Card extends StatelessWidget {
               ],
             ),
           ),
-          if (c != null) ...[
-            const SizedBox(width: 12),
-            OutlinedButton(
-              onPressed: () => showCommandTraceDialog(context, c.trace),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AvaTheme.accent,
-                side: BorderSide(color: AvaTheme.accent.withValues(alpha: 0.5)),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6)),
-              ),
-              child: Text(l10n.logsDetails.toUpperCase(),
-                  style: const TextStyle(fontSize: 11, letterSpacing: 1)),
-            ),
-          ],
+          // The command's key(s), big, centred in that free gap.
+          Expanded(
+            child: c != null && c.keys.isNotEmpty
+                // heightFactor: shrink-wrap the height (a bare Center would
+                // grow the card to fill any bounded height).
+                ? Align(
+                    heightFactor: 1,
+                    child: _KeyDisplay(keys: c.keys, color: color),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            key: const ValueKey('card-right'),
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (c != null) ...[
+                OutlinedButton(
+                  onPressed: () => showCommandTraceDialog(context, c.trace),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AvaTheme.accent,
+                    side: BorderSide(
+                        color: AvaTheme.accent.withValues(alpha: 0.5)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
+                  ),
+                  child: Text(l10n.logsDetails.toUpperCase(),
+                      style: const TextStyle(fontSize: 11, letterSpacing: 1)),
+                ),
+                const SizedBox(height: 6),
+              ],
+              _LogsToggle(value: showLogs, onChanged: onShowLogsChanged),
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// The chords a command pressed (or would have), as keycaps: a single chord is
+/// shown large; several (a macro or a chain) shrink and wrap, capped at
+/// [_maxChords] with a "+N" for the rest. Scales down rather than overflow.
+class _KeyDisplay extends StatelessWidget {
+  const _KeyDisplay({required this.keys, required this.color});
+
+  final List<Keybind> keys;
+  final Color color;
+
+  static const _maxChords = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final bound = keys.where((k) => k.isBound).toList();
+    if (bound.isEmpty) return const SizedBox.shrink();
+    final shown = bound.take(_maxChords).toList();
+    final big = shown.length == 1;
+
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 14,
+        runSpacing: 10,
+        children: [
+          for (final k in shown) _Chord(rawInput: k.rawInput, big: big, color: color),
+          if (bound.length > shown.length)
+            Text('+${bound.length - shown.length}',
+                style: TextStyle(color: AvaTheme.textDim, fontSize: 14)),
+        ],
+      ),
+    );
+  }
+}
+
+/// One chord ("Left Alt + N") as a row of keycaps joined by "+".
+class _Chord extends StatelessWidget {
+  const _Chord({required this.rawInput, required this.big, required this.color});
+
+  final String rawInput;
+  final bool big;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = rawInput
+        .split('+')
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toList();
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < tokens.length; i++) ...[
+          if (i > 0)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: big ? 8 : 5),
+              child: Text('+',
+                  style: TextStyle(
+                      color: AvaTheme.textDim, fontSize: big ? 24 : 13)),
+            ),
+          _KeyCap(label: tokens[i], big: big, color: color),
+        ],
+      ],
+    );
+  }
+}
+
+class _KeyCap extends StatelessWidget {
+  const _KeyCap({required this.label, required this.big, required this.color});
+
+  final String label;
+  final bool big;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(minWidth: big ? 68 : 36),
+      padding: EdgeInsets.symmetric(horizontal: big ? 22 : 10, vertical: big ? 10 : 5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(big ? 12 : 8),
+        border: Border.all(color: color.withValues(alpha: 0.55)),
+        // A solid offset shadow reads as the keycap's thickness.
+        boxShadow: [
+          BoxShadow(color: color.withValues(alpha: 0.35), offset: const Offset(0, 3)),
+        ],
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: big ? 34 : 15,
+          fontWeight: FontWeight.w700,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+/// "Logs" caption + switch: shows or hides the log history and command field.
+class _LogsToggle extends StatelessWidget {
+  const _LogsToggle({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(l10n.logPanelToggle.toUpperCase(),
+            style: TextStyle(
+                color: AvaTheme.textDim, fontSize: 10, letterSpacing: 1.5)),
+        const SizedBox(width: 6),
+        Switch(
+          value: value,
+          onChanged: onChanged,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ],
     );
   }
 }

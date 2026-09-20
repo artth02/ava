@@ -86,6 +86,8 @@ class AvaTheme {
         fontFamily: fontFamily,
       ),
       dividerColor: const Color(0xFF232B38),
+      // M3 Dividers ignore `dividerColor`; without this they render bright.
+      dividerTheme: const DividerThemeData(color: Color(0xFF232B38)),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: _surfaceHi,

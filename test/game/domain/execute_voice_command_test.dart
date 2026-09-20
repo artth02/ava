@@ -343,6 +343,65 @@ void main() {
     });
   });
 
+  group('chords (what was pressed)', () {
+    test('an executed command reports its chord', () async {
+      final keybinds = await _defaultKeybinds();
+      final usecase = _build(
+        parser: const FakeIntentParser(),
+        keybinds: keybinds,
+      );
+
+      final r = await usecase.call('raise the landing gear');
+
+      expect(r.outcome, CommandOutcome.executed);
+      expect(r.chords, [keybinds.byAction('v_toggle_landing_gear')]);
+      expect(r.wouldPress, isEmpty); // that is for commands that did not run
+    });
+
+    test('a macro reports every chord in press order', () async {
+      final keybinds = await _defaultKeybinds();
+      final usecase = _build(
+        parser: _FixedParser(
+          const VoiceIntent(action: 'prep_for_takeoff', confidence: 0.9),
+        ),
+        keybinds: keybinds,
+      );
+
+      final r = await usecase.call('get ready to take off');
+
+      expect(r.chords, [
+        keybinds.byAction('v_flight_ready'),
+        keybinds.byAction('v_atc_request'),
+      ]);
+    });
+
+    test('a command withheld for focus still reports its chord', () async {
+      final keybinds = await _defaultKeybinds();
+      final usecase = _build(
+        parser: const FakeIntentParser(),
+        keybinds: keybinds,
+        guard: FakeFocusGuard(allow: false),
+      );
+
+      final r = await usecase.call('landing gear');
+
+      expect(r.outcome, CommandOutcome.gameNotFocused);
+      expect(r.chords, [keybinds.byAction('v_toggle_landing_gear')]);
+    });
+
+    test('a rejected command has no chords (see wouldPress)', () async {
+      final r = await _build(
+        parser: _FixedParser(
+          const VoiceIntent(action: 'toggle_lights', confidence: 0.2),
+        ),
+        keybinds: await _defaultKeybinds(),
+      ).call('lights');
+
+      expect(r.outcome, CommandOutcome.lowConfidence);
+      expect(r.chords, isEmpty);
+    });
+  });
+
   group('linked-command macro (multi-bindingId spec)', () {
     test('injects every bindingId in order', () async {
       final injector = FakeInputInjector();

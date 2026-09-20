@@ -167,6 +167,12 @@ class ActiveProfile extends Notifier<GameProfile> {
   void select(GameProfile profile) => state = profile;
 }
 
+/// Games listed in the sidebar, in display order. Single profile in this
+/// build; list-driven for when more are added.
+final availableProfilesProvider = Provider<List<GameProfile>>(
+  (ref) => [ref.watch(activeProfileProvider)],
+);
+
 final gameProcessDetectorProvider = Provider<GameProcessDetector>((ref) {
   return Platform.isWindows
       ? WindowsGameProcessDetector()
@@ -426,6 +432,20 @@ class SidebarCollapsed extends Notifier<bool> {
   }
 }
 
+/// Log history + dev command field under the last-command card (persisted).
+final logPanelVisibleProvider =
+    NotifierProvider<LogPanelVisible, bool>(LogPanelVisible.new);
+
+class LogPanelVisible extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(settingsStoreProvider).logPanelVisible;
+
+  Future<void> set(bool on) async {
+    await ref.read(settingsStoreProvider).setLogPanelVisible(on);
+    state = on;
+  }
+}
+
 /// Payload attached to a [LogKind.commandRun] entry — the finished trace plus
 /// the keybind it resolved to (if any), and — for a command that was
 /// recognised but not run — the chords it would have pressed, for the Logs
@@ -455,6 +475,7 @@ class ExecutedCommand {
     required this.trace,
     required this.at,
     this.status = CommandRunStatus.succeeded,
+    this.keys = const [],
   });
 
   /// English label(s) of what ran; a chain's clauses joined with " · ".
@@ -462,6 +483,9 @@ class ExecutedCommand {
   final CommandTrace trace;
   final DateTime at;
   final CommandRunStatus status;
+
+  /// The chords sent (or withheld), in press order, for the card's key display.
+  final List<Keybind> keys;
 }
 
 /// Most recent successfully executed command, for the tactical panel card.
@@ -644,6 +668,7 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
               status: injected.isNotEmpty
                   ? CommandRunStatus.succeeded
                   : CommandRunStatus.notInjected,
+              keys: [for (final r in shown) ...r.chords],
             ),
           );
     }

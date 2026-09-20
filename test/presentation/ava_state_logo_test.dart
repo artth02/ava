@@ -5,9 +5,12 @@ import 'package:ava/game/domain/usecases/execute_voice_command.dart';
 import 'package:ava/presentation/providers/ava_state_provider.dart';
 import 'package:ava/presentation/providers/listening_providers.dart';
 import 'package:ava/presentation/widgets/ava_state_logo.dart';
+import 'package:ava/presentation/widgets/ava_voice_bars.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/test_voice_listener.dart';
 
 class _FixedOutcomeNotifier extends LastCommandOutcomeNotifier {
   _FixedOutcomeNotifier(this._outcome);
@@ -33,10 +36,9 @@ void main() {
           lastCommandOutcomeProvider.overrideWith(
             () => _FixedOutcomeNotifier(outcome),
           ),
-          // The widget only reads this when actually in the listening state
-          // (see AvaStateLogo._syncLevelSub) — a real VoiceListener built
-          // from fakes is enough to exercise that path without the full
-          // pipeline container.
+          // The bars subscribe to the listener's level stream — a real
+          // VoiceListener built from fakes is enough without the full pipeline
+          // container.
           voiceListenerProvider.overrideWithValue(
             VoiceListener(
               mic: FakeMicrophoneService(),
@@ -45,14 +47,19 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: Scaffold(body: AvaStateLogo(size: 28)),
+          home: Scaffold(
+            body: Column(
+              children: [
+                AvaStateLogo(size: 28, subtitle: 'Advanced Voice Assistant'),
+                AvaVoiceBars.compact(size: 28),
+                SizedBox(width: 400, height: 120, child: AvaVoiceBars.fill()),
+              ],
+            ),
+          ),
         ),
       ),
     );
-    // Not pumpAndSettle: the widget's own AnimationController repeats
-    // forever, which would hang pumpAndSettle exactly like the mic-level
-    // meter's live pipeline timer did — bounded pumps are enough to exercise
-    // a few animation frames per state.
+    // Bounded pumps: enough to run a few animation frames per state.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
@@ -71,6 +78,60 @@ void main() {
       expect(find.byType(AvaStateLogo), findsOneWidget);
     });
   }
+
+  testWidgets('the wordmark shows the tagline upper-cased, and only when given',
+      (tester) async {
+    await pumpState(tester, AvaVisualState.idle);
+    expect(find.text('AVA'), findsOneWidget);
+    expect(find.text('ADVANCED VOICE ASSISTANT'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(), // a different override set needs a fresh scope
+        overrides: [
+          avaVisualStateProvider.overrideWithValue(AvaVisualState.idle),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AvaStateLogo(size: 28))),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('AVA'), findsOneWidget);
+    expect(find.textContaining('VOICE'), findsNothing);
+  });
+
+  testWidgets('the fill variant adds bars as it gets wider', (tester) async {
+    Future<int> barsAt(double width) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            avaVisualStateProvider.overrideWithValue(AvaVisualState.idle),
+            voiceListenerProvider.overrideWithValue(TestVoiceListener()),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                    width: width, height: 100, child: const AvaVoiceBars.fill()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final painter = tester
+          .widgetList<CustomPaint>(find.descendant(
+              of: find.byType(AvaVoiceBars), matching: find.byType(CustomPaint)))
+          .map((p) => p.painter)
+          .whereType<CustomPainter>()
+          .single;
+      return (painter as dynamic).barCount as int;
+    }
+
+    final narrow = await barsAt(300);
+    final wide = await barsAt(900);
+    expect(wide, greaterThan(narrow));
+    expect(narrow.isOdd && wide.isOdd, isTrue); // a bar sits dead centre
+  });
 
   testWidgets('renders the red blink for a non-executed outcome',
       (tester) async {

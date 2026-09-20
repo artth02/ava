@@ -1,4 +1,5 @@
 import 'package:ava/core/trace/command_trace.dart';
+import 'package:ava/game/domain/entities/keybind.dart';
 import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/screens/tactical/command_trace_dialog.dart';
@@ -7,6 +8,16 @@ import 'package:ava/presentation/theme/ava_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _LogPanel extends LogPanelVisible {
+  _LogPanel(this.initial);
+  final bool initial;
+  @override
+  bool build() => initial;
+
+  @override
+  Future<void> set(bool on) async => state = on; // no store in this test
+}
 
 class _Fixed extends LastExecutedCommand {
   _Fixed(this.cmd);
@@ -42,9 +53,10 @@ ExecutedCommand _notInjected() {
   );
 }
 
-Widget _host(ExecutedCommand? cmd) => ProviderScope(
+Widget _host(ExecutedCommand? cmd, {bool logsShown = true}) => ProviderScope(
       overrides: [
         lastExecutedCommandProvider.overrideWith(() => _Fixed(cmd)),
+        logPanelVisibleProvider.overrideWith(() => _LogPanel(logsShown)),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppL10n.localizationsDelegates,
@@ -96,5 +108,97 @@ void main() {
     await tester.tap(find.text('DETAILS'));
     await tester.pumpAndSettle();
     expect(find.byType(CommandTraceDialog), findsOneWidget);
+  });
+
+  testWidgets('shows the command''s key big, split into keycaps', (tester) async {
+    final cmd = ExecutedCommand(
+      label: 'Request landing / takeoff (ATC)',
+      trace: TraceRecorder().finish('Executed'),
+      at: DateTime(2026, 1, 1),
+      keys: const [
+        Keybind(action: 'v_atc_request', rawInput: 'Left Alt + N', scancodes: [0x38, 0x31]),
+      ],
+    );
+    await tester.pumpWidget(_host(cmd));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Left Alt'), findsOneWidget);
+    expect(find.text('N'), findsOneWidget);
+    expect(find.text('+'), findsOneWidget);
+    // A lone chord is drawn large.
+    expect(tester.widget<Text>(find.text('N')).style!.fontSize, 34);
+  });
+
+  testWidgets('several chords (a macro) shrink and all show', (tester) async {
+    final cmd = ExecutedCommand(
+      label: 'Prep for takeoff',
+      trace: TraceRecorder().finish('Executed'),
+      at: DateTime(2026, 1, 1),
+      keys: const [
+        Keybind(action: 'v_flight_ready', rawInput: 'Right Alt + R', scancodes: [0x138, 0x13]),
+        Keybind(action: 'v_atc_request', rawInput: 'Left Alt + N', scancodes: [0x38, 0x31]),
+      ],
+    );
+    await tester.pumpWidget(_host(cmd));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Right Alt'), findsOneWidget);
+    expect(find.text('Left Alt'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('Right Alt')).style!.fontSize, lessThan(34));
+  });
+
+  testWidgets('the key caps are centred in the free gap of the card',
+      (tester) async {
+    final cmd = ExecutedCommand(
+      label: 'Toggle landing gear',
+      trace: TraceRecorder().finish('Executed'),
+      at: DateTime(2026, 1, 1),
+      keys: const [
+        Keybind(action: 'v_toggle_landing_gear', rawInput: 'N', scancodes: [0x31]),
+      ],
+    );
+    tester.view.physicalSize = const Size(1000, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_host(cmd));
+    await tester.pumpAndSettle();
+
+    final left = tester.getRect(find.byKey(const ValueKey('card-left')));
+    final right = tester.getRect(find.byKey(const ValueKey('card-right')));
+    final key = tester.getRect(find.text('N'));
+    // The gap runs from the label group's right edge to the buttons' left edge
+    // (minus the 12px spacer before them).
+    final gapMid = (left.right + (right.left - 12)) / 2;
+    expect(key.center.dx, closeTo(gapMid, 1.0));
+  });
+
+  testWidgets('no keys, no key display (idle card)', (tester) async {
+    await tester.pumpWidget(_host(null));
+    await tester.pumpAndSettle();
+    expect(find.text('+'), findsNothing);
+  });
+
+  testWidgets('the Logs switch reflects and changes the log-panel setting',
+      (tester) async {
+    await tester.pumpWidget(_host(_command(), logsShown: true));
+    await tester.pumpAndSettle();
+
+    expect(find.text('LOGS'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+  });
+
+  testWidgets('the idle card has the Logs switch but no Details button',
+      (tester) async {
+    await tester.pumpWidget(_host(null, logsShown: false));
+    await tester.pumpAndSettle();
+
+    expect(find.text('LOGS'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(find.text('DETAILS'), findsNothing);
   });
 }
