@@ -14,7 +14,7 @@ const _catalog = [
   IntentSpec(
     action: 'toggle_landing_gear',
     category: 'flight',
-    bindingId: 'v_toggle_landing_gear',
+    bindingIds: ['v_toggle_landing_gear'],
     label: 'landing gear',
     keywords: ['gear'],
     reply: 'Gear cycled.',
@@ -22,7 +22,7 @@ const _catalog = [
   IntentSpec(
     action: 'toggle_shields',
     category: 'combat',
-    bindingId: 'v_toggle_shields',
+    bindingIds: ['v_toggle_shields'],
     label: 'shields',
     keywords: ['shields'],
     reply: 'Shields toggled.',

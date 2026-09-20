@@ -16,6 +16,7 @@ flutter run -d macos                 # or -d windows
 dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # try a model standalone
 
 tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only builds)
+powershell -ExecutionPolicy Bypass -File tool/make_windows_icon.ps1   # app_icon.ico ← assets/branding/ava_logo.png
 # cross-platform bundles: push a vX.Y.Z tag → .github/workflows/release.yml
 ```
 

@@ -16,6 +16,11 @@ class AvaTheme {
   static const Color _textDim = Color(0xFF8A94A3);
   static const Color _dividerLow = Color(0x33232B38); // same hue, lower opacity
 
+  /// Bundled fonts (pubspec `fonts:`). Inter is the UI font everywhere; the
+  /// AVA face is reserved for the home-screen logo wordmark.
+  static const String fontFamily = 'Inter';
+  static const String logoFontFamily = 'AVA';
+
   static Color get bg => _bg;
   static Color get surface => _surface;
   static Color get dividerLow => _dividerLow;
@@ -26,9 +31,46 @@ class AvaTheme {
   static Color get textDim => _textDim;
   static Color get surfaceHi => _surfaceHi;
 
+  /// Input/field fill on a [surfaceHi] card — one tier lighter, so fields stay
+  /// distinct from the card they sit on.
+  static Color get fieldOnCard =>
+      Color.alphaBlend(const Color(0x0DFFFFFF), _surfaceHi);
+
+  /// Hand pointer on anything clickable (arrow when disabled). Flutter's
+  /// Material widgets default to the arrow on desktop, so every clickable
+  /// must opt in: component themes below, and `mouseCursor:` on each
+  /// `InkWell`/`DropdownButtonFormField`.
+  static const MouseCursor clickable = WidgetStateMouseCursor.clickable;
+
+  static final ButtonStyle _clickableButton =
+      ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable);
+
   static ThemeData build() {
     final base = ThemeData.dark(useMaterial3: true);
     return base.copyWith(
+      switchTheme: SwitchThemeData(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        thumbColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? _text : _textDim),
+        trackColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? _accent.withValues(alpha: 0.55)
+                : _surfaceHi),
+        trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? Colors.transparent
+                : const Color(0xFF2A3342)),
+      ),
+      sliderTheme: const SliderThemeData(mouseCursor: WidgetStateMouseCursor.clickable),
+      textButtonTheme: TextButtonThemeData(style: _clickableButton),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: _clickableButton),
+      filledButtonTheme: FilledButtonThemeData(style: _clickableButton),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: _clickableButton),
+      iconButtonTheme: IconButtonThemeData(style: _clickableButton),
+      listTileTheme: const ListTileThemeData(
+          mouseCursor: WidgetStatePropertyAll(WidgetStateMouseCursor.clickable)),
+      popupMenuTheme: const PopupMenuThemeData(
+          mouseCursor: WidgetStatePropertyAll(WidgetStateMouseCursor.clickable)),
       scaffoldBackgroundColor: _bg,
       colorScheme: const ColorScheme.dark(
         surface: _surface,
@@ -41,9 +83,11 @@ class AvaTheme {
       textTheme: base.textTheme.apply(
         bodyColor: _text,
         displayColor: _text,
-        fontFamily: 'monospace',
+        fontFamily: fontFamily,
       ),
       dividerColor: const Color(0xFF232B38),
+      // M3 Dividers ignore `dividerColor`; without this they render bright.
+      dividerTheme: const DividerThemeData(color: Color(0xFF232B38)),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: _surfaceHi,

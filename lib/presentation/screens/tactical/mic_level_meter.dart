@@ -151,38 +151,34 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
   }
 }
 
-/// Compact 6-segment meter for the tactical panel header. Only visible while
-/// the pipeline is capturing.
-class MicLevelMini extends ConsumerWidget {
-  const MicLevelMini({super.key});
+/// A single painted strip rather than a widget per bar: the level updates at
+/// mic-frame rate, and rebuilding dozens of boxes each frame churned the
+/// semantics tree (Windows accessibility bridge error spam) for no gain.
+class _LevelBars extends StatelessWidget {
+  const _LevelBars({required this.fill});
+
+  final double fill; // 0..1, already perceptually scaled
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final running = ref.watch(voicePipelineProvider.select((s) => s.running));
-    if (!running) return const SizedBox.shrink();
-    final level = ref.watch(voiceInputLevelsProvider).value ?? 0;
-
-    return Padding(
-      padding: const EdgeInsets.only(left: 10),
-      child: SizedBox(
-        width: 46,
-        height: 14,
-        child: _LevelBars(fill: _scale(level), bars: 6, marker: false),
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          size: Size.infinite,
+          painter: _LevelBarsPainter(fill: fill),
+        ),
       ),
     );
   }
 }
 
-class _LevelBars extends StatelessWidget {
-  const _LevelBars({
-    required this.fill,
-    this.bars = 28,
-    this.marker = true,
-  });
+class _LevelBarsPainter extends CustomPainter {
+  _LevelBarsPainter({required this.fill});
 
-  final double fill; // 0..1, already perceptually scaled
-  final int bars;
-  final bool marker;
+  final double fill;
+
+  static const _bars = 28;
+  static const _gap = 2.0;
 
   Color _barColor(double frac, bool on) {
     if (!on) return AvaTheme.surfaceHi;
@@ -192,36 +188,29 @@ class _LevelBars extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, c) {
-        return Stack(
-          children: [
-            Row(
-              children: [
-                for (var i = 0; i < bars; i++) ...[
-                  Expanded(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: _barColor((i + 1) / bars, (i + 1) / bars <= fill),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                  if (i < bars - 1) const SizedBox(width: 2),
-                ],
-              ],
-            ),
-            if (marker)
-              Positioned(
-                left: (_startFrac * c.maxWidth).clamp(0.0, c.maxWidth - 1),
-                top: -2,
-                bottom: -2,
-                child: Container(width: 1.5, color: AvaTheme.textDim),
-              ),
-          ],
-        );
-      },
+  void paint(Canvas canvas, Size size) {
+    final barW = (size.width - _gap * (_bars - 1)) / _bars;
+    if (barW <= 0) return;
+    final paint = Paint();
+    for (var i = 0; i < _bars; i++) {
+      final frac = (i + 1) / _bars;
+      paint.color = _barColor(frac, frac <= fill);
+      final x = i * (barW + _gap);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, 0, barW, size.height),
+          const Radius.circular(3),
+        ),
+        paint,
+      );
+    }
+    final x = (_startFrac * size.width).clamp(0.0, size.width - 1.5);
+    canvas.drawRect(
+      Rect.fromLTWH(x, 0, 1.5, size.height),
+      Paint()..color = AvaTheme.textDim,
     );
   }
+
+  @override
+  bool shouldRepaint(_LevelBarsPainter old) => old.fill != fill;
 }

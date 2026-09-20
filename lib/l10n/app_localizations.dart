@@ -123,6 +123,66 @@ abstract class AppL10n {
   /// **'Keybinds'**
   String get tacticalCommands;
 
+  /// No description provided for @commandStatusExecuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Executed'**
+  String get commandStatusExecuted;
+
+  /// No description provided for @commandStatusNotInjected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not injected'**
+  String get commandStatusNotInjected;
+
+  /// No description provided for @commandStatusIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get commandStatusIdle;
+
+  /// No description provided for @commandWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'No command executed yet'**
+  String get commandWaiting;
+
+  /// No description provided for @commandNotPressed.
+  ///
+  /// In en, this message translates to:
+  /// **'not pressed'**
+  String get commandNotPressed;
+
+  /// No description provided for @logPanelToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get logPanelToggle;
+
+  /// No description provided for @appTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced Voice Assistant'**
+  String get appTagline;
+
+  /// No description provided for @configurationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration'**
+  String get configurationTitle;
+
+  /// No description provided for @gameDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'{game} detected'**
+  String gameDetected(String game);
+
+  /// No description provided for @gameNotDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'{game} not detected'**
+  String gameNotDetected(String game);
+
   /// No description provided for @logsDetails.
   ///
   /// In en, this message translates to:
@@ -657,11 +717,17 @@ abstract class AppL10n {
   /// **'Transcribe the mic and run every spoken phrase as a command'**
   String get settingsContinuousListeningHint;
 
-  /// No description provided for @settingsSttModel.
+  /// No description provided for @settingsSpeechProcessing.
   ///
   /// In en, this message translates to:
-  /// **'Speech model'**
-  String get settingsSttModel;
+  /// **'Speech processing'**
+  String get settingsSpeechProcessing;
+
+  /// No description provided for @settingsVoiceInteraction.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice interaction'**
+  String get settingsVoiceInteraction;
 
   /// No description provided for @sttModelFast.
   ///

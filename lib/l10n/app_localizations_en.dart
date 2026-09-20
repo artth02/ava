@@ -24,6 +24,40 @@ class AppL10nEn extends AppL10n {
   String get tacticalCommands => 'Keybinds';
 
   @override
+  String get commandStatusExecuted => 'Executed';
+
+  @override
+  String get commandStatusNotInjected => 'Not injected';
+
+  @override
+  String get commandStatusIdle => 'Idle';
+
+  @override
+  String get commandWaiting => 'No command executed yet';
+
+  @override
+  String get commandNotPressed => 'not pressed';
+
+  @override
+  String get logPanelToggle => 'Logs';
+
+  @override
+  String get appTagline => 'Advanced Voice Assistant';
+
+  @override
+  String get configurationTitle => 'Configuration';
+
+  @override
+  String gameDetected(String game) {
+    return '$game detected';
+  }
+
+  @override
+  String gameNotDetected(String game) {
+    return '$game not detected';
+  }
+
+  @override
   String get logsDetails => 'Details';
 
   @override
@@ -314,7 +348,10 @@ class AppL10nEn extends AppL10n {
       'Transcribe the mic and run every spoken phrase as a command';
 
   @override
-  String get settingsSttModel => 'Speech model';
+  String get settingsSpeechProcessing => 'Speech processing';
+
+  @override
+  String get settingsVoiceInteraction => 'Voice interaction';
 
   @override
   String get sttModelFast => 'Whisper Tiny, near-instant';
