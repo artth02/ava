@@ -4,6 +4,7 @@ import '../../../core/ml/text_embedder.dart';
 import '../../../domain/entities/voice_intent.dart';
 import '../../../domain/repositories/intent_parser.dart';
 import '../../domain/intent_catalog.dart';
+import 'anchor_vector_cache.dart';
 
 /// Semantic intent classification via cosine similarity against embedded
 /// catalogue anchor phrases — the default `embedding` [IntentEngine]. Fits
@@ -30,10 +31,14 @@ class EmbeddingIntentParser implements IntentParser {
 
   /// Embeds every [IntentSpec]'s `[label, ...keywords]` anchor phrases once
   /// up front (a warm-up step, like other engines do before their first real
-  /// call), so `parse` is pure vector math.
+  /// call), so `parse` is pure vector math. With a [cache], the vectors from an
+  /// earlier launch are reused as long as the model and phrase list are
+  /// unchanged — same vectors, so same classification, without re-running the
+  /// model once per phrase at every start.
   static Future<EmbeddingIntentParser> create(
     TextEmbedder embedder, {
     List<IntentSpec> catalog = kIntentCatalog,
+    AnchorVectorCache? cache,
   }) async {
     final texts = <String>[];
     final actions = <String>[];
@@ -47,7 +52,11 @@ class EmbeddingIntentParser implements IntentParser {
     if (texts.isEmpty) {
       throw StateError('Intent catalog produced no anchor phrases to embed.');
     }
-    final vectors = await embedder.embedBatch(texts);
+    var vectors = await cache?.load(texts);
+    if (vectors == null) {
+      vectors = await embedder.embedBatch(texts);
+      await cache?.save(texts, vectors);
+    }
     return EmbeddingIntentParser._(embedder, vectors, actions);
   }
 

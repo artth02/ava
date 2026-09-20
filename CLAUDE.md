@@ -16,6 +16,12 @@ flutter run -d macos                 # or -d windows
 
 dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # try a model standalone
 
+# Performance guard rails — run before/after any STT / parser / pipeline change
+powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
+flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, intent accuracy, UI stall (options: file header)
+powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app
+# accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
+
 tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only builds)
 powershell -ExecutionPolicy Bypass -File tool/make_windows_icon.ps1   # app_icon.ico ← assets/branding/ava_logo.png
 # cross-platform bundles: push a vX.Y.Z tag → .github/workflows/release.yml
@@ -116,7 +122,11 @@ selected in Voice settings:
   `WhisperCliTranscriber` until ready and upgrading per-call on
   `manager.isReady` (no listener restart). Beam `5`, flash-attn on.
 - **sherpa-onnx** (`SttEngine.sherpa`, `SherpaTranscriber`) — in-process FFI, no
-  subprocess. `sherpaMoonshine` (fastest raw) or `sherpaTransducer` (offline
+  subprocess, but on its own **worker isolate** (`PcmWorker`,
+  `lib/core/audio/pcm_worker.dart`): model load and every decode are blocking
+  FFI calls and must never run on the UI isolate (`SherpaTranscriber` builds
+  the recogniser inside the worker; PCM crosses as `TransferableTypedData`).
+  `sherpaMoonshine` (fastest raw) or `sherpaTransducer` (offline
   Zipformer, `modified_beam_search` + a **hotwords** file from
   `buildSttHotwords(kIntentCatalog, ShipLexicon.callWords)` so the decoder
   favours the command vocabulary). Model folders live at

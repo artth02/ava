@@ -38,6 +38,22 @@ class OnnxTextEmbedder implements TextEmbedder {
   static String modelDir(String appSupportPath) =>
       p.join(appSupportPath, 'embedding');
 
+  /// Identity of the installed model files (size + modification time of the
+  /// weights and vocabulary) — anything derived from the model's output, such as
+  /// cached embeddings, is only valid while this is unchanged. Empty when the
+  /// model is not installed.
+  static String fingerprint(String appSupportPath) {
+    final dir = modelDir(appSupportPath);
+    final parts = <String>[];
+    for (final name in const [_modelFile, _vocabFile]) {
+      final f = File(p.join(dir, name));
+      if (!f.existsSync()) return '';
+      final stat = f.statSync();
+      parts.add('$name:${stat.size}:${stat.modified.millisecondsSinceEpoch}');
+    }
+    return parts.join('|');
+  }
+
   static bool isInstalled(String appSupportPath) {
     final dir = modelDir(appSupportPath);
     return File(p.join(dir, _modelFile)).existsSync() &&
