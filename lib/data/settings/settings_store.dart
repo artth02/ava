@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../domain/entities/tts_voice.dart'
+    show kTtsPitchMax, kTtsPitchMin, kTtsSpeedMax, kTtsSpeedMin;
+
 /// Thin typed wrapper over [SharedPreferences] for persisted user settings.
 ///
 /// Only what the app actually persists today. Add typed accessors here as
@@ -19,6 +22,8 @@ class SettingsStore {
   static const _kTtsVoicePrefix = 'tts.voice.';
   static const _kTtsSource = 'tts.source';
   static const _kTtsVolume = 'tts.volume';
+  static const _kTtsSpeed = 'tts.speed';
+  static const _kTtsPitch = 'tts.pitch';
   static const _kSpokenReplies = 'tts.spokenReplies';
   static const _kConsoleVerbose = 'console.verbose';
   static const _kSidebarCollapsed = 'shell.sidebarCollapsed';
@@ -57,6 +62,22 @@ class SettingsStore {
 
   Future<void> setTtsVolume(double v) =>
       _prefs.setDouble(_kTtsVolume, v.clamp(0.0, 1.0));
+
+  /// Reply speech speed, a multiplier on the voice's natural pace
+  /// ([kTtsSpeedMin]..[kTtsSpeedMax]). Defaults to 1. Only Kokoro uses it.
+  double get ttsSpeed =>
+      (_prefs.getDouble(_kTtsSpeed) ?? 1.0).clamp(kTtsSpeedMin, kTtsSpeedMax);
+
+  Future<void> setTtsSpeed(double v) =>
+      _prefs.setDouble(_kTtsSpeed, v.clamp(kTtsSpeedMin, kTtsSpeedMax));
+
+  /// Reply pitch shift in semitones ([kTtsPitchMin]..[kTtsPitchMax]). Defaults to
+  /// 0 (the voice as trained). Only Kokoro uses it.
+  double get ttsPitch =>
+      (_prefs.getDouble(_kTtsPitch) ?? 0.0).clamp(kTtsPitchMin, kTtsPitchMax);
+
+  Future<void> setTtsPitch(double v) =>
+      _prefs.setDouble(_kTtsPitch, v.clamp(kTtsPitchMin, kTtsPitchMax));
 
   /// Speak a confirmation after a command runs. When false, the command still
   /// executes — no synthesis, no playback, no mic mute. Default true.

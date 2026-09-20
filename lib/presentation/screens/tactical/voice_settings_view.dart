@@ -2,14 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/audio/stt_model.dart';
+import '../../../core/setup/dependency.dart' show DependencyId;
+import '../../../core/setup/dependency_probe.dart' show sttDependency;
 import '../../../domain/entities/audio_input_device.dart';
 import '../../../domain/entities/tts_voice.dart';
+import '../../../domain/tts_voice_catalog.dart' show voiceById;
+import '../../../domain/tts_voice_presets.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/audio_providers.dart';
+import '../../providers/dependency_install_provider.dart';
 import '../../providers/listening_providers.dart';
 import '../../providers/voice_providers.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/ava_slider.dart';
+import '../../widgets/install_widgets.dart';
 import '../../widgets/settings_card.dart';
 import 'mic_level_meter.dart';
 
@@ -110,17 +116,37 @@ class _ProcessingCard extends ConsumerWidget {
     return SettingsCard(
       label: l10n.settingsSpeechProcessing,
       children: [
-        SettingsDropdown<SttModel>(
-          value: model,
-          items: [
-            for (final m in SttModel.values)
-              DropdownMenuItem(value: m, child: Text(modelLabel(m))),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsDropdown<SttModel>(
+              value: model,
+              // The closed field shows the plain name; the menu rows carry the
+              // download button.
+              selectedItemBuilder: (_) => [
+                for (final m in SttModel.values)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(modelLabel(m), overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              items: [
+                for (final m in SttModel.values)
+                  DropdownMenuItem(
+                    value: m,
+                    child: _SttMenuRow(model: m, label: modelLabel(m)),
+                  ),
+              ],
+              onChanged: (m) {
+                if (m != null) {
+                  ref.read(sttModelProvider.notifier).select(m);
+                }
+              },
+            ),
+            InstallProgressRow(ids: [
+              for (final m in SttModel.values) sttDependency(m),
+            ]),
           ],
-          onChanged: (m) {
-            if (m != null) {
-              ref.read(sttModelProvider.notifier).select(m);
-            }
-          },
         ),
         Row(
           children: [
@@ -191,6 +217,24 @@ class _InteractionCard extends ConsumerWidget {
   }
 }
 
+/// Dropdown key for "the current settings match no preset".
+const _customStyle = 'custom';
+
+String _styleLabel(AppL10n l10n, String presetId) => switch (presetId) {
+      'commanding' => l10n.voiceStyleCommanding,
+      'velvet' => l10n.voiceStyleVelvet,
+      'ironVelvet' => l10n.voiceStyleIronVelvet,
+      _ => l10n.voiceStyleDefault,
+    };
+
+/// `−1.5 st` / `+2.0 st` / `0.0 st` — a pitch shift in semitones, with a proper
+/// minus sign.
+String _semitones(double v) {
+  final abs = v.abs().toStringAsFixed(1);
+  if (v.abs() < 0.05) return '$abs st';
+  return '${v < 0 ? '−' : '+'}$abs st';
+}
+
 class _ReplyVoiceCard extends ConsumerWidget {
   const _ReplyVoiceCard();
 
@@ -202,6 +246,11 @@ class _ReplyVoiceCard extends ConsumerWidget {
     final options = ref.watch(voiceOptionsProvider);
     final selectedId = ref.watch(selectedVoiceProvider).id;
     final volume = ref.watch(ttsVolumeProvider);
+    final speed = ref.watch(ttsSpeedProvider);
+    final pitch = ref.watch(ttsPitchProvider);
+    // Unknown (still probing) counts as installed: no button flashes in.
+    final kokoroInstalled =
+        ref.watch(ttsCapabilitiesProvider).value?.kokoroModel ?? true;
 
     String sourceLabel(TtsEngine e) => switch (e) {
       TtsEngine.edge => l10n.voiceSourceEdge,
@@ -228,9 +277,31 @@ class _ReplyVoiceCard extends ConsumerWidget {
           SettingsDropdown<TtsEngine>(
             value: source,
             label: l10n.settingsVoiceSource,
+            selectedItemBuilder: (_) => [
+              for (final e in TtsEngine.values)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(sourceLabel(e), overflow: TextOverflow.ellipsis),
+                ),
+            ],
             items: [
               for (final e in TtsEngine.values)
-                DropdownMenuItem(value: e, child: Text(sourceLabel(e))),
+                DropdownMenuItem(
+                  value: e,
+                  child: Row(
+                    children: [
+                      // Kokoro needs its voices downloaded before it can speak.
+                      InstallLeading(
+                        id: DependencyId.kokoroVoices,
+                        show: e == TtsEngine.kokoro && !kokoroInstalled,
+                      ),
+                      Expanded(
+                        child: Text(sourceLabel(e),
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                  ),
+                ),
             ],
             onChanged: (e) {
               if (e != null) {
@@ -238,47 +309,132 @@ class _ReplyVoiceCard extends ConsumerWidget {
               }
             },
           ),
-          options.when(
-            loading: _Spinner.new,
-            error: (e, _) => _ErrorText('$e'),
-            data: (list) => _VoiceDropdown(
-              options: list,
-              selectedId: selectedId,
-              onChanged: (voice) =>
-                  ref.read(selectedVoiceProvider.notifier).select(voice),
-            ),
-          ),
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                l10n.settingsVoiceVolume.toUpperCase(),
-                style: TextStyle(
-                  color: AvaTheme.textDim,
-                  fontSize: 10,
-                  letterSpacing: 1.5,
+              options.when(
+                loading: _Spinner.new,
+                error: (e, _) => _ErrorText('$e'),
+                data: (list) => _VoiceDropdown(
+                  options: list,
+                  selectedId: selectedId,
+                  onChanged: (voice) =>
+                      ref.read(selectedVoiceProvider.notifier).select(voice),
                 ),
               ),
-              Expanded(
-                child: AvaSlider(
-                  value: volume.clamp(0.0, 1.0),
-                  onChanged: (v) => ref.read(ttsVolumeProvider.notifier).set(v),
-                ),
-              ),
-              SizedBox(
-                width: 34,
-                child: Text(
-                  '${(volume * 100).round()}',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(color: AvaTheme.textDim, fontSize: 11),
-                ),
-              ),
+              const InstallProgressRow(ids: [DependencyId.kokoroVoices]),
             ],
           ),
+          // Only Kokoro can be tuned: a preset sets voice, pace and pitch at once.
+          if (source == TtsEngine.kokoro)
+            SettingsDropdown<String>(
+              // The field keeps its own value once built, so it is rebuilt
+              // whenever the voice / pace / pitch move it to another style (or to
+              // "Custom") from outside — e.g. the Speed slider.
+              key: ValueKey(presetFor(selectedId, speed, pitch)?.id ?? _customStyle),
+              value: presetFor(selectedId, speed, pitch)?.id ?? _customStyle,
+              label: l10n.settingsVoiceStyle,
+              items: [
+                for (final p in kVoicePresets)
+                  DropdownMenuItem(
+                    value: p.id,
+                    child: Text(_styleLabel(l10n, p.id)),
+                  ),
+                DropdownMenuItem(
+                  value: _customStyle,
+                  child: Text(l10n.voiceStyleCustom),
+                ),
+              ],
+              onChanged: (id) async {
+                // "Custom" is a description of the current settings, not a
+                // choice: there is nothing to apply.
+                final preset = kVoicePresets.where((p) => p.id == id).firstOrNull;
+                final voice = preset == null ? null : voiceById(preset.voiceId);
+                if (preset == null || voice == null) return;
+                await ref.read(selectedVoiceProvider.notifier).select(voice);
+                await ref.read(ttsSpeedProvider.notifier).set(preset.speed);
+                await ref.read(ttsPitchProvider.notifier).set(preset.pitch);
+              },
+            ),
+          _SliderRow(
+            label: l10n.settingsVoiceVolume,
+            slider: AvaSlider(
+              value: volume.clamp(0.0, 1.0),
+              onChanged: (v) => ref.read(ttsVolumeProvider.notifier).set(v),
+            ),
+            readout: '${(volume * 100).round()}',
+          ),
+          // Only Kokoro can change its pace; the other engines would ignore it.
+          if (source == TtsEngine.kokoro)
+            _SliderRow(
+              label: l10n.settingsVoiceSpeed,
+              slider: AvaSlider(
+                value: speed.clamp(kTtsSpeedMin, kTtsSpeedMax),
+                min: kTtsSpeedMin,
+                max: kTtsSpeedMax,
+                divisions: 30, // steps of 0.05
+                label: '${speed.toStringAsFixed(2)}×',
+                onChanged: (v) => ref.read(ttsSpeedProvider.notifier).set(v),
+              ),
+              readout: '${speed.toStringAsFixed(2)}×',
+            ),
+          if (source == TtsEngine.kokoro)
+            _SliderRow(
+              label: l10n.settingsVoicePitch,
+              slider: AvaSlider(
+                value: pitch.clamp(kTtsPitchMin, kTtsPitchMax),
+                min: kTtsPitchMin,
+                max: kTtsPitchMax,
+                divisions: 12, // steps of 0.5 semitone
+                label: _semitones(pitch),
+                onChanged: (v) => ref.read(ttsPitchProvider.notifier).set(v),
+              ),
+              readout: _semitones(pitch),
+            ),
           const _VoiceTestRow(),
         ],
       ],
     );
   }
+}
+
+/// `LABEL ——o—— readout`: a settings slider with its caption and current value.
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({
+    required this.label,
+    required this.slider,
+    required this.readout,
+  });
+
+  final String label;
+  final Widget slider;
+  final String readout;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          SizedBox(
+            width: 58, // same for every row, so the sliders line up
+            child: Text(
+              label.toUpperCase(),
+              style: TextStyle(
+                color: AvaTheme.textDim,
+                fontSize: 10,
+                letterSpacing: 1.5,
+              ),
+            ),
+          ),
+          Expanded(child: slider),
+          SizedBox(
+            width: 42,
+            child: Text(
+              readout,
+              textAlign: TextAlign.right,
+              style: TextStyle(color: AvaTheme.textDim, fontSize: 11),
+            ),
+          ),
+        ],
+      );
 }
 
 class _VoiceTestRow extends ConsumerStatefulWidget {
@@ -375,7 +531,7 @@ class _MicDropdown extends StatelessWidget {
             value: d.id,
             child: Text(
               d.isDefault
-                  ? '${d.label}  •  ${l10n.settingsMicDefaultTag}'
+                  ? '${d.label} · ${l10n.settingsMicDefaultTag}'
                   : d.label,
               overflow: TextOverflow.ellipsis,
             ),
@@ -433,20 +589,10 @@ class _VoiceDropdown extends StatelessWidget {
         for (final o in options)
           DropdownMenuItem(
             value: o.voice.id,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(o.voice.label, overflow: TextOverflow.ellipsis),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  statusText(o.availability),
-                  style: TextStyle(
-                    color: statusColor(o.availability),
-                    fontSize: 10,
-                  ),
-                ),
-              ],
+            child: _VoiceMenuRow(
+              option: o,
+              status: statusText(o.availability),
+              statusColor: statusColor(o.availability),
             ),
           ),
       ],
@@ -454,6 +600,70 @@ class _VoiceDropdown extends StatelessWidget {
         if (id == null) return;
         onChanged(options.firstWhere((o) => o.voice.id == id).voice);
       },
+    );
+  }
+}
+
+/// One voice in the open dropdown: its name and availability. A Kokoro voice
+/// whose model is not on disk gets a download button in front.
+class _VoiceMenuRow extends StatelessWidget {
+  const _VoiceMenuRow({
+    required this.option,
+    required this.status,
+    required this.statusColor,
+  });
+
+  final VoiceOption option;
+  final String status;
+  final Color statusColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        InstallLeading(
+          id: DependencyId.kokoroVoices,
+          show: option.voice.engine == TtsEngine.kokoro &&
+              option.availability == VoiceAvailability.needsModel,
+        ),
+        Expanded(
+          child: Text(option.voice.label, overflow: TextOverflow.ellipsis),
+        ),
+        const SizedBox(width: 8),
+        Text(status, style: TextStyle(color: statusColor, fontSize: 10)),
+      ],
+    );
+  }
+}
+
+/// One speech model in the open dropdown: its name, and — when its files (or the
+/// whisper.cpp program it runs on) are not here yet — a download button in front
+/// and "not downloaded" behind.
+class _SttMenuRow extends ConsumerWidget {
+  const _SttMenuRow({required this.model, required this.label});
+
+  final SttModel model;
+  final String label;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final id = sttDependency(model);
+    final missing =
+        (ref.watch(missingDependenciesProvider(id)).value ?? const []).isNotEmpty;
+
+    return Row(
+      children: [
+        InstallLeading(id: id, show: missing),
+        Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
+        if (missing) ...[
+          const SizedBox(width: 8),
+          Text(
+            l10n.voiceNeedsModel,
+            style: TextStyle(color: AvaTheme.textDim, fontSize: 10),
+          ),
+        ],
+      ],
     );
   }
 }

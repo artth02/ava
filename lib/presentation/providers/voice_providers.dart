@@ -47,7 +47,10 @@ final ttsSpeakerProvider =
   final log = ref.watch(consoleLogProvider);
   final TtsSpeaker speaker = switch (engine) {
     TtsEngine.edge => EdgeTtsSpeaker(log: log),
-    TtsEngine.kokoro => KokoroTtsSpeaker(log: log),
+    TtsEngine.kokoro => KokoroTtsSpeaker(
+        log: log,
+        modelDir: ref.read(ttsCapabilityServiceProvider).kokoroModelDir,
+      ),
     TtsEngine.system => SystemTtsSpeaker(log: log),
   };
   ref.onDispose(speaker.dispose);
@@ -94,6 +97,36 @@ class TtsVolume extends Notifier<double> {
   }
 }
 
+/// Reply speech speed, a multiplier on the voice's natural pace (1 = as trained).
+/// Persisted; only Kokoro can change its pace, the other engines ignore it.
+final ttsSpeedProvider = NotifierProvider<TtsSpeed, double>(TtsSpeed.new);
+
+class TtsSpeed extends Notifier<double> {
+  @override
+  double build() => ref.watch(settingsStoreProvider).ttsSpeed;
+
+  Future<void> set(double v) async {
+    final clamped = v.clamp(kTtsSpeedMin, kTtsSpeedMax);
+    await ref.read(settingsStoreProvider).setTtsSpeed(clamped);
+    state = clamped;
+  }
+}
+
+/// Reply pitch shift in semitones (0 = the voice as trained; negative is deeper).
+/// Persisted; only Kokoro applies it, the other engines ignore it.
+final ttsPitchProvider = NotifierProvider<TtsPitch, double>(TtsPitch.new);
+
+class TtsPitch extends Notifier<double> {
+  @override
+  double build() => ref.watch(settingsStoreProvider).ttsPitch;
+
+  Future<void> set(double v) async {
+    final clamped = v.clamp(kTtsPitchMin, kTtsPitchMax);
+    await ref.read(settingsStoreProvider).setTtsPitch(clamped);
+    state = clamped;
+  }
+}
+
 /// Whether A.V.A speaks a confirmation after a command. Off = execute silently
 /// (no synthesis, playback or mic-mute). Independent of continuous listening.
 final spokenRepliesProvider =
@@ -120,7 +153,7 @@ final voiceOptionsProvider = FutureProvider<List<VoiceOption>>((ref) async {
   final voices = await speaker.voicesFor(kSpeechLanguageTag);
 
   VoiceAvailability avail(TtsVoice v) => switch (source) {
-        TtsEngine.kokoro => VoiceAvailability.unsupported,
+        TtsEngine.kokoro => caps.availabilityOf(v),
         TtsEngine.system =>
           speakerOk ? VoiceAvailability.ready : VoiceAvailability.unsupported,
         TtsEngine.edge => caps.availabilityOf(v),
@@ -217,6 +250,8 @@ class ConfirmationSpeaker {
     }
     final voice = _ref.read(selectedVoiceProvider);
     final volume = _ref.read(ttsVolumeProvider);
+    final speed = _ref.read(ttsSpeedProvider);
+    final pitch = _ref.read(ttsPitchProvider);
 
     // Close capture entirely while we talk: on macOS the audio output would
     // drop the `record` stream anyway, and this also removes the self-hearing
@@ -231,8 +266,12 @@ class ConfirmationSpeaker {
       await speaker.speak(
         phrase,
         voiceId: voice.id,
-        languageTag: kSpeechLanguageTag,
+        // The voice's own tag (en-GB for a British voice), so Edge is asked in
+        // the accent it is about to speak.
+        languageTag: voice.languageTag,
         volume: volume,
+        speed: speed,
+        pitch: pitch,
       );
     } finally {
       await Future<void>.delayed(_tail);

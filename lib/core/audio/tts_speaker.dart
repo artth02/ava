@@ -16,13 +16,17 @@ abstract interface class TtsSpeaker {
   /// the others return their slice of the static catalogue.
   Future<List<TtsVoice>> voicesFor(String languageTag);
 
-  /// Speak [text] with [voiceId] at [volume] (0..1). Completes when playback
-  /// finishes (or immediately on failure).
+  /// Speak [text] with [voiceId] at [volume] (0..1). [speed] is a multiplier on
+  /// the voice's natural pace (1 = as trained) and [pitch] a shift in semitones
+  /// (0 = as trained, negative = deeper); engines that cannot change them ignore
+  /// them. Completes when playback finishes (or immediately on failure).
   Future<void> speak(
     String text, {
     required String voiceId,
     required String languageTag,
     required double volume,
+    double speed = 1.0,
+    double pitch = 0.0,
   });
 
   /// Cut off any in-progress speech.

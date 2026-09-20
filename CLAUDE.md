@@ -15,6 +15,7 @@ dart run tool/test_report.dart      # flutter test --coverage + reports/test-rep
 flutter run -d macos                 # or -d windows
 
 dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # try a model standalone
+dart run tool/kokoro_probe.dart      # one WAV per Kokoro voice + real-time factor (check voice ids by ear)
 
 # Performance guard rails — run before/after any STT / parser / pipeline change
 powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
@@ -172,3 +173,39 @@ matches each catalogue keyword by exact substring **then** edit-distance
 similarity **then** phonetic key (`core/text/{edit_distance,phonetic}.dart`), so
 a mis-transcription ("landing gears", "quantom drive") still resolves without
 the LLM. `ShipLexicon.isCall` does the same for ship names.
+
+## Reply voices (TTS)
+
+Three engines behind `TtsSpeaker` (`lib/core/audio/`), chosen in Voice settings:
+**Edge** (online neural, `en-US` + `en-GB` voices), **Kokoro** (offline) and the
+**system** voices. The catalogue (`lib/domain/tts_voice_catalog.dart`) lists the
+Edge and Kokoro voices; `sameLanguage` matches on the primary subtag, so both
+English accents show wherever English is asked for, and speaking passes the voice's
+own tag.
+
+Kokoro runs through `sherpa_onnx` (`OfflineTts`) on its own **worker isolate**
+(`SherpaKokoroSynth`, `kokoro_worker.dart` — model load and every synthesis are
+blocking FFI calls). `KokoroTtsSpeaker` turns the samples into a WAV
+(`encodeWav16`) and plays it with `audioplayers`. The model
+(`kokoro-multi-lang-v1_0`) lives in `<app-support>/kokoro/`, fetched by the download
+button in Voice settings (see below); `KokoroModelFiles.locate` decides "installed". Voice name →
+speaker id is `kKokoroSpeakerIds` (`kokoro_speakers.dart`) — **reconstructed from the
+pack's sorted-name order, not read from a file**: the worker refuses a pack that does
+not hold `kKokoroSpeakerCount` voices, and `tool/kokoro_probe.dart` renders every voice
+so a wrong id is audible (`bf_*`/`bm_*` must sound British). The speed slider
+(`ttsSpeedProvider`, 0.5–2.0) is Kokoro-only; Edge and system ignore `speed`.
+
+## Downloads (models and engines)
+
+The Voice settings dropdowns — **voice source** (Kokoro), **reply voice** (Kokoro
+voices) and **speech processing** (whisper.cpp tiers, Moonshine, Zipformer) — put a
+download button in front of any option whose files are not on this machine.
+`kManifest` (`lib/core/setup/artifact_manifest.dart`) pins every URL and size;
+`HttpDependencyInstaller` fetches it (loose files, `.zip`, `.tar.bz2`; files are
+written as `.part` and renamed, a finished file survives a retry, a cancel leaves
+nothing behind); `DiskDependencyProbe` answers "installed?" *the way the code that
+uses the piece looks for it*, so a model dropped in by hand counts. `missingFor` adds
+prerequisites (a whisper.cpp model also brings the whisper.cpp program). `installsProvider`
+runs the downloads for the UI (`InstallLeading` / `InstallProgressRow`) and, when one
+finishes, re-checks whatever was waiting on it (voices turn ready, the speech engine
+restarts). `tool/` scripts cannot import this: `dart run` cannot load `path_provider`.

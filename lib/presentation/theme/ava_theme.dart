@@ -62,6 +62,15 @@ class AvaTheme {
                 : const Color(0xFF2A3342)),
       ),
       sliderTheme: const SliderThemeData(mouseCursor: WidgetStateMouseCursor.clickable),
+      // Material's default track is the scheme's secondary container, which
+      // `ColorScheme.dark` sets equal to `secondary` = the accent: the empty part
+      // of a progress bar came out the same colour as the filled part, so it
+      // looked full from the first tick and never appeared to move.
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: _accent,
+        linearTrackColor: _accent.withValues(alpha: 0.18),
+        circularTrackColor: Colors.transparent,
+      ),
       textButtonTheme: TextButtonThemeData(style: _clickableButton),
       outlinedButtonTheme: OutlinedButtonThemeData(style: _clickableButton),
       filledButtonTheme: FilledButtonThemeData(style: _clickableButton),
