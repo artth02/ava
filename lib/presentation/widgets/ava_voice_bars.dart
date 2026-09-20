@@ -35,6 +35,50 @@ List<double> barHalfHeights({
 // Even the loudest voice leaves this much of the canvas free (no wall of bars).
 const _kHeadroom = 0.9;
 
+// The big variant draws in the middle half of the width it is given, so the
+// voice has fewer bars to cross and actually gets to the ends.
+const _kFillSpan = 0.5;
+
+// Distance from one bar to the next (px), and the bar counts it is kept between:
+// a narrow window still gets a readable row, a very wide one a strip of bounded
+// size (the wave history holds [_kTrailLen] bars each side of the middle).
+const _kBarPitch = 9.0;
+const _kFillMinBars = 15;
+const _kFillMaxBars = 2 * _kTrailLen - 3; // 61 = middle bar + 30 on each side
+
+/// Bar geometry in px for a canvas of [canvasWidth] x [canvasHeight] holding [n]
+/// bars: `width` of each bar, `gap` between neighbours, and `restHalf`, half of
+/// the extra length a bar has at rest beyond its round caps (0 = a perfect dot).
+///
+/// The big variant is thin, airy and rests as almost-round dots; the compact
+/// strip keeps its denser look.
+@visibleForTesting
+({double width, double gap, double restHalf}) barMetrics({
+  required double canvasWidth,
+  required double canvasHeight,
+  required int n,
+  required bool fill,
+}) {
+  final gapRatio = fill ? _kFillGapRatio : _kCompactGapRatio;
+  final width = math.max(1.0, canvasWidth / (n + (n - 1) * gapRatio));
+  // Resting bars stay small dots however tall the canvas is.
+  final restHalf = math.max(
+    fill ? 0.0 : 1.0,
+    math.min(canvasHeight * 0.1, width * (fill ? _kFillRestHalf : 1.0)),
+  );
+  return (width: width, gap: width * gapRatio, restHalf: restHalf);
+}
+
+// Gap as a fraction of the bar width (so thinner bars also sit closer together).
+const _kCompactGapRatio = 0.45;
+const _kFillGapRatio = 1.2;
+
+// Half of a resting bar's extra length, in bar widths: a hair over round.
+const _kFillRestHalf = 0.1;
+
+// The big variant fades out over this fraction of its width on each side.
+const _kEdgeFade = 0.42;
+
 /// The A.V.A voice visualizer: a row of vertical bars, flat dots at rest. When
 /// the mic hears speech a wave is born in the middle and travels out to both
 /// sides (see [barHalfHeights]). Colour eases between visual states; the bars
@@ -42,8 +86,10 @@ const _kHeadroom = 0.9;
 /// voice or a wave still travelling — at rest nothing runs.
 ///
 /// [AvaVoiceBars.compact] is the small strip that sits under the wordmark;
-/// [AvaVoiceBars.fill] stretches to whatever space its parent gives it, adding
-/// bars as it widens.
+/// [AvaVoiceBars.fill] is the big one: it takes the height its parent gives it and
+/// draws in the middle half of the width, centred — thin bars that rest as
+/// almost-round dots that fade out towards both sides, adding bars as the window
+/// widens (up to a limit).
 ///
 /// Depends only on [avaVisualStateProvider] and app-wide providers — no
 /// `Scaffold`, sidebar, or screen context.
@@ -179,7 +225,8 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
 
     // The colour eases between states with an implicit animation; the wave
     // itself is stepped by [_step]. At rest nothing animates.
-    Widget paint(Size size, int barCount) => TweenAnimationBuilder<Color?>(
+    Widget paint(Size size, int barCount, {required bool fill}) =>
+        TweenAnimationBuilder<Color?>(
           tween: ColorTween(end: target),
           duration: const Duration(milliseconds: 350),
           builder: (context, color, _) => CustomPaint(
@@ -188,6 +235,7 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
               color: color ?? target,
               trail: _trail,
               barCount: barCount,
+              fill: fill,
             ),
           ),
         );
@@ -204,16 +252,28 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
                   final h = constraints.hasBoundedHeight
                       ? math.min(constraints.maxHeight, _fillMaxHeight)
                       : _fillMaxHeight;
-                  // ~10px per bar, always an odd count so a bar sits dead centre.
-                  final n = ((w / 10).floor().clamp(31, 95)) | 1;
-                  return SizedBox(
-                      width: w, height: h, child: paint(Size(w, h), n));
+                  // The middle half of the width, centred; one bar per pitch,
+                  // always an odd count so a bar sits dead centre.
+                  final avail = w * _kFillSpan;
+                  final n = ((avail / _kBarPitch)
+                          .floor()
+                          .clamp(_kFillMinBars, _kFillMaxBars)) |
+                      1;
+                  final drawW = math.min(avail, n * _kBarPitch);
+                  return Center(
+                    child: SizedBox(
+                      width: drawW,
+                      height: h,
+                      child: paint(Size(drawW, h), n, fill: true),
+                    ),
+                  );
                 },
               )
             : SizedBox(
                 width: widget.size * 2,
                 height: widget.size * 0.4,
-                child: paint(Size(widget.size * 2, widget.size * 0.4), 32),
+                child: paint(Size(widget.size * 2, widget.size * 0.4), 32,
+                    fill: false),
               ),
       ),
     );
@@ -230,38 +290,53 @@ class _BarsPainter extends CustomPainter {
     required this.color,
     required this.trail,
     required this.barCount,
+    required this.fill,
   });
 
   final Color color;
   final List<double> trail; // 0..1 each, newest first (see [barHalfHeights])
   final int barCount;
+  final bool fill; // the big variant's look (see [barMetrics])
 
   @override
   void paint(Canvas canvas, Size size) {
     final n = barCount;
-    // Gap as a fraction of barWidth so thinner bars also sit closer together;
-    // the row spans the whole canvas.
-    final barWidth = math.max(1.0, size.width / (n + (n - 1) * 0.45));
-    final gap = barWidth * 0.45;
+    // The row spans the whole canvas.
+    final m = barMetrics(
+        canvasWidth: size.width, canvasHeight: size.height, n: n, fill: fill);
     final mid = size.height / 2;
 
     final halves = barHalfHeights(
       n: n,
       trail: trail,
       maxHalf: size.height / 2,
-      // Idle bars stay small dots however tall the canvas is.
-      minHalf: math.max(1.0, math.min(size.height * 0.1, barWidth)),
+      minHalf: m.restHalf,
     );
+
+    final total = n * m.width + (n - 1) * m.gap;
+    final xOffset = (size.width - total) / 2;
 
     final paint = Paint()
       ..color = color
-      ..strokeWidth = barWidth
+      ..strokeWidth = m.width
       ..strokeCap = StrokeCap.round;
+    if (fill) {
+      // One horizontal gradient across the row: solid in the middle, fading to
+      // nothing over the outer [_kEdgeFade] on each side. Bars are vertical, so
+      // each takes the colour at its own x.
+      paint.shader = LinearGradient(
+        colors: [
+          color.withValues(alpha: 0),
+          color,
+          color,
+          color.withValues(alpha: 0),
+        ],
+        stops: const [0, _kEdgeFade, 1 - _kEdgeFade, 1],
+      ).createShader(Rect.fromLTWH(xOffset, 0, total, size.height));
+    }
 
-    final total = n * barWidth + (n - 1) * gap;
-    final xOffset = (size.width - total) / 2;
     for (var i = 0; i < n; i++) {
-      final x = xOffset + i * (barWidth + gap) + barWidth / 2;
+      final x = xOffset + i * (m.width + m.gap) + m.width / 2;
       canvas.drawLine(
           Offset(x, mid - halves[i]), Offset(x, mid + halves[i]), paint);
     }
@@ -269,5 +344,8 @@ class _BarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BarsPainter old) =>
-      old.color != color || old.trail != trail || old.barCount != barCount;
+      old.color != color ||
+      old.trail != trail ||
+      old.barCount != barCount ||
+      old.fill != fill;
 }
