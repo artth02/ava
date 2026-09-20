@@ -81,10 +81,22 @@ jobs:
         if: >-
           github.ref == 'refs/heads/main' && github.event_name == 'push' &&
           (vars.COVERAGE_GIST_ID == '' || env.GIST_SECRET == '')
-        run: >-
-          echo "::warning title=Coverage badge not updated::Repository variable
-          COVERAGE_GIST_ID or repository secret GIST_SECRET is not set (see the
-          setup steps above the badge step in ci.yml)."
+        env:
+          GIST_ID: ${{ vars.COVERAGE_GIST_ID }}
+          # Only to tell "created as a variable by mistake" from "not created".
+          SECRET_IS_A_VARIABLE: ${{ vars.GIST_SECRET != '' }}
+        run: |
+          title="Coverage badge not updated"
+          if [ -z "$GIST_ID" ]; then
+            echo "::warning title=$title::Repository VARIABLE COVERAGE_GIST_ID is not set (Settings > Secrets and variables > Actions > Variables tab)."
+          fi
+          if [ -z "$GIST_SECRET" ]; then
+            if [ "$SECRET_IS_A_VARIABLE" = "true" ]; then
+              echo "::warning title=$title::GIST_SECRET exists as a VARIABLE, which workflows cannot read as a secret (and shows in plain text). Delete it, revoke that token, and re-create it under the Secrets tab."
+            else
+              echo "::warning title=$title::Repository SECRET GIST_SECRET is not set. Add it under Settings > Secrets and variables > Actions > Secrets tab > New repository secret (not an Environment or Dependabot secret; the name is case-sensitive)."
+            fi
+          fi
 
   # Fails when the committed generated code (freezed / json / drift / l10n) is
   # out of date with its sources — run `dart run build_runner build` and
