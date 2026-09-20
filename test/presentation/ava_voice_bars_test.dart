@@ -47,13 +47,6 @@ void main() {
       expect(later[16 - 5], later[16 + 5]);
     });
 
-    test('the wave dims as it travels outward', () {
-      final near = _heights(33, _pulseAt(1))[16 + 1] - 3;
-      final far = _heights(33, _pulseAt(15))[16 + 15] - 3;
-      expect(far, lessThan(near));
-      expect(far, greaterThan(0));
-    });
-
     test('a louder voice makes taller bars', () {
       expect(_heights(33, _pulseAt(0, v: 0.9))[16],
           greaterThan(_heights(33, _pulseAt(0, v: 0.3))[16]));
@@ -111,16 +104,6 @@ void main() {
             .single as dynamic)
         .trail as List<double>);
 
-    /// Index of the tallest entry of the trail (the wave's crest).
-    int crest(WidgetTester tester) {
-      final t = trail(tester);
-      var best = 0;
-      for (var i = 1; i < t.length; i++) {
-        if (t[i] > t[best]) best = i;
-      }
-      return best;
-    }
-
     /// Deliver one mic level, then let [steps] wave steps (28 ms each) run.
     Future<void> feed(WidgetTester tester, double rms, {int steps = 1}) async {
       listener.controller.add(rms);
@@ -148,17 +131,34 @@ void main() {
       expect(trail(tester)[0], greaterThan(0.2));
     });
 
-    testWidgets('the wave travels outward once the voice stops',
+    testWidgets('a burst spreads outward from the middle, then fades',
         (tester) async {
       await pump(tester, AvaVisualState.listening);
-      await feed(tester, 0.08, steps: 3);
-      await feed(tester, 0.08, steps: 3);
-      final early = crest(tester);
-      await rest(tester, steps: 6);
-      final later = crest(tester);
-      expect(later, greaterThan(early)); // moved away from the middle
-      await rest(tester, steps: 6);
-      expect(crest(tester), greaterThan(later));
+      await feed(tester, 0.08); // one loud reading
+      var t = trail(tester);
+      expect(t[0], greaterThan(0.2));
+      expect(t[3], 0); // not out there yet
+
+      await rest(tester, steps: 3);
+      t = trail(tester);
+      expect(t[3], greaterThan(0)); // it has travelled out
+      expect(t[8], 0); // ...but no further than it has had time to reach
+
+      await rest(tester, steps: 40);
+      expect(trail(tester).every((v) => v == 0), isTrue); // and it is gone
+    });
+
+    testWidgets('the wave loses its effect quickly and never reaches the ends',
+        (tester) async {
+      await pump(tester, AvaVisualState.listening);
+      for (var i = 0; i < 40; i++) {
+        await feed(tester, 0.08); // a sustained loud voice
+      }
+      final t = trail(tester);
+      expect(t[0], greaterThan(0.5));
+      expect(t[5], lessThan(t[0] * 0.5));
+      expect(t[10], lessThan(t[0] * 0.25));
+      expect(t[20], 0); // gone well before the outer bars of any layout
     });
 
     testWidgets('reacts from the first syllable, before the VAD says "hearing"',

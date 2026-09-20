@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/trace/command_trace.dart';
 import '../../../game/domain/entities/keybind.dart';
+import '../../../game/presentation/widgets/key_labels.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/ava_theme.dart';
@@ -214,7 +215,7 @@ class _KeyDisplay extends StatelessWidget {
         spacing: 14,
         runSpacing: 10,
         children: [
-          for (final k in shown) _Chord(rawInput: k.rawInput, big: big, color: color),
+          for (final k in shown) _Chord(bind: k, big: big, color: color),
           if (bound.length > shown.length)
             Text('+${bound.length - shown.length}',
                 style: TextStyle(color: AvaTheme.textDim, fontSize: 14)),
@@ -224,26 +225,23 @@ class _KeyDisplay extends StatelessWidget {
   }
 }
 
-/// One chord ("Left Alt + N") as a row of keycaps joined by "+".
+/// One chord ("Left Alt + N") as a row of keycaps joined by "+", followed by a
+/// "HOLD" tag for press-and-hold bindings.
 class _Chord extends StatelessWidget {
-  const _Chord({required this.rawInput, required this.big, required this.color});
+  const _Chord({required this.bind, required this.big, required this.color});
 
-  final String rawInput;
+  final Keybind bind;
   final bool big;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = rawInput
-        .split('+')
-        .map((t) => t.trim())
-        .where((t) => t.isNotEmpty)
-        .toList();
+    final labels = keyLabels(bind);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (var i = 0; i < tokens.length; i++) ...[
+        for (var i = 0; i < labels.length; i++) ...[
           if (i > 0)
             Padding(
               padding: EdgeInsets.symmetric(horizontal: big ? 8 : 5),
@@ -251,8 +249,17 @@ class _Chord extends StatelessWidget {
                   style: TextStyle(
                       color: AvaTheme.textDim, fontSize: big ? 24 : 13)),
             ),
-          _KeyCap(label: tokens[i], big: big, color: color),
+          _KeyCap(label: labels[i], big: big, color: color),
         ],
+        if (keybindIsHold(bind))
+          Padding(
+            padding: EdgeInsets.only(left: big ? 12 : 6),
+            child: Text(AppL10n.of(context).keyHoldTag.toUpperCase(),
+                style: TextStyle(
+                    color: AvaTheme.textDim,
+                    fontSize: big ? 13 : 10,
+                    letterSpacing: 1.5)),
+          ),
       ],
     );
   }
