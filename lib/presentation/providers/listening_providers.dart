@@ -181,10 +181,23 @@ class _AutoTranscriber implements SpeechTranscriber {
 }
 
 /// Whether some STT engine is usable now. Recomputes when the server boot
-/// settles (so it upgrades from "cli only" to "server ready").
+/// settles (so it upgrades from "cli only" to "server ready") and whenever the
+/// transcriber itself is rebuilt.
+///
+/// It must *watch* the transcriber, not read it: [speechTranscriberProvider]
+/// rebuilds (and disposes the old instance) when e.g. the sherpa hotwords finish
+/// loading, and a readiness check that was started on the discarded instance
+/// answers "not ready" for good — the app then sits on "Voice: no engine".
+/// For sherpa the hotwords are awaited first, so the check normally runs once,
+/// on the transcriber that will actually be used.
 final speechReadyProvider = FutureProvider<bool>((ref) async {
   ref.watch(speechEngineBootProvider);
-  return ref.read(speechTranscriberProvider).isReady();
+  if (_isDesktop && ref.watch(sttModelProvider).engine == SttEngine.sherpa) {
+    try {
+      await ref.watch(sherpaHotwordsProvider.future);
+    } catch (_) {/* biasing is optional — carry on unbiased */}
+  }
+  return ref.watch(speechTranscriberProvider).isReady();
 });
 
 // ---------------------------------------------------------------------------
