@@ -77,24 +77,56 @@ void main() {
     });
   });
 
-  group('the big variant\'s look', () {
-    test('rests as thin, almost-round dots — thinner than the compact strip', () {
-      final big = barMetrics(canvasWidth: 200, canvasHeight: 200, n: 23, fill: true);
-      final small =
-          barMetrics(canvasWidth: 200, canvasHeight: 200, n: 23, fill: false);
+  group('the bars\' look', () {
+    test('rests as thin, airy, almost-round dots', () {
+      final m = barMetrics(canvasWidth: 200, canvasHeight: 200, n: 23);
 
-      expect(big.width, lessThan(small.width)); // thinner
-      expect(big.width, lessThan(5));
-      expect(big.gap, greaterThan(big.width)); // airy: a gap wider than the bar
+      expect(m.width, lessThan(5));
+      expect(m.gap, greaterThan(m.width)); // airy: a gap wider than the bar
       // A resting bar is its round caps plus a sliver: barely taller than wide.
-      final restHeight = big.width + 2 * big.restHalf;
-      expect(restHeight, lessThan(big.width * 1.3));
+      final restHeight = m.width + 2 * m.restHalf;
+      expect(restHeight, lessThan(m.width * 1.3));
     });
 
-    test('the compact strip keeps its dense look', () {
-      final m = barMetrics(canvasWidth: 56, canvasHeight: 11.2, n: 32, fill: false);
-      expect(m.gap, closeTo(m.width * 0.45, 1e-9));
-      expect(m.restHalf, greaterThanOrEqualTo(1));
+    test('a short canvas keeps the resting dots small', () {
+      final m = barMetrics(canvasWidth: 176, canvasHeight: 10, n: 19);
+      expect(m.restHalf, lessThanOrEqualTo(1)); // 10% of the canvas height
+    });
+  });
+
+  group('AvaVoiceBars.compact', () {
+    late TestVoiceListener listener;
+    setUp(() => listener = TestVoiceListener());
+    tearDown(() => listener.controller.close());
+
+    testWidgets('has the big one\'s look: same bar pitch, fading edges',
+        (tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          avaVisualStateProvider.overrideWithValue(AvaVisualState.listening),
+          voiceListenerProvider.overrideWithValue(listener),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: Center(child: AvaVoiceBars.compact(size: 88))),
+        ),
+      ));
+      await tester.pump();
+
+      final art = tester.getRect(find.descendant(
+          of: find.byType(AvaVoiceBars), matching: find.byType(CustomPaint)));
+      final painter = tester
+          .widget<CustomPaint>(find.descendant(
+              of: find.byType(AvaVoiceBars), matching: find.byType(CustomPaint)))
+          .painter as dynamic;
+      final n = painter.barCount as int;
+
+      expect(n.isOdd, isTrue); // a bar dead centre
+      expect(art.width / n, closeTo(9, 0.5)); // one bar per 9 px, like the big one
+      expect(art.width, lessThanOrEqualTo(176));
+      final m = barMetrics(
+          canvasWidth: art.width, canvasHeight: art.height, n: n);
+      expect(m.width, lessThan(5)); // thin
+      expect(m.gap, greaterThan(m.width)); // airy
     });
   });
 
@@ -163,7 +195,7 @@ void main() {
       final n = (tester.widget<CustomPaint>(painted()).painter as dynamic)
           .barCount as int;
       final m = barMetrics(
-          canvasWidth: art.width, canvasHeight: art.height, n: n, fill: true);
+          canvasWidth: art.width, canvasHeight: art.height, n: n);
       final total = n * m.width + (n - 1) * m.gap;
 
       final (image, data) = (await tester.runAsync(() async {
