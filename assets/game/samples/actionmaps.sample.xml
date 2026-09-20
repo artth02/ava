@@ -9,7 +9,7 @@
   <ActionProfiles profileName="default" label="@ui_ControlProfileDefault" version="1">
 
     <actionmap name="spaceship_general">
-      <action name="v_toggle_power">
+      <action name="v_power_toggle">
         <rebind input="kb1_u"/>
       </action>
       <action name="v_flight_ready">
@@ -24,7 +24,7 @@
     </actionmap>
 
     <actionmap name="spaceship_movement">
-      <action name="v_toggle_landing_gear">
+      <action name="v_toggle_landing_system">
         <rebind input="kb1_n"/>
         <rebind input="js1_button12"/>
       </action>

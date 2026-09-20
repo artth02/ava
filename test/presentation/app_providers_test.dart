@@ -61,7 +61,7 @@ void main() {
       ..writeAsStringSync('''
 <ActionMaps><ActionProfiles profileName="default">
   <actionmap name="spaceship_movement">
-    <action name="v_toggle_landing_gear"><rebind input="$bindingInput"/></action>
+    <action name="v_toggle_landing_system"><rebind input="$bindingInput"/></action>
   </actionmap>
 </ActionProfiles></ActionMaps>''');
   }
@@ -108,15 +108,15 @@ void main() {
       final c = await make();
       final n = c.read(customKeybindsProvider.notifier);
 
-      await n.set('v_toggle_landing_gear', '  Left Alt + G ');
+      await n.set('v_toggle_landing_system', '  Left Alt + G ');
       expect(c.read(customKeybindsProvider),
-          {'v_toggle_landing_gear': 'Left Alt + G'});
+          {'v_toggle_landing_system': 'Left Alt + G'});
 
-      await n.set('v_toggle_landing_gear', '   ');
+      await n.set('v_toggle_landing_system', '   ');
       expect(c.read(customKeybindsProvider), isEmpty);
 
-      await n.set('v_toggle_landing_gear', 'N');
-      await n.set('v_toggle_landing_gear', null);
+      await n.set('v_toggle_landing_system', 'N');
+      await n.set('v_toggle_landing_system', null);
       expect(c.read(customKeybindsProvider), isEmpty);
     });
   });
@@ -174,7 +174,7 @@ void main() {
   group('the keymap the app runs on', () {
     Future<List<String>> landingGear(ProviderContainer c) async {
       final keymap = await c.read(runtimeProvider.future);
-      return keymap.byAction('v_toggle_landing_gear')!.keyTokens;
+      return keymap.byAction('v_toggle_landing_system')!.keyTokens;
     }
 
     test('bundled defaults < the player\'s actionmaps.xml < the user\'s own',
@@ -193,7 +193,7 @@ void main() {
       expect(
         await landingGear(await make(prefs: {
           'keybind.overridePath': xml.path,
-          'keybind.customOverrides': '{"v_toggle_landing_gear":"Right Ctrl + ["}',
+          'keybind.customOverrides': '{"v_toggle_landing_system":"Right Ctrl + ["}',
         })),
         ['rctrl', 'lbracket'],
       );

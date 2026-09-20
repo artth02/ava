@@ -11,21 +11,21 @@ void main() {
   test('no overrides -> pass-through to base', () async {
     final repo = UserOverrideKeymapRepository(base: _base(), overrides: const {});
     await repo.load();
-    expect(repo.byAction('v_toggle_landing_gear')!.rawInput, 'N');
+    expect(repo.byAction('v_toggle_landing_system')!.rawInput, 'N');
   });
 
   test('override on an existing action replaces tokens, keeps actionMap', () async {
     final base = _base();
     await base.load();
-    final baseActionMap = base.byAction('v_toggle_landing_gear')!.actionMap;
+    final baseActionMap = base.byAction('v_toggle_landing_system')!.actionMap;
 
     final repo = UserOverrideKeymapRepository(
       base: _base(),
-      overrides: const {'v_toggle_landing_gear': 'Left Alt + G'},
+      overrides: const {'v_toggle_landing_system': 'Left Alt + G'},
     );
     await repo.load();
 
-    final bind = repo.byAction('v_toggle_landing_gear')!;
+    final bind = repo.byAction('v_toggle_landing_system')!;
     expect(bind.rawInput, 'Left Alt + G');
     expect(bind.keyTokens, ['lalt', 'g']);
     expect(bind.isInjectable, isTrue);
@@ -37,11 +37,11 @@ void main() {
   test('unparseable override yields a non-injectable binding', () async {
     final repo = UserOverrideKeymapRepository(
       base: _base(),
-      overrides: const {'v_toggle_landing_gear': 'Mouse Wheel Up'},
+      overrides: const {'v_toggle_landing_system': 'Mouse Wheel Up'},
     );
     await repo.load();
 
-    final bind = repo.byAction('v_toggle_landing_gear')!;
+    final bind = repo.byAction('v_toggle_landing_system')!;
     expect(bind.isInjectable, isFalse);
     expect(bind.rawInput, 'Mouse Wheel Up');
   });

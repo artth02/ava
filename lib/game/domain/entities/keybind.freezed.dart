@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Keybind {
 
-/// Star Citizen binding string, e.g. `v_toggle_landing_gear`.
+/// Star Citizen binding string, e.g. `v_toggle_landing_system`.
  String get action;/// Owning action map, e.g. `spaceship_movement`. Empty if unknown.
  String get actionMap; InputDevice get device;/// Raw notation as read from `actionmaps.xml`, e.g. `lalt+n`. Empty means
 /// the action exists in the map but has no bound input.
@@ -230,7 +230,7 @@ class _Keybind extends Keybind {
   const _Keybind({required this.action, this.actionMap = '', this.device = InputDevice.keyboard, this.rawInput = '',  List<String> keyTokens = const <String>[],  List<int> scancodes = const <int>[], this.holdMs}): assert(action != "", 'action must not be empty'),_keyTokens = keyTokens,_scancodes = scancodes,super._();
   factory _Keybind.fromJson(Map<String, dynamic> json) => _$KeybindFromJson(json);
 
-/// Star Citizen binding string, e.g. `v_toggle_landing_gear`.
+/// Star Citizen binding string, e.g. `v_toggle_landing_system`.
 @override final  String action;
 /// Owning action map, e.g. `spaceship_movement`. Empty if unknown.
 @override@JsonKey() final  String actionMap;

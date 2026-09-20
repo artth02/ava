@@ -354,7 +354,7 @@ void main() {
       final r = await usecase.call('raise the landing gear');
 
       expect(r.outcome, CommandOutcome.executed);
-      expect(r.chords, [keybinds.byAction('v_toggle_landing_gear')]);
+      expect(r.chords, [keybinds.byAction('v_toggle_landing_system')]);
       expect(r.wouldPress, isEmpty); // that is for commands that did not run
     });
 
@@ -386,7 +386,7 @@ void main() {
       final r = await usecase.call('landing gear');
 
       expect(r.outcome, CommandOutcome.gameNotFocused);
-      expect(r.chords, [keybinds.byAction('v_toggle_landing_gear')]);
+      expect(r.chords, [keybinds.byAction('v_toggle_landing_system')]);
     });
 
     test('a rejected command has no chords (see wouldPress)', () async {

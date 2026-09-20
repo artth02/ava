@@ -15,7 +15,7 @@ void main() {
     final repo = MergedKeymapRepository(base: _base());
     await repo.load();
     expect(repo.overrideActive, isFalse);
-    expect(repo.byAction('v_toggle_landing_gear')!.rawInput, 'N');
+    expect(repo.byAction('v_toggle_landing_system')!.rawInput, 'N');
   });
 
   test('player rebind wins over the default for the same action', () async {
@@ -24,7 +24,7 @@ void main() {
 <ActionMaps>
   <ActionProfiles profileName="default">
     <actionmap name="spaceship_movement">
-      <action name="v_toggle_landing_gear"><rebind input="kb1_lalt+g"/></action>
+      <action name="v_toggle_landing_system"><rebind input="kb1_lalt+g"/></action>
     </actionmap>
     <actionmap name="spaceship_general">
       <action name="v_custom_thing"><rebind input="kb1_p"/></action>
@@ -41,7 +41,7 @@ void main() {
     await repo.load();
 
     expect(repo.overrideActive, isTrue);
-    expect(repo.byAction('v_toggle_landing_gear')!.keyTokens, ['lalt', 'g']);
+    expect(repo.byAction('v_toggle_landing_system')!.keyTokens, ['lalt', 'g']);
     // untouched defaults still there
     expect(repo.byAction('v_atc_request')!.keyTokens, ['lalt', 'n']);
     // brand-new action from the player's file is added
@@ -56,6 +56,6 @@ void main() {
     );
     await repo.load();
     expect(repo.overrideActive, isFalse);
-    expect(repo.byAction('v_toggle_landing_gear'), isNotNull);
+    expect(repo.byAction('v_toggle_landing_system'), isNotNull);
   });
 }

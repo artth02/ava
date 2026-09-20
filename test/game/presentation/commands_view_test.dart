@@ -119,7 +119,7 @@ void main() {
     expect(find.text('Launch noise'), findsOneWidget);
     expect(find.text('Toggle landing gear'), findsNothing);
 
-    await filter('v_toggle_landing_gear'); // the CIG binding id
+    await filter('v_toggle_landing_system'); // the CIG binding id
     expect(find.text('Toggle landing gear'), findsOneWidget);
 
     await filter('zzz-no-such-command');
@@ -161,10 +161,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(app.container.read(customKeybindsProvider),
-          {'v_toggle_landing_gear': 'Right Ctrl + ]'});
+          {'v_toggle_landing_system': 'Right Ctrl + ]'});
       await app.settle(tester);
       final keymap = app.container.read(runtimeProvider).requireValue;
-      expect(keymap.byAction('v_toggle_landing_gear')!.keyTokens,
+      expect(keymap.byAction('v_toggle_landing_system')!.keyTokens,
           ['rctrl', 'rbracket']);
       expect(find.text('CUSTOM'), findsOneWidget);
     });
@@ -172,7 +172,7 @@ void main() {
     testWidgets('Reset removes the custom key and restores the default',
         (tester) async {
       final app = await open(tester, prefs: {
-        'keybind.customOverrides': '{"v_toggle_landing_gear":"Left Alt + G"}',
+        'keybind.customOverrides': '{"v_toggle_landing_system":"Left Alt + G"}',
       });
       expect(find.text('CUSTOM'), findsOneWidget);
 
@@ -219,7 +219,7 @@ void main() {
         (tester) async {
       final xml = File('${Directory.systemTemp.path}/ava_cmds_${DateTime.now().microsecondsSinceEpoch}.xml')
         ..writeAsStringSync('<ActionMaps><ActionProfiles>'
-            '<actionmap name="m"><action name="v_toggle_landing_gear">'
+            '<actionmap name="m"><action name="v_toggle_landing_system">'
             '<rebind input="kb1_lalt+g"/></action></actionmap>'
             '</ActionProfiles></ActionMaps>');
       addTearDown(() => xml.deleteSync());
@@ -241,7 +241,7 @@ void main() {
     testWidgets('a discovered install is shown with its channel', (tester) async {
       final xml = File('${Directory.systemTemp.path}/ava_disc_${DateTime.now().microsecondsSinceEpoch}.xml')
         ..writeAsStringSync('<ActionMaps><ActionProfiles>'
-            '<actionmap name="m"><action name="v_toggle_landing_gear">'
+            '<actionmap name="m"><action name="v_toggle_landing_system">'
             '<rebind input="kb1_n"/></action></actionmap>'
             '</ActionProfiles></ActionMaps>');
       addTearDown(() => xml.deleteSync());

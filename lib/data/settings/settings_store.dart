@@ -143,7 +143,7 @@ class SettingsStore {
       _prefs.setStringList(_kEnabledCommands, ids.toList()..sort());
 
   /// User-typed key notation overriding a CIG-canonical `bindingId`, e.g.
-  /// `{'v_toggle_landing_gear': 'Left Alt + N'}`. Empty by default — nothing
+  /// `{'v_toggle_landing_system': 'Left Alt + N'}`. Empty by default — nothing
   /// overridden until the user customizes a keybind in the Commands tab.
   Map<String, String> get customKeybinds {
     final blob = _prefs.getString(_kCustomKeybinds);

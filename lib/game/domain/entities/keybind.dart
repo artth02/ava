@@ -30,7 +30,7 @@ abstract class Keybind with _$Keybind {
 
   @Assert('action != ""', 'action must not be empty')
   const factory Keybind({
-    /// Star Citizen binding string, e.g. `v_toggle_landing_gear`.
+    /// Star Citizen binding string, e.g. `v_toggle_landing_system`.
     required String action,
 
     /// Owning action map, e.g. `spaceship_movement`. Empty if unknown.

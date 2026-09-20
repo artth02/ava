@@ -59,7 +59,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   IntentSpec(
     action: 'toggle_power',
     category: 'flight',
-    bindingIds: ['v_toggle_power'],
+    bindingIds: ['v_power_toggle'],
     label: 'Toggle ship power',
     keywords: ['ship power', 'power on', 'power off', 'toggle power', 'all power', 'turn off the ship', 'turn the ship off', 'shut down the ship'],
     reply: 'Power toggled.',
@@ -75,7 +75,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   IntentSpec(
     action: 'toggle_landing_gear',
     category: 'flight',
-    bindingIds: ['v_toggle_landing_gear'],
+    bindingIds: ['v_toggle_landing_system'],
     label: 'Toggle landing gear',
     keywords: ['landing gear', 'gear up', 'gear down', 'raise gear', 'lower gear'],
     reply: 'Gear cycled.',
@@ -146,51 +146,105 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     keywords: ['spool', 'jump', 'engage quantum', 'quantum jump', 'quantum travel'],
     reply: 'Spooling.',
   ),
-  // ---- power triangle -------------------------------------------------
+  // ---- power pips (engineering assignment) -----------------------------
+  // "increase" / "decrease" move one pip toward / away from a system; "max" is
+  // the same key held. No bare "engines" / "shields" keyword lives here: a bare
+  // word scores a perfect keyword hit for *any* sentence containing it, so
+  // "shield left" or "decrease engine power" would toggle a system instead of
+  // reaching the specific command (or the embedding parser).
   IntentSpec(
     action: 'power_to_weapons',
     category: 'power',
-    bindingIds: ['v_power_first_preset'],
+    bindingIds: ['v_engineering_assignment_weapons_increase'],
     label: 'Divert power to weapons',
-    keywords: ['power to weapons', 'weapons power', 'divert to weapons'],
+    keywords: ['power to weapons', 'weapons power', 'divert to weapons', 'more power to weapons', 'increase weapons power', 'add power to weapons'],
     reply: 'Power to weapons.',
   ),
   IntentSpec(
     action: 'power_to_engines',
     category: 'power',
-    bindingIds: ['v_power_second_preset'],
+    bindingIds: ['v_engineering_assignment_engine_increase'],
     label: 'Divert power to engines',
-    keywords: ['power to engines', 'engine power', 'divert to engines'],
+    keywords: ['power to engines', 'engine power', 'divert to engines', 'more power to engines', 'increase engine power', 'increase engines power', 'add power to engines'],
     reply: 'Power to engines.',
   ),
   IntentSpec(
     action: 'power_to_shields',
     category: 'power',
-    bindingIds: ['v_power_third_preset'],
+    bindingIds: ['v_engineering_assignment_shields_increase'],
     label: 'Divert power to shields',
-    keywords: ['power to shields', 'shield power', 'divert to shields'],
+    keywords: ['power to shields', 'shield power', 'divert to shields', 'more power to shields', 'increase shield power', 'increase shields power', 'add power to shields'],
     reply: 'Power to shields.',
+  ),
+  IntentSpec(
+    action: 'power_from_weapons',
+    category: 'power',
+    bindingIds: ['v_engineering_assignment_weapons_decrease'],
+    label: 'Take power from weapons',
+    keywords: ['less power to weapons', 'decrease weapons power', 'reduce weapons power', 'lower weapons power', 'weapons power down', 'remove power from weapons', 'take power from weapons'],
+    reply: 'Weapons power down.',
+  ),
+  IntentSpec(
+    action: 'power_from_engines',
+    category: 'power',
+    bindingIds: ['v_engineering_assignment_engine_decrease'],
+    label: 'Take power from engines',
+    keywords: ['less power to engines', 'decrease engine power', 'decrease engines power', 'reduce engine power', 'lower engine power', 'engine power down', 'remove power from engines', 'take power from engines'],
+    reply: 'Engine power down.',
+  ),
+  IntentSpec(
+    action: 'power_from_shields',
+    category: 'power',
+    bindingIds: ['v_engineering_assignment_shields_decrease'],
+    label: 'Take power from shields',
+    keywords: ['less power to shields', 'decrease shield power', 'decrease shields power', 'reduce shield power', 'lower shield power', 'shield power down', 'remove power from shields', 'take power from shields'],
+    reply: 'Shield power down.',
+  ),
+  IntentSpec(
+    action: 'weapons_power_max',
+    category: 'power',
+    bindingIds: ['v_engineering_assignment_weapons_max'],
+    label: 'Max power to weapons',
+    keywords: ['max power to weapons', 'maximum power to weapons', 'full power to weapons', 'all power to weapons', 'max weapons power', 'weapons power max'],
+    reply: 'Weapons at maximum.',
+  ),
+  IntentSpec(
+    action: 'engines_power_max',
+    category: 'power',
+    bindingIds: ['v_engineering_assignment_engine_max'],
+    label: 'Max power to engines',
+    keywords: ['max power to engines', 'maximum power to engines', 'full power to engines', 'all power to engines', 'max engine power', 'engine power max'],
+    reply: 'Engines at maximum.',
+  ),
+  IntentSpec(
+    action: 'shields_power_max',
+    category: 'power',
+    bindingIds: ['v_engineering_assignment_shields_max'],
+    label: 'Max power to shields',
+    keywords: ['max power to shields', 'maximum power to shields', 'full power to shields', 'all power to shields', 'max shield power', 'shield power max'],
+    reply: 'Shields at maximum.',
   ),
   IntentSpec(
     action: 'reset_power',
     category: 'power',
-    bindingIds: ['v_power_reset_priority'],
+    bindingIds: ['v_engineering_assignment_reset'],
     label: 'Reset power priority',
     keywords: ['reset power', 'balance power', 'even power', 'default power'],
     reply: 'Power balanced.',
   ),
+  // ---- power on / off ---------------------------------------------------
   IntentSpec(
     action: 'toggle_engines',
     category: 'power',
-    bindingIds: ['v_toggle_power_thrusters'],
+    bindingIds: ['v_power_toggle_thrusters'],
     label: 'Toggle thruster power',
-    keywords: ['engines', 'thrusters', 'toggle engines', 'engine power off'],
+    keywords: ['toggle engines', 'toggle thrusters', 'engines off', 'engines on', 'thrusters off', 'thrusters on', 'engine power off', 'turn off the engines', 'turn on the engines'],
     reply: 'Thrusters toggled.',
   ),
   IntentSpec(
     action: 'toggle_weapons_power',
     category: 'power',
-    bindingIds: ['v_toggle_power_weapons'],
+    bindingIds: ['v_power_toggle_weapons'],
     label: 'Toggle weapon power',
     keywords: ['weapons power', 'toggle weapons', 'guns off', 'guns online'],
     reply: 'Weapons toggled.',
@@ -198,17 +252,21 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   IntentSpec(
     action: 'toggle_shields',
     category: 'power',
-    bindingIds: ['v_toggle_power_shields'],
+    bindingIds: ['v_power_toggle_shields'],
     label: 'Toggle shield power',
-    keywords: ['shields', 'shield', 'raise shields', 'drop shields', 'shields up', 'shields down'],
+    keywords: ['toggle shields', 'toggle shield', 'shields on', 'shields off', 'raise shields', 'raise the shields', 'drop shields', 'drop the shields', 'lower shields', 'lower the shields', 'shields up', 'shields down', 'activate shields', 'disable shields'],
     reply: 'Shields toggled.',
   ),
+  // ---- shield distribution (per face) -----------------------------------
+  // Both word orders, singular and plural, and the nautical / cockpit
+  // synonyms — the offline parser is substring-based, so each phrasing a
+  // player might say is spelled out.
   IntentSpec(
     action: 'shields_front',
     category: 'power',
-    bindingIds: ['v_shield_raise_level_front'],
+    bindingIds: ['v_shield_raise_level_forward'],
     label: 'Boost front shields',
-    keywords: ['front shields', 'shields forward', 'angle shields front'],
+    keywords: ['front shields', 'front shield', 'forward shields', 'forward shield', 'shields front', 'shield front', 'shields forward', 'shield forward', 'shields to the front', 'shields to front', 'shields to the nose', 'angle shields front', 'boost front shields'],
     reply: 'Shields forward.',
   ),
   IntentSpec(
@@ -216,15 +274,31 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     category: 'power',
     bindingIds: ['v_shield_raise_level_back'],
     label: 'Boost rear shields',
-    keywords: ['rear shields', 'back shields', 'shields aft'],
+    keywords: ['rear shields', 'rear shield', 'back shields', 'back shield', 'aft shields', 'aft shield', 'shields rear', 'shield rear', 'shields back', 'shield back', 'shields aft', 'shield aft', 'shields to the rear', 'shields to the back', 'shields to the tail'],
     reply: 'Shields aft.',
+  ),
+  IntentSpec(
+    action: 'shields_left',
+    category: 'power',
+    bindingIds: ['v_shield_raise_level_left'],
+    label: 'Boost left shields',
+    keywords: ['left shields', 'left shield', 'port shields', 'port shield', 'shields left', 'shield left', 'shields port', 'shield port', 'shields to the left', 'shields to the port side'],
+    reply: 'Shields left.',
+  ),
+  IntentSpec(
+    action: 'shields_right',
+    category: 'power',
+    bindingIds: ['v_shield_raise_level_right'],
+    label: 'Boost right shields',
+    keywords: ['right shields', 'right shield', 'starboard shields', 'starboard shield', 'shields right', 'shield right', 'shields starboard', 'shield starboard', 'shields to the right', 'shields to the starboard side'],
+    reply: 'Shields right.',
   ),
   IntentSpec(
     action: 'reset_shield_balance',
     category: 'power',
-    bindingIds: ['v_shield_reset_balance'],
+    bindingIds: ['v_shield_reset_level'],
     label: 'Reset shield balance',
-    keywords: ['balance shields', 'even shields', 'reset shields'],
+    keywords: ['reset shields', 'reset shield', 'reset the shields', 'reset shield levels', 'reset shield level', 'balance shields', 'balance the shields', 'even shields'],
     reply: 'Shields balanced.',
   ),
   // ---- combat ---------------------------------------------------------
@@ -279,7 +353,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   IntentSpec(
     action: 'pin_target',
     category: 'combat',
-    bindingIds: ['v_target_pin_selected_toggle'],
+    bindingIds: ['v_target_pin_selected'],
     label: 'Pin target',
     keywords: ['pin target', 'lock target', 'pin selected'],
     reply: 'Target pinned.',
@@ -287,7 +361,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   IntentSpec(
     action: 'unlock_target',
     category: 'combat',
-    bindingIds: ['v_target_unlock_selected'],
+    bindingIds: ['v_target_unlock'],
     label: 'Unlock target',
     keywords: ['unlock target', 'drop target', 'clear target'],
     reply: 'Target cleared.',
@@ -328,7 +402,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
   IntentSpec(
     action: 'salvage_gimbal',
     category: 'scanning',
-    bindingIds: ['v_salvage_toggle_gimbal'],
+    bindingIds: ['v_salvage_toggle_gimbal_mode'],
     label: 'Toggle salvage gimbal',
     keywords: ['salvage gimbal', 'lock salvage beam'],
     reply: 'Gimbal toggled.',

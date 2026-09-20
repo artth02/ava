@@ -17,10 +17,10 @@ void main() {
   test('flattens every category into bindings', () async {
     final repo = await load();
     expect(repo.all().length, greaterThan(40));
-    expect(repo.byAction('v_toggle_landing_gear')!.rawInput, 'N');
-    expect(repo.byAction('v_toggle_landing_gear')!.scancodes,
+    expect(repo.byAction('v_toggle_landing_system')!.rawInput, 'N');
+    expect(repo.byAction('v_toggle_landing_system')!.scancodes,
         [ScancodeMap.lookup('n')]);
-    expect(repo.byAction('v_toggle_landing_gear')!.actionMap,
+    expect(repo.byAction('v_toggle_landing_system')!.actionMap,
         'spaceship_movement');
   });
 
@@ -78,7 +78,7 @@ void main() {
     final repo = await load();
     expect(repo.search('v_power').length, greaterThanOrEqualTo(3));
     expect(repo.search('F7').map((b) => b.action),
-        contains('v_power_third_preset'));
+        contains('v_engineering_assignment_shields_increase'));
   });
 
   test('rejects malformed json', () {

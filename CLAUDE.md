@@ -87,7 +87,7 @@ nothing runs. Each `IntentCatalog` action also has an on/off switch
 ## Intent flow
 
 `IntentCatalog` (`lib/game/domain/intent_catalog.dart`) is the single source of truth:
-semantic action id ↔ **CIG-canonical** binding id (`v_toggle_landing_gear`) ↔
+semantic action id ↔ **CIG-canonical** binding id (`v_toggle_landing_system`) ↔
 English `keywords` ↔ a terse English `reply`. Each spec's `[label, ...keywords]`
 are embedded as classifier anchors by `EmbeddingIntentParser`, matched directly
 by the offline `FakeIntentParser`, and the whole catalogue feeds the Tactical
