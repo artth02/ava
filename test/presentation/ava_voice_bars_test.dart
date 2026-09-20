@@ -184,6 +184,38 @@ void main() {
       expect(peak, inInclusiveRange(0.3, 0.75));
     });
 
+    testWidgets('a silent room presents no frames: quiet levels change nothing',
+        (tester) async {
+      await pump(tester, AvaVisualState.listening);
+      final before = trail(tester);
+
+      // The mic reports ~50x/s even in a silent room; two seconds of it.
+      for (var i = 0; i < 100; i++) {
+        listener.controller.add(0.002);
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+
+      expect(identical(trail(tester), before), isTrue,
+          reason: 'the widget was rebuilt with a new trail');
+      expect(tester.binding.hasScheduledFrame, isFalse,
+          reason: 'quiet levels must not schedule frames');
+    });
+
+    testWidgets('after a voice fades the bars stop asking for frames',
+        (tester) async {
+      await pump(tester, AvaVisualState.listening);
+      await feed(tester, 0.08, steps: 3);
+      await rest(tester, steps: 80); // the wave dies out
+      expect(trail(tester).every((v) => v == 0), isTrue);
+
+      // Back to a silent room: no more frames requested.
+      for (var i = 0; i < 20; i++) {
+        listener.controller.add(0.002);
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
     testWidgets('room noise below the floor does not move the bars',
         (tester) async {
       await pump(tester, AvaVisualState.idle);

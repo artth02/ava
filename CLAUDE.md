@@ -21,6 +21,7 @@ powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once:
 flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, intent accuracy, UI stall (options: file header)
 powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app
 # accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
+flutter run -d windows --dart-define=AVA_FRAME_STATS=true   # prints frames/second; an idle window must read 0 fps
 
 tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only builds)
 powershell -ExecutionPolicy Bypass -File tool/make_windows_icon.ps1   # app_icon.ico ← assets/branding/ava_logo.png

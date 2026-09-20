@@ -125,7 +125,10 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
   void _onLevel(double v) {
     if (!mounted) return;
     _peak = math.max(_peak, v);
-    _tick ??= Timer.periodic(_kStep, _step);
+    // Room noise while at rest must do nothing at all: the mic reports ~30–50
+    // times a second, and waking the timer for each of those would repaint (and
+    // present a frame) ~20 times a second forever.
+    if (v > _kNoiseFloor) _tick ??= Timer.periodic(_kStep, _step);
   }
 
   // Room noise -> 0, ordinary speech -> mid-scale, a shout -> the top.
@@ -140,7 +143,6 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
     _env = _peak > _env ? _env + (_peak - _env) * _kAttack : _env * _kDecay;
     if (_env < _kNoiseFloor) _env = 0;
     _peak = 0;
-    // A new list each step: the painter repaints on identity.
     final next = <double>[
       _shape(_env),
       for (final v in _trail.take(_kTrailLen - 1)) v * _kTravelDecay,
@@ -150,7 +152,17 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
       timer.cancel();
       _tick = null;
     }
-    setState(() => _trail = next);
+    // Only touch the widget when what is drawn changes: a rebuild presents a
+    // frame, and an idle window should present none. (A new list also makes the
+    // painter repaint, since it compares the trail by identity.)
+    if (!_sameTrail(next, _trail)) setState(() => _trail = next);
+  }
+
+  static bool _sameTrail(List<double> a, List<double> b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   @override

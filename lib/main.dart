@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'core/diagnostics/frame_stats.dart';
 import 'data/settings/settings_store.dart';
 import 'presentation/app.dart';
 import 'presentation/providers/app_providers.dart';
@@ -11,6 +12,7 @@ import 'presentation/providers/listening_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  FrameStats.startIfEnabled();
 
   final settings = await SettingsStore.open();
   final container = ProviderContainer(
