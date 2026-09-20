@@ -11,6 +11,7 @@ dart run build_runner build          # freezed, json, drift
 flutter gen-l10n                     # lib/l10n/*.arb -> AppL10n
 flutter analyze                      # must stay clean
 flutter test
+dart run tool/test_report.dart      # flutter test --coverage + reports/test-report.md (CI runs this too)
 flutter run -d macos                 # or -d windows
 
 dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # try a model standalone

@@ -1,12 +1,17 @@
 name: ci
 
-# Runs on every commit and every PR — separate from release.yml, which only
-# fires on a version tag and does the actual windows/macos/linux compile
-# check. analyze/test need no Windows APIs (CLAUDE.md's Fake-vs-Windows
-# split guarantees that), so this stays a fast ubuntu-latest job — no
-# native build step here.
+# Runs on PRs and on main — separate from release.yml, which only fires on a
+# version tag and does the actual windows/macos/linux compile check. analyze/test
+# need no Windows APIs (CLAUDE.md's Fake-vs-Windows split guarantees that), so
+# these stay fast ubuntu-latest jobs — no native build step here.
+#
+# `push` is limited to main on purpose: a PR branch is already covered by the
+# pull_request event, and listing both ran every check twice per push (the two
+# runs have different refs, so `concurrency` could not cancel either). Tags
+# don't run ci either — release.yml has its own gate.
 on:
   push:
+    branches: [main]
   pull_request:
 
 concurrency:
@@ -18,84 +23,72 @@ env:
 
 permissions:
   contents: read
-  pull-requests: write
 
+# The jobs run in parallel, so the PR waits for the slowest one, not their sum.
 jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: flutter analyze
+
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/setup-flutter
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - run: dart run build_runner build --delete-conflicting-outputs
-      - run: flutter gen-l10n
-      - run: flutter analyze
-      - run: flutter test --coverage
+      # Generated code (freezed / json / drift / l10n) is committed, so the
+      # tests need no codegen step — the `codegen` job checks it is current.
+      # Runs `flutter test --coverage` and writes the report (totals, coverage,
+      # failures, slowest tests, per-file) to this job's summary. The step fails
+      # when a test does; the report is written either way. Same command locally.
+      - name: Test with report
+        id: tests
+        run: dart run tool/test_report.dart
 
-      - name: Compute line coverage %
-        id: coverage
-        run: |
-          found=0
-          hit=0
-          while IFS= read -r line; do
-            case "$line" in
-              LF:*) found=$((found + ${line#LF:})) ;;
-              LH:*) hit=$((hit + ${line#LH:})) ;;
-            esac
-          done < coverage/lcov.info
-          pct=0
-          if [ "$found" -gt 0 ]; then
-            pct=$(awk "BEGIN { printf \"%.1f\", ($hit / $found) * 100 }")
-          fi
-          echo "pct=$pct" >> "$GITHUB_OUTPUT"
-          echo "**Coverage:** $pct% ($hit/$found lines)" >> "$GITHUB_STEP_SUMMARY"
-
-      # Sticky comment (edits its own prior comment instead of piling up new
-      # ones) so the MR always shows the latest run's coverage.
-      - name: Comment coverage on PR
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const marker = '<!-- coverage-report -->';
-            const pct = '${{ steps.coverage.outputs.pct }}';
-            const body = `${marker}\n**Coverage:** ${pct}%`;
-            const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-            });
-            const existing = comments.find((c) => c.body.includes(marker));
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body,
-              });
-            }
-
-      # README badge reads this gist via shields.io's dynamic endpoint —
-      # only refreshed on main so the badge reflects released state, not
-      # every in-flight branch. Needs a one-time manual setup: see README.
+      # README badge reads this gist via shields.io's endpoint — only refreshed
+      # on main so the badge reflects merged state, not every in-flight branch.
+      # One-time setup (skipped until done, so main stays green without it):
+      #   1. Create a secret gist containing a file named ava-coverage.json.
+      #   2. Repo variable COVERAGE_GIST_ID = the gist's id (the hash in its URL).
+      #   3. Repo secret GIST_SECRET = a token with the `gist` scope.
+      #   4. Put the same id in the README badge URL.
       - name: Update coverage badge gist
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: >-
+          github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+          vars.COVERAGE_GIST_ID != ''
         uses: schneegans/dynamic-badges-action@v1.9.0
         with:
           auth: ${{ secrets.GIST_SECRET }}
           gistID: ${{ vars.COVERAGE_GIST_ID }}
           filename: ava-coverage.json
           label: coverage
-          message: ${{ steps.coverage.outputs.pct }}%
+          message: ${{ steps.tests.outputs.pct }}%
           color: brightgreen
+
+  # Fails when the committed generated code (freezed / json / drift / l10n) is
+  # out of date with its sources — run `dart run build_runner build` and
+  # `flutter gen-l10n` locally and commit the result.
+  codegen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter gen-l10n
+      # `status` (not `diff`) so a newly generated, uncommitted file fails too.
+      - name: Generated code is up to date
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            git diff
+            echo "::error::Generated code is stale — run build_runner + gen-l10n and commit."
+            exit 1
+          fi

@@ -1,0 +1,27 @@
+name: Set up Flutter
+description: Flutter SDK (cached), pub cache (keyed on pubspec.lock) and `flutter pub get`.
+
+inputs:
+  flutter-version:
+    description: Flutter SDK version to install
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: subosito/flutter-action@v2
+      with:
+        flutter-version: ${{ inputs.flutter-version }}
+        channel: stable
+        cache: true
+
+    # flutter-action only caches the SDK; without this every job re-downloads
+    # every package.
+    - uses: actions/cache@v5
+      with:
+        path: ~/.pub-cache
+        key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+        restore-keys: pub-${{ runner.os }}-
+
+    - run: flutter pub get
+      shell: bash
