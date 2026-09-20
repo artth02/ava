@@ -1,0 +1,27 @@
+# Files left out of the "hand-written logic" coverage number (tool/test_report.dart).
+#
+# One glob per line, matched against the project-relative path with forward
+# slashes:  *  = anything except '/',  **  = anything.  Text after '#' is the reason
+# and is shown in the CI job summary, so every exclusion is visible and reviewed.
+#
+# Rule of thumb: a file belongs here only when covering it would need a mock of
+# Win32 / a plugin channel / the network — i.e. a test that proves nothing. Logic
+# that merely *lives near* such code stays in scope. The overall number (nothing
+# excluded) is always reported next to the hand-written one.
+
+# --- generated code: nobody writes it, the generator is tested upstream ---------
+lib/**/*.g.dart                      # json_serializable / drift
+lib/**/*.freezed.dart                # freezed
+lib/l10n/**                          # gen-l10n output
+
+# --- OS / plugin / network adapters that cannot run in CI ------------------------
+lib/core/platform/*_windows.dart     # Win32 FFI (focus guard, input injector, process probe)
+lib/core/audio/record_microphone_service.dart   # `record` plugin (real mic)
+lib/core/audio/system_tts_speaker.dart          # flutter_tts plugin
+lib/core/audio/kokoro_tts_speaker.dart          # spawns a local TTS engine
+lib/core/audio/edge_tts_speaker.dart            # Edge TTS websocket (network)
+lib/core/audio/whisper_cli_transcriber.dart     # spawns whisper-cli per call (Process.run)
+
+# --- not wired into the app yet ---------------------------------------------------
+lib/game/data/db/database.dart       # lore/universe DB (RAG plan, docs/lore-rag-plan.md)
+lib/core/platform/global_hotkey_hook_fake.dart  # test double for an unimplemented hook
