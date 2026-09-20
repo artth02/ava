@@ -129,6 +129,52 @@ void main() {
     expect(tester.widget<Text>(find.text('N')).style!.fontSize, 34);
   });
 
+  testWidgets('an actionmaps.xml binding shows key names, not raw tokens',
+      (tester) async {
+    final cmd = ExecutedCommand(
+      label: 'Lock / unlock doors',
+      trace: TraceRecorder().finish('Executed'),
+      at: DateTime(2026, 1, 1),
+      keys: const [
+        Keybind(
+          action: 'v_toggle_door_locks',
+          rawInput: 'kb1_rctrl+rbracket',
+          keyTokens: ['rctrl', 'rbracket'],
+          scancodes: [0x11D, 0x1B],
+        ),
+      ],
+    );
+    await tester.pumpWidget(_host(cmd));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Right Ctrl'), findsOneWidget);
+    expect(find.text(']'), findsOneWidget);
+    expect(find.textContaining('kb1_'), findsNothing);
+    expect(find.text('rbracket'), findsNothing);
+  });
+
+  testWidgets('a hold binding is tagged HOLD', (tester) async {
+    final cmd = ExecutedCommand(
+      label: 'Self destruct',
+      trace: TraceRecorder().finish('Executed'),
+      at: DateTime(2026, 1, 1),
+      keys: const [
+        Keybind(
+          action: 'v_self_destruct',
+          rawInput: 'Backspace (Hold)',
+          keyTokens: ['backspace'],
+          scancodes: [0x0E],
+          holdMs: 3000,
+        ),
+      ],
+    );
+    await tester.pumpWidget(_host(cmd));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Backspace'), findsOneWidget);
+    expect(find.text('HOLD'), findsOneWidget);
+  });
+
   testWidgets('several chords (a macro) shrink and all show', (tester) async {
     final cmd = ExecutedCommand(
       label: 'Prep for takeoff',

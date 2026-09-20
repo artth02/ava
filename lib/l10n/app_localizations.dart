@@ -147,6 +147,12 @@ abstract class AppL10n {
   /// **'No command executed yet'**
   String get commandWaiting;
 
+  /// No description provided for @keyHoldTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold'**
+  String get keyHoldTag;
+
   /// No description provided for @commandNotPressed.
   ///
   /// In en, this message translates to:

@@ -36,6 +36,9 @@ class AppL10nEn extends AppL10n {
   String get commandWaiting => 'No command executed yet';
 
   @override
+  String get keyHoldTag => 'Hold';
+
+  @override
   String get commandNotPressed => 'not pressed';
 
   @override

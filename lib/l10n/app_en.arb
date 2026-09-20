@@ -18,6 +18,8 @@
   "@commandStatusIdle": {},
   "commandWaiting": "No command executed yet",
   "@commandWaiting": {},
+  "keyHoldTag": "Hold",
+  "@keyHoldTag": {},
   "commandNotPressed": "not pressed",
   "@commandNotPressed": {},
   "logPanelToggle": "Logs",

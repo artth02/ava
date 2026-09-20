@@ -27,18 +27,13 @@ List<double> barHalfHeights({
 
   return List<double>.generate(n, (i) {
     final k = (i - c).abs(); // bars from the middle (.5 either side for even n)
-    final d = c == 0 ? 0.0 : k / c; // 0 at the middle, 1 at the ends
     final level = trail[math.min(k.floor(), trail.length - 1)].clamp(0.0, 1.0);
-    // The wave dims a little as it travels out.
-    return minHalf + travel * level * (1 - _kFalloff * d);
+    return minHalf + travel * level;
   }, growable: false);
 }
 
 // Even the loudest voice leaves this much of the canvas free (no wall of bars).
 const _kHeadroom = 0.9;
-
-// How much of its height the wave loses by the outermost bar.
-const _kFalloff = 0.4;
 
 /// The A.V.A voice visualizer: a row of vertical bars, flat dots at rest. When
 /// the mic hears speech a wave is born in the middle and travels out to both
@@ -83,8 +78,15 @@ const _kCurve = 0.75;
 // older ones move one bar outward.
 const _kStep = Duration(milliseconds: 28);
 
-// Steps of history kept: enough for the widest layout (95 bars -> 48 per side).
-const _kTrailLen = 48;
+// Steps of history kept: the wave has faded to nothing well before this, and
+// bars further out than the trail simply stay at rest.
+const _kTrailLen = 32;
+
+// The wave keeps this fraction of its height on every bar it travels, so it dies
+// out a short way from the middle instead of reaching the ends (~0.14 left after
+// 10 bars, ~0.02 after 20); entries below the floor snap to rest.
+const _kTravelDecay = 0.82;
+const _kTrailFloor = 0.02;
 
 // The smoothed level follows a louder voice at this fraction per step, and dies
 // away by this factor per step once it is quieter — so a syllable swells and
@@ -139,8 +141,11 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
     if (_env < _kNoiseFloor) _env = 0;
     _peak = 0;
     // A new list each step: the painter repaints on identity.
-    final next = <double>[_shape(_env), ..._trail.take(_kTrailLen - 1)];
-    // Voice gone and the last wave has left the outermost bar: stop running.
+    final next = <double>[
+      _shape(_env),
+      for (final v in _trail.take(_kTrailLen - 1)) v * _kTravelDecay,
+    ].map((v) => v < _kTrailFloor ? 0.0 : v).toList(growable: false);
+    // Voice gone and the last wave has faded out: stop running.
     if (_env == 0 && next.every((v) => v == 0)) {
       timer.cancel();
       _tick = null;

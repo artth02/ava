@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../presentation/theme/ava_theme.dart';
 import '../../domain/entities/keybind.dart';
+import 'key_labels.dart';
 
 /// The raw-input pill for a resolved keybind ("Left Alt + N"), or "—" when
 /// unbound — the same visual language used across the Keybinds tab and the
@@ -18,7 +19,10 @@ class KeybindChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rawInput = bind?.rawInput ?? '';
+    final b = bind;
+    final label = b == null || !b.isBound
+        ? '—'
+        : keyLabels(b).join(' + ') + (keybindIsHold(b) ? ' (Hold)' : '');
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -26,7 +30,7 @@ class KeybindChip extends StatelessWidget {
         border: muted ? Border.all(color: AvaTheme.surfaceHi) : null,
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Text(rawInput.isEmpty ? '—' : rawInput,
+      child: Text(label,
           style: TextStyle(
               fontSize: 12, color: muted ? AvaTheme.textDim : null)),
     );
