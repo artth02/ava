@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/ml/text_embedder.dart';
@@ -24,6 +25,7 @@ import '../../core/platform/input_injector_windows.dart';
 import '../../core/queue/serial_action_queue.dart';
 import '../../core/trace/command_trace.dart';
 import '../../domain/intent_engine.dart';
+import '../../game/data/intent/anchor_vector_cache.dart';
 import '../../game/data/intent/embedding_intent_parser.dart';
 import '../../game/data/intent/fake_intent_parser.dart';
 import '../../data/intent/fast_path_intent_parser.dart';
@@ -228,6 +230,19 @@ final textEmbedderProvider = FutureProvider<TextEmbedder?>((ref) async {
   return embedder;
 });
 
+/// The on-disk cache for the embedded catalogue anchors, or null when there is
+/// no installed model to key it on (nothing to cache against).
+Future<AnchorVectorCache?> _anchorCache(ConsoleLog log) async {
+  final dir = (await getApplicationSupportDirectory()).path;
+  final fingerprint = OnnxTextEmbedder.fingerprint(dir);
+  if (fingerprint.isEmpty) return null;
+  return AnchorVectorCache(
+    file: File(p.join(OnnxTextEmbedder.modelDir(dir), 'anchors.bin')),
+    modelFingerprint: fingerprint,
+    log: log,
+  );
+}
+
 /// Assembles the active [IntentParser] chain for [intentEngineProvider].
 final intentParserProvider = FutureProvider<IntentParser>((ref) async {
   final log = ref.watch(consoleLogProvider);
@@ -246,7 +261,12 @@ final intentParserProvider = FutureProvider<IntentParser>((ref) async {
         );
         return fake;
       }
-      final embedding = await EmbeddingIntentParser.create(embedder);
+      final anchorsTimer = Stopwatch()..start();
+      final embedding = await EmbeddingIntentParser.create(
+        embedder,
+        cache: await _anchorCache(log),
+      );
+      log.info('Intent anchors ready in ${anchorsTimer.elapsedMilliseconds} ms');
       ref.onDispose(embedding.dispose);
       log.success('Intent engine: keyword-first, embedding classifier on miss');
       return FastPathIntentParser(fast: fake, slow: embedding, log: log);

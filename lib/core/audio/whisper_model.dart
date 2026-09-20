@@ -126,8 +126,12 @@ Future<String?> _which(String name) async {
   }
 }
 
-/// Threads to hand whisper — all logical cores, capped for sanity.
-int whisperThreads() => Platform.numberOfProcessors.clamp(1, 16);
+/// Threads to hand whisper.cpp: its own default (min(4, cores)). A command is a
+/// second or two of audio, which decodes in a fraction of a second on a few
+/// threads; using every core of a 16-24 thread CPU adds nothing but a burst of
+/// load on the cores the game is using (whisper.cpp itself warns that more
+/// threads than that can run slower).
+int whisperThreads() => Platform.numberOfProcessors.clamp(1, 4);
 
 /// Strip whisper.cpp noise ([timestamps], "(blank_audio)", bare punctuation).
 /// Returns '' when nothing meaningful remains.

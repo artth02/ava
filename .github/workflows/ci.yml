@@ -37,6 +37,10 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    env:
+      # Exposed here (not only on the badge step) so a step's `if` can see
+      # whether the secret exists — `secrets` itself is not readable in `if`.
+      GIST_SECRET: ${{ secrets.GIST_SECRET }}
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-flutter
@@ -61,7 +65,7 @@ jobs:
       - name: Update coverage badge gist
         if: >-
           github.ref == 'refs/heads/main' && github.event_name == 'push' &&
-          vars.COVERAGE_GIST_ID != ''
+          vars.COVERAGE_GIST_ID != '' && env.GIST_SECRET != ''
         uses: schneegans/dynamic-badges-action@v1.9.0
         with:
           auth: ${{ secrets.GIST_SECRET }}
@@ -70,6 +74,17 @@ jobs:
           label: coverage
           message: ${{ steps.tests.outputs.pct }}%
           color: brightgreen
+
+      # Say why the badge did not update instead of failing the merge (or
+      # staying silent).
+      - name: Coverage badge not updated
+        if: >-
+          github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+          (vars.COVERAGE_GIST_ID == '' || env.GIST_SECRET == '')
+        run: >-
+          echo "::warning title=Coverage badge not updated::Repository variable
+          COVERAGE_GIST_ID or repository secret GIST_SECRET is not set (see the
+          setup steps above the badge step in ci.yml)."
 
   # Fails when the committed generated code (freezed / json / drift / l10n) is
   # out of date with its sources — run `dart run build_runner build` and

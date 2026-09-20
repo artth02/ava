@@ -83,7 +83,7 @@ void main() {
   test('whisperThreads is a sane positive number', () {
     final n = whisperThreads();
     expect(n, greaterThanOrEqualTo(1));
-    expect(n, lessThanOrEqualTo(16));
+    expect(n, lessThanOrEqualTo(4)); // whisper.cpp's own default ceiling
   });
 
   test('resolveWhisperBinary returns null for a nonexistent tool', () async {
