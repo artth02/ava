@@ -2,7 +2,7 @@
   <img src="assets/branding/ava_wordmark.png" alt="A.V.A — Advanced Voice Assistant" width="427">
 </p>
 
-[![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/artth02/COVERAGE_GIST_ID/raw/ava-coverage.json)](https://github.com/artth02/ava/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/artth02/6d6cd43a195b7f9a17d54235cb14a601/raw/ava-coverage.json)](https://github.com/artth02/ava/actions/workflows/ci.yml)
 
 Open-source, zero-cost, **local** voice co-pilot for space-sim cockpits. Speak
 a command in English: A.V.A transcribes it, classifies the intent, resolves it
