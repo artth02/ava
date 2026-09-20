@@ -50,10 +50,12 @@ jobs:
       # tests need no codegen step — the `codegen` job checks it is current.
       # Runs `flutter test --coverage` and writes the report (totals, coverage,
       # failures, slowest tests, per-file) to this job's summary. The step fails
-      # when a test does; the report is written either way. Same command locally.
+      # when a test does, or when hand-written coverage (generated code and OS
+      # adapters excluded, see tool/coverage_exclude.txt) drops below 80%; the
+      # report is written either way. Same command locally.
       - name: Test with report
         id: tests
-        run: dart run tool/test_report.dart
+        run: dart run tool/test_report.dart --min-coverage=80
 
       # README badge reads this gist via shields.io's endpoint — only refreshed
       # on main so the badge reflects merged state, not every in-flight branch.
