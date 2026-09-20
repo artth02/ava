@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/ml/fake_text_embedder.dart';
 import 'package:ava/core/platform/focus_guard_fake.dart';
+import 'package:ava/core/platform/game_process_detector.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/data/intent/fast_path_intent_parser.dart';
 import 'package:ava/data/settings/settings_store.dart';
@@ -305,6 +306,43 @@ void main() {
     });
   });
 
+  group('is the game running', () {
+    test('reports changes only, and a failing probe reads as "not running"',
+        () async {
+      final detector = _ScriptedDetector();
+      final c = await make(overrides: [
+        gameProcessDetectorProvider.overrideWithValue(detector),
+        gamePollIntervalProvider.overrideWithValue(const Duration(milliseconds: 20)),
+      ]);
+
+      final seen = <bool>[];
+      final sub = c.listen(gameRunningProvider, (_, next) {
+        if (next.hasValue) seen.add(next.requireValue);
+      }, fireImmediately: true);
+      addTearDown(sub.close);
+
+      Future<void> until(bool Function() cond) async {
+        for (var i = 0; i < 200 && !cond(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(cond(), isTrue, reason: 'seen so far: $seen');
+      }
+
+      await until(() => seen.isNotEmpty);
+      expect(seen, [false]);
+
+      detector.running = true;
+      await until(() => seen.length == 2);
+      await Future<void>.delayed(const Duration(milliseconds: 100)); // several polls
+      expect(seen, [false, true], reason: 'an unchanged answer is not re-emitted');
+
+      detector.failing = true; // e.g. the process snapshot call errors
+      await until(() => seen.length == 3);
+      expect(seen.last, isFalse);
+      expect(logged('Game process probe failed'), isTrue);
+    });
+  });
+
   group('UI toggles are remembered', () {
     test('console verbosity, sidebar and log panel', () async {
       final c = await make();
@@ -321,4 +359,19 @@ void main() {
       expect(restarted.read(logPanelVisibleProvider), isFalse);
     });
   });
+}
+
+/// A game-process probe the test steers: running or not, or throwing.
+class _ScriptedDetector implements GameProcessDetector {
+  bool running = false;
+  bool failing = false;
+
+  @override
+  String get backend => 'scripted';
+
+  @override
+  Future<bool> isRunning(String executableName) async {
+    if (failing) throw StateError('snapshot failed');
+    return running;
+  }
 }

@@ -181,11 +181,15 @@ final gameProcessDetectorProvider = Provider<GameProcessDetector>((ref) {
       : FakeGameProcessDetector();
 });
 
+/// How often the game's process is probed. A provider so tests can shorten it.
+final gamePollIntervalProvider =
+    Provider<Duration>((ref) => const Duration(seconds: 2));
+
 /// Whether the active profile's game process is running, polled and emitted
 /// only on change. A failed probe is logged and reported as not running
 /// rather than ending the stream.
 final gameRunningProvider = StreamProvider.autoDispose<bool>((ref) async* {
-  const interval = Duration(seconds: 2);
+  final interval = ref.watch(gamePollIntervalProvider);
   final detector = ref.watch(gameProcessDetectorProvider);
   final exe = ref.watch(activeProfileProvider).executableName;
   final log = ref.read(consoleLogProvider);
