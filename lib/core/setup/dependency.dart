@@ -33,7 +33,11 @@ enum DependencyId {
 
   /// sherpa-onnx Zipformer transducer folder (+ derived `bpe.vocab`) —
   /// `SttModel.sherpaTransducer`.
-  sherpaTransducer;
+  sherpaTransducer,
+
+  /// sherpa-onnx `kokoro-multi-lang-v1_0` folder — the offline Kokoro reply
+  /// voices (`TtsEngine.kokoro`).
+  kokoroVoices;
 }
 
 /// Result of probing one [DependencyId] on disk.

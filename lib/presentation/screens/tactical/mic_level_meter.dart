@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/audio/mic_level_probe.dart';
 
 import '../../../core/audio/voice_activity_detector.dart';
+import '../../../core/audio/voice_listener.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/audio_providers.dart';
 import '../../providers/listening_providers.dart';
@@ -53,16 +54,31 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
     super.dispose();
   }
 
+  int _syncGen = 0;
+
   Future<void> _resync({
     required bool listeningEnabled,
     required bool running,
     required bool permitted,
     required String? deviceId,
+    required VoiceListener listener,
   }) async {
-    await _sub?.cancel();
+    // Overlapping resyncs are common (the toggle, the permission and the
+    // pipeline all settle within moments of each other); only the newest may
+    // touch the subscription and the probe, or a slow older one lands last and
+    // leaves the meter on a stale listener or the probe running under the
+    // pipeline.
+    final gen = ++_syncGen;
+    bool stale() => gen != _syncGen || !mounted;
+
+    // Not awaited: once cancelled, the old subscription delivers nothing more,
+    // and waiting on it can stall behind a stream that is already closing (the
+    // listener that was just replaced), holding up the move to the new one.
+    final old = _sub;
     _sub = null;
+    if (old != null) unawaited(old.cancel());
     final probe = _probe;
-    if (probe == null) return;
+    if (probe == null || stale()) return;
 
     // The probe opens its own `record` handle. Never run it while continuous
     // listening is enabled — the pipeline owns the mic then (even during the
@@ -70,8 +86,9 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
     // macOS device drop each other.
     if (listeningEnabled || !permitted) {
       await probe.stop();
+      if (stale()) return;
       if (running) {
-        _sub = ref.read(voiceListenerProvider).levels.listen(_onLevel);
+        _sub = listener.levels.listen(_onLevel);
         _setCaption(null);
       } else {
         _setDisplay(0);
@@ -81,9 +98,14 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
     }
     try {
       await probe.start(deviceId: deviceId);
+      if (stale()) {
+        await probe.stop();
+        return;
+      }
       _sub = probe.levels.listen(_onLevel);
       _setCaption(null);
     } catch (_) {
+      if (stale()) return;
       // MicLevelProbe already logged the failure — still surface it here so a
       // dead device and a silent room don't look identical.
       _setDisplay(0);
@@ -113,7 +135,13 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
     final permitted = ref.watch(micPermissionProvider).value ?? false;
     final deviceId = ref.watch(selectedMicProvider).value?.id;
 
-    final sig = '$listeningEnabled|$running|$permitted|$deviceId';
+    // Watched, not read: choosing another speech model replaces the listener
+    // (and closes the old one's level stream), so the meter has to move over to
+    // the new one — otherwise it stays flat until the toggle is cycled.
+    final listener = ref.watch(voiceListenerProvider);
+
+    final sig =
+        '$listeningEnabled|$running|$permitted|$deviceId|${identityHashCode(listener)}';
     if (sig != _sig) {
       _sig = sig;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -123,6 +151,7 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
             running: running,
             permitted: permitted,
             deviceId: deviceId,
+            listener: listener,
           );
         }
       });

@@ -2,6 +2,7 @@ import 'package:ava/presentation/providers/ava_state_provider.dart';
 import 'package:ava/presentation/providers/listening_providers.dart';
 import 'package:ava/presentation/widgets/ava_voice_bars.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,6 +74,171 @@ void main() {
         final h = _heights(95, List.filled(48, v), maxHalf: 40, minHalf: 5);
         expect(h.every((x) => x >= 5 && x <= 40), isTrue, reason: '$v');
       }
+    });
+  });
+
+  group('the bars\' look', () {
+    test('rests as thin, airy, almost-round dots', () {
+      final m = barMetrics(canvasWidth: 200, canvasHeight: 200, n: 23);
+
+      expect(m.width, lessThan(5));
+      expect(m.gap, greaterThan(m.width)); // airy: a gap wider than the bar
+      // A resting bar is its round caps plus a sliver: barely taller than wide.
+      final restHeight = m.width + 2 * m.restHalf;
+      expect(restHeight, lessThan(m.width * 1.3));
+    });
+
+    test('a short canvas keeps the resting dots small', () {
+      final m = barMetrics(canvasWidth: 176, canvasHeight: 10, n: 19);
+      expect(m.restHalf, lessThanOrEqualTo(1)); // 10% of the canvas height
+    });
+  });
+
+  group('AvaVoiceBars.compact', () {
+    late TestVoiceListener listener;
+    setUp(() => listener = TestVoiceListener());
+    tearDown(() => listener.controller.close());
+
+    testWidgets('has the big one\'s look: same bar pitch, fading edges',
+        (tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          avaVisualStateProvider.overrideWithValue(AvaVisualState.listening),
+          voiceListenerProvider.overrideWithValue(listener),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: Center(child: AvaVoiceBars.compact(size: 88))),
+        ),
+      ));
+      await tester.pump();
+
+      final art = tester.getRect(find.descendant(
+          of: find.byType(AvaVoiceBars), matching: find.byType(CustomPaint)));
+      final painter = tester
+          .widget<CustomPaint>(find.descendant(
+              of: find.byType(AvaVoiceBars), matching: find.byType(CustomPaint)))
+          .painter as dynamic;
+      final n = painter.barCount as int;
+
+      expect(n.isOdd, isTrue); // a bar dead centre
+      expect(art.width / n, closeTo(9, 0.5)); // one bar per 9 px, like the big one
+      expect(art.width, lessThanOrEqualTo(176));
+      final m = barMetrics(
+          canvasWidth: art.width, canvasHeight: art.height, n: n);
+      expect(m.width, lessThan(5)); // thin
+      expect(m.gap, greaterThan(m.width)); // airy
+    });
+  });
+
+  group('AvaVoiceBars.fill', () {
+    late TestVoiceListener listener;
+    setUp(() => listener = TestVoiceListener());
+    tearDown(() => listener.controller.close());
+
+    Future<void> pumpFill(WidgetTester tester, double width) async {
+      await tester.pumpWidget(ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          avaVisualStateProvider.overrideWithValue(AvaVisualState.listening),
+          voiceListenerProvider.overrideWithValue(listener),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                  width: width, height: 120, child: const AvaVoiceBars.fill()),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+    }
+
+    Finder painted() => find.descendant(
+        of: find.byType(AvaVoiceBars), matching: find.byType(CustomPaint));
+
+    testWidgets('draws in the middle half of its width, centred', (tester) async {
+      await pumpFill(tester, 400);
+      final host = tester.getRect(find.byType(AvaVoiceBars));
+      final art = tester.getRect(painted());
+      expect(art.width, closeTo(host.width / 2, 1));
+      expect(art.center.dx, closeTo(host.center.dx, 0.5));
+    });
+
+    testWidgets('fades out towards both sides, solid in the middle',
+        (tester) async {
+      tester.view.physicalSize = const Size(600, 200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const key = Key('bars');
+      await tester.pumpWidget(ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          avaVisualStateProvider.overrideWithValue(AvaVisualState.listening),
+          voiceListenerProvider.overrideWithValue(listener),
+        ],
+        child: const MaterialApp(
+          home: RepaintBoundary(
+            key: key,
+            child: ColoredBox(
+              color: Colors.black,
+              child: SizedBox(
+                  width: 600, height: 200, child: AvaVoiceBars.fill()),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 400)); // colour settles
+
+      final boundary = tester.getRect(find.byKey(key));
+      final art = tester.getRect(painted());
+      final n = (tester.widget<CustomPaint>(painted()).painter as dynamic)
+          .barCount as int;
+      final m = barMetrics(
+          canvasWidth: art.width, canvasHeight: art.height, n: n);
+      final total = n * m.width + (n - 1) * m.gap;
+
+      final (image, data) = (await tester.runAsync(() async {
+        final image = await tester
+            .renderObject<RenderRepaintBoundary>(find.byKey(key))
+            .toImage();
+        return (image, (await image.toByteData())!);
+      }))!;
+
+      // Brightness of the dot of bar [i] (they rest on the row's middle line).
+      double glow(int i) {
+        final x = (art.left - boundary.left + (art.width - total) / 2 +
+                i * (m.width + m.gap) + m.width / 2)
+            .round();
+        final y = (art.center.dy - boundary.top).round();
+        final at = (y * image.width + x) * 4;
+        return [data.getUint8(at), data.getUint8(at + 1), data.getUint8(at + 2)]
+            .reduce((a, b) => a > b ? a : b)
+            .toDouble();
+      }
+
+      final middle = glow(n ~/ 2);
+      expect(middle, greaterThan(150)); // the state colour, unfaded
+      final edge = n ~/ 12; // deep inside the fade zone, near the end
+      expect(glow(0), lessThan(middle * 0.2)); // all but gone at the very end
+      expect(glow(edge), lessThan(middle * 0.5));
+      expect(glow(edge), greaterThan(glow(0))); // and brighter as it comes in
+      expect(glow((n * 0.46).round()), greaterThan(middle * 0.9)); // solid past the fade
+      // Both sides alike.
+      expect(glow(n - 1 - edge), closeTo(glow(edge), 3));
+    });
+
+    testWidgets('a very wide window gets a bounded, centred strip',
+        (tester) async {
+      tester.view.physicalSize = const Size(4000, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpFill(tester, 3000);
+      final art = tester.getRect(painted());
+      final painter = tester.widget<CustomPaint>(painted()).painter as dynamic;
+      expect(painter.barCount, 61); // capped by the wave history
+      expect(art.width, lessThan(600));
+      expect(art.center.dx, closeTo(2000, 0.5));
     });
   });
 

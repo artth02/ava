@@ -85,6 +85,24 @@ void main() {
     expect(speakers[TtsEngine.edge]?.spoken ?? const [], isEmpty);
   });
 
+  test('the speed setting and the voice\'s own language reach the speaker',
+      () async {
+    final speakers = <TtsEngine, FakeTtsSpeaker>{};
+    final c = await boot(speakers);
+    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
+    await c.read(ttsSpeedProvider.notifier).set(1.4);
+    await c.read(ttsPitchProvider.notifier).set(-1.5);
+
+    await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    final said = speakers[TtsEngine.kokoro]!.spoken.single;
+    expect(said.voiceId, 'bf_emma'); // Kokoro's default is British
+    expect(said.languageTag, 'en-GB'); // asked in the accent it speaks
+    expect(said.speed, 1.4);
+    expect(said.pitch, -1.5);
+  });
+
   test('nothing is spoken when spoken replies are off', () async {
     final speakers = <TtsEngine, FakeTtsSpeaker>{};
     final c = await boot(speakers);

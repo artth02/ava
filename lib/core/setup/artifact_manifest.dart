@@ -23,6 +23,10 @@ enum InstallKind {
 
   /// A single `.tar.gz` / `.tgz` is extracted into the install dir.
   untarGz,
+
+  /// A single `.tar.bz2` is extracted into the install dir (a wrapper folder in
+  /// the archive is hoisted).
+  untarBz2,
 }
 
 /// One remote file to fetch.
@@ -39,8 +43,9 @@ class RemoteArtifact {
   final String url;
 
   /// File name to save as, relative to the dependency's install dir. For an
-  /// archive ([InstallKind.unzip] / [InstallKind.untarGz]) this is the temp
-  /// archive name; its contents are extracted, not kept.
+  /// archive ([InstallKind.unzip] / [InstallKind.untarGz] /
+  /// [InstallKind.untarBz2]) this is the temp archive name; its contents are
+  /// extracted, not kept.
   final String destName;
 
   /// Lower-case hex SHA-256, or null when not yet pinned.
@@ -100,13 +105,19 @@ const _hfSherpaTransducer =
 const _hfSherpaMoonshine =
     'https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/main';
 
+/// The Kokoro model pack (sherpa-onnx `tts-models` release). If it 404s the asset
+/// was renamed: check github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models.
+const String kKokoroPackName = 'kokoro-multi-lang-v1_0';
+const String kKokoroPackUrl = 'https://github.com/k2-fsa/sherpa-onnx/releases/'
+    'download/tts-models/$kKokoroPackName.tar.bz2';
+
 // --- the manifest -------------------------------------------------------
 
 const Map<DependencyId, ManifestEntry> kManifest = {
   DependencyId.embeddingModel: ManifestEntry(
     spec: DependencySpec(
       id: DependencyId.embeddingModel,
-      title: 'Intent model — MiniLM (384-d)',
+      title: 'Intent model · MiniLM (384-d)',
       downloadBytes: 24 * 1024 * 1024,
       installBytes: 24 * 1024 * 1024,
     ),
@@ -130,9 +141,9 @@ const Map<DependencyId, ManifestEntry> kManifest = {
   DependencyId.whisperModelFast: ManifestEntry(
     spec: DependencySpec(
       id: DependencyId.whisperModelFast,
-      title: 'Speech model — tiny.en',
-      downloadBytes: 78 * 1024 * 1024,
-      installBytes: 78 * 1024 * 1024,
+      title: 'Speech model · tiny.en',
+      downloadBytes: 77704715,
+      installBytes: 77704715,
     ),
     kind: InstallKind.looseFiles,
     installSubdir: 'models',
@@ -140,16 +151,16 @@ const Map<DependencyId, ManifestEntry> kManifest = {
       RemoteArtifact(
         url: '$_hfWhisper/ggml-tiny.en.bin',
         destName: 'ggml-tiny.en.bin',
-        sizeBytes: 78 * 1024 * 1024,
+        sizeBytes: 77704715,
       ),
     ],
   ),
   DependencyId.whisperModelStandard: ManifestEntry(
     spec: DependencySpec(
       id: DependencyId.whisperModelStandard,
-      title: 'Speech model — base.en',
-      downloadBytes: 148 * 1024 * 1024,
-      installBytes: 148 * 1024 * 1024,
+      title: 'Speech model · base.en',
+      downloadBytes: 147964211,
+      installBytes: 147964211,
     ),
     kind: InstallKind.looseFiles,
     installSubdir: 'models',
@@ -157,16 +168,16 @@ const Map<DependencyId, ManifestEntry> kManifest = {
       RemoteArtifact(
         url: '$_hfWhisper/ggml-base.en.bin',
         destName: 'ggml-base.en.bin',
-        sizeBytes: 148 * 1024 * 1024,
+        sizeBytes: 147964211,
       ),
     ],
   ),
   DependencyId.whisperModelAccurate: ManifestEntry(
     spec: DependencySpec(
       id: DependencyId.whisperModelAccurate,
-      title: 'Speech model — small.en',
-      downloadBytes: 466 * 1024 * 1024,
-      installBytes: 466 * 1024 * 1024,
+      title: 'Speech model · small.en',
+      downloadBytes: 487614201,
+      installBytes: 487614201,
     ),
     kind: InstallKind.looseFiles,
     installSubdir: 'models',
@@ -174,7 +185,7 @@ const Map<DependencyId, ManifestEntry> kManifest = {
       RemoteArtifact(
         url: '$_hfWhisper/ggml-small.en.bin',
         destName: 'ggml-small.en.bin',
-        sizeBytes: 466 * 1024 * 1024,
+        sizeBytes: 487614201,
       ),
     ],
   ),
@@ -182,8 +193,8 @@ const Map<DependencyId, ManifestEntry> kManifest = {
   DependencyId.whisperBinary: ManifestEntry(
     spec: DependencySpec(
       id: DependencyId.whisperBinary,
-      title: 'Speech engine — whisper.cpp',
-      downloadBytes: 21 * 1024 * 1024,
+      title: 'Speech engine · whisper.cpp',
+      downloadBytes: 21147582,
       installBytes: 60 * 1024 * 1024,
     ),
     kind: InstallKind.unzip,
@@ -195,7 +206,7 @@ const Map<DependencyId, ManifestEntry> kManifest = {
           url: 'https://github.com/ggerganov/whisper.cpp/releases/download/'
               '$kWhisperCppTag/whisper-blas-bin-x64.zip',
           destName: 'whisper-blas-bin-x64.zip',
-          sizeBytes: 21 * 1024 * 1024,
+          sizeBytes: 21147582,
         ),
       ],
     },
@@ -204,34 +215,42 @@ const Map<DependencyId, ManifestEntry> kManifest = {
   DependencyId.sherpaMoonshine: ManifestEntry(
     spec: DependencySpec(
       id: DependencyId.sherpaMoonshine,
-      title: 'Speech model — Moonshine (sherpa)',
-      downloadBytes: 60 * 1024 * 1024,
-      installBytes: 60 * 1024 * 1024,
+      title: 'Speech model · Moonshine (sherpa)',
+      downloadBytes: 123967539,
+      installBytes: 123967539,
     ),
     kind: InstallKind.looseFiles,
     installSubdir: 'sherpa/moonshine',
+    // tokens.txt last: the folder only counts as installed once it exists.
     shared: [
       RemoteArtifact(
-          url: '$_hfSherpaMoonshine/preprocess.onnx', destName: 'preprocess.onnx'),
+          url: '$_hfSherpaMoonshine/preprocess.onnx',
+          destName: 'preprocess.onnx',
+          sizeBytes: 6800738),
       RemoteArtifact(
           url: '$_hfSherpaMoonshine/encode.int8.onnx',
-          destName: 'encode.int8.onnx'),
+          destName: 'encode.int8.onnx',
+          sizeBytes: 18249187),
       RemoteArtifact(
           url: '$_hfSherpaMoonshine/uncached_decode.int8.onnx',
-          destName: 'uncached_decode.int8.onnx'),
+          destName: 'uncached_decode.int8.onnx',
+          sizeBytes: 53216096),
       RemoteArtifact(
           url: '$_hfSherpaMoonshine/cached_decode.int8.onnx',
-          destName: 'cached_decode.int8.onnx'),
+          destName: 'cached_decode.int8.onnx',
+          sizeBytes: 45264830),
       RemoteArtifact(
-          url: '$_hfSherpaMoonshine/tokens.txt', destName: 'tokens.txt'),
+          url: '$_hfSherpaMoonshine/tokens.txt',
+          destName: 'tokens.txt',
+          sizeBytes: 436688),
     ],
   ),
   DependencyId.sherpaTransducer: ManifestEntry(
     spec: DependencySpec(
       id: DependencyId.sherpaTransducer,
-      title: 'Speech model — Zipformer (sherpa, biased)',
-      downloadBytes: 100 * 1024 * 1024,
-      installBytes: 100 * 1024 * 1024,
+      title: 'Speech model · Zipformer (sherpa, biased)',
+      downloadBytes: 188837774,
+      installBytes: 188837774,
     ),
     kind: InstallKind.looseFiles,
     installSubdir: 'sherpa/transducer',
@@ -239,22 +258,46 @@ const Map<DependencyId, ManifestEntry> kManifest = {
       RemoteArtifact(
         url: '$_hfSherpaTransducer/encoder-epoch-99-avg-1.int8.onnx',
         destName: 'encoder.int8.onnx',
+        sizeBytes: 187789280,
       ),
       RemoteArtifact(
         url: '$_hfSherpaTransducer/decoder-epoch-99-avg-1.int8.onnx',
         destName: 'decoder.int8.onnx',
+        sizeBytes: 539246,
       ),
       RemoteArtifact(
         url: '$_hfSherpaTransducer/joiner-epoch-99-avg-1.int8.onnx',
         destName: 'joiner.int8.onnx',
+        sizeBytes: 259335,
       ),
       RemoteArtifact(
-          url: '$_hfSherpaTransducer/tokens.txt', destName: 'tokens.txt'),
-      // bpe.vocab is derived from this locally (see bpe_vocab.dart).
+          url: '$_hfSherpaTransducer/tokens.txt',
+          destName: 'tokens.txt',
+          sizeBytes: 5048),
+      // bpe.vocab is derived from this after the download (bpe_vocab.dart).
       RemoteArtifact(
         url: '$_hfSherpaTransducer/bpe.model',
         destName: 'bpe.model',
+        sizeBytes: 244865,
         optional: true,
+      ),
+    ],
+  ),
+
+  DependencyId.kokoroVoices: ManifestEntry(
+    spec: DependencySpec(
+      id: DependencyId.kokoroVoices,
+      title: 'Reply voices · Kokoro (offline)',
+      downloadBytes: 349906910,
+      installBytes: 372 * 1024 * 1024,
+    ),
+    kind: InstallKind.untarBz2,
+    installSubdir: 'kokoro',
+    shared: [
+      RemoteArtifact(
+        url: kKokoroPackUrl,
+        destName: '$kKokoroPackName.tar.bz2',
+        sizeBytes: 349906910,
       ),
     ],
   ),
@@ -262,7 +305,7 @@ const Map<DependencyId, ManifestEntry> kManifest = {
   DependencyId.llamaBinary: ManifestEntry(
     spec: DependencySpec(
       id: DependencyId.llamaBinary,
-      title: 'Intent engine — llama.cpp',
+      title: 'Intent engine · llama.cpp',
       downloadBytes: 20 * 1024 * 1024,
       installBytes: 45 * 1024 * 1024,
     ),
@@ -289,7 +332,7 @@ const Map<DependencyId, ManifestEntry> kManifest = {
   DependencyId.llamaModel: ManifestEntry(
     spec: DependencySpec(
       id: DependencyId.llamaModel,
-      title: 'Intent model — Qwen2.5-0.5B (GGUF)',
+      title: 'Intent model · Qwen2.5-0.5B (GGUF)',
       downloadBytes: 400 * 1024 * 1024,
       installBytes: 400 * 1024 * 1024,
     ),

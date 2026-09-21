@@ -35,12 +35,41 @@ void main() {
       switch (entry.kind) {
         case InstallKind.unzip:
         case InstallKind.untarGz:
+        case InstallKind.untarBz2:
           if (entry.platforms.contains(TargetOs.windows)) {
             expect(win.length, 1, reason: entry.spec.id.name);
           }
         case InstallKind.looseFiles:
           expect(win, isNotEmpty, reason: entry.spec.id.name);
       }
+    }
+  });
+
+  test('where every size is pinned the advertised download size adds up', () {
+    // The size shown next to a download button must be what will be fetched.
+    var checked = 0;
+    for (final entry in kManifest.values) {
+      final artifacts = entry.artifactsFor(TargetOs.windows);
+      if (artifacts.isEmpty || artifacts.any((a) => a.sizeBytes == 0)) continue;
+      checked++;
+      expect(entry.spec.downloadBytes,
+          artifacts.fold<int>(0, (sum, a) => sum + a.sizeBytes),
+          reason: entry.spec.id.name);
+    }
+    expect(checked, greaterThanOrEqualTo(6)); // the models the UI offers
+  });
+
+  test('the files of a folder-installed model are listed with the tokens last',
+      () {
+    // A folder only counts as installed once tokens.txt exists, so an
+    // interrupted download must not leave it behind the weights it belongs to.
+    for (final id in [DependencyId.sherpaMoonshine, DependencyId.sherpaTransducer]) {
+      final files = kManifest[id]!
+          .artifactsFor(TargetOs.windows)
+          .where((a) => !a.optional)
+          .map((a) => a.destName)
+          .toList();
+      expect(files.last, 'tokens.txt', reason: id.name);
     }
   });
 

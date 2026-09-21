@@ -1,8 +1,12 @@
 import 'package:ava/core/audio/fake_microphone_service.dart';
 import 'package:ava/core/audio/fake_speech_transcriber.dart';
+import 'package:ava/core/audio/fake_tts_capability_service.dart';
 import 'package:ava/core/audio/stt_model.dart';
+import 'package:ava/core/setup/artifact_manifest.dart' show TargetOs;
+import 'package:ava/core/setup/dependency.dart';
 import 'package:ava/domain/entities/tts_voice.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
+import 'package:ava/presentation/providers/dependency_install_provider.dart';
 import 'package:ava/presentation/providers/listening_providers.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:ava/presentation/screens/tactical/voice_settings_view.dart';
@@ -11,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_harness.dart';
+import '../support/fake_dependencies.dart';
 import '../support/voice_edges.dart';
 
 /// The Voice settings as a player uses them: pick the mic, the speech model and
@@ -22,12 +27,26 @@ void main() {
     Map<String, Object> prefs = const {},
     FakeMicrophoneService? mic,
     FakeSpeechTranscriber? stt,
+    FakeTtsCapabilityService? tts,
+    FakeDependencyInstaller? installer,
+    FakeDependencyProbe? probe,
   }) =>
       AppHarness.pump(
         tester,
         const VoiceSettingsView(),
         prefs: prefs,
-        overrides: voiceEdges(mic: mic, stt: stt),
+        overrides: [
+          ...voiceEdges(mic: mic, stt: stt, tts: tts),
+          // Nothing touches the real disk or network: by default every download
+          // counts as installed (no buttons), unless a test says otherwise.
+          dependencyProbeProvider.overrideWithValue(
+              probe ?? FakeDependencyProbe(DependencyId.values.toSet())),
+          dependencyInstallerProvider
+              .overrideWithValue(installer ?? FakeDependencyInstaller()),
+          // The whisper.cpp program only has a download on Windows; plan for it
+          // whatever machine runs the test.
+          dependencyTargetOsProvider.overrideWithValue(TargetOs.windows),
+        ],
       );
 
   Future<void> choose<T>(WidgetTester tester, String current, String next) async {
@@ -46,6 +65,16 @@ void main() {
     expect(app.container.read(selectedMicProvider).value?.id, 'mic-usb-01');
     expect(
         (await tester.runAsync(app.reopenSettings))!.selectedMicId, 'mic-usb-01');
+  });
+
+  testWidgets('the system\'s default microphone is tagged with a middle dot',
+      (tester) async {
+    await open(tester);
+    await tester.tap(find.text('System default').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('System Default · default'), findsOneWidget);
+    expect(find.textContaining('•'), findsNothing);
   });
 
   testWidgets('without microphone access it says so and can ask for it',
@@ -70,7 +99,7 @@ void main() {
     expect(app.container.read(sttModelProvider), SttModel.whisperStandard);
 
     await choose<SttModel>(
-        tester, 'Whisper Standard, recommended', 'Whisper Tiny, near-instant');
+        tester, 'Whisper Standard · recommended', 'Whisper Tiny · near-instant');
 
     expect(app.container.read(sttModelProvider), SttModel.whisperFast);
     expect((await tester.runAsync(app.reopenSettings))!.sttModel, 'whisperFast');
@@ -150,6 +179,458 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.container.read(ttsVolumeProvider), lessThan(before));
+  });
+
+  testWidgets('there is no speed slider for Edge, which cannot change its pace',
+      (tester) async {
+    await open(tester); // Edge by default
+    expect(find.text('SPEED'), findsNothing);
+  });
+
+  testWidgets('Kokoro gets a speed slider, showing the current speed',
+      (tester) async {
+    await open(tester, prefs: {'tts.source': 'kokoro'});
+    expect(find.text('SPEED'), findsOneWidget);
+    expect(find.text('1.00×'), findsOneWidget);
+  });
+
+  testWidgets('dragging the speed slider changes the speed and remembers it',
+      (tester) async {
+    final app = await open(tester, prefs: {'tts.source': 'kokoro'});
+    expect(app.container.read(ttsSpeedProvider), 1.0);
+
+    await tester.drag(find.byType(AvaSlider).at(2), const Offset(120, 0));
+    await tester.pumpAndSettle();
+
+    final speed = app.container.read(ttsSpeedProvider);
+    expect(speed, greaterThan(1.0));
+    expect(speed, lessThanOrEqualTo(kTtsSpeedMax));
+    expect((await tester.runAsync(app.reopenSettings))!.ttsSpeed, speed);
+  });
+
+  group('downloading from the dropdowns', () {
+    final download = find.byIcon(Icons.download_rounded);
+
+    Future<void> let(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> openMenu(WidgetTester tester, String current) async {
+      await tester.tap(find.text(current).first);
+      await let(tester);
+    }
+
+    Future<void> openVoiceMenu(WidgetTester tester) =>
+        openMenu(tester, 'Emma · British');
+
+    /// Kokoro selected, nothing downloaded, a fake installer to drive.
+    Future<({AppHarness app, FakeDependencyInstaller installer})> kokoro(
+      WidgetTester tester, {
+      FakeTtsCapabilityService? tts,
+    }) async {
+      final probe = FakeDependencyProbe();
+      final installer = FakeDependencyInstaller(probe: probe);
+      final app = await open(tester,
+          prefs: {'tts.source': 'kokoro'},
+          installer: installer,
+          probe: probe,
+          tts: tts);
+      return (app: app, installer: installer);
+    }
+
+    group('reply voices (Kokoro)', () {
+      testWidgets('a voice without the model has a download button in front',
+          (tester) async {
+        await kokoro(tester);
+        await openVoiceMenu(tester);
+
+        expect(download, findsWidgets);
+        expect(find.text('not downloaded'), findsWidgets);
+        // In front of the name, not behind it.
+        final button = tester.getTopLeft(download.first).dx;
+        final name = tester.getTopLeft(find.text('Emma · British').last).dx;
+        expect(button, lessThan(name));
+      });
+
+      testWidgets('Edge voices have no download button', (tester) async {
+        await open(tester); // Edge by default
+        await openMenu(tester, 'Ava · crisp (default)');
+        expect(download, findsNothing);
+      });
+
+      testWidgets('once the model is installed the button is gone',
+          (tester) async {
+        await kokoro(tester, tts: FakeTtsCapabilityService(kokoroModel: true));
+        await openVoiceMenu(tester);
+        expect(download, findsNothing);
+        expect(find.text('ready'), findsWidgets);
+      });
+
+      testWidgets(
+          'pressing it closes the menu, starts the download and shows its '
+          'progress', (tester) async {
+        final (:installer, :app) = await kokoro(tester);
+        await openVoiceMenu(tester);
+
+        await tester.tap(download.first);
+        await let(tester);
+
+        expect(installer.installs, [DependencyId.kokoroVoices]);
+        expect(download, findsNothing, reason: 'the menu closed');
+        expect(find.text('Downloading Reply voices · Kokoro (offline)…'),
+            findsOneWidget);
+
+        installer.tick(DownloadPhase.downloading,
+            received: 100 * 1048576, total: 334 * 1048576);
+        await let(tester);
+        expect(
+            find.text('Downloading Reply voices · Kokoro (offline) · '
+                '100 MB / 334 MB'),
+            findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(find.text('CANCEL'), findsOneWidget);
+
+        installer.tick(DownloadPhase.extracting);
+        await let(tester);
+        expect(find.text('Unpacking Reply voices · Kokoro (offline)…'),
+            findsOneWidget);
+        expect(find.text('CANCEL'), findsNothing,
+            reason: 'unpacking cannot be stopped');
+      });
+
+      testWidgets('the bar fills as the download advances', (tester) async {
+        final (:installer, :app) = await kokoro(tester);
+        await openVoiceMenu(tester);
+        await tester.tap(download.first);
+        await let(tester);
+
+        double value() => tester
+            .widget<LinearProgressIndicator>(
+                find.byType(LinearProgressIndicator))
+            .value!;
+
+        installer.tick(DownloadPhase.downloading,
+            received: 25 * 1048576, total: 100 * 1048576);
+        await let(tester);
+        expect(value(), closeTo(0.25, 1e-9));
+
+        installer.tick(DownloadPhase.downloading,
+            received: 75 * 1048576, total: 100 * 1048576);
+        await let(tester);
+        expect(value(), closeTo(0.75, 1e-9));
+      });
+
+      testWidgets(
+          'a voice in the reopened menu shows progress instead of the button',
+          (tester) async {
+        await kokoro(tester);
+        await openVoiceMenu(tester);
+        await tester.tap(download.first);
+        await let(tester);
+
+        await openVoiceMenu(tester);
+        expect(download, findsNothing);
+        expect(find.byType(CircularProgressIndicator), findsWidgets);
+      });
+
+      testWidgets('Cancel stops the download and clears the progress',
+          (tester) async {
+        final (:installer, :app) = await kokoro(tester);
+        await openVoiceMenu(tester);
+        await tester.tap(download.first);
+        await let(tester);
+        installer.tick(DownloadPhase.downloading,
+            received: 10 * 1048576, total: 334 * 1048576);
+        await let(tester);
+
+        await tester.tap(find.text('CANCEL'));
+        await let(tester);
+
+        expect(installer.cancelled, isTrue);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(find.textContaining('Downloading'), findsNothing);
+      });
+
+      testWidgets('a failure says why and Retry tries again', (tester) async {
+        final (:installer, :app) = await kokoro(tester);
+        await openVoiceMenu(tester);
+        await tester.tap(download.first);
+        await let(tester);
+
+        await installer.fail(StateError('the download was cut short'));
+        await let(tester);
+        expect(find.text('Download failed: the download was cut short'),
+            findsOneWidget);
+
+        await tester.tap(find.text('RETRY'));
+        await let(tester);
+        expect(installer.installs, hasLength(2));
+        expect(find.textContaining('Downloading'), findsOneWidget);
+      });
+
+      testWidgets(
+          'when it finishes the voices turn ready and the button goes away',
+          (tester) async {
+        final caps = FakeTtsCapabilityService();
+        final (:installer, :app) = await kokoro(tester, tts: caps);
+        await openVoiceMenu(tester);
+        await tester.tap(download.first);
+        await let(tester);
+
+        caps.kokoroModel = true; // the files are on disk
+        await installer.finish();
+        await let(tester);
+        await let(tester); // the voice list re-probes
+
+        expect(find.textContaining('Downloading'), findsNothing);
+        await openVoiceMenu(tester);
+        expect(download, findsNothing);
+        expect(find.text('ready'), findsWidgets);
+      });
+    });
+
+    group('voice source', () {
+      testWidgets(
+          'Kokoro has a download button in the source menu while its voices '
+          'are missing', (tester) async {
+        await open(tester, probe: FakeDependencyProbe());
+        await openMenu(tester, 'Edge · online neural');
+
+        expect(download, findsOneWidget); // only the Kokoro row
+        final kokoroRow = find.ancestor(
+            of: find.text('Kokoro · offline neural'),
+            matching: find.byType(Row));
+        expect(find.descendant(of: kokoroRow.first, matching: download),
+            findsOneWidget);
+      });
+
+      testWidgets('no button once Kokoro is installed', (tester) async {
+        await open(tester, tts: FakeTtsCapabilityService(kokoroModel: true));
+        await openMenu(tester, 'Edge · online neural');
+        expect(download, findsNothing);
+      });
+
+      testWidgets('pressing it downloads Kokoro without switching to it',
+          (tester) async {
+        final probe = FakeDependencyProbe();
+        final installer = FakeDependencyInstaller(probe: probe);
+        final app = await open(tester, installer: installer, probe: probe);
+        await openMenu(tester, 'Edge · online neural');
+
+        await tester.tap(download);
+        await let(tester);
+
+        expect(installer.installs, [DependencyId.kokoroVoices]);
+        expect(app.container.read(speechSourceProvider), TtsEngine.edge,
+            reason: 'the menu closed without choosing Kokoro');
+        expect(find.textContaining('Downloading'), findsOneWidget);
+      });
+
+      testWidgets('the closed field shows the plain name, no button',
+          (tester) async {
+        await open(tester,
+            prefs: {'tts.source': 'kokoro'}, probe: FakeDependencyProbe());
+        expect(find.text('Kokoro · offline neural'), findsOneWidget);
+        expect(download, findsNothing);
+      });
+    });
+
+    group('speech processing', () {
+      Finder rowOf(String label) => find.ancestor(
+          of: find.text(label).last, matching: find.byType(Row));
+
+      testWidgets(
+          'models that are not here have a button and "not downloaded"; '
+          'installed ones do not', (tester) async {
+        await open(tester,
+            probe: FakeDependencyProbe({
+              DependencyId.whisperBinary,
+              DependencyId.whisperModelStandard,
+            }));
+        await openMenu(tester, 'Whisper Standard · recommended');
+
+        // Standard is installed; the other four models are not.
+        expect(download, findsNWidgets(4));
+        expect(find.text('not downloaded'), findsNWidgets(4));
+        expect(
+            find.descendant(
+                of: rowOf('Whisper Standard · recommended').first,
+                matching: download),
+            findsNothing);
+      });
+
+      testWidgets('everything installed: no buttons', (tester) async {
+        await open(tester);
+        await openMenu(tester, 'Whisper Standard · recommended');
+        expect(download, findsNothing);
+        expect(find.text('not downloaded'), findsNothing);
+      });
+
+      testWidgets(
+          'a whisper model downloads the whisper.cpp program first, then '
+          'itself', (tester) async {
+        final probe = FakeDependencyProbe();
+        final installer = FakeDependencyInstaller(probe: probe);
+        await open(tester, installer: installer, probe: probe);
+        await openMenu(tester, 'Whisper Standard · recommended');
+
+        await tester.tap(find.descendant(
+            of: rowOf('Whisper Tiny · near-instant').first, matching: download));
+        await let(tester);
+
+        expect(installer.installs, [DependencyId.whisperBinary]);
+        expect(find.textContaining('whisper.cpp'), findsOneWidget);
+
+        await installer.finish();
+        await let(tester);
+        expect(installer.installs,
+            [DependencyId.whisperBinary, DependencyId.whisperModelFast]);
+        expect(find.textContaining('tiny.en'), findsOneWidget);
+
+        await installer.finish();
+        await let(tester);
+        expect(find.textContaining('Downloading'), findsNothing,
+            reason: 'all done: the progress row is gone');
+        expect(
+            probe.installed,
+            containsAll([
+              DependencyId.whisperBinary,
+              DependencyId.whisperModelFast,
+            ]));
+      });
+
+      testWidgets('a sherpa model downloads only itself', (tester) async {
+        final probe = FakeDependencyProbe({DependencyId.whisperBinary});
+        final installer = FakeDependencyInstaller(probe: probe);
+        await open(tester, installer: installer, probe: probe);
+        await openMenu(tester, 'Whisper Standard · recommended');
+
+        await tester.tap(find.descendant(
+            of: rowOf('Sherpa Moonshine · fastest').first, matching: download));
+        await let(tester);
+
+        expect(installer.installs, [DependencyId.sherpaMoonshine]);
+      });
+
+      testWidgets('the bar under the speech model fills, and Cancel stops it',
+          (tester) async {
+        final probe = FakeDependencyProbe();
+        final installer = FakeDependencyInstaller(probe: probe);
+        await open(tester, installer: installer, probe: probe);
+        await openMenu(tester, 'Whisper Standard · recommended');
+        await tester.tap(find.descendant(
+            of: rowOf('Sherpa Moonshine · fastest').first, matching: download));
+        await let(tester);
+
+        installer.tick(DownloadPhase.downloading,
+            received: 31 * 1048576, total: 124 * 1048576);
+        await let(tester);
+        expect(
+            tester
+                .widget<LinearProgressIndicator>(
+                    find.byType(LinearProgressIndicator))
+                .value,
+            closeTo(0.25, 1e-9));
+
+        await tester.tap(find.text('CANCEL'));
+        await let(tester);
+        expect(installer.cancelled, isTrue);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+      });
+
+      testWidgets('choosing a model still selects it (the button is separate)',
+          (tester) async {
+        final app = await open(tester, probe: FakeDependencyProbe());
+        await choose<SttModel>(tester, 'Whisper Standard · recommended',
+            'Whisper Tiny · near-instant');
+        expect(app.container.read(sttModelProvider), SttModel.whisperFast);
+      });
+    });
+  });
+
+  group('tuning the Kokoro voice', () {
+    testWidgets('Edge has neither a Style dropdown nor a Pitch slider',
+        (tester) async {
+      await open(tester);
+      expect(find.text('PITCH'), findsNothing);
+      expect(find.text('Style'), findsNothing);
+    });
+
+    testWidgets('Kokoro shows its style and a pitch slider at 0 semitones',
+        (tester) async {
+      await open(tester, prefs: {'tts.source': 'kokoro'});
+      expect(find.text('PITCH'), findsOneWidget);
+      expect(find.text('0.0 st'), findsOneWidget);
+      expect(find.text('Default'), findsOneWidget); // the untouched settings
+    });
+
+    testWidgets('picking a preset sets the voice, the pace and the pitch at once',
+        (tester) async {
+      final app = await open(tester, prefs: {'tts.source': 'kokoro'});
+
+      await choose<String>(tester, 'Default', 'Velvet');
+
+      expect(app.container.read(selectedVoiceProvider).id, 'af_nicole');
+      expect(app.container.read(ttsSpeedProvider), closeTo(0.88, 1e-9));
+      expect(app.container.read(ttsPitchProvider), closeTo(-1.0, 1e-9));
+      expect(find.text('−1.0 st'), findsOneWidget);
+      expect(find.text('0.88×'), findsOneWidget);
+      expect(find.text('Nicole · soft'), findsWidgets);
+      // …and it is remembered by the next run.
+      final saved = (await tester.runAsync(app.reopenSettings))!;
+      expect(saved.ttsPitch, closeTo(-1.0, 1e-9));
+      expect(saved.ttsSpeed, closeTo(0.88, 1e-9));
+    });
+
+    testWidgets('tuning away from a preset turns the style to Custom',
+        (tester) async {
+      final app = await open(tester, prefs: {'tts.source': 'kokoro'});
+      await choose<String>(tester, 'Default', 'Velvet');
+      expect(find.text('Velvet'), findsOneWidget);
+
+      // Speed is the third slider: end-of-speech delay, volume, speed, pitch.
+      await tester.drag(find.byType(AvaSlider).at(2), const Offset(60, 0));
+      await tester.pumpAndSettle();
+
+      expect(app.container.read(ttsSpeedProvider), isNot(closeTo(0.88, 1e-3)));
+      expect(find.text('Custom'), findsOneWidget);
+      expect(find.text('Velvet'), findsNothing);
+    });
+
+    testWidgets('the pitch slider moves the pitch, inside its range, and '
+        'remembers it', (tester) async {
+      final app = await open(tester, prefs: {'tts.source': 'kokoro'});
+
+      await tester.drag(find.byType(AvaSlider).last, const Offset(-300, 0));
+      await tester.pumpAndSettle();
+
+      final pitch = app.container.read(ttsPitchProvider);
+      expect(pitch, lessThan(0));
+      expect(pitch, greaterThanOrEqualTo(kTtsPitchMin));
+      expect(find.textContaining('−'), findsWidgets); // a proper minus sign
+      expect((await tester.runAsync(app.reopenSettings))!.ttsPitch, pitch);
+    });
+
+    testWidgets('choosing Custom itself changes nothing', (tester) async {
+      final app = await open(tester, prefs: {'tts.source': 'kokoro'});
+      await choose<String>(tester, 'Default', 'Velvet');
+      await tester.drag(find.byType(AvaSlider).at(2), const Offset(60, 0));
+      await tester.pumpAndSettle();
+      final before = (
+        app.container.read(selectedVoiceProvider).id,
+        app.container.read(ttsSpeedProvider),
+        app.container.read(ttsPitchProvider),
+      );
+
+      await choose<String>(tester, 'Custom', 'Custom');
+
+      expect(before, (
+        app.container.read(selectedVoiceProvider).id,
+        app.container.read(ttsSpeedProvider),
+        app.container.read(ttsPitchProvider),
+      ));
+    });
   });
 
   testWidgets('the test button speaks the shown phrase and moves to the next',

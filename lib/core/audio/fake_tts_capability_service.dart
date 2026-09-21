@@ -11,5 +11,5 @@ class FakeTtsCapabilityService implements TtsCapabilityService {
       TtsCapabilities(network: network, kokoroModel: kokoroModel);
 
   @override
-  Future<String> kokoroModelDir() async => '/tmp/ava-voices';
+  Future<String> kokoroModelDir() async => '/tmp/ava-kokoro';
 }

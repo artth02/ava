@@ -81,6 +81,8 @@ class SystemTtsSpeaker implements TtsSpeaker {
     required String voiceId,
     required String languageTag,
     required double volume,
+    double speed = 1.0,
+    double pitch = 0.0,
   }) async {
     try {
       if (!_completionAwaited) {

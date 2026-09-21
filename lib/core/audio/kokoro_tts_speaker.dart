@@ -1,26 +1,93 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:audioplayers/audioplayers.dart';
+
 import '../../domain/entities/tts_voice.dart';
 import '../../domain/tts_voice_catalog.dart';
 import '../logging/console_log.dart';
+import 'kokoro_speakers.dart';
+import 'kokoro_synth.dart';
+import 'kokoro_worker.dart';
+import 'pitch_shift.dart';
 import 'tts_speaker.dart';
+import 'wav_encoder.dart';
 
-/// Offline Kokoro-TTS (ONNX). The voice catalogue and selection UI are wired,
-/// but the ONNX runtime + phonemiser are a later increment — [isAvailable]
-/// stays false and [speak] is a logged no-op until then.
+/// Loads the model into a synthesiser for one [accent] (the real one spawns a
+/// worker isolate).
+typedef KokoroSynthFactory = Future<KokoroSynth> Function(
+    KokoroModelFiles files, KokoroAccent accent);
+
+/// Plays a WAV file held in memory at [volume] (0..1); completes when it ends.
+typedef WavPlayback = Future<void> Function(Uint8List wav, double volume);
+
+/// Offline Kokoro-TTS through sherpa-onnx. The model folder is
+/// `<app-support>/kokoro/` (downloaded from Voice settings); the model loads on the
+/// first reply and stays loaded. Any failure logs and returns silently, like the
+/// other speakers.
 class KokoroTtsSpeaker implements TtsSpeaker {
-  KokoroTtsSpeaker({this.log});
+  KokoroTtsSpeaker({
+    required this.modelDir,
+    this.log,
+    KokoroSynthFactory? synthFactory,
+    WavPlayback? playback,
+  })  : _synthFactory = synthFactory ?? _spawnReal,
+        _playback = playback;
 
+  /// Where the model lives (resolved lazily: it needs the platform channel).
+  final Future<String> Function() modelDir;
   final ConsoleLog? log;
+  final KokoroSynthFactory _synthFactory;
+  final WavPlayback? _playback;
+  AudioPlayer? _lazyPlayer;
+
+  // Created on first use — constructing an AudioPlayer touches a plugin channel.
+  AudioPlayer get _player => _lazyPlayer ??= AudioPlayer();
+
+  static Future<KokoroSynth> _spawnReal(
+          KokoroModelFiles files, KokoroAccent accent) =>
+      SherpaKokoroSynth.spawn(files, accent);
+
+  Future<void> _play(Uint8List wav, double volume) async {
+    final custom = _playback;
+    if (custom != null) return custom(wav, volume);
+    await _player.stop();
+    await _player.play(BytesSource(wav, mimeType: 'audio/wav'), volume: volume);
+    await _player.onPlayerComplete.first
+        .timeout(const Duration(seconds: 20), onTimeout: () {});
+  }
+
+  /// A reply is a few words; anything slower than this is a stuck synthesiser.
+  static const _synthTimeout = Duration(seconds: 30);
+
+  // One loaded model at a time, for the accent of the voice last used: the
+  // pronunciation dictionary is fixed when the model loads, and a second copy of
+  // the ~325 MB model just to keep both accents warm is not worth the memory.
+  Future<KokoroSynth?>? _starting;
+  KokoroAccent? _accent;
+  bool _disposed = false;
 
   @override
   TtsEngine get engine => TtsEngine.kokoro;
 
   @override
-  Future<bool> isAvailable() async => false;
+  Future<bool> isAvailable() async => (await _files()) != null;
+
+  Future<KokoroModelFiles?> _files() async {
+    try {
+      return KokoroModelFiles.locate(await modelDir());
+    } catch (e) {
+      log?.warning('Kokoro model lookup failed: $e');
+      return null;
+    }
+  }
 
   @override
   Future<List<TtsVoice>> voicesFor(String languageTag) async => [
         for (final v in kTtsVoiceCatalog)
-          if (v.engine == TtsEngine.kokoro && v.languageTag == languageTag) v,
+          if (v.engine == TtsEngine.kokoro &&
+              sameLanguage(v.languageTag, languageTag))
+            v,
       ];
 
   @override
@@ -29,13 +96,99 @@ class KokoroTtsSpeaker implements TtsSpeaker {
     required String voiceId,
     required String languageTag,
     required double volume,
+    double speed = 1.0,
+    double pitch = 0.0,
   }) async {
-    log?.warning('Kokoro TTS is not wired in this build — no speech emitted');
+    final sid = kKokoroSpeakerIds[voiceId];
+    if (sid == null) {
+      log?.warning('Kokoro voice "$voiceId" is not in the speaker table');
+      return;
+    }
+    final synth = await _synthFor(kokoroAccentOf(voiceId));
+    if (synth == null) return;
+
+    // Pitch is a resample (see [shiftPitch]), which also changes the length by
+    // 1 / ratio. Asking the model for `speed / ratio` up front cancels that (a
+    // deeper voice is generated a little faster, then stretched back), so pitch
+    // never changes how fast the voice talks — only the speed setting does.
+    final wantedSpeed = speed.clamp(kTtsSpeedMin, kTtsSpeedMax);
+    final shift = pitch.clamp(kTtsPitchMin, kTtsPitchMax);
+    final generateAt = (wantedSpeed / pitchRatio(shift)).clamp(0.25, 3.0);
+
+    SynthAudio audio;
+    try {
+      audio = await synth
+          .synthesize(text, sid: sid, speed: generateAt)
+          .timeout(_synthTimeout);
+    } catch (e) {
+      log?.warning('Kokoro synth failed: $e');
+      return;
+    }
+    if (audio.isEmpty) {
+      log?.warning('Kokoro returned no audio');
+      return;
+    }
+    try {
+      await _play(encodeWav16(shiftPitch(audio.samples, shift), audio.sampleRate),
+          volume.clamp(0.0, 1.0));
+    } catch (e) {
+      log?.warning('Kokoro playback failed: $e');
+    }
+  }
+
+  /// The loaded model for [accent]: reused while the accent stays the same, and
+  /// swapped (the old one released first) when the player picks a voice of the
+  /// other accent.
+  Future<KokoroSynth?> _synthFor(KokoroAccent accent) async {
+    if (_accent != null && _accent != accent) {
+      final old = _starting;
+      _starting = null;
+      try {
+        await (await old)?.dispose();
+      } catch (_) {/* being replaced anyway */}
+    }
+    _accent = accent;
+    return _starting ??= _start(accent);
+  }
+
+  /// Loads the model once per accent; a failure is logged and leaves the speaker
+  /// unavailable for this run rather than retrying a model that will not load.
+  Future<KokoroSynth?> _start(KokoroAccent accent) async {
+    final files = await _files();
+    if (files == null) {
+      _starting = null; // installed later? look again on the next reply
+      log?.warning('Kokoro model not installed — no speech emitted');
+      return null;
+    }
+    try {
+      final synth = await _synthFactory(files, accent);
+      if (_disposed) {
+        await synth.dispose();
+        return null;
+      }
+      log?.info('Kokoro ready');
+      return synth;
+    } catch (e) {
+      log?.warning('Kokoro unavailable: $e');
+      return null;
+    }
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    try {
+      await _lazyPlayer?.stop();
+    } catch (_) {}
+  }
 
   @override
-  Future<void> dispose() async {}
+  Future<void> dispose() async {
+    _disposed = true;
+    try {
+      await (await _starting)?.dispose();
+    } catch (_) {}
+    try {
+      await _lazyPlayer?.dispose();
+    } catch (_) {}
+  }
 }

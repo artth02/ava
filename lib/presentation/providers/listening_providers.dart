@@ -255,6 +255,10 @@ final micLevelProbeProvider = Provider.autoDispose<MicLevelProbe>((ref) {
 
 enum VoiceBlock { permission, engine }
 
+// A microphone that fails to open is retried this many times, this far apart.
+const _kStartRetries = 2;
+const _kStartRetryDelay = Duration(milliseconds: 600);
+
 class VoicePipelineState {
   const VoicePipelineState({
     required this.enabled,
@@ -277,6 +281,8 @@ final voicePipelineProvider =
 class VoicePipeline extends Notifier<VoicePipelineState> {
   StreamSubscription<VoiceEvent>? _sub;
   String? _activeKey;
+  VoiceListener? _seenListener;
+  final _retired = <VoiceListener>[]; // replaced listeners still closing the mic
   VoiceListenerPhase _phase = VoiceListenerPhase.stopped;
   int _applyGen = 0;
   Future<void> _applyChain = Future<void>.value();
@@ -292,17 +298,30 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
     final permitted =
         ref.watch(micPermissionProvider).value ?? false;
     final ready = ref.watch(speechReadyProvider).value ?? false;
-    final deviceId = ref.watch(selectedMicProvider).value?.id;
+    final micChoice = ref.watch(selectedMicProvider);
+    final deviceId = micChoice.value?.id;
     final hangover = ref.watch(sttHangoverProvider);
+    // Wait for the saved microphone to be looked up: starting on "default" and
+    // restarting on the saved device a moment later opens the mic twice in a row,
+    // which the platform capture does not always survive on a cold start.
+    final deviceKnown = micChoice.hasValue || micChoice.hasError;
+    // Watched, not read: a rebuilt listener (its transcriber changed) disposes
+    // the old one, which closes the mic — the new one has to be started.
+    final listener = ref.watch(voiceListenerProvider);
 
-    final shouldRun = enabled && permitted && ready;
+    final shouldRun = enabled && permitted && ready && deviceKnown;
     final key = shouldRun ? '${deviceId ?? "default"}|$hangover' : null;
 
-    if (key != _activeKey) {
+    // A replaced listener is disposed by its provider, but that stop is not
+    // awaited by anyone: remember it, so the next start can wait for it to have
+    // let go of the (shared) microphone.
+    final previous = _seenListener;
+    final replaced = previous != null && !identical(previous, listener);
+    if (replaced) _retired.add(previous);
+    _seenListener = listener;
+
+    if (key != _activeKey || (key != null && replaced)) {
       _activeKey = key;
-      // Capture the listener now — by the time the queued apply runs another
-      // dependency may have changed and `ref` would be outdated.
-      final listener = ref.read(voiceListenerProvider);
       final gen = ++_applyGen;
       // Serialize: an in-flight `_apply` must finish before the next starts,
       // or overlapping stop()/start() calls race the mic handle.
@@ -333,6 +352,16 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
   ) async {
     if (gen != _applyGen) return; // superseded before we ran
 
+    // Their stop is queued behind the dispose that is already closing the mic,
+    // so this returns once it has: a late stop would otherwise end the capture
+    // we are about to open.
+    final retired = List<VoiceListener>.of(_retired);
+    _retired.clear();
+    for (final old in retired) {
+      try {
+        await old.stop();
+      } catch (_) {/* being disposed — nothing left to stop */}
+    }
     await listener.stop();
     await _sub?.cancel();
     _sub = null;
@@ -344,12 +373,24 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
     }
 
     _sub = listener.events.listen(_onEvent);
-    try {
-      await listener.start(deviceId: deviceId);
-    } catch (_) {
-      // start() already logged; drop back to a blocked state — but only if we
-      // are still the current attempt (a newer key must not be clobbered).
-      if (gen == _applyGen) _activeKey = null;
+    for (var attempt = 0;; attempt++) {
+      try {
+        await listener.start(deviceId: deviceId);
+        return;
+      } catch (_) {
+        // start() already logged. The device may simply not be ready yet (a
+        // cold start, a headset still waking), so try again a couple of times
+        // before giving up.
+        if (gen != _applyGen) return; // superseded: the newer attempt owns it
+        if (attempt >= _kStartRetries) {
+          // Drop back to a blocked state; a newer key must not be clobbered,
+          // hence the generation check above.
+          _activeKey = null;
+          return;
+        }
+        await Future<void>.delayed(_kStartRetryDelay);
+        if (gen != _applyGen) return;
+      }
     }
   }
 

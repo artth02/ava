@@ -33,6 +33,9 @@ flowchart LR
     Intent --> TTS["🔊 Spoken reply\nSystem / Edge / Kokoro"]
 ```
 
+The layers, runtime topology, the full command sequence and the state machines are
+diagrammed in [docs/architecture.md](docs/architecture.md).
+
 ## Tech stack
 
 | Layer | Tech |

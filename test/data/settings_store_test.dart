@@ -42,9 +42,9 @@ void main() {
     final a = await SettingsStore.open();
     expect(a.customKeybinds, isEmpty);
 
-    await a.setCustomKeybinds({'v_toggle_landing_gear': 'Left Alt + G'});
+    await a.setCustomKeybinds({'v_toggle_landing_system': 'Left Alt + G'});
 
     final b = await SettingsStore.open();
-    expect(b.customKeybinds, {'v_toggle_landing_gear': 'Left Alt + G'});
+    expect(b.customKeybinds, {'v_toggle_landing_system': 'Left Alt + G'});
   });
 }

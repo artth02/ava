@@ -50,7 +50,8 @@ class EdgeTtsSpeaker implements TtsSpeaker {
   @override
   Future<List<TtsVoice>> voicesFor(String languageTag) async => [
         for (final v in kTtsVoiceCatalog)
-          if (v.engine == TtsEngine.edge && v.languageTag == languageTag) v,
+          if (v.engine == TtsEngine.edge && sameLanguage(v.languageTag, languageTag))
+            v,
       ];
 
   @override
@@ -59,6 +60,8 @@ class EdgeTtsSpeaker implements TtsSpeaker {
     required String voiceId,
     required String languageTag,
     required double volume,
+    double speed = 1.0,
+    double pitch = 0.0,
   }) async {
     Uint8List audio;
     try {

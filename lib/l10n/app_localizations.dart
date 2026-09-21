@@ -621,6 +621,96 @@ abstract class AppL10n {
   /// **'Volume'**
   String get settingsVoiceVolume;
 
+  /// No description provided for @settingsVoiceSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get settingsVoiceSpeed;
+
+  /// No description provided for @settingsVoicePitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pitch'**
+  String get settingsVoicePitch;
+
+  /// No description provided for @settingsVoiceStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get settingsVoiceStyle;
+
+  /// No description provided for @voiceStyleCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get voiceStyleCustom;
+
+  /// No description provided for @voiceStyleDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get voiceStyleDefault;
+
+  /// No description provided for @voiceStyleCommanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Commanding'**
+  String get voiceStyleCommanding;
+
+  /// No description provided for @voiceStyleVelvet.
+  ///
+  /// In en, this message translates to:
+  /// **'Velvet'**
+  String get voiceStyleVelvet;
+
+  /// No description provided for @voiceStyleIronVelvet.
+  ///
+  /// In en, this message translates to:
+  /// **'Iron velvet'**
+  String get voiceStyleIronVelvet;
+
+  /// No description provided for @installDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download {name} ({size})'**
+  String installDownload(String name, String size);
+
+  /// No description provided for @installDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {name}…'**
+  String installDownloading(String name);
+
+  /// No description provided for @installDownloadingProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {name} · {received} / {total}'**
+  String installDownloadingProgress(String name, String received, String total);
+
+  /// No description provided for @installUnpacking.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpacking {name}…'**
+  String installUnpacking(String name);
+
+  /// No description provided for @installFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed: {error}'**
+  String installFailed(String error);
+
+  /// No description provided for @installCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get installCancel;
+
+  /// No description provided for @installRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get installRetry;
+
   /// No description provided for @voiceTest.
   ///
   /// In en, this message translates to:
@@ -738,31 +828,31 @@ abstract class AppL10n {
   /// No description provided for @sttModelFast.
   ///
   /// In en, this message translates to:
-  /// **'Whisper Tiny, near-instant'**
+  /// **'Whisper Tiny · near-instant'**
   String get sttModelFast;
 
   /// No description provided for @sttModelStandard.
   ///
   /// In en, this message translates to:
-  /// **'Whisper Standard, recommended'**
+  /// **'Whisper Standard · recommended'**
   String get sttModelStandard;
 
   /// No description provided for @sttModelAccurate.
   ///
   /// In en, this message translates to:
-  /// **'Whisper Accurate, slower'**
+  /// **'Whisper Accurate · slower'**
   String get sttModelAccurate;
 
   /// No description provided for @sttModelMoonshine.
   ///
   /// In en, this message translates to:
-  /// **'Sherpa Moonshine, fastest'**
+  /// **'Sherpa Moonshine · fastest'**
   String get sttModelMoonshine;
 
   /// No description provided for @sttModelTransducer.
   ///
   /// In en, this message translates to:
-  /// **'Sherpa Transducer, command-biased'**
+  /// **'Sherpa Transducer · command-biased'**
   String get sttModelTransducer;
 
   /// No description provided for @settingsSttDelay.

@@ -96,15 +96,68 @@ int _autoRank(String path) {
   return 9;
 }
 
+/// Whether the ggml model for exactly [pref] is installed. Unlike
+/// [resolveWhisperModel] this does not settle for another size: the Voice
+/// settings need to know that *this* entry has its file.
+Future<bool> whisperModelInstalled(
+  WhisperModelPref pref, {
+  List<String>? dirs,
+}) async {
+  for (final dir in dirs ?? await whisperModelDirs()) {
+    final d = Directory(dir);
+    if (!d.existsSync()) continue;
+    final hit = d.listSync().whereType<File>().any((f) {
+      final n = p.basename(f.path).toLowerCase();
+      return n.endsWith('.bin') && n.contains(pref.fileToken);
+    });
+    if (hit) return true;
+  }
+  return false;
+}
+
+/// Where the app unpacks the whisper.cpp release it downloads itself.
+Future<List<String>> whisperBinaryDirs() async {
+  try {
+    return [p.join((await getApplicationSupportDirectory()).path, 'bin', 'whisper')];
+  } catch (_) {
+    return const []; // no platform channel (tests, headless tools)
+  }
+}
+
+/// First file called [name] under [dir], looking at most [depth] folders down (the
+/// release zip may or may not wrap its files in a folder).
+String? _findFile(String dir, String name, {int depth = 2}) {
+  final d = Directory(dir);
+  if (!d.existsSync()) return null;
+  for (final e in d.listSync()) {
+    if (e is File && p.basename(e.path).toLowerCase() == name.toLowerCase()) {
+      return e.path;
+    }
+  }
+  if (depth > 0) {
+    for (final e in d.listSync().whereType<Directory>()) {
+      final hit = _findFile(e.path, name, depth: depth - 1);
+      if (hit != null) return hit;
+    }
+  }
+  return null;
+}
+
 /// Resolve a whisper.cpp executable named [exe] (no extension): bundled next to
-/// the app first, then PATH (trying [exe] and any [aliases]).
+/// the app first, then the copy the app downloaded ([binDirs]), then PATH
+/// (trying [exe] and any [aliases]).
 Future<String?> resolveWhisperBinary(
   String exe, {
   List<String> aliases = const [],
+  List<String>? binDirs,
 }) async {
   final name = Platform.isWindows ? '$exe.exe' : exe;
   final bundled = p.join(File(Platform.resolvedExecutable).parent.path, name);
   if (File(bundled).existsSync()) return bundled;
+  for (final dir in binDirs ?? await whisperBinaryDirs()) {
+    final hit = _findFile(dir, name);
+    if (hit != null) return hit;
+  }
   for (final candidate in <String>[exe, ...aliases]) {
     final onPath = await _which(candidate);
     if (onPath != null) return onPath;

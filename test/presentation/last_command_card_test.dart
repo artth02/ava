@@ -200,7 +200,7 @@ void main() {
       trace: TraceRecorder().finish('Executed'),
       at: DateTime(2026, 1, 1),
       keys: const [
-        Keybind(action: 'v_toggle_landing_gear', rawInput: 'N', scancodes: [0x31]),
+        Keybind(action: 'v_toggle_landing_system', rawInput: 'N', scancodes: [0x31]),
       ],
     );
     tester.view.physicalSize = const Size(1000, 600);

@@ -10,7 +10,7 @@ import '../../domain/entities/keybind.dart';
 /// <ActionMaps>
 ///   <ActionProfiles profileName="default">
 ///     <actionmap name="spaceship_general">
-///       <action name="v_toggle_landing_gear">
+///       <action name="v_toggle_landing_system">
 ///         <rebind input="kb1_n"/>
 ///       </action>
 /// ```

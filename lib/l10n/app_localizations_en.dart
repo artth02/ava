@@ -297,6 +297,65 @@ class AppL10nEn extends AppL10n {
   String get settingsVoiceVolume => 'Volume';
 
   @override
+  String get settingsVoiceSpeed => 'Speed';
+
+  @override
+  String get settingsVoicePitch => 'Pitch';
+
+  @override
+  String get settingsVoiceStyle => 'Style';
+
+  @override
+  String get voiceStyleCustom => 'Custom';
+
+  @override
+  String get voiceStyleDefault => 'Default';
+
+  @override
+  String get voiceStyleCommanding => 'Commanding';
+
+  @override
+  String get voiceStyleVelvet => 'Velvet';
+
+  @override
+  String get voiceStyleIronVelvet => 'Iron velvet';
+
+  @override
+  String installDownload(String name, String size) {
+    return 'Download $name ($size)';
+  }
+
+  @override
+  String installDownloading(String name) {
+    return 'Downloading $name…';
+  }
+
+  @override
+  String installDownloadingProgress(
+    String name,
+    String received,
+    String total,
+  ) {
+    return 'Downloading $name · $received / $total';
+  }
+
+  @override
+  String installUnpacking(String name) {
+    return 'Unpacking $name…';
+  }
+
+  @override
+  String installFailed(String error) {
+    return 'Download failed: $error';
+  }
+
+  @override
+  String get installCancel => 'Cancel';
+
+  @override
+  String get installRetry => 'Retry';
+
+  @override
   String get voiceTest => 'Test';
 
   @override
@@ -357,19 +416,19 @@ class AppL10nEn extends AppL10n {
   String get settingsVoiceInteraction => 'Voice interaction';
 
   @override
-  String get sttModelFast => 'Whisper Tiny, near-instant';
+  String get sttModelFast => 'Whisper Tiny · near-instant';
 
   @override
-  String get sttModelStandard => 'Whisper Standard, recommended';
+  String get sttModelStandard => 'Whisper Standard · recommended';
 
   @override
-  String get sttModelAccurate => 'Whisper Accurate, slower';
+  String get sttModelAccurate => 'Whisper Accurate · slower';
 
   @override
-  String get sttModelMoonshine => 'Sherpa Moonshine, fastest';
+  String get sttModelMoonshine => 'Sherpa Moonshine · fastest';
 
   @override
-  String get sttModelTransducer => 'Sherpa Transducer, command-biased';
+  String get sttModelTransducer => 'Sherpa Transducer · command-biased';
 
   @override
   String get settingsSttDelay => 'End-of-speech delay';

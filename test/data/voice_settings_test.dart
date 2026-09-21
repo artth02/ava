@@ -91,14 +91,101 @@ void main() {
     );
   });
 
-  test('kokoro is listed but marked unsupported in this build', () async {
-    final c = await make();
+  test('kokoro voices are ready once the model is installed', () async {
+    final c = await make(
+      caps: FakeTtsCapabilityService(network: false, kokoroModel: true),
+    );
+    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
+    final opts = await c.read(voiceOptionsProvider.future);
+    expect(opts.map((o) => o.voice.id), containsAll(['bf_emma', 'am_michael']));
+    expect(opts.every((o) => o.availability == VoiceAvailability.ready), isTrue);
+  });
+
+  test('kokoro voices ask for the model until it is downloaded', () async {
+    final c = await make(
+      caps: FakeTtsCapabilityService(network: true, kokoroModel: false),
+    );
     await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
     final opts = await c.read(voiceOptionsProvider.future);
     expect(opts, isNotEmpty);
     expect(
-      opts.every((o) => o.availability == VoiceAvailability.unsupported),
+      opts.every((o) => o.availability == VoiceAvailability.needsModel),
       isTrue,
     );
+  });
+
+  test('Kokoro\'s default voice is the British one', () async {
+    final c = await make();
+    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
+    expect(c.read(selectedVoiceProvider).id, 'bf_emma');
+  });
+
+  test('a British Edge voice is offered where English is asked for', () async {
+    final c = await make(caps: FakeTtsCapabilityService(network: true));
+    final opts = await c.read(voiceOptionsProvider.future);
+    expect(
+      opts.map((o) => o.voice.id),
+      containsAll(['en-US-AvaNeural', 'en-GB-SoniaNeural', 'en-GB-RyanNeural']),
+    );
+  });
+
+  group('pitch', () {
+    test('starts at the voice as trained (0 semitones)', () async {
+      final c = await make();
+      expect(c.read(ttsPitchProvider), 0.0);
+    });
+
+    test('persists across containers', () async {
+      final c1 = await make();
+      await c1.read(ttsPitchProvider.notifier).set(-1.5);
+
+      final c2 = await make();
+      expect(c2.read(ttsPitchProvider), closeTo(-1.5, 1e-9));
+    });
+
+    test('is kept inside the supported range, in memory and on disk', () async {
+      final c = await make();
+      await c.read(ttsPitchProvider.notifier).set(-9);
+      expect(c.read(ttsPitchProvider), kTtsPitchMin);
+      await c.read(ttsPitchProvider.notifier).set(9);
+      expect(c.read(ttsPitchProvider), kTtsPitchMax);
+      expect((await SettingsStore.open()).ttsPitch, kTtsPitchMax);
+    });
+
+    test('a stored value out of range is pulled back in', () async {
+      SharedPreferences.setMockInitialValues({'tts.pitch': -7.0});
+      final c = await make();
+      expect(c.read(ttsPitchProvider), kTtsPitchMin);
+    });
+  });
+
+  group('speech speed', () {
+    test('starts at the natural pace', () async {
+      final c = await make();
+      expect(c.read(ttsSpeedProvider), 1.0);
+    });
+
+    test('persists across containers', () async {
+      final c1 = await make();
+      await c1.read(ttsSpeedProvider.notifier).set(1.35);
+
+      final c2 = await make();
+      expect(c2.read(ttsSpeedProvider), closeTo(1.35, 1e-9));
+    });
+
+    test('is kept inside the supported range, in memory and on disk', () async {
+      final c = await make();
+      await c.read(ttsSpeedProvider.notifier).set(9);
+      expect(c.read(ttsSpeedProvider), kTtsSpeedMax);
+      await c.read(ttsSpeedProvider.notifier).set(0);
+      expect(c.read(ttsSpeedProvider), kTtsSpeedMin);
+      expect((await SettingsStore.open()).ttsSpeed, kTtsSpeedMin);
+    });
+
+    test('a stored value out of range is pulled back in', () async {
+      SharedPreferences.setMockInitialValues({'tts.speed': 7.0});
+      final c = await make();
+      expect(c.read(ttsSpeedProvider), kTtsSpeedMax);
+    });
   });
 }

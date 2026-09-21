@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../domain/entities/tts_voice.dart';
+import 'kokoro_synth.dart' show KokoroModelFiles;
 
 /// Runtime facts that decide which voices are usable right now (ADR-04).
 class TtsCapabilities {
@@ -12,7 +13,7 @@ class TtsCapabilities {
   /// A route to the Edge TTS endpoint exists.
   final bool network;
 
-  /// Kokoro ONNX weights are present on disk.
+  /// The Kokoro model folder is installed (`<app-support>/kokoro/`).
   final bool kokoroModel;
 
   VoiceAvailability availabilityOf(TtsVoice voice) => switch (voice.engine) {
@@ -37,8 +38,6 @@ class DefaultTtsCapabilityService implements TtsCapabilityService {
   const DefaultTtsCapabilityService();
 
   static const _edgeHost = 'speech.platform.bing.com';
-  static const _kokoroModel = 'kokoro-v1.0.onnx';
-  static const _kokoroVoices = 'voices-v1.0.bin';
 
   @override
   Future<TtsCapabilities> probe() async {
@@ -48,7 +47,7 @@ class DefaultTtsCapabilityService implements TtsCapabilityService {
 
   @override
   Future<String> kokoroModelDir() async =>
-      p.join((await getApplicationSupportDirectory()).path, 'voices');
+      p.join((await getApplicationSupportDirectory()).path, 'kokoro');
 
   Future<bool> _hasNetwork() async {
     try {
@@ -62,9 +61,7 @@ class DefaultTtsCapabilityService implements TtsCapabilityService {
 
   Future<bool> _hasKokoro() async {
     try {
-      final dir = await kokoroModelDir();
-      return File(p.join(dir, _kokoroModel)).existsSync() &&
-          File(p.join(dir, _kokoroVoices)).existsSync();
+      return KokoroModelFiles.locate(await kokoroModelDir()) != null;
     } catch (_) {
       return false;
     }
