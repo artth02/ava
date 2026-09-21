@@ -14,16 +14,21 @@ import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/screens/tactical/mic_level_meter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/pipeline_overrides.dart';
+import '../support/test_voice_listener.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<ProviderContainer> makeContainer({required bool probeFails}) async {
+  Future<ProviderContainer> makeContainer({
+    required bool probeFails,
+    List<Override> extra = const [],
+  }) async {
     final store = await SettingsStore.open();
     final keybinds = DefaultKeymapRepository(
       assetKey: 'assets/game/defaults/star_citizen_keybinds.json',
@@ -49,6 +54,7 @@ void main() {
         runtimeProvider.overrideWith((ref) async => keybinds),
         intentParserProvider
             .overrideWith((ref) async => const FakeIntentParser()),
+        ...extra,
       ],
     );
     addTearDown(c.dispose);
@@ -86,6 +92,74 @@ void main() {
       (tester) async {
     await pump(tester, probeFails: true);
     expect(find.text("Couldn't open this microphone."), findsOneWidget);
+  });
+
+  testWidgets(
+      'keeps following the level after the listener is replaced (model change)',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'audio.input.continuousListening': true});
+    final listeners = <TestVoiceListener>[];
+    final bump = Provider<int>((ref) => DateTime.now().microsecondsSinceEpoch);
+    // A container that hands out a fresh, test-driven listener whenever [bump]
+    // changes — what a new speech model does to the real one.
+    final replaced = (await tester.runAsync(() => makeContainer(
+      probeFails: false,
+      extra: [
+        voiceListenerProvider.overrideWith((ref) {
+          ref.watch(bump);
+          final l = TestVoiceListener();
+          listeners.add(l);
+          ref.onDispose(l.controller.close);
+          return l;
+        }),
+      ],
+    )))!;
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: replaced,
+        child: const MaterialApp(
+          localizationsDelegates: AppL10n.localizationsDelegates,
+          supportedLocales: AppL10n.supportedLocales,
+          home: Scaffold(body: MicLevelMeter()),
+        ),
+      ),
+    );
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(replaced.read(voicePipelineProvider).running, isTrue);
+    expect(listeners, hasLength(1));
+
+    double fill() => ((tester
+            .widgetList<CustomPaint>(find.descendant(
+                of: find.byType(MicLevelMeter),
+                matching: find.byType(CustomPaint)))
+            .map((p) => p.painter)
+            .whereType<CustomPainter>()
+            .singleWhere((p) => p.runtimeType.toString() == '_LevelBarsPainter'))
+        as dynamic)
+        .fill as double;
+
+    listeners.last.controller.add(0.05);
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump();
+    expect(fill(), greaterThan(0), reason: 'follows the first listener');
+
+    replaced.invalidate(bump); // the speech model changed
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(listeners.length, greaterThan(1));
+    expect(replaced.read(voicePipelineProvider).running, isTrue);
+
+    // a louder voice into the new listener must move the bars past the old one
+    final before = fill();
+    listeners.last.controller.add(0.15);
+    await tester.pump(); // delivers the event...
+    await tester.pump(); // ...and paints what it changed
+    expect(fill(), greaterThan(before), reason: 'follows the replacement listener');
   });
 
   testWidgets('shows the normal hint once capture starts', (tester) async {

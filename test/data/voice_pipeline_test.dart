@@ -7,6 +7,7 @@ import 'package:ava/core/audio/fake_microphone_service.dart';
 import 'package:ava/core/audio/fake_speech_transcriber.dart';
 import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/core/audio/speech_transcriber.dart';
+import 'package:ava/core/audio/stt_model.dart';
 import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/game/data/intent/fake_intent_parser.dart';
@@ -17,6 +18,7 @@ import 'package:ava/presentation/providers/audio_providers.dart';
 import 'package:ava/presentation/providers/listening_providers.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,6 +38,52 @@ Uint8List _tone(int ms, {double amp = 0.0}) {
   return out;
 }
 
+/// A mic whose device list arrives late and that remembers where it was opened.
+class _CountingMic extends FakeMicrophoneService {
+  _CountingMic({required this.deviceListDelay});
+
+  final Duration deviceListDelay;
+  final startedOn = <String?>[];
+
+  @override
+  Future<List<AudioInputDevice>> listDevices() async {
+    await Future<void>.delayed(deviceListDelay);
+    return super.listDevices();
+  }
+
+  @override
+  Future<Stream<Uint8List>> startStream({String? deviceId}) {
+    startedOn.add(deviceId);
+    return super.startStream(deviceId: deviceId);
+  }
+}
+
+/// A mic like the real one: one shared capture, and stopping it takes a while.
+/// Whatever is streaming when a stop finally lands is what gets closed.
+class _SlowStopMic extends FakeMicrophoneService {
+  StreamController<Uint8List>? _live;
+
+  @override
+  bool get isStreaming => _live != null;
+
+  @override
+  Future<Stream<Uint8List>> startStream({String? deviceId}) async {
+    _live = StreamController<Uint8List>();
+    return _live!.stream;
+  }
+
+  @override
+  Future<void> stopStream() async {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final live = _live;
+    _live = null;
+    await live?.close();
+  }
+
+  @override
+  Future<void> dispose() => stopStream();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -44,6 +92,11 @@ void main() {
     required SpeechTranscriber stt,
     required FakeInputInjector injector,
     ConsoleLog? log,
+    SpeechTranscriber Function(Ref ref)? transcriber,
+    // Keep the app's own transcriber/listener graph (so a model change rebuilds
+    // it as it does for real) and override only what would touch the machine.
+    bool realTranscriber = false,
+    List<Override> extra = const [],
   }) async {
     final store = await SettingsStore.open();
     final keybinds = DefaultKeymapRepository(
@@ -57,8 +110,12 @@ void main() {
         settingsStoreProvider.overrideWithValue(store),
         consoleLogProvider.overrideWithValue(log ?? ConsoleLog()),
         microphoneServiceProvider.overrideWithValue(mic),
-        speechTranscriberProvider.overrideWithValue(stt),
+        if (!realTranscriber)
+          transcriber == null
+              ? speechTranscriberProvider.overrideWithValue(stt)
+              : speechTranscriberProvider.overrideWith(transcriber),
         speechEngineBootProvider.overrideWith((ref) async {}),
+        ...extra,
         inputInjectorProvider.overrideWithValue(injector),
         ttsSpeakerProvider
             .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
@@ -138,6 +195,146 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(mic.isStreaming, isFalse);
     expect(c.read(voicePipelineProvider).running, isFalse);
+  });
+
+  group('first launch with continuous listening already on', () {
+    test('a late device list does not start the mic twice', () async {
+      SharedPreferences.setMockInitialValues({
+        'audio.input.continuousListening': true,
+        'audio.input.deviceId': 'mic-usb-01',
+      });
+      final mic = _CountingMic(deviceListDelay: const Duration(milliseconds: 80));
+      final c = await make(
+        mic: mic,
+        stt: FakeSpeechTranscriber(),
+        injector: FakeInputInjector(),
+      );
+      c.listen(voicePipelineProvider, (_, _) {});
+
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(mic.isStreaming, isTrue);
+      expect(mic.startedOn, ['mic-usb-01'],
+          reason: 'one start, on the saved device — not default first');
+    });
+
+    test('a rebuilt transcriber (new listener) keeps the mic capturing',
+        () async {
+      SharedPreferences.setMockInitialValues(
+          {'audio.input.continuousListening': true});
+      final mic = FakeMicrophoneService();
+      final bump = Provider<int>((ref) => DateTime.now().microsecondsSinceEpoch);
+      final c = await make(
+        mic: mic,
+        stt: FakeSpeechTranscriber(),
+        injector: FakeInputInjector(),
+        transcriber: (ref) {
+          ref.watch(bump); // rebuilt whenever [bump] is invalidated
+          return FakeSpeechTranscriber();
+        },
+      );
+      c.listen(voicePipelineProvider, (_, _) {});
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(mic.isStreaming, isTrue);
+
+      c.invalidate(bump); // e.g. the sherpa hotwords finishing to load
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      expect(c.read(voicePipelineProvider).running, isTrue);
+      expect(mic.isStreaming, isTrue);
+    });
+
+    test('the old listener finishes closing the mic before the new one opens it',
+        () async {
+      SharedPreferences.setMockInitialValues(
+          {'audio.input.continuousListening': true});
+      final mic = _SlowStopMic();
+      final bump = Provider<int>((ref) => DateTime.now().microsecondsSinceEpoch);
+      final c = await make(
+        mic: mic,
+        stt: FakeSpeechTranscriber(),
+        injector: FakeInputInjector(),
+        transcriber: (ref) {
+          ref.watch(bump);
+          return FakeSpeechTranscriber();
+        },
+      );
+      c.listen(voicePipelineProvider, (_, _) {});
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(mic.isStreaming, isTrue);
+
+      // The model changes: the old listener is disposed (its stop takes a
+      // moment) while the new one is started on the same, shared microphone.
+      c.invalidate(bump);
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+
+      expect(mic.isStreaming, isTrue,
+          reason: 'a late stop from the old listener must not end the new capture');
+    });
+
+    test('changing the speech model in the app keeps the mic capturing',
+        () async {
+      SharedPreferences.setMockInitialValues(
+          {'audio.input.continuousListening': true});
+      final mic = _SlowStopMic();
+      final c = await make(
+        mic: mic,
+        stt: FakeSpeechTranscriber(),
+        injector: FakeInputInjector(),
+        realTranscriber: true,
+        extra: [
+          // Hotwords take a moment to build, so switching to a sherpa model
+          // rebuilds the transcriber twice, as in the app.
+          sherpaHotwordsProvider.overrideWith((ref) async {
+            await Future<void>.delayed(const Duration(milliseconds: 80));
+            return 'hot';
+          }),
+          // "Ready" as the real one is: it follows the transcriber it will use.
+          speechReadyProvider.overrideWith((ref) async {
+            if (ref.watch(sttModelProvider).engine == SttEngine.sherpa) {
+              await ref.watch(sherpaHotwordsProvider.future);
+            }
+            ref.watch(speechTranscriberProvider);
+            return true;
+          }),
+        ],
+      );
+      c.listen(voicePipelineProvider, (_, _) {});
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(mic.isStreaming, isTrue, reason: 'capturing before the change');
+
+      await c
+          .read(sttModelProvider.notifier)
+          .select(SttModel.sherpaTransducer);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+
+      expect(c.read(voicePipelineProvider).running, isTrue);
+      expect(mic.isStreaming, isTrue, reason: 'capturing after the change');
+
+      await c.read(sttModelProvider.notifier).select(SttModel.whisperFast);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(mic.isStreaming, isTrue, reason: 'and after changing back');
+    });
+
+    test('a microphone that is not ready on the first try is retried',
+        () async {
+      SharedPreferences.setMockInitialValues(
+          {'audio.input.continuousListening': true});
+      final mic = FakeMicrophoneService(failStart: true);
+      final c = await make(
+        mic: mic,
+        stt: FakeSpeechTranscriber(),
+        injector: FakeInputInjector(),
+      );
+      c.listen(voicePipelineProvider, (_, _) {});
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(mic.isStreaming, isFalse);
+
+      mic.failStart = false; // the device becomes available
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+
+      expect(mic.isStreaming, isTrue);
+    });
   });
 
   test('rapid dependency churn never trips the mic-drop guard', () async {
