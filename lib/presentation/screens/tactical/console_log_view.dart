@@ -55,6 +55,7 @@ class _ConsoleLogViewState extends ConsumerState<ConsoleLogView> {
     final visible = verbose
         ? _entries
         : [for (final e in _entries) if (e.kind.isLifecycle) e];
+    final tagWidth = _tagColumnWidth(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,7 +82,8 @@ class _ConsoleLogViewState extends ConsumerState<ConsoleLogView> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   itemCount: visible.length,
-                  itemBuilder: (_, i) => _Line(entry: visible[i]),
+                  itemBuilder: (_, i) =>
+                      _Line(entry: visible[i], tagWidth: tagWidth),
                 ),
         ),
       ],
@@ -128,25 +130,52 @@ class _ConsoleBar extends StatelessWidget {
   }
 }
 
+// Widest the "not pressed" chord group grows before it wraps onto a second row.
+const _kNotPressedMaxWidth = 240.0;
+
+const _kLineStyle =
+    TextStyle(fontFamily: AvaTheme.fontFamily, fontSize: 12, height: 1.3);
+
+(Color, String) _tagOf(LogKind kind) => switch (kind) {
+      LogKind.info => (AvaTheme.textDim, 'INFO'),
+      LogKind.success => (AvaTheme.ok, 'OK'),
+      LogKind.warning => (AvaTheme.warn, 'WARN'),
+      LogKind.error => (AvaTheme.danger, 'ERR'),
+      LogKind.transcript => (AvaTheme.accent, 'STT'),
+      LogKind.intent => (const Color(0xFFB98BE0), 'LLM'),
+      LogKind.keybind => (const Color(0xFF8BB7E0), 'BIND'),
+      LogKind.inject => (AvaTheme.ok, 'INJ'),
+      LogKind.commandRun => (AvaTheme.accent, 'CMD'),
+    };
+
+/// Width of the widest `[TAG]`, measured in the line's own (proportional) font.
+/// Padding the tags with spaces does not line the messages up in such a font —
+/// a space is narrower than a capital — so every tag gets a column this wide.
+double _tagColumnWidth(BuildContext context) {
+  final scaler = MediaQuery.textScalerOf(context);
+  var widest = 0.0;
+  for (final kind in LogKind.values) {
+    final painter = TextPainter(
+      text: TextSpan(text: '[${_tagOf(kind).$2}]', style: _kLineStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    if (painter.width > widest) widest = painter.width;
+    painter.dispose();
+  }
+  return widest.ceilToDouble();
+}
+
 class _Line extends StatelessWidget {
-  const _Line({required this.entry});
+  const _Line({required this.entry, required this.tagWidth});
 
   final LogEntry entry;
+  final double tagWidth;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    final (Color color, String tag) = switch (entry.kind) {
-      LogKind.info => (AvaTheme.textDim, 'INFO'),
-      LogKind.success => (AvaTheme.ok, ' OK '),
-      LogKind.warning => (AvaTheme.warn, 'WARN'),
-      LogKind.error => (AvaTheme.danger, 'ERR '),
-      LogKind.transcript => (AvaTheme.accent, 'STT '),
-      LogKind.intent => (const Color(0xFFB98BE0), 'LLM '),
-      LogKind.keybind => (const Color(0xFF8BB7E0), 'BIND'),
-      LogKind.inject => (AvaTheme.ok, 'INJ '),
-      LogKind.commandRun => (AvaTheme.accent, 'CMD '),
-    };
+    final (Color color, String tag) = _tagOf(entry.kind);
     final t = entry.time;
     String p2(int n) => n.toString().padLeft(2, '0');
     final ts = '${t.year}-${p2(t.month)}-${p2(t.day)} '
@@ -175,27 +204,48 @@ class _Line extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
       child: DefaultTextStyle(
-        style: const TextStyle(
-            fontFamily: AvaTheme.fontFamily, fontSize: 12, height: 1.3),
+        style: _kLineStyle,
+        // The chips and DETAILS are centred on the whole line; the timestamp, tag
+        // and message stay together, top-aligned, so a wrapped message keeps its
+        // timestamp on the first line.
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text('$ts ',
-                style: TextStyle(
-                  color: AvaTheme.textDim,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                )),
-            Text('[$tag] ', style: TextStyle(color: color)),
-            Expanded(child: SelectableText(entry.message)),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$ts ',
+                      style: TextStyle(
+                        color: AvaTheme.textDim,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      )),
+                  SizedBox(
+                    width: tagWidth,
+                    child: Text('[$tag]',
+                        textAlign: TextAlign.center,
+                        softWrap: false,
+                        style: TextStyle(color: color)),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(child: SelectableText(entry.message)),
+                ],
+              ),
+            ),
             if (chipKeybind != null) ...[
               const SizedBox(width: 8),
               KeybindChip(bind: chipKeybind),
             ],
             if (notPressed.isNotEmpty) ...[
               const SizedBox(width: 8),
-              // Wraps rather than overflows: a macro adds several chords.
-              Flexible(
+              // Wraps rather than overflows: a macro adds several chords. Not a
+              // flexible child: that would split the row's spare width with the
+              // message, halving it and leaving the chips (and DETAILS) floating
+              // mid-row instead of at the right edge.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _kNotPressedMaxWidth),
                 child: Wrap(
+                  alignment: WrapAlignment.end,
                   spacing: 6,
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
