@@ -96,6 +96,14 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     keywords: ['vtol', 'hover mode'],
     reply: 'VTOL toggled.',
   ),
+  IntentSpec(
+    action: 'toggle_wings',
+    category: 'flight',
+    bindingIds: ['v_toggle_wings'],
+    label: 'Toggle wings',
+    keywords: ['wings', 'unfold wings', 'fold wings', 'deploy wings', 'retract wings'],
+    reply: 'Wings cycled.',
+  ),
   // ---- flight movement --------------------------------------------------
   IntentSpec(
     action: 'space_brake',
