@@ -13,6 +13,11 @@ import 'voice_providers.dart';
 final dependencyProbeProvider =
     Provider<DependencyProbe>((ref) => DiskDependencyProbe());
 
+/// The OS the downloads are planned for. Overridable so a test does not depend on
+/// the machine it runs on (some pieces only have a download on Windows).
+final dependencyTargetOsProvider =
+    Provider<TargetOs>((ref) => currentTargetOs());
+
 final dependencyInstallerProvider = Provider<DependencyInstaller>(
   (ref) => HttpDependencyInstaller(probe: ref.watch(dependencyProbeProvider)),
 );
@@ -22,7 +27,11 @@ final dependencyInstallerProvider = Provider<DependencyInstaller>(
 /// Invalidated when an install finishes.
 final missingDependenciesProvider =
     FutureProvider.family<List<DependencyId>, DependencyId>(
-  (ref, id) => missingFor(id, ref.watch(dependencyProbeProvider)),
+  (ref, id) => missingFor(
+    id,
+    ref.watch(dependencyProbeProvider),
+    os: ref.watch(dependencyTargetOsProvider),
+  ),
 );
 
 enum InstallStatus { idle, running, failed }
@@ -102,7 +111,11 @@ class Installs extends Notifier<Map<DependencyId, InstallState>> {
 
     final List<DependencyId> plan;
     try {
-      plan = await missingFor(id, ref.read(dependencyProbeProvider));
+      plan = await missingFor(
+        id,
+        ref.read(dependencyProbeProvider),
+        os: ref.read(dependencyTargetOsProvider),
+      );
     } catch (e) {
       _set(id, InstallState.failed('$e'));
       return;

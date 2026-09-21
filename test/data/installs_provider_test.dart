@@ -1,6 +1,7 @@
 import 'package:ava/core/audio/fake_tts_capability_service.dart';
 import 'package:ava/core/audio/tts_capability_service.dart' show TtsCapabilities;
 import 'package:ava/core/logging/console_log.dart';
+import 'package:ava/core/setup/artifact_manifest.dart' show TargetOs;
 import 'package:ava/core/setup/dependency.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
@@ -53,6 +54,9 @@ void main() {
       ttsCapabilityServiceProvider.overrideWithValue(caps),
       dependencyProbeProvider.overrideWithValue(probe),
       dependencyInstallerProvider.overrideWithValue(installer),
+      // The whisper.cpp program only has a download on Windows; plan for it
+      // whatever machine runs the test.
+      dependencyTargetOsProvider.overrideWithValue(TargetOs.windows),
     ]);
     addTearDown(c.dispose);
     return c;

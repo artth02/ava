@@ -2,6 +2,7 @@ import 'package:ava/core/audio/fake_microphone_service.dart';
 import 'package:ava/core/audio/fake_speech_transcriber.dart';
 import 'package:ava/core/audio/fake_tts_capability_service.dart';
 import 'package:ava/core/audio/stt_model.dart';
+import 'package:ava/core/setup/artifact_manifest.dart' show TargetOs;
 import 'package:ava/core/setup/dependency.dart';
 import 'package:ava/domain/entities/tts_voice.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
@@ -42,6 +43,9 @@ void main() {
               probe ?? FakeDependencyProbe(DependencyId.values.toSet())),
           dependencyInstallerProvider
               .overrideWithValue(installer ?? FakeDependencyInstaller()),
+          // The whisper.cpp program only has a download on Windows; plan for it
+          // whatever machine runs the test.
+          dependencyTargetOsProvider.overrideWithValue(TargetOs.windows),
         ],
       );
 
