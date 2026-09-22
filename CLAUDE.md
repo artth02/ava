@@ -24,7 +24,8 @@ powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60 
 # accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
 flutter run -d windows --dart-define=AVA_FRAME_STATS=true   # prints frames/second; an idle window must read 0 fps
 
-tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only builds)
+tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only builds); windows = zip + Setup.exe (Inno Setup 6, installer/ava.iss)
+powershell -ExecutionPolicy Bypass -File tool/smoke_installer.ps1 -Setup <setup.exe> -Version x.y.z -KeepData   # install/uninstall check; the real uninstaller deletes %APPDATA%\com.ava\ava
 powershell -ExecutionPolicy Bypass -File tool/make_windows_icon.ps1   # app_icon.ico ← assets/branding/ava_logo.png
 # cross-platform bundles: push a vX.Y.Z tag → .github/workflows/release.yml
 ```
@@ -209,3 +210,15 @@ prerequisites (a whisper.cpp model also brings the whisper.cpp program). `instal
 runs the downloads for the UI (`InstallLeading` / `InstallProgressRow`) and, when one
 finishes, re-checks whatever was waiting on it (voices turn ready, the speech engine
 restarts). `tool/` scripts cannot import this: `dart run` cannot load `path_provider`.
+
+## Windows installer
+
+`installer/ava.iss` (Inno Setup 6) builds a per-user `Setup.exe` from the Flutter Release folder;
+`tool/release.sh windows` first copies the three Visual C++ runtime DLLs next to `ava.exe`
+(`tool/bundle_vc_runtime.ps1`, so no admin-only redistributable is needed) and then makes the zip
+and the installer. `AppId` in the script is fixed for good: it is how an update finds the old
+install. **The user-data folder is `%APPDATA%\com.ava\ava`, derived from `CompanyName` and
+`ProductName` in `windows/runner/Runner.rc`**, and the uninstaller deletes it (models, engines,
+settings; `/KEEPDATA` keeps it). Change either string and the installer's `DataDir` must change
+too, or the app's data moves without the uninstaller noticing. Never run a production uninstaller
+on a dev machine; `tool/smoke_installer.ps1` refuses to outside CI without `-DataDir`/`-KeepData`.

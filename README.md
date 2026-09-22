@@ -45,14 +45,14 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 | Noise handling | Energy-based VAD (adapts to room noise floor), Whisper no-speech scoring, caption-hallucination filter. Not classic AEC/denoising |
 | Intent | Keyword/edit-distance/phonetic matcher first, then a 384-dim ONNX sentence-embedding classifier (`all-MiniLM-L6-v2`, in-process, no subprocess) |
 | Input injection | Win32 `SendInput` (hardware scancodes) via `dart:ffi` |
-| TTS | System (`flutter_tts`), Microsoft Edge neural voices, Kokoro-ONNX (offline, stubbed) |
+| TTS | System (`flutter_tts`), Microsoft Edge neural voices, Kokoro-ONNX (offline, in-process) |
 | Storage | Drift (SQLite) — universe DB, including lore RAG chunk embeddings stored as blobs, brute-force cosine search in Dart (no vector-DB dependency) |
 
 ## Status
 
 - ✅ `text/voice → intent → keymap → FIFO queue → inject`, full vertical slice
 - ✅ Continuous listening (VAD, whisper.cpp/sherpa-onnx, command)
-- ✅ Spoken confirmations (System/Edge/Kokoro-stub)
+- ✅ Spoken confirmations (System/Edge/Kokoro), Kokoro voice speed, pitch and style presets
 - ✅ Custom keybinds: auto-scans and watches your `actionmaps.xml`, merges over CIG defaults
 - ✅ On-device embedding classifier as the default intent engine, no cloud, no local LLM daemon
 - ✅ Linked voice commands: "request take off, turn on lights and turn on quantum", plus
@@ -68,9 +68,11 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   curved tab that joins the selected item to its panel
 - ✅ Voice bars that grow from the middle to both sides with your voice, and a wordmark
   with the app icon and bundled fonts (Inter for the UI, AVA for the logo)
-- 🚧 No auto-installer yet. Embedding/whisper/sherpa models are all manual placement
+- ✅ In-app downloads for Kokoro, whisper.cpp and sherpa-onnx, with progress, cancel and resume
+- ✅ Windows installer (`Setup.exe`, per-user, no admin) alongside the portable zip
+- 🚧 The on-device embedding model still needs manual placement in `<app-support>/embedding/`
+  (no download button for it yet)
 - 🚧 No accuracy/latency eval harness (`tool/eval_intent.dart`) for the intent classifier
-- 🚧 Kokoro-TTS weights
 - 🚧 Universe lore RAG: ask A.V.A about ships, weapons, components (Erkul-derived data)
   and "where do I buy or find X" questions, answered from a local Drift/SQLite corpus
   (chunk embeddings as blobs, brute-force cosine in Dart), not the keybind pipeline.
@@ -80,6 +82,24 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   exists as an unreachable stub and is the generation backend this would use), and a way
   to ask a question without it being parsed as a keybind command. Full design in
   `docs/lore-rag-plan.md`
+
+## Install (Windows)
+
+Download `ava-<version>-windows-x64-setup.exe` from the
+[Releases](https://github.com/artth02/ava/releases) page and run it.
+
+- Installs for your user only (`%LOCALAPPDATA%\Programs\A.V.A`): no administrator prompt, and updates
+  install over the old version and keep your models and settings.
+- The installer is not code-signed yet, so Windows SmartScreen shows "Windows protected your PC":
+  choose **More info**, then **Run anyway**. The file's SHA-256 is in `checksums.txt` on the release.
+- Speech and voice models are not in the installer; A.V.A downloads them from the Voice settings.
+- **Uninstalling removes everything A.V.A stored** in `%APPDATA%\com.ava\ava` (downloaded models,
+  engines, settings), which can be a few gigabytes. Keep it with a silent uninstall:
+  `unins000.exe /VERYSILENT /KEEPDATA`.
+- Prefer no installer? `ava-<version>-windows-x64.zip` is the same app, unpack and run `ava.exe`.
+
+Building it yourself: install [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+(`winget install JRSoftware.InnoSetup`), then `tool/release.sh windows`.
 
 ## Quick start
 

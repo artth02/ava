@@ -9,6 +9,7 @@
 #
 # Env toggles:
 #   SKIP_TESTS=1   skip `flutter analyze` + `flutter test` gate
+#   AVA_INSTALLER_DATADIR=<folder>   test installers only (see build_windows_installer)
 #   CODEGEN=1      run build_runner before building (generated files are
 #                  committed, so normally unnecessary)
 set -euo pipefail
@@ -72,6 +73,13 @@ build_windows() {
   [[ -d "$src" ]] || die "no Release folder produced"
   local dir="$OUT/windows" zip
   mkdir -p "$dir"; : > "$dir/checksums.txt"
+
+  # The C++ runtime DLLs go in the folder first: both the zip and the installer need them, and a
+  # machine without the Visual C++ Redistributable cannot start the app otherwise.
+  log "bundling the Visual C++ runtime"
+  powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/tool/bundle_vc_runtime.ps1")" \
+    -Target "$(cygpath -w "$src")"
+
   zip="$dir/ava-$NAME-windows-x64.zip"; rm -f "$zip"
   if command -v powershell >/dev/null; then
     powershell -NoProfile -Command \
@@ -81,6 +89,44 @@ build_windows() {
   fi
   sha "$zip"
   ok "$zip"
+
+  build_windows_installer "$src" "$dir"
+}
+
+# Inno Setup's compiler: on PATH, or where its installer puts it (per machine or per user).
+find_iscc() {
+  local c
+  if command -v iscc >/dev/null; then command -v iscc; return; fi
+  for c in "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" \
+           "/c/Program Files/Inno Setup 6/ISCC.exe" \
+           "${LOCALAPPDATA:-}/Programs/Inno Setup 6/ISCC.exe"; do
+    [[ -f "$c" ]] && { printf '%s' "$c"; return; }
+  done
+  return 1
+}
+
+# Setup.exe next to the zip. Without Inno Setup this is a warning locally (the zip still
+# works), an error on CI, where a release without its installer would go out unnoticed.
+#   AVA_INSTALLER_DATADIR=<folder>   test builds only: where the uninstaller looks for the user
+#                                    data (see installer/ava.iss and tool/smoke_installer.ps1)
+build_windows_installer() { # <Release dir> <output dir>
+  local iscc
+  if ! iscc="$(find_iscc)"; then
+    [[ "${CI:-}" == true ]] && die "Inno Setup (iscc) not found"
+    warn "skip the installer — Inno Setup 6 not found (winget install JRSoftware.InnoSetup)"
+    return
+  fi
+  log "building the installer ($NAME)"
+  # Absolute Windows paths: iscc resolves relative ones against installer/, not the repo root.
+  local args=("/DAppVersion=$NAME" "/DSourceDir=$(cygpath -w "$(cd "$1" && pwd)")" "/O$(cygpath -w "$(cd "$2" && pwd)")")
+  [[ -n "${AVA_INSTALLER_DATADIR:-}" ]] && args+=("/DDataDir=$AVA_INSTALLER_DATADIR")
+  # Git Bash would rewrite "/DName=value" and "/Odir" into Windows paths; the values are
+  # already Windows paths (cygpath above), so switch that conversion off for this call.
+  MSYS2_ARG_CONV_EXCL='*' "$iscc" "${args[@]}" "$(cygpath -w "$ROOT/installer/ava.iss")"
+  local setup="$2/ava-$NAME-windows-x64-setup.exe"
+  [[ -f "$setup" ]] || die "Inno Setup did not produce $setup"
+  sha "$setup"
+  ok "$setup"
 }
 
 build_linux() {

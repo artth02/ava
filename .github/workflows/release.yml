@@ -62,11 +62,31 @@ jobs:
         shell: bash
         run: flutter config --enable-${{ matrix.target }}-desktop
 
+      # Setup.exe is built by Inno Setup (tool/release.sh finds it in its default folder).
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and
+              -not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {
+            choco install innosetup -y --no-progress
+          }
+
       - name: Build ${{ matrix.target }} bundle
         shell: bash
         env:
           SKIP_TESTS: 1   # the `gate` job already ran analyze + test
         run: ./tool/release.sh ${{ matrix.target }}
+
+      # Install the Setup.exe on this (throwaway) runner, check what landed, uninstall it and
+      # check nothing is left, including the user-data cleanup.
+      - name: Smoke-test the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = ((Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value -split '\+')[0]
+          $setup = (Get-ChildItem release/windows/ava-*-windows-x64-setup.exe).FullName
+          ./tool/smoke_installer.ps1 -Setup $setup -Version $version
 
       - uses: actions/upload-artifact@v4
         with:
@@ -91,6 +111,7 @@ jobs:
           files: |
             dist/**/ava-*-macos.zip
             dist/**/ava-*-windows-x64.zip
+            dist/**/ava-*-windows-x64-setup.exe
             dist/**/ava-*-linux-x64.tar.gz
             dist/checksums.txt
           generate_release_notes: true
