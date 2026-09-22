@@ -214,10 +214,19 @@ void main() {
       expect(archive.existsSync(), isTrue,
           reason: 'the archive is being written');
 
+      // cancel() can't interrupt the generator mid-`await` on the next chunk (it
+      // is a suspension point Dart cancellation doesn't preempt); the generator
+      // only unwinds — closing the client, deleting the partial file — once that
+      // await settles, which body.close() does. Both are therefore async from
+      // here, so poll instead of asserting the instant after.
       await sub.cancel();
       await body.close();
+      final kokoroDir = p.join(root.path, 'kokoro');
+      for (var i = 0; i < 100 && leftovers(kokoroDir); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
 
-      expect(leftovers(p.join(root.path, 'kokoro')), isFalse);
+      expect(leftovers(kokoroDir), isFalse);
       expect(client.closed, isTrue);
       expect(await probe.isInstalled(DependencyId.kokoroVoices), isFalse);
     });
