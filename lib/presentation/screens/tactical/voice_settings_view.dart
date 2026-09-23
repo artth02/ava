@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/audio/stt_model.dart';
+import '../../../core/setup/artifact_manifest.dart' show kManifest;
 import '../../../core/setup/dependency.dart' show DependencyId;
 import '../../../core/setup/dependency_probe.dart' show sttDependency;
 import '../../../domain/entities/audio_input_device.dart';
@@ -27,16 +28,76 @@ class VoiceSettingsView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final intentModelMissing = (ref
+                .watch(missingDependenciesProvider(DependencyId.embeddingModel))
+                .value ??
+            const [])
+        .isNotEmpty;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
-      children: const [
-        _InputCard(),
-        SizedBox(height: 14),
-        _ProcessingCard(),
-        SizedBox(height: 14),
-        _InteractionCard(),
-        SizedBox(height: 14),
-        _ReplyVoiceCard(),
+      children: [
+        const _InputCard(),
+        const SizedBox(height: 14),
+        const _ProcessingCard(),
+        const SizedBox(height: 14),
+        const _InteractionCard(),
+        if (intentModelMissing) ...const [
+          SizedBox(height: 14),
+          _IntentCard(),
+        ],
+        const SizedBox(height: 14),
+        const _ReplyVoiceCard(),
+      ],
+    );
+  }
+}
+
+class _IntentCard extends ConsumerWidget {
+  const _IntentCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final spec = kManifest[DependencyId.embeddingModel]!.spec;
+    final install = ref.watch(
+          installsProvider.select((m) => m[DependencyId.embeddingModel]),
+        ) ??
+        const InstallState.idle();
+
+    return SettingsCard(
+      label: l10n.settingsIntentModel,
+      children: [
+        Text(
+          l10n.settingsIntentModelHint,
+          style: TextStyle(color: AvaTheme.textDim, fontSize: 12),
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(spec.title, style: const TextStyle(fontSize: 13)),
+            ),
+            if (install.isRunning)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else
+              TextButton.icon(
+                onPressed: () =>
+                    ref.read(installsProvider.notifier).start(
+                          DependencyId.embeddingModel,
+                        ),
+                icon: const Icon(Icons.download_rounded, size: 15),
+                label: Text(l10n.installDownloadAction.toUpperCase()),
+              ),
+          ],
+        ),
+        const InstallProgressRow(ids: [DependencyId.embeddingModel]),
       ],
     );
   }

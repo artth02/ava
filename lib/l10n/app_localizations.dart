@@ -866,6 +866,24 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Speech engine not installed — drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.'**
   String get settingsSttMissing;
+
+  /// No description provided for @settingsIntentModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Command understanding'**
+  String get settingsIntentModel;
+
+  /// No description provided for @settingsIntentModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Understands phrasing beyond exact keywords. Falls back to keyword matching until installed.'**
+  String get settingsIntentModelHint;
+
+  /// No description provided for @installDownloadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get installDownloadAction;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

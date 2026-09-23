@@ -436,4 +436,14 @@ class AppL10nEn extends AppL10n {
   @override
   String get settingsSttMissing =>
       'Speech engine not installed — drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.';
+
+  @override
+  String get settingsIntentModel => 'Command understanding';
+
+  @override
+  String get settingsIntentModelHint =>
+      'Understands phrasing beyond exact keywords. Falls back to keyword matching until installed.';
+
+  @override
+  String get installDownloadAction => 'Download';
 }

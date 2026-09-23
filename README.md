@@ -68,11 +68,9 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   curved tab that joins the selected item to its panel
 - ✅ Voice bars that grow from the middle to both sides with your voice, and a wordmark
   with the app icon and bundled fonts (Inter for the UI, AVA for the logo)
-- ✅ In-app downloads for Kokoro, whisper.cpp and sherpa-onnx, with progress, cancel and resume
+- ✅ In-app downloads for Kokoro, whisper.cpp, sherpa-onnx and the on-device embedding
+  classifier, with progress, cancel and resume
 - ✅ Windows installer (`Setup.exe`, per-user, no admin) alongside the portable zip
-- 🚧 The on-device embedding model still needs manual placement in `<app-support>/embedding/`
-  (no download button for it yet)
-- 🚧 No accuracy/latency eval harness (`tool/eval_intent.dart`) for the intent classifier
 - 🚧 Universe lore RAG: ask A.V.A about ships, weapons, components (Erkul-derived data)
   and "where do I buy or find X" questions, answered from a local Drift/SQLite corpus
   (chunk embeddings as blobs, brute-force cosine in Dart), not the keybind pipeline.

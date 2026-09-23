@@ -224,12 +224,14 @@ void main() {
     Future<void> openVoiceMenu(WidgetTester tester) =>
         openMenu(tester, 'Emma · British');
 
-    /// Kokoro selected, nothing downloaded, a fake installer to drive.
+    /// Kokoro selected, nothing downloaded, a fake installer to drive. The
+    /// embedding model counts as installed: these tests are about Kokoro, not
+    /// the intent card.
     Future<({AppHarness app, FakeDependencyInstaller installer})> kokoro(
       WidgetTester tester, {
       FakeTtsCapabilityService? tts,
     }) async {
-      final probe = FakeDependencyProbe();
+      final probe = FakeDependencyProbe({DependencyId.embeddingModel});
       final installer = FakeDependencyInstaller(probe: probe);
       final app = await open(tester,
           prefs: {'tts.source': 'kokoro'},
@@ -394,7 +396,8 @@ void main() {
       testWidgets(
           'Kokoro has a download button in the source menu while its voices '
           'are missing', (tester) async {
-        await open(tester, probe: FakeDependencyProbe());
+        await open(tester,
+            probe: FakeDependencyProbe({DependencyId.embeddingModel}));
         await openMenu(tester, 'Edge · online neural');
 
         expect(download, findsOneWidget); // only the Kokoro row
@@ -413,7 +416,7 @@ void main() {
 
       testWidgets('pressing it downloads Kokoro without switching to it',
           (tester) async {
-        final probe = FakeDependencyProbe();
+        final probe = FakeDependencyProbe({DependencyId.embeddingModel});
         final installer = FakeDependencyInstaller(probe: probe);
         final app = await open(tester, installer: installer, probe: probe);
         await openMenu(tester, 'Edge · online neural');
@@ -430,7 +433,8 @@ void main() {
       testWidgets('the closed field shows the plain name, no button',
           (tester) async {
         await open(tester,
-            prefs: {'tts.source': 'kokoro'}, probe: FakeDependencyProbe());
+            prefs: {'tts.source': 'kokoro'},
+            probe: FakeDependencyProbe({DependencyId.embeddingModel}));
         expect(find.text('Kokoro · offline neural'), findsOneWidget);
         expect(download, findsNothing);
       });
@@ -447,6 +451,7 @@ void main() {
             probe: FakeDependencyProbe({
               DependencyId.whisperBinary,
               DependencyId.whisperModelStandard,
+              DependencyId.embeddingModel,
             }));
         await openMenu(tester, 'Whisper Standard · recommended');
 
@@ -470,7 +475,7 @@ void main() {
       testWidgets(
           'a whisper model downloads the whisper.cpp program first, then '
           'itself', (tester) async {
-        final probe = FakeDependencyProbe();
+        final probe = FakeDependencyProbe({DependencyId.embeddingModel});
         final installer = FakeDependencyInstaller(probe: probe);
         await open(tester, installer: installer, probe: probe);
         await openMenu(tester, 'Whisper Standard · recommended');
@@ -501,7 +506,8 @@ void main() {
       });
 
       testWidgets('a sherpa model downloads only itself', (tester) async {
-        final probe = FakeDependencyProbe({DependencyId.whisperBinary});
+        final probe = FakeDependencyProbe(
+            {DependencyId.whisperBinary, DependencyId.embeddingModel});
         final installer = FakeDependencyInstaller(probe: probe);
         await open(tester, installer: installer, probe: probe);
         await openMenu(tester, 'Whisper Standard · recommended');
@@ -545,6 +551,35 @@ void main() {
         await choose<SttModel>(tester, 'Whisper Standard · recommended',
             'Whisper Tiny · near-instant');
         expect(app.container.read(sttModelProvider), SttModel.whisperFast);
+      });
+    });
+
+    group('intent model', () {
+      testWidgets('no card at all once it is installed', (tester) async {
+        await open(tester); // default probe: everything installed
+        expect(find.text('Intent model · MiniLM (384-d)'), findsNothing);
+      });
+
+      testWidgets(
+          'missing: shows the card with a download button, no card once '
+          'downloaded', (tester) async {
+        final probe = FakeDependencyProbe();
+        final installer = FakeDependencyInstaller(probe: probe);
+        await open(tester, installer: installer, probe: probe);
+
+        expect(find.text('COMMAND UNDERSTANDING'), findsOneWidget);
+        expect(find.text('Intent model · MiniLM (384-d)'), findsOneWidget);
+        expect(find.text('DOWNLOAD'), findsOneWidget);
+
+        await tester.tap(find.text('DOWNLOAD'));
+        await let(tester);
+        expect(installer.installs, [DependencyId.embeddingModel]);
+        expect(find.textContaining('Downloading'), findsOneWidget);
+
+        await installer.finish();
+        await let(tester);
+        await let(tester);
+        expect(find.text('Intent model · MiniLM (384-d)'), findsNothing);
       });
     });
   });

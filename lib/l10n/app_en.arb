@@ -279,5 +279,11 @@
   "settingsSttDelay": "End-of-speech delay",
   "@settingsSttDelay": {},
   "settingsSttMissing": "Speech engine not installed — drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.",
-  "@settingsSttMissing": {}
+  "@settingsSttMissing": {},
+  "settingsIntentModel": "Command understanding",
+  "@settingsIntentModel": {},
+  "settingsIntentModelHint": "Understands phrasing beyond exact keywords. Falls back to keyword matching until installed.",
+  "@settingsIntentModelHint": {},
+  "installDownloadAction": "Download",
+  "@installDownloadAction": {}
 }

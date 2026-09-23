@@ -189,6 +189,9 @@ class Installs extends Notifier<Map<DependencyId, InstallState>> {
       ref.invalidate(speechEngineBootProvider);
       ref.invalidate(speechTranscriberProvider);
     }
+    if (ids.contains(DependencyId.embeddingModel)) {
+      ref.invalidate(textEmbedderProvider);
+    }
   }
 
   static bool _isSpeechRecognition(DependencyId id) => switch (id) {
