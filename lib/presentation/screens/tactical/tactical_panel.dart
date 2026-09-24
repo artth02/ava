@@ -6,18 +6,18 @@ import '../../providers/app_providers.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/ava_state_logo.dart';
 import '../../widgets/ava_voice_bars.dart';
+import 'ask_field.dart';
 import 'console_log_view.dart';
-import 'dev_query_field.dart';
 import 'last_command_card.dart';
 
 /// Right-hand host panel for the active profile (spec §5): the wordmark, the
 /// last-command card and the voice bars — plus, unless hidden with the card's
-/// Logs toggle, the log stream with its dev command field. Game configuration
-/// opens from the game's row in the sidebar; voice settings from the sidebar's
+/// Logs toggle, the log stream with its ask field. Game configuration opens
+/// from the game's row in the sidebar; voice settings from the sidebar's
 /// Settings row.
 ///
 /// The voice bars move with the toggle:
-///  - logs shown:  wordmark · compact bars · card · log history · command field
+///  - logs shown:  wordmark · compact bars · card · log history · ask field
 ///  - logs hidden: wordmark · [card · bars], the pair sitting low in the space
 ///    below — so there is a wide gap between the wordmark and the card, and only
 ///    a small one between the card and the bars
@@ -65,7 +65,7 @@ class TacticalPanel extends ConsumerWidget {
           Divider(height: 1, color: AvaTheme.dividerLow),
           const Padding(
             padding: EdgeInsets.all(12),
-            child: DevQueryField(),
+            child: AskField(),
           ),
         ] else
           // The card and the bars travel as one group, sitting low in what is

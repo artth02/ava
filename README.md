@@ -71,14 +71,16 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 - ✅ In-app downloads for Kokoro, whisper.cpp, sherpa-onnx and the on-device embedding
   classifier, with progress, cancel and resume
 - ✅ Windows installer (`Setup.exe`, per-user, no admin) alongside the portable zip
-- 🚧 Universe lore RAG: ask A.V.A about ships, weapons, components (Erkul-derived data)
-  and "where do I buy or find X" questions, answered from a local Drift/SQLite corpus
-  (chunk embeddings as blobs, brute-force cosine in Dart), not the keybind pipeline.
-  The corpus schema is in place; the embedding model this session added for intent
-  parsing is the same one this needs. Missing: the corpus builder (scunpacked +
-  starcitizen.tools ingest), retrieval + answer synthesis (a `llama.cpp` intent path
-  exists as an unreachable stub and is the generation backend this would use), and a way
-  to ask a question without it being parsed as a keybind command. Full design in
+- 🚧 Universe lore RAG: ask A.V.A about ships, weapons, components and "where do I buy or
+  find X", answered from a local corpus (`api.star-citizen.wiki`-sourced, Drift/SQLite,
+  chunk embeddings as blobs, brute-force cosine in Dart) instead of the keybind pipeline —
+  a bare typed question or a call-worded voice question routes to lore, a command still
+  routes to the injector, and a misheard question gets a second look at lore before it's
+  counted as a failed command. Answers phrase from a local `llama-server` (Qwen3, two
+  download-button tiers) when installed, falling back to a template synthesizer otherwise —
+  either way the LLM only ever phrases retrieved facts, never invents them. Missing: a
+  shipped/downloadable corpus (build it yourself via `tool/lore/fetch_sources.dart` +
+  `tool/lore/build_universe_db.dart`, see `docs/lore-corpus-sources.md`). Full design in
   `docs/lore-rag-plan.md`
 
 ## Install (Windows)

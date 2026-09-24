@@ -111,7 +111,11 @@ class Shops extends Table {
 class ShopInventory extends Table {
   TextColumn get shopId => text()();
   TextColumn get itemId => text()();
-  RealColumn get price => real().nullable()();
+
+  /// A terminal usually only buys or only sells a given item, not both —
+  /// both are nullable, never both null.
+  RealColumn get priceBuy => real().nullable()();
+  RealColumn get priceSell => real().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {shopId, itemId};
@@ -202,14 +206,16 @@ class ShopListingRow {
     required this.shopId,
     required this.shopName,
     this.locationId,
-    this.price,
+    this.priceBuy,
+    this.priceSell,
   });
 
   final String itemId;
   final String shopId;
   final String shopName;
   final String? locationId;
-  final double? price;
+  final double? priceBuy;
+  final double? priceSell;
 }
 
 class ShipLoadoutRow {
@@ -271,7 +277,7 @@ class UniverseDatabase extends _$UniverseDatabase {
   UniverseDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   Future<Map<String, String>> corpusMeta() async {
     final rows = await select(corpusMetaTable).get();
@@ -305,11 +311,25 @@ class UniverseDatabase extends _$UniverseDatabase {
   Future<List<Item>> itemsByIds(Iterable<String> ids) =>
       (select(items)..where((t) => t.id.isIn(ids))).get();
 
-  Future<List<Item>> itemsInFamily(String family) =>
-      (select(items)..where((t) => t.family.equals(family))).get();
+  /// Every maker's items of one type/line — [typeKey] is a family minus its
+  /// manufacturer (`WeaponGun:LaserRepeater`). The LIKE narrows in SQL; the
+  /// exact suffix check drops anything its `_` wildcard over-matched.
+  Future<List<Item>> itemsOfFamilyType(String typeKey) async {
+    final rows = await (select(items)..where((t) => t.family.like('%:$typeKey'))).get();
+    return rows.where((i) => i.family.endsWith(':$typeKey')).toList();
+  }
 
   Future<List<Ship>> shipsByIds(Iterable<String> ids) =>
       (select(ships)..where((t) => t.id.isIn(ids))).get();
+
+  Future<List<Commodity>> commoditiesByIds(Iterable<String> ids) =>
+      (select(commodities)..where((t) => t.id.isIn(ids))).get();
+
+  Future<List<Location>> locationsByIds(Iterable<String> ids) =>
+      (select(locations)..where((t) => t.id.isIn(ids))).get();
+
+  Future<List<Manufacturer>> manufacturersByIds(Iterable<String> ids) =>
+      (select(manufacturers)..where((t) => t.id.isIn(ids))).get();
 
   Future<List<Location>> allLocations() => select(locations).get();
 
@@ -326,7 +346,8 @@ class UniverseDatabase extends _$UniverseDatabase {
           shopId: row.readTable(shops).id,
           shopName: row.readTable(shops).name,
           locationId: row.readTable(shops).locationId,
-          price: row.readTable(shopInventory).price,
+          priceBuy: row.readTable(shopInventory).priceBuy,
+          priceSell: row.readTable(shopInventory).priceSell,
         ),
     ];
   }

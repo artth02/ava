@@ -22,6 +22,9 @@ import '../../core/platform/global_hotkey_hook_fake.dart';
 import '../../core/platform/input_injector.dart';
 import '../../core/platform/input_injector_fake.dart';
 import '../../core/platform/input_injector_windows.dart';
+import '../../core/platform/process_job.dart';
+import '../../core/platform/process_job_fake.dart';
+import '../../core/platform/process_job_windows.dart';
 import '../../core/queue/serial_action_queue.dart';
 import '../../core/trace/command_trace.dart';
 import '../../domain/intent_engine.dart';
@@ -34,16 +37,23 @@ import '../../game/data/keybind/merged_keymap_repository.dart';
 import '../../game/data/keybind/user_override_keymap_repository.dart';
 import '../../game/data/keybind/xml_keybind_repository.dart';
 import '../../data/settings/settings_store.dart';
+import '../../game/domain/assistant_help.dart';
 import '../../game/domain/command_address.dart';
 import '../../game/domain/entities/game_profile.dart';
 import '../../game/domain/entities/keybind.dart';
 import '../../game/domain/intent_catalog.dart';
+import '../../game/domain/lore/lore_entities.dart';
+import '../../game/domain/lore/lore_reply.dart';
+import '../../game/domain/lore/question_parser.dart';
+import '../../game/domain/lore/utterance_router.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../game/domain/repositories/keybind_repository.dart';
 import '../../game/domain/ship_lexicon.dart';
 import '../../game/domain/usecases/execute_command_chain.dart';
 import '../../game/domain/usecases/execute_voice_command.dart';
+import '../../game/domain/utterance_outcome.dart';
 import 'ava_state_provider.dart';
+import 'lore_providers.dart';
 import 'voice_providers.dart';
 
 // ---------------------------------------------------------------------------
@@ -71,6 +81,14 @@ final inputInjectorProvider = Provider<InputInjector>((ref) {
 
 final focusGuardProvider = Provider<FocusGuard>((ref) {
   return Platform.isWindows ? WindowsFocusGuard() : FakeFocusGuard();
+});
+
+/// One Job Object for the app's lifetime — every spawned engine
+/// (`whisper-server`, `llama-server`) is assigned to it so Windows kills them
+/// the instant this app's process handle closes, crash or not.
+final processJobProvider = Provider<ProcessJob>((ref) {
+  final log = ref.watch(consoleLogProvider);
+  return Platform.isWindows ? WindowsProcessJob(log: log) : FakeProcessJob();
 });
 
 final hotkeyHookProvider = Provider<GlobalHotkeyHook>((ref) {
@@ -261,7 +279,7 @@ final intentParserProvider = FutureProvider<IntentParser>((ref) async {
       final embedder = await ref.watch(textEmbedderProvider.future);
       if (embedder == null) {
         log.warning(
-          'Intent engine: embedding model not installed — offline keyword rules',
+          'Intent engine: embedding model not installed · offline keyword rules',
         );
         return fake;
       }
@@ -272,14 +290,8 @@ final intentParserProvider = FutureProvider<IntentParser>((ref) async {
       );
       log.info('Intent anchors ready in ${anchorsTimer.elapsedMilliseconds} ms');
       ref.onDispose(embedding.dispose);
-      log.success('Intent engine: keyword-first, embedding classifier on miss');
+      log.info('Intent engine: keyword-first, embedding classifier on miss');
       return FastPathIntentParser(fast: fake, slow: embedding, log: log);
-
-    case IntentEngine.llama:
-      // Not implemented yet (Phase 5). Fall back rather than silently switch
-      // to a different engine than the one the user configured.
-      log.warning('Intent engine: llama.cpp not implemented yet — offline keyword rules');
-      return fake;
   }
 });
 
@@ -525,14 +537,15 @@ class LastExecutedCommand extends Notifier<ExecutedCommand?> {
 }
 
 final commandRunnerProvider =
-    AsyncNotifierProvider<CommandRunner, CommandResult?>(CommandRunner.new);
+    AsyncNotifierProvider<CommandRunner, UtteranceOutcome?>(CommandRunner.new);
 
-class CommandRunner extends AsyncNotifier<CommandResult?> {
+class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   @override
-  Future<CommandResult?> build() async => null;
+  Future<UtteranceOutcome?> build() async => null;
 
-  /// Serializes overlapping utterances so two commands can't race through the
-  /// use case + injection queue. Chained, error-swallowing.
+  /// Serializes overlapping utterances so two commands (or a command and a
+  /// lore turn) can't race through the use case + injection queue. Chained,
+  /// error-swallowing.
   Future<void> _lock = Future<void>.value();
 
   /// Last addressed command text actually run + when. An identical command
@@ -545,10 +558,17 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
   DateTime _lastFiredAt = DateTime.fromMillisecondsSinceEpoch(0);
   static const _dedupeWindow = Duration(milliseconds: 1500);
 
+  /// Same idea, for lore: an identical question inside [_dedupeWindow] is a
+  /// repeat of one utterance, not a second question.
+  String? _lastLoreText;
+  DateTime _lastLoreFiredAt = DateTime.fromMillisecondsSinceEpoch(0);
+
   /// Runs [transcript] as a command. Resolves to `true` only when a keystroke
-  /// was actually injected. [trace] carries Mic/VAD/STT steps already
-  /// recorded by [VoiceListener]; typed input (no spoken utterance behind it)
-  /// passes none, so those three stages are recorded as skipped here.
+  /// was actually injected — a lore reply, a pending-clarification turn, and
+  /// an ignored utterance all resolve to `false`. [trace] carries Mic/VAD/STT
+  /// steps already recorded by [VoiceListener]; typed input (no spoken
+  /// utterance behind it) passes none, so those three stages are recorded as
+  /// skipped here.
   Future<bool> run(String transcript, {TraceRecorder? trace}) {
     final effectiveTrace = trace ??
         (TraceRecorder()
@@ -558,6 +578,47 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     final result = _lock.then((_) => _run(transcript, effectiveTrace));
     _lock = result.then<void>((_) {}, onError: (_) {});
     return result;
+  }
+
+  /// Bypasses the call-word gate (a typed question is unambiguous) and always
+  /// goes through lore, following a pending clarification if there is one.
+  Future<LoreReply?> runLore(String text) {
+    final result = _lock.then((_) => _runLoreDirect(text));
+    _lock = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
+  /// The main page's "ask anything" field: an addressed utterance
+  /// (`"AVA, ..."`) runs the normal command/lore pipeline, call-word gated
+  /// exactly like voice; a bare question with no call word skips straight to
+  /// [runLore] when lore is on, so a typed question never needs a prefix.
+  Future<void> ask(String text) {
+    final result = _lock.then((_) => _ask(text));
+    _lock = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<void> _ask(String text) async {
+    final address = await _parseAddress(text);
+    if (address.addressed) {
+      await _run(
+        text,
+        TraceRecorder()
+          ..skip('Mic', 'typed input')
+          ..skip('VAD', 'typed input')
+          ..skip('Speech-to-text', 'typed input'),
+      );
+      return;
+    }
+    if (isHelpQuestion(text)) {
+      await _answerHelp(text);
+      return;
+    }
+    if (ref.read(loreEnabledProvider)) {
+      await _runLoreDirect(text);
+    } else {
+      state = const AsyncData(Ignored(IgnoreReason.noCallWord));
+    }
   }
 
   static const _preResolverStages = [
@@ -573,10 +634,11 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     // Always surface the raw input text, verbose or not.
     console.transcript('Heard: "$transcript"');
 
-    // Require "[ship name / 'ship'] + [command]". A transcript without a
-    // recognised call word is not a command — do nothing.
-    final command = await _stripAddress(transcript);
-    if (command == null) {
+    // Require "[ship name / 'ship'] + [command or question]". An utterance
+    // without a recognised call word is addressed to no one — do nothing,
+    // regardless of lore.
+    final address = await _parseAddress(transcript);
+    if (!address.addressed) {
       const reason = 'no call word';
       console.transcript('Ignored — no call word: "$transcript"');
       for (final stage in _preResolverStages) {
@@ -589,27 +651,91 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
             keybind: null,
             notPressed: const [],
           ));
+      state = const AsyncData(Ignored(IgnoreReason.noCallWord));
       return false;
     }
+    final command = address.command;
 
-    // Nothing is voice-runnable until the user enables commands — skip the
-    // parse (and any LLM round-trip) entirely in that state.
-    if (ref.read(enabledCommandsProvider).isEmpty) {
-      const reason = 'no commands enabled';
-      console.transcript('Ignored — no commands enabled');
-      for (final stage in _preResolverStages) {
-        trace.skip(stage, reason);
-      }
-      const outcome = 'Ignored — no commands enabled';
-      console.commandRun(outcome,
-          data: (
-            trace: trace.finish(outcome),
-            keybind: null,
-            notPressed: const [],
-          ));
-      return false;
+    final loreEnabled = ref.read(loreEnabledProvider);
+    final commandsEnabled = ref.read(enabledCommandsProvider).isNotEmpty;
+    final session = ref.read(loreSessionProvider);
+    final questionShaped = isQuestionShaped(command);
+
+    LoreRepository? repo;
+    var hasEntityHit = false;
+    if (loreEnabled) {
+      repo = await ref.read(loreRepositoryProvider.future);
+      if (repo != null) hasEntityHit = repo.resolveEntities(command).isNotEmpty;
     }
 
+    final route = routeUtterance(
+      sessionPending: session.isPending,
+      loreEnabled: loreEnabled,
+      questionShaped: questionShaped,
+      commandsEnabled: commandsEnabled,
+      hasEntityHit: hasEntityHit,
+      isHelpQuestion: isHelpQuestion(command),
+    );
+
+    switch (route) {
+      case SessionRoute():
+        // No CommandTrace for lore — its own [loreReply] log entry carries
+        // its trace (mode, facts used, latency; see lore_trace_dialog.dart).
+        await _continueLoreSession(command, console);
+        return false;
+
+      case HelpRoute():
+        await _answerHelp(command);
+        return false;
+
+      case LoreRoute():
+        await _askLoreAndReport(command, address.call, console);
+        return false;
+
+      case CommandRoute():
+        return _runCommand(
+          transcript,
+          command,
+          trace,
+          console,
+          loreEnabled: loreEnabled,
+          hasEntityHit: hasEntityHit,
+          call: address.call,
+        );
+
+      case IgnoredRoute(:final reason):
+        final why = switch (reason) {
+          IgnoreReason.noCommandsEnabled => 'no commands enabled',
+          IgnoreReason.noCallWord => 'no call word',
+          IgnoreReason.loreDisabled => 'lore disabled',
+          IgnoreReason.duplicateLore => 'duplicate lore question',
+          IgnoreReason.empty => 'empty',
+        };
+        console.transcript('Ignored — $why: "$transcript"');
+        for (final stage in _preResolverStages) {
+          trace.skip(stage, why);
+        }
+        final outcome = 'Ignored — $why';
+        console.commandRun(outcome,
+            data: (
+              trace: trace.finish(outcome),
+              keybind: null,
+              notPressed: const [],
+            ));
+        state = AsyncData(Ignored(reason));
+        return false;
+    }
+  }
+
+  Future<bool> _runCommand(
+    String transcript,
+    String command,
+    TraceRecorder trace,
+    ConsoleLog console, {
+    required bool loreEnabled,
+    required bool hasEntityHit,
+    required String? call,
+  }) async {
     final now = DateTime.now();
     if (command == _lastCommand && now.difference(_lastFiredAt) < _dedupeWindow) {
       const reason = 'Duplicate — repeated, ignored';
@@ -629,18 +755,37 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     // copyWithPrevious went @internal in riverpod 3.0 but is still the only way
     // to keep .value showing the last result while isLoading flips true.
     // ignore: invalid_use_of_internal_member
-    state = const AsyncLoading<CommandResult?>().copyWithPrevious(state);
+    state = const AsyncLoading<UtteranceOutcome?>().copyWithPrevious(state);
     final chainState = await AsyncValue.guard(() async {
       final chain = ref.read(executeCommandChainProvider);
       return chain.call(command, trace: trace);
     });
     final results = chainState.value?.results ?? const <CommandResult>[];
     final lastResult = results.isEmpty ? null : results.last;
-    state = chainState.hasError
-        ? AsyncValue<CommandResult?>.error(
-            chainState.error!, chainState.stackTrace!)
-        : AsyncData<CommandResult?>(lastResult);
     final executed = results.any((r) => r.didExecute);
+
+    // A transcript that didn't parse as a command, or parsed under
+    // confidence, gets one more look as a lore question before it's counted
+    // as a failure — a misheard question ("what's my ship's cargo") can look
+    // exactly like a failed command.
+    if (!chainState.hasError &&
+        !executed &&
+        lastResult != null &&
+        shouldFallbackToLore(
+          outcome: lastResult.outcome,
+          loreEnabled: loreEnabled,
+          hasEntityHit: hasEntityHit,
+        )) {
+      console.transcript('Not a recognised command — trying lore: "$command"');
+      await _askLoreAndReport(command, call, console);
+      return false;
+    }
+
+    state = chainState.hasError
+        ? AsyncValue<UtteranceOutcome?>.error(
+            chainState.error!, chainState.stackTrace!)
+        : AsyncData<UtteranceOutcome?>(
+            lastResult == null ? null : CommandRan(lastResult));
 
     if (lastResult != null) {
       ref.read(lastCommandOutcomeProvider.notifier).report(lastResult.outcome);
@@ -700,17 +845,126 @@ class CommandRunner extends AsyncNotifier<CommandResult?> {
     return executed;
   }
 
-  /// Returns the command portion when [transcript] is `[call] + [command]`,
-  /// else null. Degrades to "no gate" only if the lexicon asset fails to load.
-  Future<String?> _stripAddress(String transcript) async {
+  /// A fresh lore question (not a follow-up) — resolves the call word to a
+  /// ship id when it named one, asks, reports the reply, updates the UI
+  /// providers. Never throws its way out — a missing repository (lore
+  /// toggled off/corpus uninstalled between the route decision and here)
+  /// degrades to [IgnoreReason.loreDisabled].
+  Future<void> _askLoreAndReport(
+      String command, String? call, ConsoleLog console) async {
+    final now = DateTime.now();
+    if (command == _lastLoreText && now.difference(_lastLoreFiredAt) < _dedupeWindow) {
+      console.transcript('Ignored — duplicate lore question: "$command"');
+      state = const AsyncData(Ignored(IgnoreReason.duplicateLore));
+      return;
+    }
+
+    final ask = await ref.read(askLoreProvider.future);
+    if (ask == null) {
+      state = const AsyncData(Ignored(IgnoreReason.loreDisabled));
+      return;
+    }
+
+    String? addressedShipId;
+    if (call != null) {
+      final repo = await ref.read(loreRepositoryProvider.future);
+      final hits = repo?.resolveEntities(call, limit: 1) ?? const [];
+      if (hits.isNotEmpty && hits.first.ref.kind == EntityKind.ship) {
+        addressedShipId = hits.first.ref.id;
+      }
+    }
+
+    final reply = await ask.ask(command,
+        languageTag: ref.read(replyLanguageProvider), addressedCall: addressedShipId);
+    _lastLoreText = command;
+    _lastLoreFiredAt = now;
+    syncLoreUi(ref, ask.session);
+
+    console.loreReply(command, data: reply);
+    state = AsyncData(LoreReplied(reply));
+  }
+
+  /// A follow-up while a lore clarification is pending (`[call] + "size
+  /// three"`). Leaves state untouched (and the session pending) when the
+  /// utterance still doesn't resolve the pending facet — nothing to report
+  /// yet, same as the old "duplicate" early-outs never touched state either.
+  Future<void> _continueLoreSession(String command, ConsoleLog console) async {
+    final ask = await ref.read(askLoreProvider.future);
+    final session = ref.read(loreSessionProvider);
+    if (ask == null) {
+      // The session claims to be pending but the repository is gone (lore
+      // toggled off, or the corpus was removed mid-session) — drop it rather
+      // than leave the pilot stuck waiting forever.
+      session.cancel();
+      syncLoreUi(ref, session);
+      state = const AsyncData(Ignored(IgnoreReason.loreDisabled));
+      return;
+    }
+
+    final reply =
+        await ask.continueSession(command, languageTag: ref.read(replyLanguageProvider));
+    syncLoreUi(ref, session);
+    if (reply == null) return;
+
+    console.loreReply(command, data: reply);
+    state = AsyncData(LoreReplied(reply));
+  }
+
+  Future<LoreReply?> _runLoreDirect(String text) async {
+    final session = ref.read(loreSessionProvider);
+    final ask = await ref.read(askLoreProvider.future);
+    if (ask == null) return null;
+
+    // A follow-up that still doesn't resolve the pending facet returns null
+    // (session stays pending, same as the voice path) — it never silently
+    // becomes a brand-new question.
+    final languageTag = ref.read(replyLanguageProvider);
+    final reply = session.isPending
+        ? await ask.continueSession(text, languageTag: languageTag)
+        : await ask.ask(text, languageTag: languageTag);
+    syncLoreUi(ref, session);
+    if (reply != null) {
+      ref.read(consoleLogProvider).loreReply(text, data: reply);
+      state = AsyncData(LoreReplied(reply));
+    }
+    return reply;
+  }
+
+  /// A question about A.V.A itself ("what can you help me with?"), not the
+  /// corpus — no repo/LLM call, built synchronously from already-curated
+  /// data (`lib/game/domain/assistant_help.dart`). Reported through the same
+  /// [LoreReplied]/`console.loreReply` plumbing as a real lore turn so it
+  /// shows up in the log panel with a working DETAILS trace, without a new
+  /// outcome type or UI.
+  Future<void> _answerHelp(String question) async {
+    final enabled = ref.read(enabledCommandsProvider);
+    final commands = [
+      for (final s in kIntentCatalog) if (enabled.contains(s.action)) s,
+    ];
+    final loreAvailable = ref.read(loreEnabledProvider);
+    final answer = buildHelpAnswer(enabledCommands: commands, loreAvailable: loreAvailable);
+    final reply = LoreReply(
+      answer: answer,
+      sources: const ['A.V.A'],
+      languageTag: ref.read(replyLanguageProvider),
+      mode: LoreReplyMode.template,
+      outcome: LoreOutcome.answered,
+    );
+    ref.read(consoleLogProvider).loreReply(question, data: reply);
+    state = AsyncData(LoreReplied(reply));
+  }
+
+  /// Splits [transcript] into `[call] + [rest]`, or [AddressParse.notAddressed]
+  /// when there's no recognised call word. Degrades to "no gate" only if the
+  /// lexicon asset fails to load.
+  Future<AddressParse> _parseAddress(String transcript) async {
     final ShipLexicon lexicon;
     try {
       lexicon = await ref.read(shipLexiconProvider.future);
     } catch (e) {
       ref.read(consoleLogProvider).warning('Ship lexicon unavailable ($e)');
-      return transcript;
+      return AddressParse(addressed: true, command: transcript);
     }
-    final parsed = parseAddressedCommand(transcript, lexicon: lexicon);
-    return parsed.addressed ? parsed.command : null;
+    return parseAddressedCommand(transcript, lexicon: lexicon);
   }
 }

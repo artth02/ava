@@ -6,11 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/logging/console_log.dart';
 import '../../../core/trace/command_trace.dart';
 import '../../../game/domain/entities/keybind.dart';
+import '../../../game/domain/lore/lore_reply.dart';
 import '../../../game/presentation/widgets/keybind_chip.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/ava_theme.dart';
 import 'command_trace_dialog.dart';
+import 'lore_trace_dialog.dart';
 
 /// Real-time console: STT text + pipeline status lines (spec §5).
 class ConsoleLogView extends ConsumerStatefulWidget {
@@ -146,6 +148,7 @@ const _kLineStyle =
       LogKind.keybind => (const Color(0xFF8BB7E0), 'BIND'),
       LogKind.inject => (AvaTheme.ok, 'INJ'),
       LogKind.commandRun => (AvaTheme.accent, 'CMD'),
+      LogKind.loreReply => (const Color(0xFFB98BE0), 'LORE'),
     };
 
 /// Width of the widest `[TAG]`, measured in the line's own (proportional) font.
@@ -184,6 +187,7 @@ class _Line extends StatelessWidget {
 
     Keybind? chipKeybind;
     CommandTrace? detailsTrace;
+    LoreReply? loreDetails;
     var notPressed = const <Keybind>[];
     if (entry.kind == LogKind.keybind && entry.data is Keybind) {
       chipKeybind = entry.data as Keybind;
@@ -199,6 +203,8 @@ class _Line extends StatelessWidget {
         detailsTrace = trace;
         notPressed = keys;
       }
+    } else if (entry.kind == LogKind.loreReply && entry.data is LoreReply) {
+      loreDetails = entry.data as LoreReply;
     }
 
     return Padding(
@@ -266,6 +272,17 @@ class _Line extends StatelessWidget {
               InkWell(
                 mouseCursor: AvaTheme.clickable,
                 onTap: () => showCommandTraceDialog(context, detailsTrace!),
+                child: Text(l10n.logsDetails.toUpperCase(),
+                    style: TextStyle(
+                        color: AvaTheme.accent, fontSize: 10, letterSpacing: 1)),
+              ),
+            ],
+            if (loreDetails != null) ...[
+              const SizedBox(width: 8),
+              InkWell(
+                mouseCursor: AvaTheme.clickable,
+                onTap: () =>
+                    showLoreTraceDialog(context, entry.message, loreDetails!),
                 child: Text(l10n.logsDetails.toUpperCase(),
                     style: TextStyle(
                         color: AvaTheme.accent, fontSize: 10, letterSpacing: 1)),

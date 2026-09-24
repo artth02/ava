@@ -2628,17 +2628,30 @@ class $ShopInventoryTable extends ShopInventory
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _priceMeta = const VerificationMeta('price');
+  static const VerificationMeta _priceBuyMeta = const VerificationMeta(
+    'priceBuy',
+  );
   @override
-  late final GeneratedColumn<double> price = GeneratedColumn<double>(
-    'price',
+  late final GeneratedColumn<double> priceBuy = GeneratedColumn<double>(
+    'price_buy',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _priceSellMeta = const VerificationMeta(
+    'priceSell',
+  );
+  @override
+  late final GeneratedColumn<double> priceSell = GeneratedColumn<double>(
+    'price_sell',
     aliasedName,
     true,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
   @override
-  List<GeneratedColumn> get $columns => [shopId, itemId, price];
+  List<GeneratedColumn> get $columns => [shopId, itemId, priceBuy, priceSell];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2667,10 +2680,16 @@ class $ShopInventoryTable extends ShopInventory
     } else if (isInserting) {
       context.missing(_itemIdMeta);
     }
-    if (data.containsKey('price')) {
+    if (data.containsKey('price_buy')) {
       context.handle(
-        _priceMeta,
-        price.isAcceptableOrUnknown(data['price']!, _priceMeta),
+        _priceBuyMeta,
+        priceBuy.isAcceptableOrUnknown(data['price_buy']!, _priceBuyMeta),
+      );
+    }
+    if (data.containsKey('price_sell')) {
+      context.handle(
+        _priceSellMeta,
+        priceSell.isAcceptableOrUnknown(data['price_sell']!, _priceSellMeta),
       );
     }
     return context;
@@ -2690,9 +2709,13 @@ class $ShopInventoryTable extends ShopInventory
         DriftSqlType.string,
         data['${effectivePrefix}item_id'],
       )!,
-      price: attachedDatabase.typeMapping.read(
+      priceBuy: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
-        data['${effectivePrefix}price'],
+        data['${effectivePrefix}price_buy'],
+      ),
+      priceSell: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}price_sell'],
       ),
     );
   }
@@ -2707,19 +2730,27 @@ class ShopInventoryData extends DataClass
     implements Insertable<ShopInventoryData> {
   final String shopId;
   final String itemId;
-  final double? price;
+
+  /// A terminal usually only buys or only sells a given item, not both —
+  /// both are nullable, never both null.
+  final double? priceBuy;
+  final double? priceSell;
   const ShopInventoryData({
     required this.shopId,
     required this.itemId,
-    this.price,
+    this.priceBuy,
+    this.priceSell,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['shop_id'] = Variable<String>(shopId);
     map['item_id'] = Variable<String>(itemId);
-    if (!nullToAbsent || price != null) {
-      map['price'] = Variable<double>(price);
+    if (!nullToAbsent || priceBuy != null) {
+      map['price_buy'] = Variable<double>(priceBuy);
+    }
+    if (!nullToAbsent || priceSell != null) {
+      map['price_sell'] = Variable<double>(priceSell);
     }
     return map;
   }
@@ -2728,9 +2759,12 @@ class ShopInventoryData extends DataClass
     return ShopInventoryCompanion(
       shopId: Value(shopId),
       itemId: Value(itemId),
-      price: price == null && nullToAbsent
+      priceBuy: priceBuy == null && nullToAbsent
           ? const Value.absent()
-          : Value(price),
+          : Value(priceBuy),
+      priceSell: priceSell == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priceSell),
     );
   }
 
@@ -2742,7 +2776,8 @@ class ShopInventoryData extends DataClass
     return ShopInventoryData(
       shopId: serializer.fromJson<String>(json['shopId']),
       itemId: serializer.fromJson<String>(json['itemId']),
-      price: serializer.fromJson<double?>(json['price']),
+      priceBuy: serializer.fromJson<double?>(json['priceBuy']),
+      priceSell: serializer.fromJson<double?>(json['priceSell']),
     );
   }
   @override
@@ -2751,24 +2786,28 @@ class ShopInventoryData extends DataClass
     return <String, dynamic>{
       'shopId': serializer.toJson<String>(shopId),
       'itemId': serializer.toJson<String>(itemId),
-      'price': serializer.toJson<double?>(price),
+      'priceBuy': serializer.toJson<double?>(priceBuy),
+      'priceSell': serializer.toJson<double?>(priceSell),
     };
   }
 
   ShopInventoryData copyWith({
     String? shopId,
     String? itemId,
-    Value<double?> price = const Value.absent(),
+    Value<double?> priceBuy = const Value.absent(),
+    Value<double?> priceSell = const Value.absent(),
   }) => ShopInventoryData(
     shopId: shopId ?? this.shopId,
     itemId: itemId ?? this.itemId,
-    price: price.present ? price.value : this.price,
+    priceBuy: priceBuy.present ? priceBuy.value : this.priceBuy,
+    priceSell: priceSell.present ? priceSell.value : this.priceSell,
   );
   ShopInventoryData copyWithCompanion(ShopInventoryCompanion data) {
     return ShopInventoryData(
       shopId: data.shopId.present ? data.shopId.value : this.shopId,
       itemId: data.itemId.present ? data.itemId.value : this.itemId,
-      price: data.price.present ? data.price.value : this.price,
+      priceBuy: data.priceBuy.present ? data.priceBuy.value : this.priceBuy,
+      priceSell: data.priceSell.present ? data.priceSell.value : this.priceSell,
     );
   }
 
@@ -2777,50 +2816,57 @@ class ShopInventoryData extends DataClass
     return (StringBuffer('ShopInventoryData(')
           ..write('shopId: $shopId, ')
           ..write('itemId: $itemId, ')
-          ..write('price: $price')
+          ..write('priceBuy: $priceBuy, ')
+          ..write('priceSell: $priceSell')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(shopId, itemId, price);
+  int get hashCode => Object.hash(shopId, itemId, priceBuy, priceSell);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ShopInventoryData &&
           other.shopId == this.shopId &&
           other.itemId == this.itemId &&
-          other.price == this.price);
+          other.priceBuy == this.priceBuy &&
+          other.priceSell == this.priceSell);
 }
 
 class ShopInventoryCompanion extends UpdateCompanion<ShopInventoryData> {
   final Value<String> shopId;
   final Value<String> itemId;
-  final Value<double?> price;
+  final Value<double?> priceBuy;
+  final Value<double?> priceSell;
   final Value<int> rowid;
   const ShopInventoryCompanion({
     this.shopId = const Value.absent(),
     this.itemId = const Value.absent(),
-    this.price = const Value.absent(),
+    this.priceBuy = const Value.absent(),
+    this.priceSell = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ShopInventoryCompanion.insert({
     required String shopId,
     required String itemId,
-    this.price = const Value.absent(),
+    this.priceBuy = const Value.absent(),
+    this.priceSell = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : shopId = Value(shopId),
        itemId = Value(itemId);
   static Insertable<ShopInventoryData> custom({
     Expression<String>? shopId,
     Expression<String>? itemId,
-    Expression<double>? price,
+    Expression<double>? priceBuy,
+    Expression<double>? priceSell,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (shopId != null) 'shop_id': shopId,
       if (itemId != null) 'item_id': itemId,
-      if (price != null) 'price': price,
+      if (priceBuy != null) 'price_buy': priceBuy,
+      if (priceSell != null) 'price_sell': priceSell,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2828,13 +2874,15 @@ class ShopInventoryCompanion extends UpdateCompanion<ShopInventoryData> {
   ShopInventoryCompanion copyWith({
     Value<String>? shopId,
     Value<String>? itemId,
-    Value<double?>? price,
+    Value<double?>? priceBuy,
+    Value<double?>? priceSell,
     Value<int>? rowid,
   }) {
     return ShopInventoryCompanion(
       shopId: shopId ?? this.shopId,
       itemId: itemId ?? this.itemId,
-      price: price ?? this.price,
+      priceBuy: priceBuy ?? this.priceBuy,
+      priceSell: priceSell ?? this.priceSell,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2848,8 +2896,11 @@ class ShopInventoryCompanion extends UpdateCompanion<ShopInventoryData> {
     if (itemId.present) {
       map['item_id'] = Variable<String>(itemId.value);
     }
-    if (price.present) {
-      map['price'] = Variable<double>(price.value);
+    if (priceBuy.present) {
+      map['price_buy'] = Variable<double>(priceBuy.value);
+    }
+    if (priceSell.present) {
+      map['price_sell'] = Variable<double>(priceSell.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -2862,7 +2913,8 @@ class ShopInventoryCompanion extends UpdateCompanion<ShopInventoryData> {
     return (StringBuffer('ShopInventoryCompanion(')
           ..write('shopId: $shopId, ')
           ..write('itemId: $itemId, ')
-          ..write('price: $price, ')
+          ..write('priceBuy: $priceBuy, ')
+          ..write('priceSell: $priceSell, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5702,14 +5754,16 @@ typedef $$ShopInventoryTableCreateCompanionBuilder =
     ShopInventoryCompanion Function({
       required String shopId,
       required String itemId,
-      Value<double?> price,
+      Value<double?> priceBuy,
+      Value<double?> priceSell,
       Value<int> rowid,
     });
 typedef $$ShopInventoryTableUpdateCompanionBuilder =
     ShopInventoryCompanion Function({
       Value<String> shopId,
       Value<String> itemId,
-      Value<double?> price,
+      Value<double?> priceBuy,
+      Value<double?> priceSell,
       Value<int> rowid,
     });
 
@@ -5732,8 +5786,13 @@ class $$ShopInventoryTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<double> get price => $composableBuilder(
-    column: $table.price,
+  ColumnFilters<double> get priceBuy => $composableBuilder(
+    column: $table.priceBuy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get priceSell => $composableBuilder(
+    column: $table.priceSell,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5757,8 +5816,13 @@ class $$ShopInventoryTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<double> get price => $composableBuilder(
-    column: $table.price,
+  ColumnOrderings<double> get priceBuy => $composableBuilder(
+    column: $table.priceBuy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get priceSell => $composableBuilder(
+    column: $table.priceSell,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -5778,8 +5842,11 @@ class $$ShopInventoryTableAnnotationComposer
   GeneratedColumn<String> get itemId =>
       $composableBuilder(column: $table.itemId, builder: (column) => column);
 
-  GeneratedColumn<double> get price =>
-      $composableBuilder(column: $table.price, builder: (column) => column);
+  GeneratedColumn<double> get priceBuy =>
+      $composableBuilder(column: $table.priceBuy, builder: (column) => column);
+
+  GeneratedColumn<double> get priceSell =>
+      $composableBuilder(column: $table.priceSell, builder: (column) => column);
 }
 
 class $$ShopInventoryTableTableManager
@@ -5821,24 +5888,28 @@ class $$ShopInventoryTableTableManager
               ({
                 Value<String> shopId = const Value.absent(),
                 Value<String> itemId = const Value.absent(),
-                Value<double?> price = const Value.absent(),
+                Value<double?> priceBuy = const Value.absent(),
+                Value<double?> priceSell = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShopInventoryCompanion(
                 shopId: shopId,
                 itemId: itemId,
-                price: price,
+                priceBuy: priceBuy,
+                priceSell: priceSell,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String shopId,
                 required String itemId,
-                Value<double?> price = const Value.absent(),
+                Value<double?> priceBuy = const Value.absent(),
+                Value<double?> priceSell = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShopInventoryCompanion.insert(
                 shopId: shopId,
                 itemId: itemId,
-                price: price,
+                priceBuy: priceBuy,
+                priceSell: priceSell,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

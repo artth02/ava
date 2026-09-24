@@ -5,8 +5,9 @@ void main() {
   test('fromId: known ids, unknown/null/legacy → embedding', () {
     expect(IntentEngine.fromId('keyword'), IntentEngine.keyword);
     expect(IntentEngine.fromId('embedding'), IntentEngine.embedding);
-    expect(IntentEngine.fromId('llama'), IntentEngine.llama);
-    for (final legacy in [null, '', 'garbage', 'fast_path', 'qwen']) {
+    // 'llama' is a removed legacy value (IntentEngine.llama no longer
+    // exists) — a pref file from an older build must still open cleanly.
+    for (final legacy in [null, '', 'garbage', 'fast_path', 'qwen', 'llama']) {
       expect(IntentEngine.fromId(legacy), IntentEngine.embedding, reason: '$legacy');
     }
   });
@@ -28,8 +29,7 @@ void main() {
     expect(IntentEngine.fallback, IntentEngine.embedding);
   });
 
-  test('model-id constants are non-empty and stable-looking', () {
-    expect(kLlamaIntentModel, endsWith('.gguf'));
+  test('embedding model repo constant is stable-looking', () {
     expect(kEmbeddingModelRepo, contains('/'));
   });
 }

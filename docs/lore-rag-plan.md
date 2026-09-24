@@ -57,6 +57,13 @@ Decisions taken in this plan (one line each):
   keystrokes, imperatives never become chat.
 - **`lore.enabled` defaults on.** No injection, no network, lazy resource load.
 
+> **Data sources superseded**: the `scunpacked-data` + `starcitizen.tools`-scraping
+> row above was replaced during increment 2 by `api.star-citizen.wiki` (structured
+> specs, prose and real terminal prices, one documented API). See
+> `docs/lore-corpus-sources.md` for what's actually pulled, the gotchas found
+> building it, and how to refresh the corpus after a game patch — that file is the
+> maintenance doc; this one stays the historical design record.
+
 Verified externally: llama.cpp latest release `b10809` (assets
 `llama-b10809-bin-win-{cpu,vulkan,cuda-12.4}-x64.zip`; macOS is now `.tar.gz`,
 the current manifest wrongly assumes `.zip`); `unsloth/Qwen3-1.7B-GGUF` file

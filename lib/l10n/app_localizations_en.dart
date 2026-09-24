@@ -152,7 +152,7 @@ class AppL10nEn extends AppL10n {
   String get searchBindingsHint => 'Filter bindings…';
 
   @override
-  String get devQueryHint => 'Type a command (dev)…';
+  String get devQueryHint => 'Ask anything…';
 
   @override
   String get devQuerySend => 'Send';
@@ -243,10 +243,6 @@ class AppL10nEn extends AppL10n {
   String get settingsTtsEngine => 'TTS engine';
 
   @override
-  String get settingsTtsStub =>
-      'edge-tts / Kokoro-TTS — configured in a later build';
-
-  @override
   String get settingsMicrophone => 'Voice input';
 
   @override
@@ -279,7 +275,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get settingsSpokenRepliesOff =>
-      'Commands run silently — no voice output.';
+      'Commands run silently · no voice output.';
 
   @override
   String get settingsVoiceSource => 'Voice source';
@@ -393,7 +389,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get settingsMicLevelHint =>
-      'Speak normally — bars must cross the line to trigger listening.';
+      'Speak normally · bars must cross the line to trigger listening.';
 
   @override
   String get settingsMicLevelError => 'Couldn\'t open this microphone.';
@@ -435,7 +431,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get settingsSttMissing =>
-      'Speech engine not installed — drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.';
+      'Speech engine not installed · drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.';
 
   @override
   String get settingsIntentModel => 'Command understanding';
@@ -446,4 +442,119 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get installDownloadAction => 'Download';
+
+  @override
+  String get loreSectionLabel => 'Lore';
+
+  @override
+  String get loreEnabledTitle => 'Ask about the universe';
+
+  @override
+  String get loreEnabledSubtitle =>
+      'Ships, weapons, where to buy · grounded in the placed corpus, never invented.';
+
+  @override
+  String get loreCorpusNotInstalled => 'No corpus installed.';
+
+  @override
+  String loreCorpusStatus(
+    String corpusVersion,
+    String gameVersion,
+    String chunkCount,
+  ) {
+    return 'Corpus v$corpusVersion · SC $gameVersion · $chunkCount entries';
+  }
+
+  @override
+  String get loreModelSectionLabel => 'Generation';
+
+  @override
+  String get loreModelHint =>
+      'Phrases answers from the retrieved facts. Without this, replies use a fixed template · still grounded, just less natural.';
+
+  @override
+  String get loreModelFast => 'Fast · Qwen3-0.6B (default)';
+
+  @override
+  String get loreModelQuality => 'Quality · Qwen3-1.7B';
+
+  @override
+  String get loreLlmStatusReady => 'LLM: ready';
+
+  @override
+  String get loreLlmStatusStarting => 'LLM: starting…';
+
+  @override
+  String get loreLlmStatusIdle => 'LLM: installed';
+
+  @override
+  String get loreLlmStatusFailed => 'LLM: unavailable';
+
+  @override
+  String get loreLlmStatusNotInstalled => 'LLM: not installed';
+
+  @override
+  String get loreReplyLanguageLabel => 'Reply language';
+
+  @override
+  String get loreReplyLanguageHint =>
+      'Lore answers only · command confirmations and speech recognition stay English. Template-mode answers stay English too.';
+
+  @override
+  String loreWaitingFor(String facet, String options) {
+    return 'Waiting for: $facet ($options)';
+  }
+
+  @override
+  String get loreCancelAction => 'Cancel';
+
+  @override
+  String get loreTraceTitle => 'Lore reply';
+
+  @override
+  String get loreTraceMode => 'Mode';
+
+  @override
+  String get loreTraceModeLlm => 'LLM';
+
+  @override
+  String get loreTraceModeTemplate => 'Template';
+
+  @override
+  String get loreTraceOutcome => 'Outcome';
+
+  @override
+  String get loreTraceUnderstood => 'Understood as';
+
+  @override
+  String get loreTraceOutcomeAnswered => 'Answered';
+
+  @override
+  String get loreTraceOutcomeAsked => 'Asked a clarifying question';
+
+  @override
+  String get loreTraceOutcomeTaught => 'Explained the facet';
+
+  @override
+  String get loreTraceOutcomeNotFound => 'Not found in the corpus';
+
+  @override
+  String get loreTraceOutcomeCancelled => 'Cancelled';
+
+  @override
+  String get loreTraceOutcomeExpired => 'Expired';
+
+  @override
+  String get loreTraceSources => 'Sources';
+
+  @override
+  String get loreTraceUsedFacts => 'Facts used';
+
+  @override
+  String get loreTraceFollowUp => 'Follow-up';
+
+  @override
+  String loreLatencyMs(int ms) {
+    return '$ms ms';
+  }
 }

@@ -93,13 +93,14 @@ class ManifestEntry {
 
 /// `github.com/ggerganov/whisper.cpp` release tag (weekly `bNNNN`, not semver).
 const String kWhisperCppTag = 'b4938'; // TODO(pin): confirm latest with server bin
-/// `github.com/ggml-org/llama.cpp` release tag.
-const String kLlamaCppTag = 'b4938'; // TODO(pin)
+/// `github.com/ggml-org/llama.cpp` release tag — verified 2026-09-23 against
+/// the live releases page (`docs/lore-rag-plan.md`'s model-research notes).
+const String kLlamaCppTag = 'b10809';
 
 const _hfWhisper = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main';
 const _hfEmbed = 'https://huggingface.co/$kEmbeddingModelRepo/resolve/main';
-const _hfLlama =
-    'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main';
+const _hfQwen3_0_6b = 'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main';
+const _hfQwen3_1_7b = 'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main';
 const _hfSherpaTransducer =
     'https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-en-2023-04-01/resolve/main';
 const _hfSherpaMoonshine =
@@ -302,16 +303,20 @@ const Map<DependencyId, ManifestEntry> kManifest = {
     ],
   ),
 
+  // Windows-only: llama is CPU-build-first here (no verified macOS asset
+  // name), matching how the app actually ships. The CPU zip is the default;
+  // vulkan/cuda builds (`llama-$kLlamaCppTag-bin-win-{vulkan,cuda-12.4}-x64.zip`)
+  // are manual-placement alternatives, same folder, documented in README.
   DependencyId.llamaBinary: ManifestEntry(
     spec: DependencySpec(
       id: DependencyId.llamaBinary,
-      title: 'Intent engine · llama.cpp',
+      title: 'Lore engine · llama.cpp',
       downloadBytes: 20 * 1024 * 1024,
       installBytes: 45 * 1024 * 1024,
     ),
     kind: InstallKind.unzip,
     installSubdir: 'bin/llama',
-    platforms: {TargetOs.windows, TargetOs.macos},
+    platforms: {TargetOs.windows},
     perOs: {
       TargetOs.windows: [
         RemoteArtifact(
@@ -320,29 +325,43 @@ const Map<DependencyId, ManifestEntry> kManifest = {
           destName: 'llama-bin-win-cpu-x64.zip',
         ),
       ],
-      TargetOs.macos: [
-        RemoteArtifact(
-          url: 'https://github.com/ggml-org/llama.cpp/releases/download/'
-              '$kLlamaCppTag/llama-$kLlamaCppTag-bin-macos-arm64.zip',
-          destName: 'llama-bin-macos-arm64.zip',
-        ),
-      ],
     },
   ),
-  DependencyId.llamaModel: ManifestEntry(
+  DependencyId.loreModelFast: ManifestEntry(
     spec: DependencySpec(
-      id: DependencyId.llamaModel,
-      title: 'Intent model · Qwen2.5-0.5B (GGUF)',
-      downloadBytes: 400 * 1024 * 1024,
-      installBytes: 400 * 1024 * 1024,
+      id: DependencyId.loreModelFast,
+      title: 'Lore model · Qwen3-0.6B (fast, default)',
+      downloadBytes: 397 * 1024 * 1024,
+      installBytes: 397 * 1024 * 1024,
     ),
     kind: InstallKind.looseFiles,
     installSubdir: 'models',
     shared: [
       RemoteArtifact(
-        url: '$_hfLlama/$kLlamaIntentModel',
-        destName: kLlamaIntentModel,
-        sizeBytes: 400 * 1024 * 1024,
+        // Kept literal (not LoreModel.fast.fileName) — a const map can't call
+        // an instance getter; LoreModel.fast.fileName must match this.
+        url: '$_hfQwen3_0_6b/Qwen3-0.6B-Q4_K_M.gguf',
+        destName: 'Qwen3-0.6B-Q4_K_M.gguf',
+        sizeBytes: 397 * 1024 * 1024,
+      ),
+    ],
+  ),
+  DependencyId.loreModelQuality: ManifestEntry(
+    spec: DependencySpec(
+      id: DependencyId.loreModelQuality,
+      title: 'Lore model · Qwen3-1.7B (quality)',
+      downloadBytes: 1107409472,
+      installBytes: 1107409472,
+    ),
+    kind: InstallKind.looseFiles,
+    installSubdir: 'models',
+    shared: [
+      RemoteArtifact(
+        // Kept literal — see the fast-tier entry's comment above.
+        url: '$_hfQwen3_1_7b/Qwen3-1.7B-Q4_K_M.gguf',
+        destName: 'Qwen3-1.7B-Q4_K_M.gguf',
+        sizeBytes: 1107409472,
+        sha256: 'b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897',
       ),
     ],
   ),

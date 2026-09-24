@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/entities/tts_voice.dart'
     show kTtsPitchMax, kTtsPitchMin, kTtsSpeedMax, kTtsSpeedMin;
+import '../../domain/reply_language.dart'
+    show kDefaultReplyLanguageTag, kReplyLanguages;
 
 /// Thin typed wrapper over [SharedPreferences] for persisted user settings.
 ///
@@ -36,6 +38,9 @@ class SettingsStore {
   static const _kCustomKeybinds = 'keybind.customOverrides';
   static const _kIntentEngine = 'intent.engine';
   static const _kSetupCompleted = 'setup.completed';
+  static const _kLoreEnabled = 'lore.enabled';
+  static const _kLoreModel = 'lore.model';
+  static const _kReplyLanguage = 'lore.replyLanguage';
 
   // ---- microphone ----------------------------------------------------------
 
@@ -200,6 +205,34 @@ class SettingsStore {
 
   Future<void> setSetupCompleted(bool done) =>
       _prefs.setBool(_kSetupCompleted, done);
+
+  // ---- lore -------------------------------------------------------------
+
+  /// Ask-A.V.A-about-the-universe feature. No injection, no network at
+  /// runtime — just local retrieval, so it defaults on.
+  bool get loreEnabled => _prefs.getBool(_kLoreEnabled) ?? true;
+
+  Future<void> setLoreEnabled(bool on) => _prefs.setBool(_kLoreEnabled, on);
+
+  /// Which `LoreModel` tier the LLM answer path loads: `fast` (default) or
+  /// `quality`. Read through `LoreModel.fromId`.
+  String? get loreModel => _prefs.getString(_kLoreModel);
+
+  Future<void> setLoreModel(String id) => _prefs.setString(_kLoreModel, id);
+
+  /// Lore-answer reply language (BCP-47). Retrieval and STT stay English —
+  /// this only changes the LLM's output language. Defaults to English; an
+  /// unrecognised persisted value (a future removed language) also falls
+  /// back to English rather than sending garbage to the prompt.
+  String get replyLanguage {
+    final tag = _prefs.getString(_kReplyLanguage);
+    return kReplyLanguages.any((l) => l.tag == tag) ? tag! : kDefaultReplyLanguageTag;
+  }
+
+  Future<void> setReplyLanguage(String tag) {
+    assert(kReplyLanguages.any((l) => l.tag == tag), 'unknown reply language "$tag"');
+    return _prefs.setString(_kReplyLanguage, tag);
+  }
 
   Future<void> _write(String key, String? value) async {
     if (value == null) {

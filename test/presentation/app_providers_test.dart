@@ -227,11 +227,13 @@ void main() {
       expect(logged('embedding classifier'), isTrue);
     });
 
-    test('llama is not built yet: keyword rules, not a silent other engine',
+    test('the removed legacy "llama" pref value falls back to embedding',
         () async {
       final c = await make(prefs: {'intent.engine': 'llama'});
+      // No model installed in this fixture, so embedding itself degrades to
+      // keyword rules — the same path as the "not installed" case above.
       expect(await parser(c), isA<FakeIntentParser>());
-      expect(logged('llama.cpp not implemented'), isTrue);
+      expect(logged('embedding model not installed'), isTrue);
     });
   });
 

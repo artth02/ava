@@ -80,6 +80,17 @@ build_windows() {
   powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/tool/bundle_vc_runtime.ps1")" \
     -Target "$(cygpath -w "$src")"
 
+  # The lore corpus, if this machine has built one (tool/lore/refresh_corpus.ps1) — a loose file
+  # next to ava.exe, seeded into app-support on first run (universe_db_locator.dart). Missing is a
+  # warning, not a failure: the shipped app just reports "no corpus installed", same as today.
+  local corpus_src="$(cygpath -u "$APPDATA")/com.ava/ava/universe/universe.sqlite"
+  if [[ -f "$corpus_src" ]]; then
+    log "bundling the lore corpus ($(du -h "$corpus_src" | cut -f1))"
+    cp "$corpus_src" "$src/universe.sqlite"
+  else
+    warn "no lore corpus at $corpus_src — run tool/lore/refresh_corpus.ps1 first to bundle one"
+  fi
+
   zip="$dir/ava-$NAME-windows-x64.zip"; rm -f "$zip"
   if command -v powershell >/dev/null; then
     powershell -NoProfile -Command \

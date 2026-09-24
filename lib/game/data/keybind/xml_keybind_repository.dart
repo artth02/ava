@@ -45,7 +45,7 @@ class XmlKeybindRepository implements KeybindRepository {
     _byAction = <String, Keybind>{for (final b in _binds) b.action: b};
 
     final injectable = _binds.where((b) => b.isInjectable).length;
-    log?.success(
+    log?.info(
       'Loaded ${_binds.length} bindings from $source '
       '($injectable injectable)',
     );

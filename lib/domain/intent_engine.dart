@@ -12,11 +12,7 @@ enum IntentEngine {
 
   /// 384-dim ONNX sentence-embedding + cosine match over `kIntentCatalog`.
   /// The default: small model, in-process (FFI), deterministic, no subprocess.
-  embedding,
-
-  /// Grammar-constrained JSON extraction from a local `llama-server`
-  /// (`llama.cpp`). Needs the binary + a small GGUF.
-  llama;
+  embedding;
 
   /// Used for an unknown / unset persisted value.
   static const fallback = IntentEngine.embedding;
@@ -25,17 +21,14 @@ enum IntentEngine {
 
   static IntentEngine fromId(String? id) => switch (id) {
         'keyword' => IntentEngine.keyword,
-        'llama' => IntentEngine.llama,
-        // 'embedding' / null / unknown / any other persisted value
+        // 'embedding' / null / unknown / the removed legacy 'llama' value /
+        // any other persisted value
         _ => IntentEngine.embedding,
       };
 
   /// True when the engine can run with nothing downloaded.
   bool get isSelfContained => this == IntentEngine.keyword;
 }
-
-/// llama.cpp GGUF file name the [IntentEngine.llama] path loads.
-const String kLlamaIntentModel = 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf';
 
 /// HuggingFace repo id for the 384-dim sentence-embedding model shared by
 /// [IntentEngine.embedding] and (later) the lore-RAG store. 384 dims is locked

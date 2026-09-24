@@ -77,6 +77,7 @@ final whisperServerManagerProvider = Provider<WhisperServerManager>((ref) {
     modelPref: ref.watch(sttModelProvider).whisperPref,
     log: ref.watch(consoleLogProvider),
     startupTimeout: const Duration(seconds: 15),
+    processJob: ref.watch(processJobProvider),
   );
   ref.onDispose(manager.dispose);
   return manager;

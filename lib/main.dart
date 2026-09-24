@@ -9,6 +9,7 @@ import 'data/settings/settings_store.dart';
 import 'presentation/app.dart';
 import 'presentation/providers/app_providers.dart';
 import 'presentation/providers/listening_providers.dart';
+import 'presentation/providers/lore_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -57,7 +58,7 @@ Future<void> _killEngines(ProviderContainer container) async {
   try {
     await Future.wait<void>([
       container.read(whisperServerManagerProvider).dispose(),
-      // TODO(intent-engine): add llamaServerManagerProvider.dispose() here.
+      container.read(llamaServerManagerProvider).dispose(),
     ]);
   } catch (_) {/* best effort */}
 }

@@ -1,0 +1,83 @@
+{
+  "_comment": "Real questions from live testing, run end to end (parser -> EntityIndex -> repository -> decide -> template) by test/game/data/lore/lore_question_corpus_test.dart: against a small fixture DB in every `flutter test`, and against the real corpus when AVA_LORE_DB points at a universe.sqlite. `about` = QuestionFrame.askedAbout labels; `contains`/`notContains` are checked against the reply text. Expectations are phrased so they hold for the fixture and the real corpus alike. `gap: true` = a known miss: reported, never fails; drop the flag once it passes.",
+  "cases": [
+    {
+      "ask": "What's the mass of the Panther Repeater?",
+      "about": ["mass"],
+      "contains": ["The CF-337 Panther Repeater weighs 200 kg."],
+      "notContains": ["DPS", "I don't have"]
+    },
+    {
+      "ask": "How far does a size 3 laser repeater reach?",
+      "about": ["range"],
+      "contains": ["1924 m"],
+      "notContains": ["Ship Ammunition", "I don't have"]
+    },
+    {
+      "ask": "How heavy is a size 3 laser repeater?",
+      "about": ["mass"],
+      "contains": ["Size 3 laser repeater mass is", "200 kg (", "Klaus & Werner"],
+      "notContains": ["Which size", "I don't have"]
+    },
+    {
+      "ask": "where iron is located?",
+      "about": ["location"],
+      "contains": ["Iron can be mined at"],
+      "notContains": ["I don't have", "Not sure"]
+    },
+    {
+      "ask": "Where to find iron?",
+      "about": ["location"],
+      "contains": ["Iron can be mined at"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What's iron scanner code?",
+      "about": ["scanner signal"],
+      "contains": ["Iron has a scanner signal of 4270."],
+      "notContains": ["I don't have", "Instability"]
+    },
+    {
+      "ask": "What's iron radar signature?",
+      "about": ["radar signature", "scanner signal"],
+      "contains": ["scanner signal of 4270"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "How unstable is iron?",
+      "about": ["instability"],
+      "contains": ["Iron has an instability of 50.0."],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What's the Gladius's top speed?",
+      "about": ["speed"],
+      "contains": ["The Gladius has a speed of"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What components does the Gladius have?",
+      "about": ["loadout"],
+      "contains": ["The Gladius comes with"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What's the mass of the Gladius?",
+      "about": ["mass"],
+      "contains": ["I don't have mass data for the Gladius."],
+      "notContains": []
+    },
+    {
+      "ask": "What's the rarity of the Tarantula GT-220?",
+      "about": ["rarity"],
+      "contains": ["I don't"],
+      "notContains": ["Tarantula GT-870 Mark 1 Cannon is"]
+    },
+    {
+      "ask": "Tell me about the Panther Repeater",
+      "about": [],
+      "contains": ["CF-337 Panther Repeater is a laser repeater"],
+      "notContains": ["I don't have"]
+    }
+  ]
+}

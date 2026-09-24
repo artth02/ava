@@ -40,9 +40,10 @@ void main() {
           port: 'hardpoint_weapon_left',
         ));
 
-    final items = await db.itemsInFamily('KLWE:WeaponGun:LaserRepeater');
+    final items = await db.itemsOfFamilyType('WeaponGun:LaserRepeater');
     expect(items, hasLength(1));
     expect(items.single.name, 'CF-337 Panther Repeater');
+    expect(await db.itemsOfFamilyType('WeaponGun:LaserCannon'), isEmpty);
 
     final ships = await db.shipsByIds(['aegs_gladius']);
     expect(ships.single.name, 'Gladius');
@@ -52,6 +53,43 @@ void main() {
 
     final names = await db.allEntityNames();
     expect(names.map((e) => e.kind).toSet(), {'item', 'ship'});
+  });
+
+  test('a shop listing round-trips separate buy and sell prices', () async {
+    await db.into(db.locations).insert(LocationsCompanion.insert(
+          id: 'stanton-levski',
+          name: 'Levski',
+          nameNorm: 'levski',
+          kind: 'station',
+        ));
+    await db.into(db.shops).insert(ShopsCompanion.insert(
+          id: 'levski-trade',
+          name: 'Trade & Development Division',
+          locationId: const Value('stanton-levski'),
+        ));
+    await db.into(db.manufacturers).insert(
+        ManufacturersCompanion.insert(id: 'klwe', name: 'Klaus & Werner'));
+    await db.into(db.items).insert(ItemsCompanion.insert(
+          id: 'klwe_laserrepeater_s3',
+          name: 'CF-337 Panther Repeater',
+          nameNorm: 'cf 337 panther repeater',
+          family: 'KLWE:WeaponGun:LaserRepeater',
+          kind: ItemKind.weaponGun.name,
+          type: 'LaserRepeater',
+          description: 'A size 3 laser repeater.',
+          specsJson: '{}',
+        ));
+    await db.into(db.shopInventory).insert(ShopInventoryCompanion.insert(
+          shopId: 'levski-trade',
+          itemId: 'klwe_laserrepeater_s3',
+          priceBuy: const Value(8379.0),
+          priceSell: const Value(0.0),
+        ));
+
+    final listings = await db.listingsForItems(['klwe_laserrepeater_s3']);
+    expect(listings.single.shopName, 'Trade & Development Division');
+    expect(listings.single.priceBuy, 8379.0);
+    expect(listings.single.priceSell, 0.0);
   });
 
   test('corpusMeta round-trips as a key/value map', () async {

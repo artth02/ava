@@ -61,12 +61,12 @@ class MergedKeymapRepository implements KeybindRepository {
 
     final injectable = _merged.where((b) => b.isInjectable).length;
     if (overrideActive) {
-      log?.success(
-        'Keymap: ${_merged.length} bindings — $replaced overridden, $added '
+      log?.info(
+        'Keymap: ${_merged.length} bindings · $replaced overridden, $added '
         'added from your file ($injectable injectable)',
       );
     } else {
-      log?.success(
+      log?.info(
         'Keymap: ${_merged.length} default bindings ($injectable injectable)',
       );
     }

@@ -17,6 +17,11 @@ flutter run -d macos                 # or -d windows
 dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # try a model standalone
 dart run tool/kokoro_probe.dart      # one WAV per Kokoro voice + real-time factor (check voice ids by ear)
 
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1   # both lore corpus stages, in order; run before tool/release.sh windows to bundle a fresh corpus
+dart run tool/lore/fetch_sources.dart [--out tool/lore/out]   # lore corpus stage 1 alone: pulls api.star-citizen.wiki -> normalized.json (build-time only, see docs/lore-corpus-sources.md)
+flutter run -d windows --release -t tool/lore/build_universe_db.dart   # lore corpus stage 2 alone: embeds normalized.json -> <app-support>/universe/universe.sqlite (needs the embedding model already installed)
+$env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`)
+
 # Performance guard rails — run before/after any STT / parser / pipeline change
 powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
 flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, intent accuracy, UI stall (options: file header)
@@ -63,9 +68,17 @@ Rules:
   `FormatException`/`StateError` on bad external data, return typed result enums
   (`CommandOutcome`) rather than nulls or bools for multi-outcome paths.
 - **Platform code is interface + guarded impl + fake.** `InputInjector`,
-  `FocusGuard`, `GlobalHotkeyHook`. Windows impls throw in their constructor off
-  Windows; `app_providers.dart` selects Fake vs Windows via `Platform.isWindows`.
-  Anything that must run in a test gets a Fake.
+  `FocusGuard`, `GlobalHotkeyHook`, `ProcessJob`. Windows impls throw in their
+  constructor off Windows; `app_providers.dart` selects Fake vs Windows via
+  `Platform.isWindows`. Anything that must run in a test gets a Fake.
+- **Every spawned engine dies with the app, even on a crash.**
+  `processJobProvider` (`WindowsProcessJob`, `lib/core/platform/process_job_windows.dart`)
+  puts `whisper-server`/`llama-server` in a Windows Job Object with
+  `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` right after spawning them
+  (`WhisperServerManager`/`LlamaServerManager`'s `processJob` param) — the OS
+  kills every assigned process the instant `ava.exe`'s handle closes, so a
+  force-kill or crash can't orphan them the way `main.dart`'s `_killEngines`
+  alone (best-effort, only reached on a clean exit path) could.
 - **Scancodes** are Set-1 make codes; extended (E0) keys carry `kExtendedBit`
   (`0x100`). `ScancodeMap.resolve` returns null if any token is unmapped — the
   binding is then non-injectable, never silently dropped.
@@ -167,9 +180,11 @@ Intent parsing is `FastPathIntentParser`: keyword parser first, the configured
 Default engine is `embedding` — a 384-dim ONNX sentence classifier
 (`EmbeddingIntentParser`) that cosine-matches the transcript against every
 catalogue anchor phrase, in-process, no subprocess; it degrades to keyword-only
-when `<app-support>/embedding/` has no model. `keyword` and (WIP) `llama` are
-the other `IntentEngine` values — there is no settings UI to pick them yet, so
-`embedding` is what actually runs. `FakeIntentParser`
+when `<app-support>/embedding/` has no model. `keyword` is the other
+`IntentEngine` value — there is no settings UI to pick it yet, so `embedding`
+is what actually runs. (`llama` existed briefly as a planned third engine and
+was removed before it was ever wired up — llama.cpp is lore-generation-only
+now, see the Lore section below.) `FakeIntentParser`
 matches each catalogue keyword by exact substring **then** edit-distance
 similarity **then** phonetic key (`core/text/{edit_distance,phonetic}.dart`), so
 a mis-transcription ("landing gears", "quantom drive") still resolves without
@@ -210,6 +225,112 @@ prerequisites (a whisper.cpp model also brings the whisper.cpp program). `instal
 runs the downloads for the UI (`InstallLeading` / `InstallProgressRow`) and, when one
 finishes, re-checks whatever was waiting on it (voices turn ready, the speech engine
 restarts). `tool/` scripts cannot import this: `dart run` cannot load `path_provider`.
+
+## Lore (ask A.V.A about the universe)
+
+Full design in `docs/lore-rag-plan.md`; the corpus-refresh workflow (what's
+sourced from where, the two-stage build, troubleshooting) is
+`docs/lore-corpus-sources.md` — read that before touching the ingest layer.
+`lib/game/domain/lore/` + `lib/game/data/lore/` hold the feature; `lib/core/llm/`
+is the generic (no game concepts) llama.cpp client, mirroring `lib/core/audio/`'s
+whisper.cpp pattern.
+
+**Retrieval, no LLM required.** `EntityIndex` resolves ship/item/commodity/
+location mentions (exact → fuzzy → phonetic → family-alias, the same recipe
+`ShipLexicon.isCall` uses); `ChunkVectors` is the brute-force cosine "vector
+search" — a plain loop over an in-memory `Float32List` matrix loaded once at
+warm-up from `LoreChunks.embedding`, no ANN index, because a few thousand
+chunks doesn't need one. `DriftLoreRepository.retrieve()` turns a
+`QuestionFrame` into a `LoreContext` (candidates, missing facets, passages,
+listings, mine sites) purely from `UniverseDatabase` queries — this is where
+"what's true" gets decided; nothing downstream (template or LLM) is trusted to
+invent past this point. `LoreSession` is the ask/answer/teach state machine
+(`decide`/`accept`/`commit`) that turns an ambiguous family ("laser repeater")
+into a "which size?" follow-up. `AskLore` orchestrates one turn end to end.
+
+**Understand the attribute, retrieve broadly, answer narrowly.**
+`LoreAttribute` (`lib/game/domain/lore/lore_attribute.dart`) is the one
+lexicon mapping question phrasing ("how heavy", "scanner code", "where …
+located") to what's asked about; `QuestionParser` fills
+`QuestionFrame.attributes` (entity names and "size 3" slot text blanked first,
+so they're never read as attribute words) and `QuestionFrame.askedAbout` adds
+what the coarse `QuestionKind` implies. The same enum's `key` is the
+`LoreCandidate.facts` key `DriftLoreRepository` writes, so the two can't
+drift. `retrieve()` fetches listings/stock/mine sites for every item/commodity
+regardless of phrasing — gating data on the classifier lost real data every
+time a phrasing missed a regex — and the synthesizer decides what to show: an
+attribute question gets that fact first plus one identity line, a family
+question over a short set of values gets a by-size comparison
+(`answersAcrossVariants` in `lore_session.dart`, else it asks "which size?"),
+and "I don't have X" fires only for a *recognised* attribute that's missing.
+The prompt builder sends the LLM the same focus (identity + asked facts only).
+Every reply carries `LoreReply.understood`, shown as "Understood as" in the
+trace dialog. **To extend it**: add the failing real question to
+`test/fixtures/lore_question_corpus.json`, run it against the real corpus
+(command above), then fix the lexicon/pipeline — not a one-off alias.
+
+**Routing lives in `CommandRunner` (`app_providers.dart`), not a separate
+pipeline.** `routeUtterance` (`lib/game/domain/lore/utterance_router.dart`)
+decides, in order: a pending clarification always wins; a question-shaped
+utterance with lore on goes to lore regardless of whether commands are
+enabled; otherwise an enabled command is tried first, and only a
+`parseFailed`/`lowConfidence` outcome with lore on and an entity hit gets a
+second look as lore (`shouldFallbackToLore`) — a misheard question doesn't
+silently die as a failed command, but a real failed command never becomes a
+chat reply either. `commandRunnerProvider`'s state is `UtteranceOutcome`
+(`CommandRan` / `LoreReplied` / `Ignored`), not a bare `CommandResult?`.
+`runLore()` is lore's typed-input path — bypasses the call-word gate since a
+typed question is unambiguous. `CommandRunner.ask()` is what the main page's
+ask field actually calls: it tries the normal call-word-gated `_run()` first,
+and only drops to `runLore()` when the text isn't addressed — so "AVA, ..."
+still runs the full command/lore pipeline, a bare question goes straight to
+lore when it's on, and dev command-grammar testing still works unprefixed
+commands aside. Every lore turn logs via `ConsoleLog.loreReply` (its own
+`LogKind`, not `commandRun`) — `CommandTraceDialog`'s fixed mic-to-injection
+diagram doesn't fit lore's shape (retrieve → decide → synthesize), so its
+DETAILS link opens `LoreTraceDialog` instead: mode (LLM/template), outcome,
+latency, and — for the LLM path — the exact `usedFacts` lines the
+groundedness check verified, straight off the `LoreReply` already returned.
+
+**UI is split across three places, not one dedicated screen.** The on/off
+toggle + corpus status live in the per-game Configuration dialog
+(`lib/game/presentation/screens/lore_config_view.dart` — it's Star-Citizen-
+specific, not app-level); the LLM tier and reply-language pickers live in
+Voice settings (`voice_settings_view.dart`'s `_LoreModelCard`/
+`_LoreReplyLanguageCard`, shown only while lore is on) next to the Spoken
+Reply card, since both concern how A.V.A talks back; the ask field and every
+reply live on the main page (`ask_field.dart`, replies logged into
+`ConsoleLogView` via `console.transcript`).
+
+**Generation is a tiered, optional download**, exactly the
+`InstallLeading`/`InstallProgressRow` pattern already used for STT/TTS models:
+`LoreModel.fast` (Qwen3-0.6B-Q4_K_M, default) or `.quality` (Qwen3-1.7B-Q4_K_M),
+same family so the prompt builder never branches on tier, just context size.
+`LlamaServerManager` (mirrors `WhisperServerManager`) spawns `llama-server`
+lazily — only when a question actually needs it — and is hooked into
+`main.dart`'s `_killEngines`. `LorePromptBuilder` keeps its system prompt
+byte-identical per language so `cache_prompt` actually hits; `LlmLoreSynthesizer`
+asks for schema-constrained JSON and additionally verifies every `usedFacts`
+string is a real substring of a line the FACTS block sent — grammar-constrained
+decoding guarantees valid JSON *shape*, never truth, and a smaller model is
+more likely to hit that gap. Any failure (transport, HTTP, schema, or a
+groundedness miss) falls back to `TemplateLoreSynthesizer`, which needs no LLM
+at all. `loreSynthesizerProvider` never blocks a question on a cold server
+start: not-yet-ready answers from the template for that turn while the server
+warms up in the background for the next one.
+
+**Nothing here calls the network at runtime.** `api.star-citizen.wiki` is a
+corpus-*builder* dependency (`tool/lore/fetch_sources.dart`), never touched by
+the shipped app — see `docs/lore-corpus-sources.md`. The placed
+`universe.sqlite` at `<app-support>/universe/` (`universe_db_locator.dart`) is
+the only thing the running app reads; missing is not an error, just "corpus
+not installed." **The Windows installer bundles a seed copy**: `tool/release.sh
+windows` copies whatever a maintainer built with
+`tool/lore/refresh_corpus.ps1` into the Release folder as a loose file next to
+`ava.exe`, and `universeDbProvider` copies it into `<app-support>` the first
+time lore looks and finds nothing placed — a no-op once something's there, so
+a user-refreshed (or future in-app-downloaded) corpus always wins and an
+in-place update never overwrites one.
 
 ## Windows installer
 
