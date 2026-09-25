@@ -123,6 +123,11 @@ increment 3 should know about:
 normalizer into `lib/core/text/normalize.dart` (both reuse it now). Round-trip
 test: `test/game/data/db/universe_database_test.dart`.
 
+> **Superseded (schema v4):** stats moved out of the `specsJson`/`dps`/`crew*`/`cargoScu`
+> columns below into one typed `EntityAttributes` table, shops now resolve to real
+> `Locations`, and every reference is checked at build time. The current model is in
+> `docs/lore-corpus-sources.md` ("Data model"); the block below is the original v1 design.
+
 ```dart
 Manufacturers(id PK, name)
 Items(id PK /*className*/, name, nameNorm, family /*'KLWE:WeaponGun:LaserRepeater'*/,
@@ -360,6 +365,14 @@ asks again (`NewQuestion`), or ends (`Cancelled`, `Unparsed`).
 ---
 
 ## 6. Generation (increment 4)
+
+> **Superseded (1.40.0):** the LLM no longer writes answers from a FACTS block.
+> `TemplateLoreSynthesizer` builds a correct, concise draft and `LlmLorePolisher`
+> only rewords it (plain text, guarded: numbers, names, length, no echoed
+> question); `LlmLoreSynthesizer` and its JSON-schema/`usedFacts` groundedness
+> check are gone (a JSON-schema grammar makes llama-server reject Qwen3 requests
+> with thinking disabled). See the CLAUDE.md Lore section. The design below is
+> the original increment-4 plan.
 
 `lib/core/llm/` (generic, no game concepts):
 

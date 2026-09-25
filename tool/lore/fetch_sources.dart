@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ava/game/data/lore/ingest/chunk_builder.dart';
+import 'package:ava/game/data/lore/ingest/corpus_integrity.dart';
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart';
 import 'package:ava/game/data/lore/ingest/star_citizen_wiki_source.dart';
@@ -59,11 +60,16 @@ Future<void> main(List<String> args) async {
       final parsed = parseVehicle(v);
       draft.ships.add(parsed.ship);
       draft.shipLoadouts.addAll(parsed.loadout);
+      draft.attributes.addAll(parsed.attributes);
+      draft.shops.addAll(parsed.shops);
+      draft.shopInventory.addAll(parsed.inventory);
       noteManufacturer(v['manufacturer']);
       if (i % 25 == 0) _log('  ...${i + 1}/${vehicleSummaries.length}');
       await Future<void>.delayed(client.pacing);
     }
-    _log('  ${draft.ships.length} ships, ${draft.shipLoadouts.length} loadout rows');
+    _log('  ${draft.ships.length} ships, ${draft.shipLoadouts.length} loadout rows, '
+        '${draft.shopInventory.length} ship terminal listings');
+    final shipListings = draft.shopInventory.length;
 
     var skippedStubs = 0;
     for (final entry in kItemKindApiTypes.entries) {
@@ -71,17 +77,21 @@ Future<void> main(List<String> args) async {
         _log('items: filter[type]=$apiType (kind=${entry.key})...');
         final items = await client.fetchItemsOfType(apiType);
         for (final json in items) {
-          final item = parseItem(json, kind: entry.key);
-          if (item == null) {
+          final parsed = parseItem(json, kind: entry.key);
+          if (parsed == null) {
             skippedStubs++;
             continue;
           }
-          draft.items.add(item);
+          draft.items.add(parsed.item);
+          draft.attributes.addAll(parsed.attributes);
+          draft.shops.addAll(parsed.shops);
+          draft.shopInventory.addAll(parsed.inventory);
           noteManufacturer(json['manufacturer']);
         }
       }
     }
-    _log('  ${draft.items.length} items total ($skippedStubs debug/stub entries skipped)');
+    _log('  ${draft.items.length} items total ($skippedStubs debug/stub entries skipped), '
+        '${draft.shopInventory.length - shipListings} item terminal listings');
 
     _log('commodities...');
     final commodities = await client.fetchCommodities();
@@ -126,23 +136,12 @@ Future<void> main(List<String> args) async {
     }
     final miningData = jsonDecode(miningResp.body) as Map<String, dynamic>;
 
-    final commoditySpecs = strataCommoditySpecs(miningData);
-    var mergedSpecs = 0;
-    for (var i = 0; i < draft.commodities.length; i++) {
-      final c = draft.commodities[i];
-      final patch = commoditySpecs[c.nameNorm];
-      if (patch == null) continue;
-      final specs = (jsonDecode(c.specsJson) as Map).cast<String, dynamic>()..addAll(patch);
-      draft.commodities[i] = CommodityDraft(
-        id: c.id,
-        name: c.name,
-        nameNorm: c.nameNorm,
-        kind: c.kind,
-        description: c.description,
-        specsJson: jsonEncode(specs),
-      );
-      mergedSpecs++;
-    }
+    final commodityIdByNormName = commodityJoinKeys(draft.commodities);
+    final miningAttributes = strataCommodityAttributes(miningData,
+        commodityIdByNormName: commodityIdByNormName,
+        onConflict: (tag) => _log('  strata: conflicting duplicate ore entry, $tag'));
+    draft.attributes.addAll(miningAttributes);
+    final matchedOres = miningAttributes.map((a) => a.entityId).toSet().length;
 
     final knownLocationNormNames = draft.locations.map((l) => l.nameNorm).toSet();
     final systemIdByNormName = {
@@ -156,17 +155,17 @@ Future<void> main(List<String> args) async {
     );
     draft.locations.addAll(newLocations);
 
-    final commodityIdByNormName = {for (final c in draft.commodities) c.nameNorm: c.id};
     final locationIdByNormName = {for (final l in draft.locations) l.nameNorm: l.id};
-    var skippedMiningRefs = 0;
+    final skippedMiningRefs = <String>{};
     draft.mineableSites.addAll(strataMineableSites(
       miningData,
       commodityIdByNormName: commodityIdByNormName,
       locationIdByNormName: locationIdByNormName,
-      onSkip: (_) => skippedMiningRefs++,
+      onSkip: skippedMiningRefs.add,
     ));
-    _log('  $mergedSpecs commodities matched, ${newLocations.length} new locations, '
-        '${draft.mineableSites.length} mine sites ($skippedMiningRefs ore/location refs skipped)');
+    _log('  $matchedOres commodities matched, ${newLocations.length} new locations, '
+        '${draft.mineableSites.length} mine sites (${skippedMiningRefs.length} ore/location refs '
+        'skipped${skippedMiningRefs.isEmpty ? '' : ': ${(skippedMiningRefs.toList()..sort()).join(', ')}'})');
   } finally {
     client.close();
   }
@@ -181,8 +180,17 @@ Future<void> main(List<String> args) async {
     ..clear()
     ..addAll(dedupedShops);
 
+  // After every location source (systems, Strata sites), so a terminal at a
+  // place Strata already knows reuses that row.
+  final placed = resolveShopLocations(draft);
+  _log('shop locations: ${placed.added} new, ${placed.unplaced} shops without a place');
+
   final chunks = buildChunks(draft);
   _log('${chunks.length} chunks built total');
+
+  final integrity = enforceCorpusIntegrity(draft, chunks: chunks);
+  _log('integrity: every reference resolves; dropped ${integrity.droppedLoadouts} '
+      'stock-loadout rows naming ${integrity.stubItemIds.length} never-ingested stub items');
 
   final dir = Directory(outDir)..createSync(recursive: true);
   final out = File('${dir.path}/normalized.json');
@@ -197,8 +205,8 @@ Future<void> main(List<String> args) async {
         {
           'id': i.id, 'name': i.name, 'nameNorm': i.nameNorm, 'family': i.family,
           'kind': i.kind, 'type': i.type, 'subType': i.subType, 'size': i.size,
-          'grade': i.grade, 'manufacturerId': i.manufacturerId, 'dps': i.dps,
-          'description': i.description, 'specsJson': i.specsJson,
+          'grade': i.grade, 'manufacturerId': i.manufacturerId,
+          'description': i.description,
         },
     ],
     'ships': [
@@ -206,9 +214,15 @@ Future<void> main(List<String> args) async {
         {
           'id': s.id, 'name': s.name, 'nameNorm': s.nameNorm,
           'manufacturerId': s.manufacturerId, 'role': s.role, 'career': s.career,
-          'sizeClass': s.sizeClass, 'crewMin': s.crewMin, 'crewMax': s.crewMax,
-          'cargoScu': s.cargoScu, 'description': s.description,
-          'hardpointSummary': s.hardpointSummary, 'specsJson': s.specsJson,
+          'sizeClass': s.sizeClass, 'description': s.description,
+          'hardpointSummary': s.hardpointSummary,
+        },
+    ],
+    'attributes': [
+      for (final a in draft.attributes)
+        {
+          'entityKind': a.entityKind.name, 'entityId': a.entityId,
+          'measure': a.measure.name, 'number': a.value.number, 'text': a.value.text,
         },
     ],
     'shipLoadouts': [
@@ -231,13 +245,13 @@ Future<void> main(List<String> args) async {
         {
           'shopId': i.shopId, 'itemId': i.itemId, 'priceBuy': i.priceBuy,
           'priceSell': i.priceSell,
+          'priceRent': i.priceRent,
         },
     ],
     'commodities': [
       for (final c in draft.commodities)
         {
           'id': c.id, 'name': c.name, 'nameNorm': c.nameNorm, 'kind': c.kind,
-          'specsJson': c.specsJson,
         },
     ],
     'mineableSites': [

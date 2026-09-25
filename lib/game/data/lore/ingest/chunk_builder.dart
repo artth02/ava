@@ -7,8 +7,7 @@
 /// ([parseGalactapediaEntry]) and are appended as-is.
 library;
 
-import 'dart:convert';
-
+import '../../../domain/lore/lore_attribute.dart';
 import 'draft_rows.dart';
 
 const String _kGameDataLicense = 'game-data';
@@ -20,6 +19,7 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
   final shipsById = {for (final s in draft.ships) s.id: s};
   final manufacturersById = {for (final m in draft.manufacturers) m.id: m.name};
   final shopsById = {for (final s in draft.shops) s.id: s};
+  final measures = draft.attributesByEntity();
 
   final loadoutByItem = <String, List<ShipLoadoutDraft>>{};
   for (final l in draft.shipLoadouts) {
@@ -36,14 +36,16 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
     final manufacturer = item.manufacturerId == null
         ? null
         : manufacturersById[item.manufacturerId];
-    final rpm = (jsonDecode(item.specsJson) as Map)['rpm'];
+    final stats = measures[(EntityKind.item, item.id)] ?? const {};
+    final dps = stats[Measure.dps];
+    final rpm = stats[Measure.rateOfFire];
     final factCard = _joinFacts([
       '${item.name}.',
       '${item.type}${item.subType != null ? ' (${item.subType})' : ''},',
       item.size != null ? 'size ${item.size},' : null,
       item.grade != null ? 'grade ${item.grade},' : null,
       manufacturer != null ? 'by $manufacturer.' : null,
-      item.dps != null ? 'DPS ${item.dps}${rpm != null ? ', $rpm rpm' : ''}.' : null,
+      dps != null ? 'DPS $dps${rpm != null ? ', $rpm rpm' : ''}.' : null,
     ]);
 
     final carriers = loadoutByItem[item.id]
@@ -55,14 +57,8 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
         ? 'Stock on: none.'
         : 'Stock on: ${carriers.join(', ')}.';
 
-    final listings = inventoryByItem[item.id];
-    final soldLine = (listings == null || listings.isEmpty)
-        ? 'Sold at: no vendor data.'
-        : 'Sold at: ${listings.map((l) {
-            final shop = shopsById[l.shopId];
-            final price = l.priceBuy != null ? '${l.priceBuy!.round()} aUEC' : null;
-            return price == null ? shop?.name : '${shop?.name} ($price)';
-          }).whereType<String>().join(', ')}.';
+    final soldLine = _priceLine('Sold at', inventoryByItem[item.id], shopsById, (l) => l.priceBuy) ??
+        'Sold at: no vendor data.';
 
     final body = [factCard, stockLine, soldLine, item.description]
         .where((s) => s.isNotEmpty)
@@ -82,21 +78,25 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
     final manufacturer = ship.manufacturerId == null
         ? null
         : manufacturersById[ship.manufacturerId];
+    final stats = measures[(EntityKind.ship, ship.id)] ?? const {};
+    final crew = LoreAttribute.crew.format(stats);
+    final cargo = LoreAttribute.cargo.format(stats);
     final factCard = _joinFacts([
       '${ship.name}.',
       manufacturer,
       ship.role.isNotEmpty ? '${ship.role}.' : null,
-      ship.crewMin != null
-          ? 'Crew ${ship.crewMin}${ship.crewMax != null && ship.crewMax != ship.crewMin ? '-${ship.crewMax}' : ''}.'
-          : null,
-      ship.cargoScu != null && ship.cargoScu! > 0
-          ? 'Cargo ${ship.cargoScu!.toStringAsFixed(0)} SCU.'
-          : null,
+      crew != null ? 'Crew $crew.' : null,
+      cargo != null ? 'Cargo $cargo.' : null,
       ship.hardpointSummary.isNotEmpty ? '${ship.hardpointSummary}.' : null,
     ]);
 
-    final body =
-        [factCard, ship.description].where((s) => s.isNotEmpty).join('\n');
+    final listings = inventoryByItem[ship.id];
+    final body = [
+      factCard,
+      ?_priceLine('Sold at', listings, shopsById, (l) => l.priceBuy),
+      ?_priceLine('Rented at', listings, shopsById, (l) => l.priceRent),
+      ship.description,
+    ].where((s) => s.isNotEmpty).join('\n');
 
     chunks.add(ChunkDraft(
       kind: 'ship',
@@ -150,4 +150,21 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
 
   chunks.addAll(draft.chunks);
   return chunks;
+}
+
+/// "Sold at: Levski (42715 aUEC), … and 24 more." — the terminals with a
+/// [price] for this entity, cheapest first, five named; null when none has
+/// one.
+String? _priceLine(String label, List<ShopInventoryDraft>? listings,
+    Map<String, ShopDraft> shopsById, double? Function(ShopInventoryDraft) price) {
+  final priced = [
+    for (final l in listings ?? const <ShopInventoryDraft>[])
+      if (price(l) != null) l,
+  ]..sort((a, b) => price(a)!.compareTo(price(b)!));
+  if (priced.isEmpty) return null;
+  final named = [
+    for (final l in priced.take(5)) '${shopsById[l.shopId]?.name ?? l.shopId} (${price(l)!.round()} aUEC)',
+  ];
+  final more = priced.length > named.length ? ' and ${priced.length - named.length} more' : '';
+  return '$label: ${named.join(', ')}$more.';
 }

@@ -11,7 +11,7 @@ enum DependencyId {
   embeddingModel,
 
   /// `llama-server` executable (`llama.cpp` release zip) — lore generation
-  /// only (`LlmLoreSynthesizer`); `IntentEngine.llama` was removed.
+  /// only (`LlmLorePolisher`); `IntentEngine.llama` was removed.
   llamaBinary,
 
   /// `Qwen3-0.6B-Q4_K_M.gguf` — `LoreModel.fast`, the default lore tier.

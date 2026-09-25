@@ -22,6 +22,60 @@ enum QuestionKind {
   unknown,
 }
 
+enum RankOrder { highest, lowest }
+
+/// How many entries a ranked answer lists — a short, speakable top three.
+const int kMaxRanked = 3;
+
+/// Which terminal price a price ranking sorts on: what the pilot pays
+/// ([ShopListing.priceBuy]) or what the terminal pays the pilot
+/// ([ShopListing.priceSell]).
+/// Which terminal price a question is about: what the pilot pays ([buy]),
+/// is paid ([sell]) or pays to rent a ship ([rent]).
+enum PriceSide { buy, sell, rent }
+
+/// A superlative question — "fastest light fighter", "best place to mine
+/// iron", "sell Agricium for the most". [attribute] is a rankable measure
+/// ([LoreAttribute.rankMeasure] non-null) or a place attribute
+/// ([LoreAttribute.location] ranks mine sites by yield, [LoreAttribute.price]
+/// ranks listings on [side]).
+class Ranking {
+  const Ranking(
+    this.attribute,
+    this.order, {
+    required this.word,
+    this.implied = false,
+    this.side,
+    this.scopeWords = '',
+  });
+
+  final LoreAttribute attribute;
+  final RankOrder order;
+
+  /// The superlative as said ("fastest", "most") — the answer's heading
+  /// reuses it.
+  final String word;
+
+  /// [word] names the attribute itself ("fastest"), vs a generic one that
+  /// took it from the question ("most cargo").
+  final bool implied;
+
+  /// Set only for [LoreAttribute.price].
+  final PriceSide? side;
+
+  /// Normalized words left to name what's ranked ("light fighter", "ship"),
+  /// resolved against the corpus by the repository; empty when the entity
+  /// hit (a family) or nothing at all scopes it.
+  final String scopeWords;
+
+  /// "highest speed", "highest sell price", "highest yield" — for the trace.
+  String get describe => '${order.name} ${switch (attribute) {
+        LoreAttribute.price => '${side!.name} price',
+        LoreAttribute.location => 'yield',
+        _ => attribute.label,
+      }}';
+}
+
 class EntityRef {
   const EntityRef({required this.kind, required this.id, required this.name});
 
@@ -70,6 +124,8 @@ class QuestionFrame {
     this.descriptors = const [],
     this.addressedShipId,
     this.attributes = const {},
+    this.ranking,
+    this.priceSide,
   });
 
   final String rawText;
@@ -79,6 +135,15 @@ class QuestionFrame {
   /// Attributes the question's own words named ("mass", "where") — see
   /// [askedAbout] for what downstream code should read.
   final Set<LoreAttribute> attributes;
+
+  /// Set for a superlative question ("fastest light fighter") — the answer
+  /// is a ranked list, never a "which size?" follow-up.
+  final Ranking? ranking;
+
+  /// Which terminal price a price question is about ("sell Agricium" ->
+  /// [PriceSide.sell], "rent a Cutlass" -> [PriceSide.rent]); null when no
+  /// price was asked.
+  final PriceSide? priceSide;
 
   /// [attributes] plus what [kind] alone implies ("where can I mine X" ->
   /// location), so a frame built without the parser means the same thing.
@@ -124,6 +189,8 @@ class QuestionFrame {
         descriptors: descriptors,
         addressedShipId: addressedShipId,
         attributes: attributes,
+        ranking: ranking,
+        priceSide: priceSide,
       );
 }
 
@@ -132,6 +199,8 @@ class LoreCandidate {
     required this.ref,
     this.facts = const {},
     this.facetValues = const {},
+    this.rankValue,
+    this.measures = const {},
   });
 
   final EntityRef ref;
@@ -139,6 +208,14 @@ class LoreCandidate {
   /// Ordered display facts (label -> value), built from the DB row.
   final Map<String, String> facts;
   final Map<Facet, String?> facetValues;
+
+  /// The raw stored stats [facts] were formatted from — what a group answer
+  /// takes its ranges from ("IR 1,693-9,652" across the Hornets).
+  final Map<Measure, MeasureValue> measures;
+
+  /// The value a ranked answer sorted this candidate on ("1236 m/s") — set
+  /// only in a [QuestionFrame.ranking] context.
+  final String? rankValue;
 }
 
 class LorePassage {
@@ -174,12 +251,21 @@ class ShopListing {
     this.locationChain = const [],
     this.priceBuy,
     this.priceSell,
+    this.priceRent,
   });
 
   final String shopName;
   final List<String> locationChain;
   final double? priceBuy;
   final double? priceSell;
+  final double? priceRent;
+
+  /// This listing's price on [side], or null when the terminal doesn't do it.
+  double? priceOn(PriceSide side) => switch (side) {
+        PriceSide.buy => priceBuy,
+        PriceSide.sell => priceSell,
+        PriceSide.rent => priceRent,
+      };
 }
 
 class MineSite {
@@ -202,6 +288,7 @@ class LoreContext {
     this.listings = const [],
     this.mineSites = const [],
     this.stockOnShips = const [],
+    this.rankScope,
   });
 
   final QuestionFrame frame;
@@ -211,6 +298,11 @@ class LoreContext {
   final List<ShopListing> listings;
   final List<MineSite> mineSites;
   final List<String> stockOnShips;
+
+  /// What a ranked answer ranked across ("light fighter", "size 3 laser
+  /// repeater", "ship") — null when the question wasn't a ranking, or ranked
+  /// one entity's places (mine sites, listings).
+  final String? rankScope;
 
   bool get isEmpty =>
       candidates.isEmpty && passages.isEmpty && listings.isEmpty && mineSites.isEmpty;

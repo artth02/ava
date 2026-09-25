@@ -20,6 +20,31 @@ String? familyTypeKey(String family) {
   return parts.length < 3 ? null : parts.sublist(1).join(':');
 }
 
+final _digit = RegExp(r'\d');
+
+/// The words a pilot actually says for [e]'s name: its `nameNorm` without a
+/// leading maker code equal to its id prefix ("misc freelancer max" ->
+/// "freelancer max" for `MISC_Freelancer_MAX`) and without the leading part
+/// code (tokens holding a digit, plus a single letter next to one): "f7c s
+/// hornet ghost mk ii" -> "hornet ghost mk ii", "cf 337 panther repeater" ->
+/// "panther repeater", "l 21 wolf" -> "wolf". Empty for an all-code name
+/// ("100i").
+List<String> spokenCore(EntityName e) {
+  var words = e.nameNorm.split(' ').where((w) => w.isNotEmpty).toList();
+  final maker = e.id.split('_').first.toLowerCase();
+  if (words.length > 1 && words.first == maker) words = words.sublist(1);
+  bool isCode(int k) =>
+      _digit.hasMatch(words[k]) ||
+      (words[k].length == 1 &&
+          ((k > 0 && _digit.hasMatch(words[k - 1])) ||
+              (k + 1 < words.length && _digit.hasMatch(words[k + 1]))));
+  var start = 0;
+  while (start < words.length && isCode(start)) {
+    start++;
+  }
+  return words.sublist(start);
+}
+
 const _kindPriority = {
   EntityKind.item: 0,
   EntityKind.ship: 1,
@@ -31,7 +56,47 @@ const _stopwords = {
   'a', 'an', 'and', 'the', 'is', 'are', 'do', 'does', 'i', 'me', 'my',
   'with', 'has', 'have', 'that', 'this', 'of', 'for', 'to', 'in', 'on',
   'it', 'its', 'what', 'which', 'where', 'when', 'why', 'how', 'who',
+  'can', 'could', 'should', 'would', 'will', 'be', 'there', 'you', 'your',
+  'at', 'by', 'from', 'or', 'any', 'all', 'some', 'most', 'best',
+  // What's left of a possessive or contraction once normalized ("gladius's"
+  // -> "gladius s"): "s top" fuzzy-matched an item named STOP.
+  's',
 };
+
+/// Words that name a *kind* of thing, never one thing — alone they must not
+/// fuzzy-match a name. Found live: "fastest ship" resolved "ship" to the
+/// Shiv (one edit away).
+const _genericNouns = {
+  'ship', 'ships', 'vehicle', 'vehicles', 'craft', 'weapon', 'weapons', 'gun', 'guns',
+  'item', 'items', 'ore', 'ores', 'place', 'places',
+};
+
+/// A window can't start or end on one of these, nor be one alone.
+const _notAnEdge = {..._stopwords, ..._genericNouns};
+
+/// Question vocabulary: a fuzzy window made only of these ("range", "top
+/// speed", "rate of fire") is the question talking, not a misheard name.
+final _notAName = {..._notAnEdge, ...kAttributeWords};
+
+/// `mk` and roman numerals: a mark-only alias ("mk ii") names no ship.
+const _variantMarks = {'mk', 'i', 'ii', 'iii', 'iv', 'v', 'vi'};
+
+/// Id prefix of a group hit — see [isGroupId].
+const _groupPrefix = 'group:';
+
+/// True for the id of a group hit: a name several entities of one kind answer
+/// to ("hornet" -> every Hornet variant, "missile rack" -> every rack named
+/// "… Missile Rack"). Like a family-only hit, its `ref.id` equals its
+/// `family`; [EntityIndex.groupMembers] lists who it stands for.
+bool isGroupId(String id) => id.startsWith(_groupPrefix);
+
+class _Group {
+  _Group(this.id, this.kind, this.display, this.ids);
+  final String id;
+  final EntityKind kind;
+  final String display;
+  final List<String> ids;
+}
 
 class _Match {
   _Match({
@@ -46,22 +111,69 @@ class _Match {
 }
 
 class EntityIndex {
-  EntityIndex._(
-    this._exactByNorm,
-    this._fuzzyPool,
-    this._familyAliasToId,
-    this._familyDisplayName,
-  );
+  EntityIndex._({
+    required Map<String, List<EntityName>> exactByNorm,
+    required Map<String, List<EntityName>> nicknames,
+    required Map<String, _Group> groups,
+    required Map<String, String> familyAliasToId,
+    required Map<String, String> familyDisplayName,
+    required List<String> crossKind,
+  })  : _exactByNorm = exactByNorm,
+        _nicknames = nicknames,
+        _groups = groups,
+        _groupsById = {for (final g in groups.values) g.id: g},
+        _familyAliasToId = familyAliasToId,
+        _familyDisplayName = familyDisplayName,
+        _crossKind = crossKind,
+        _fuzzyPool = [
+          for (final k in [...exactByNorm.keys, ...nicknames.keys, ...groups.keys])
+            if (k.length >= 4) k,
+        ],
+        _maxWindow = [
+          for (final k in [
+            ...exactByNorm.keys,
+            ...nicknames.keys,
+            ...groups.keys,
+            ...familyAliasToId.keys,
+          ])
+            k.split(' ').length,
+        ].fold(1, (a, b) => a > b ? a : b);
 
+  /// Full names -> the entities carrying them (several on a full-name tie).
   final Map<String, List<EntityName>> _exactByNorm;
-  final List<String> _fuzzyPool;
+
+  /// Aliases one entity (or one tied name) answers to: "panther repeater",
+  /// "hornet ghost mk ii".
+  final Map<String, List<EntityName>> _nicknames;
+
+  /// Aliases several entities of one kind answer to, by alias.
+  final Map<String, _Group> _groups;
+  final Map<String, _Group> _groupsById;
   final Map<String, String> _familyAliasToId;
   final Map<String, String> _familyDisplayName;
+  final List<String> _crossKind;
+  final List<String> _fuzzyPool;
+
+  /// Longest indexed name in words — the widest window [resolve] tries. A
+  /// fixed 4 left every longer name unmatchable: "CF-337 Panther
+  /// "Hazard-Zone" Repeater" (6 words) fell through to a shared "zone
+  /// repeater" alias and resolved to the Bulldog.
+  final int _maxWindow;
 
   factory EntityIndex.build(List<EntityName> entities) {
     final exact = <String, List<EntityName>>{};
     for (final e in entities) {
       exact.putIfAbsent(e.nameNorm, () => []).add(e);
+    }
+
+    // Aliases, kept apart from full names: who answers to each.
+    final aliasMembers = <String, List<EntityName>>{};
+    void alias(String key, EntityName e) {
+      final members = aliasMembers.putIfAbsent(key, () => []);
+      if (!members.contains(e)) members.add(e);
+    }
+
+    for (final e in entities) {
       // Catalog names are usually "CODE Common Name" ("CF-337 Panther
       // Repeater") — pilots say the common name, not the part code. Index
       // the trailing two words too, the same trailing-word trick
@@ -77,10 +189,78 @@ class EntityIndex {
       // loses nothing real.
       final words = e.nameNorm.split(' ');
       if (words.length > 2 && !RegExp(r'^\d+$').hasMatch(words.last)) {
-        exact.putIfAbsent(words.sublist(words.length - 2).join(' '), () => []).add(e);
+        alias(words.sublist(words.length - 2).join(' '), e);
       }
     }
-    final fuzzyPool = exact.keys.where((n) => n.length >= 4).toList(growable: false);
+
+    // Ships go by their spoken core and its leading words: "hornet ghost mk
+    // ii", "super hornet", "hornet". A prefix stands for every ship whose
+    // core contains it, so "hornet" covers the Super Hornets too.
+    final ships = [
+      for (final e in entities)
+        if (e.kind == 'ship') (entity: e, core: spokenCore(e)),
+    ];
+    final prefixes = {
+      for (final s in ships)
+        for (var n = 1; n <= s.core.length; n++) s.core.sublist(0, n).join(' '),
+    };
+    for (final p in prefixes) {
+      for (final s in ships) {
+        if (' ${s.core.join(' ')} '.contains(' $p ')) alias(p, s.entity);
+      }
+    }
+
+    // An item's code-free name ("swarm" for M2C "Swarm") — a nickname only
+    // when one name answers to it: a shared one ("cannon" for M3A/M4A/M5A
+    // Cannon) is a generic word, never a group.
+    final itemCores = <String, List<EntityName>>{};
+    for (final e in entities.where((e) => e.kind == 'item')) {
+      final core = spokenCore(e).join(' ');
+      if (core.isNotEmpty && core != e.nameNorm) itemCores.putIfAbsent(core, () => []).add(e);
+    }
+
+    final nicknames = <String, List<EntityName>>{};
+    final groups = <String, _Group>{};
+    final crossKind = <String>[];
+    itemCores.forEach((core, members) {
+      if (aliasMembers.containsKey(core) || exact.containsKey(core)) return;
+      if ({for (final m in members) m.nameNorm}.length != 1) return;
+      final words = core.split(' ');
+      if (words.length == 1 ? _notAName.contains(core) : words.every(kAttributeWords.contains)) {
+        return;
+      }
+      nicknames[core] = members;
+    });
+    aliasMembers.forEach((key, members) {
+      final words = key.split(' ');
+      // A real name always wins; a mark-only ("mk ii") or dangling ("hornet
+      // mk") alias names nothing; question vocabulary ("hull", "top speed")
+      // is never a name — "hull health" must keep its attribute. A letter
+      // after it still makes one ("hull a" -> MISC Hull A).
+      // Nor does one that opens on filler: "Scarper's Turn" gave the pair "s
+      // turn", which "the Gladius's turn rate" contains.
+      if (exact.containsKey(key) ||
+          _stopwords.contains(words.first) ||
+          words.last == 'mk' ||
+          words.every(_variantMarks.contains) ||
+          (words.length == 1
+              ? _notAName.contains(key)
+              : words.every((w) => kAttributeWords.contains(w) || _genericNouns.contains(w)))) {
+        return;
+      }
+      final kinds = {for (final m in members) m.kind};
+      if (kinds.length > 1) {
+        crossKind.add(key);
+        return;
+      }
+      if ({for (final m in members) m.nameNorm}.length == 1) {
+        nicknames[key] = members;
+        return;
+      }
+      final id = '$_groupPrefix${kinds.single}:$key';
+      groups[key] = _Group(id, _kindOf(kinds.single), _display(key, members),
+          [for (final m in members) m.id]);
+    });
 
     // Type-word aliases only ("laser repeater" -> every laser repeater). A
     // manufacturer-name alias ("klaus and werner repeater", "k and w") would
@@ -105,36 +285,75 @@ class EntityIndex {
       displayName[typeKey] = typePhrase;
       aliasToId[typePhrase] = typeKey;
     }
-    return EntityIndex._(exact, fuzzyPool, aliasToId, displayName);
+    return EntityIndex._(
+      exactByNorm: exact,
+      nicknames: nicknames,
+      groups: groups,
+      familyAliasToId: aliasToId,
+      familyDisplayName: displayName,
+      crossKind: crossKind..sort(),
+    );
+  }
+
+  /// The entity ids a group hit ([isGroupId]) stands for; empty for anything
+  /// that isn't a group.
+  List<String> groupMembers(String groupId) => _groupsById[groupId]?.ids ?? const [];
+
+  /// What alias building did, for `tool/lore/audit_corpus.dart`: how many
+  /// groups (the biggest as examples) and which aliases were dropped because
+  /// entities of different kinds answer to them.
+  ({int groups, List<String> groupExamples, List<String> crossKind}) get aliasSummary {
+    final biggest = _groups.entries.toList()
+      ..sort((a, b) => b.value.ids.length.compareTo(a.value.ids.length));
+    return (
+      groups: _groups.length,
+      groupExamples: [for (final e in biggest) '"${e.key}" x${e.value.ids.length}'],
+      crossKind: _crossKind,
+    );
   }
 
   /// Resolves entity/family mentions in [text], longest window first so a
   /// multi-word name isn't shadowed by one of its own words matching
-  /// something else.
+  /// something else. Two passes: every exact name/family phrase claims its
+  /// words first, then fuzzy/phonetic matching runs over what's left — a
+  /// fuzzy longer window never takes words from an exact shorter one (found
+  /// live: "agricium for" fuzzy-matched "Agricium (Ore)" before the exact
+  /// "agricium" got a turn). Fuzzy windows can't start or end on filler
+  /// ("where can i" phonetically matched the 'WAR' Cannon), nor be only
+  /// question vocabulary ("range" fuzzy-matched the Ranger quantum drive).
   List<EntityHit> resolve(String text, {int limit = 5}) {
     final words = normalizeName(text).split(' ').where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return const [];
 
     final claimed = List<bool>.filled(words.length, false);
     final matches = <_Match>[];
+    void pass(EntityHit? Function(String window) match, {required bool edgesMatter}) {
+      for (var windowLen = _maxWindow; windowLen >= 1; windowLen--) {
+        for (var start = 0; start + windowLen <= words.length; start++) {
+          final end = start + windowLen;
+          if (_anyClaimed(claimed, start, end)) continue;
+          final span = words.sublist(start, end);
+          if (windowLen == 1 && _notAnEdge.contains(span.first)) continue;
+          if (edgesMatter &&
+              (_notAnEdge.contains(span.first) ||
+                  _notAnEdge.contains(span.last) ||
+                  span.every(_notAName.contains))) {
+            continue;
+          }
 
-    for (var windowLen = 4; windowLen >= 1; windowLen--) {
-      for (var start = 0; start + windowLen <= words.length; start++) {
-        final end = start + windowLen;
-        if (_anyClaimed(claimed, start, end)) continue;
-        final span = words.sublist(start, end);
-        if (windowLen == 1 && _stopwords.contains(span.first)) continue;
-
-        final windowText = span.join(' ');
-        final hit = _matchWindow(windowText);
-        if (hit != null) {
-          matches.add(_Match(start: start, end: end, hit: hit));
-          for (var i = start; i < end; i++) {
-            claimed[i] = true;
+          final hit = match(span.join(' '));
+          if (hit != null) {
+            matches.add(_Match(start: start, end: end, hit: hit));
+            for (var i = start; i < end; i++) {
+              claimed[i] = true;
+            }
           }
         }
       }
     }
+
+    pass(_exact, edgesMatter: false);
+    pass(_fuzzy, edgesMatter: true);
 
     matches.sort((a, b) {
       final byScore = b.hit.score.compareTo(a.hit.score);
@@ -161,37 +380,45 @@ class EntityIndex {
     return false;
   }
 
-  EntityHit? _matchWindow(String windowText) {
-    final exact = _exactByNorm[windowText];
-    if (exact != null && exact.isNotEmpty) {
-      final e = _bestOfTies(exact);
+  /// A full name or nickname (1.0), else a type family (0.7), else a group
+  /// (0.7).
+  EntityHit? _exact(String windowText) => _lookup(windowText, windowText, fuzzy: false);
+
+  EntityHit? _fuzzy(String windowText) {
+    final key = _fuzzyMatch(windowText);
+    return key == null ? null : _lookup(key, windowText, fuzzy: true);
+  }
+
+  EntityHit? _lookup(String key, String matchedText, {required bool fuzzy}) {
+    final named = _exactByNorm[key] ?? _nicknames[key];
+    if (named != null) {
+      final e = _bestOfTies(named);
       return EntityHit(
         ref: EntityRef(kind: _kindOf(e.kind), id: e.id, name: e.name),
         family: e.family,
-        score: 1.0,
-        matchedText: windowText,
+        score: fuzzy ? 0.8 : 1.0,
+        matchedText: matchedText,
       );
     }
 
-    final fuzzy = _fuzzyMatch(windowText);
-    if (fuzzy != null) {
-      final e = _bestOfTies(_exactByNorm[fuzzy]!);
-      return EntityHit(
-        ref: EntityRef(kind: _kindOf(e.kind), id: e.id, name: e.name),
-        family: e.family,
-        score: 0.8,
-        matchedText: windowText,
-      );
-    }
-
-    final familyId = _familyAliasToId[windowText];
+    final familyId = fuzzy ? null : _familyAliasToId[key];
     if (familyId != null) {
       return EntityHit(
         ref: EntityRef(
             kind: EntityKind.item, id: familyId, name: _familyDisplayName[familyId]!),
         family: familyId,
         score: 0.7,
-        matchedText: windowText,
+        matchedText: matchedText,
+      );
+    }
+
+    final group = _groups[key];
+    if (group != null) {
+      return EntityHit(
+        ref: EntityRef(kind: group.kind, id: group.id, name: group.display),
+        family: group.id,
+        score: fuzzy ? 0.6 : 0.7,
+        matchedText: matchedText,
       );
     }
     return null;
@@ -209,11 +436,23 @@ class EntityIndex {
     return null;
   }
 
+  /// One entity for a name several carry: by kind priority, then the one the
+  /// corpus knows most about ([EntityName.weight]), then the shortest id —
+  /// the base model over its editions (`DRAK_Cutlass_Black` over
+  /// `…_BIS2950`, which no terminal sells or rents: found live, "cheapest
+  /// place to rent a Cutlass Black" said there was none).
   EntityName _bestOfTies(List<EntityName> tied) {
     if (tied.length == 1) return tied.first;
     final sorted = [...tied]
-      ..sort((a, b) => _kindPriority[_kindOf(a.kind)]!
-          .compareTo(_kindPriority[_kindOf(b.kind)]!));
+      ..sort((a, b) {
+        final byKind =
+            _kindPriority[_kindOf(a.kind)]!.compareTo(_kindPriority[_kindOf(b.kind)]!);
+        if (byKind != 0) return byKind;
+        final byWeight = b.weight.compareTo(a.weight);
+        if (byWeight != 0) return byWeight;
+        final byLength = a.id.length.compareTo(b.id.length);
+        return byLength != 0 ? byLength : a.id.compareTo(b.id);
+      });
     return sorted.first;
   }
 
@@ -224,6 +463,27 @@ class EntityIndex {
         'location' => EntityKind.location,
         _ => throw StateError('Unknown entity kind "$kind"'),
       };
+
+  static final _nameToken = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+  /// How a group is named in an answer: the alias's words as a member spells
+  /// them ("Hornet", "Super Hornet", "Missile Rack") — the member's own name
+  /// split the way [normalizeName] splits it, so the words line up.
+  static String _display(String key, List<EntityName> members) {
+    final want = key.split(' ');
+    final byLength = [...members]..sort((a, b) => a.name.length.compareTo(b.name.length));
+    for (final m in byLength) {
+      final norm = m.nameNorm.split(' ');
+      final original = m.name.split(_nameToken).where((t) => t.isNotEmpty).toList();
+      if (original.length != norm.length) continue;
+      for (var i = 0; i + want.length <= norm.length; i++) {
+        if (norm.sublist(i, i + want.length).join(' ') == key) {
+          return original.sublist(i, i + want.length).join(' ');
+        }
+      }
+    }
+    return want.map((w) => '${w[0].toUpperCase()}${w.substring(1)}').join(' ');
+  }
 
   /// `"LaserRepeater"` -> `"laser repeater"`, `"MissileLauncher"` -> `"missile
   /// launcher"` — splits on internal capitals, lowercases, joins with spaces.

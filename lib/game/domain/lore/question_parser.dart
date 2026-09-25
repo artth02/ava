@@ -129,17 +129,155 @@ List<String> _extractDescriptors(String text) {
       .toList(growable: false);
 }
 
-/// [QuestionFrame.attributes] for [text]: entity names ([entityHits]) and slot
-/// text ("size 3", "grade a") are blanked first, so "size 3 laser repeater"
+/// Attribute matches for [text]: entity names ([entityHits]) and slot text
+/// ("size 3", "grade a") are blanked first, so "size 3 laser repeater"
 /// doesn't ask about *size* and "Arbor MH1 Mining Laser" doesn't ask *where*.
 /// What the coarse [QuestionKind] implies is added by
-/// [QuestionFrame.askedAbout], not here.
-Set<LoreAttribute> _extractAttributes(String withoutEntities, QuestionKind kind) {
-  // "which ship has two seats and cargo" — those words are search terms for
-  // the ship, not attributes to report on.
-  if (kind == QuestionKind.identifyShip) return <LoreAttribute>{};
+/// [QuestionFrame.askedAbout], not here. `rest` is every word no attribute
+/// phrase claimed.
+({Set<LoreAttribute> attributes, String rest}) _matchAttributes(String withoutEntities) {
   final n = normalizeName(withoutEntities).replaceAll(_sizeSlot, ' ').replaceAll(_gradeSlot, ' ');
-  return matchAttributes(n.replaceAll(RegExp(r'\s+'), ' ').trim());
+  return matchAttributesWithRest(n.replaceAll(RegExp(r'\s+'), ' ').trim());
+}
+
+/// Superlatives that name their own attribute ("fastest" ranks speed).
+const Map<String, (LoreAttribute, RankOrder)> _impliedSuperlatives = {
+  'most expensive': (LoreAttribute.price, RankOrder.highest),
+  'hardest hitting': (LoreAttribute.dps, RankOrder.highest),
+  'fastest': (LoreAttribute.speed, RankOrder.highest),
+  'quickest': (LoreAttribute.speed, RankOrder.highest),
+  'slowest': (LoreAttribute.speed, RankOrder.lowest),
+  'heaviest': (LoreAttribute.mass, RankOrder.highest),
+  'lightest': (LoreAttribute.mass, RankOrder.lowest),
+  'toughest': (LoreAttribute.hull, RankOrder.highest),
+  'tankiest': (LoreAttribute.hull, RankOrder.highest),
+  'sturdiest': (LoreAttribute.hull, RankOrder.highest),
+  'deadliest': (LoreAttribute.dps, RankOrder.highest),
+  'cheapest': (LoreAttribute.price, RankOrder.lowest),
+  'priciest': (LoreAttribute.price, RankOrder.highest),
+  'richest': (LoreAttribute.location, RankOrder.highest),
+};
+
+/// Superlatives that take their attribute from the rest of the question
+/// ("most cargo", "highest DPS") — with no attribute there's nothing to rank
+/// on, and the question is answered as a plain one. "top"/"max" are left
+/// out on purpose: "top speed", "max range" ask for a value far more often
+/// than for a ranking.
+const Map<String, RankOrder> _genericSuperlatives = {
+  'highest': RankOrder.highest,
+  'most': RankOrder.highest,
+  'best': RankOrder.highest,
+  'largest': RankOrder.highest,
+  'biggest': RankOrder.highest,
+  'greatest': RankOrder.highest,
+  'longest': RankOrder.highest,
+  'furthest': RankOrder.highest,
+  'farthest': RankOrder.highest,
+  'lowest': RankOrder.lowest,
+  'least': RankOrder.lowest,
+  'smallest': RankOrder.lowest,
+  'fewest': RankOrder.lowest,
+  'shortest': RankOrder.lowest,
+  'worst': RankOrder.lowest,
+};
+
+final _superlativeIndex = [
+  for (final e in _impliedSuperlatives.entries) (phrase: e.key, implied: e.value, order: e.value.$2),
+  for (final e in _genericSuperlatives.entries) (phrase: e.key, implied: null, order: e.value),
+]..sort((a, b) => b.phrase.split(' ').length.compareTo(a.phrase.split(' ').length));
+
+/// Words that only frame a ranking question, never name its scope.
+const _rankFillerWords = {
+  ..._stopwords, 'one', 'ones', 'there', 'any', 'all', 'out', 'currently', 'right', 'now',
+  'place', 'places', 'spot', 'spots', 'should', 'would', 'could', 'go', 'will',
+};
+
+final _rentWords = RegExp(r'\b(?:rent|rental|renting|rented)\b');
+final _sellWords = RegExp(r'\b(?:sell|sold|selling)\b');
+
+/// Which terminal price [normalized] asks about: renting, selling, else
+/// buying ("how much is the Hornet" is what it costs the pilot).
+PriceSide priceSideOf(String normalized) => _rentWords.hasMatch(normalized)
+    ? PriceSide.rent
+    : _sellWords.hasMatch(normalized)
+        ? PriceSide.sell
+        : PriceSide.buy;
+
+/// A superlative's [Ranking], or null when [text] has none or it can't be
+/// answered as a ranking: a generic superlative names no attribute, the
+/// attribute has no sort key, a place ranking (where to mine, where to sell)
+/// has no entity to rank the places of, or a measure ranking names one
+/// specific item/ship ("is the Gladius the fastest") — that asks for its
+/// value, not a list. [scopeWords] is what's left once entity names, slots,
+/// attribute phrases, the superlative and filler are gone ("light fighter",
+/// "ship") — the repository resolves it against the corpus.
+Ranking? _extractRanking(
+  String normalized,
+  ({Set<LoreAttribute> attributes, String rest}) matched,
+  List<EntityHit> hits,
+) {
+  final text = ' ${matched.rest} ';
+  final hit = _superlativeIndex.where((s) => text.contains(' ${s.phrase} ')).firstOrNull;
+  if (hit == null) return null;
+
+  final LoreAttribute attribute;
+  if (hit.implied != null) {
+    attribute = hit.implied!.$1;
+  } else {
+    final asked = matched.attributes;
+    // "radar signature" also matches its alternative, the rock scanner
+    // signal — ranking on the rankable one would answer about rocks when a
+    // ship's signature was meant. Ambiguous, so no ranking.
+    bool ambiguous(LoreAttribute a) => kAlternativeAttributes.any((g) =>
+        g.contains(a) && g.any((o) => o != a && asked.contains(o) && o.rankMeasure == null));
+    final pick = asked.contains(LoreAttribute.price)
+        ? LoreAttribute.price
+        : asked.contains(LoreAttribute.location)
+            ? LoreAttribute.location
+            : LoreAttribute.values
+                .where((a) => asked.contains(a) && a.rankMeasure != null && !ambiguous(a))
+                .firstOrNull;
+    if (pick == null) return null;
+    attribute = pick;
+  }
+
+  final isPlace = attribute == LoreAttribute.location || attribute == LoreAttribute.price;
+  if (!isPlace && attribute.rankMeasure == null) return null;
+  final top = hits.firstOrNull;
+  final namesOne = top != null && !(top.family != null && top.ref.id == top.family);
+  if (isPlace ? top == null : namesOne) return null;
+
+  final side = attribute == LoreAttribute.price ? priceSideOf(normalized) : null;
+  // "best"/"worst" are the pilot's view: the best price to buy or rent at is
+  // the lowest one.
+  final flips = (side == PriceSide.buy || side == PriceSide.rent) &&
+      (hit.phrase == 'best' || hit.phrase == 'worst');
+  final order = flips
+      ? (hit.order == RankOrder.highest ? RankOrder.lowest : RankOrder.highest)
+      : hit.order;
+
+  final scopeWords = matched.rest
+      .replaceAll(RegExp(' ?\\b${RegExp.escape(hit.phrase)}\\b ?'), ' ')
+      .split(' ')
+      .where((w) => w.isNotEmpty && !_rankFillerWords.contains(w))
+      .join(' ');
+  return Ranking(attribute, order,
+      word: hit.phrase, implied: hit.implied != null, side: side, scopeWords: scopeWords);
+}
+
+/// True when [hit]'s words sit inside a stat phrase the question
+/// ([normalized]) uses: "armor", "hydrogen fuel", or the "power" of "power
+/// generation" (a commodity is named "Power:" — found by the real-corpus
+/// sweep).
+bool _inStatPhrase(EntityHit hit, String normalized) {
+  final words = ' ${normalizeName(hit.matchedText)} ';
+  final question = ' $normalized ';
+  for (final a in LoreAttribute.values.where((a) => a.isFact)) {
+    for (final p in a.phrases) {
+      if (question.contains(' $p ') && ' $p '.contains(words)) return true;
+    }
+  }
+  return false;
 }
 
 /// [text] with every resolved entity name cut out — an entity's own words
@@ -187,17 +325,37 @@ class QuestionParser {
       }
     }
 
-    final withoutEntities = _stripEntities(text, entityHits);
-    final kind = _classify(withoutEntities);
+    // A stat that is also some entity's name ("armor", "hydrogen fuel" are
+    // commodities) is the stat when the question names something else —
+    // "What's the Gladius's armor?" asks about the Gladius.
+    final question = normalizeName(text);
+    final named = entityHits.where((h) => !_inStatPhrase(h, question)).toList();
+    final hits = named.isEmpty ? entityHits : named;
+
+    final withoutEntities = _stripEntities(text, hits);
+    final matched = _matchAttributes(withoutEntities);
+    final ranking = _extractRanking(normalizeName(withoutEntities), matched, hits);
+    var kind = _classify(withoutEntities);
+    // "Which ship has the most cargo" ranks ships; it isn't a search for one.
+    if (ranking != null && kind == QuestionKind.identifyShip) kind = QuestionKind.describe;
+    // "which ship has two seats and cargo" — those words are search terms
+    // for the ship, not attributes to report on.
+    final attributes = kind == QuestionKind.identifyShip
+        ? const <LoreAttribute>{}
+        : {...matched.attributes, ?ranking?.attribute};
     return QuestionFrame(
       rawText: text,
       kind: kind,
-      entityHits: entityHits,
+      entityHits: hits,
       slots: slots,
       unknownFacets: unknown,
       descriptors: _extractDescriptors(text),
       addressedShipId: addressedCall,
-      attributes: _extractAttributes(withoutEntities, kind),
+      attributes: attributes,
+      ranking: ranking,
+      priceSide: attributes.contains(LoreAttribute.price) || kind == QuestionKind.howToGet
+          ? priceSideOf(normalizeName(withoutEntities))
+          : null,
     );
   }
 }

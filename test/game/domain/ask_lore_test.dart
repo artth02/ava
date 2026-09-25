@@ -40,7 +40,6 @@ void main() {
             type: 'LaserRepeater',
             size: Value(size),
             description: 'A size $size laser repeater.',
-            specsJson: '{}',
           ));
     }
 

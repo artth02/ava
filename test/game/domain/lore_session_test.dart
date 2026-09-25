@@ -77,6 +77,40 @@ void main() {
       expect(understandingOf(Answer(ctx)),
           'about: mass · entity: Panther (item) · intent: describe');
     });
+
+    test('understandingOf names a group by what it is, not "16 candidates"', () {
+      const hornet = EntityHit(
+          ref: EntityRef(kind: EntityKind.ship, id: 'group:ship:hornet', name: 'Hornet'),
+          family: 'group:ship:hornet',
+          score: 0.7,
+          matchedText: 'hornet');
+      final frame = QuestionFrame(
+          rawText: "what's the hornet's radar signature",
+          kind: QuestionKind.describe,
+          entityHits: const [hornet],
+          attributes: const {LoreAttribute.radarSignature});
+      final ctx = LoreContext(
+          frame: frame, candidates: [gun('F7A Hornet Mk I', '0', '-'), gun('F7C Hornet Mk II', '0', '-')]);
+      expect(understandingOf(Answer(ctx)),
+          'about: radar signature · entity: Hornet (2 variants) · intent: describe');
+    });
+
+    test('understandingOf lists every further entity hit and the words it took — '
+        'a stray "range" -> Ranger match was invisible in the trace', () {
+      EntityHit hit(String name, String words) => EntityHit(
+          ref: EntityRef(kind: EntityKind.item, id: name, name: name),
+          score: 1,
+          matchedText: words);
+      final frame = QuestionFrame(
+        rawText: "what's the range of the panther repeater",
+        kind: QuestionKind.describe,
+        entityHits: [hit('Panther', 'panther repeater'), hit('Ranger', 'range')],
+      );
+      final ctx = LoreContext(frame: frame, candidates: [gun('Panther', '3', '200 kg')]);
+      expect(understandingOf(Answer(ctx)),
+          'about: general · entity: Panther (item) · also matched: Ranger ("range") · '
+          'intent: describe');
+    });
   });
 
   group('decide', () {
@@ -216,5 +250,30 @@ void main() {
     session.commit(session.decide(_frame(), ctx), _dummyReply());
     expect(session.history, hasLength(1));
     expect(session.history.single.question, _frame().rawText);
+  });
+
+  group('rankings', () {
+    const ranking = Ranking(LoreAttribute.mass, RankOrder.highest, word: 'heaviest', implied: true);
+    final frame = QuestionFrame(rawText: 'x', kind: QuestionKind.describe, ranking: ranking);
+
+    test('a ranking is answered, never turned into "which size?"', () {
+      final ctx = LoreContext(
+        frame: frame,
+        candidates: [_candidate('a', size: '1'), _candidate('b', size: '3')],
+        missingFacets: const [Facet.size],
+        rankScope: 'laser repeaters',
+      );
+      expect(LoreSession().decide(frame, ctx), isA<Answer>());
+    });
+
+    test('an empty ranking is still answered (the template says what it lacks)', () {
+      expect(LoreSession().decide(frame, LoreContext(frame: frame)), isA<Answer>());
+    });
+
+    test('the trace line names the ranking and its scope', () {
+      final line = understandingOf(
+          Answer(LoreContext(frame: frame, candidates: [_candidate('a')], rankScope: 'ships')));
+      expect(line, endsWith('· rank: highest mass · scope: ships'));
+    });
   });
 }

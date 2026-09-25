@@ -80,7 +80,6 @@ Future<UniverseDatabase> _seedLoreDb() async {
           type: 'LaserRepeater',
           size: Value(size),
           description: 'A size $size laser repeater.',
-          specsJson: '{}',
         ));
   }
   return db;

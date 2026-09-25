@@ -25,6 +25,9 @@
     "operation": null
   },
   "cargo_capacity": 0,
+  "mass_hull": 48552,
+  "mass_loadout": 7094,
+  "mass_total": 55646,
   "speed": {
     "scm": 226,
     "max": 1193

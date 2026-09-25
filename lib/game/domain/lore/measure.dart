@@ -1,0 +1,127 @@
+/// One atomic, typed measurement a corpus entity can carry — the `measure`
+/// column of `EntityAttributes` (stored as [Measure.name]). Every ingest
+/// source writes these and every answer reads them, so a stat has exactly one
+/// name and one unit everywhere. Units the source API doesn't state
+/// (emissions, cross-section, mining numbers) stay null and print bare.
+library;
+
+enum Measure {
+  mass(unit: 'kg'),
+  rateOfFire(unit: 'rpm'),
+  range(unit: 'm'),
+  dps(),
+  speedScm(unit: 'm/s'),
+  speedMax(unit: 'm/s'),
+  shieldHp(unit: 'HP'),
+  hullHp(unit: 'HP'),
+  quantumSpeed(unit: 'm/s'),
+  emissionIr(),
+  emissionEmIdle(),
+  emissionEmMax(),
+  crossSectionLength(),
+  crossSectionWidth(),
+  crossSectionHeight(),
+  cargoScu(unit: 'SCU'),
+  crewMin(),
+  crewMax(),
+  scannerSignal(),
+  miningInstability(),
+  miningResistance(),
+  rarity(isText: true),
+
+  // Component stats. Power and cooling are the game's own segment counts —
+  // no unit to add.
+  shieldRegen(unit: 'HP/s'),
+  powerOutput(),
+  coolingRate(),
+  quantumSpool(unit: 's'),
+  alphaDamage(),
+  ammoCapacity(unit: 'rounds'),
+  missileDamage(),
+  lockTime(unit: 's'),
+  lockRange(unit: 'm'),
+  missileSpeed(unit: 'm/s'),
+
+  /// What a missile locks on to: "infrared", "electromagnetic",
+  /// "cross-section".
+  missileTracking(isText: true),
+
+  // Ship flight and ops. The fuel capacities print bare: neither the API
+  // nor the wiki's own ship pages state their unit (checked 4.10).
+  speedBoost(unit: 'm/s'),
+  agilityPitch(unit: '°/s'),
+  agilityYaw(unit: '°/s'),
+  agilityRoll(unit: '°/s'),
+  hydrogenFuel(),
+  quantumFuel(),
+
+  /// Meters — the wiki shows the Hornet Mk II's 98,749,177,090 as "98.7 Gm".
+  quantumRange(unit: 'm'),
+  armorHp(unit: 'HP'),
+  insuranceClaim(unit: 'min');
+
+  const Measure({this.unit, this.isText = false});
+
+  final String? unit;
+
+  /// Holds [MeasureValue.text] ("Rare"), not a number.
+  final bool isText;
+}
+
+/// One stored measurement: exactly one of [number] (finite) / [text]
+/// (non-empty) is set — enforced here, so no reader ever has to guess which.
+final class MeasureValue {
+  MeasureValue.number(double this.number) : text = null {
+    if (!number!.isFinite) {
+      throw ArgumentError.value(number, 'number', 'must be finite');
+    }
+  }
+
+  MeasureValue.text(String this.text) : number = null {
+    if (text!.isEmpty) throw ArgumentError.value(text, 'text', 'must not be empty');
+  }
+
+  /// A stored row's two nullable columns — throws [ArgumentError] unless
+  /// exactly one is set.
+  factory MeasureValue.stored(double? number, String? text) {
+    if ((number == null) == (text == null)) {
+      throw ArgumentError('exactly one of number/text must be set '
+          '(got number: $number, text: $text)');
+    }
+    return number != null ? MeasureValue.number(number) : MeasureValue.text(text!);
+  }
+
+  final double? number;
+  final String? text;
+
+  bool get isText => text != null;
+
+  /// How answers print it: text as-is, whole numbers without a trailing
+  /// ".0" (`200`, not `200.0`), fractions as the shortest round-tripping
+  /// decimal (`545.6`).
+  @override
+  String toString() => text ?? formatMeasureNumber(number!);
+
+  @override
+  bool operator ==(Object other) =>
+      other is MeasureValue && other.number == number && other.text == text;
+
+  @override
+  int get hashCode => Object.hash(number, text);
+}
+
+/// `200`, `545.6`, `1,193`, `161,410,900` — whole numbers without ".0",
+/// fractions as the shortest round-tripping decimal, thousands grouped so a
+/// draft reads (and is spoken) cleanly without an LLM.
+String formatMeasureNumber(double v) {
+  final raw = v == v.truncateToDouble() && v.abs() < 1e15 ? '${v.toInt()}' : '$v';
+  final m = RegExp(r'^(-?)(\d+)(.*)$').firstMatch(raw);
+  if (m == null) return raw; // exponent notation — out of any real stat's range
+  final digits = m.group(2)!;
+  final grouped = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) grouped.write(',');
+    grouped.write(digits[i]);
+  }
+  return '${m.group(1)}$grouped${m.group(3)}';
+}

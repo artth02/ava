@@ -21,6 +21,8 @@ powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1   # both l
 dart run tool/lore/fetch_sources.dart [--out tool/lore/out]   # lore corpus stage 1 alone: pulls api.star-citizen.wiki -> normalized.json (build-time only, see docs/lore-corpus-sources.md)
 flutter run -d windows --release -t tool/lore/build_universe_db.dart   # lore corpus stage 2 alone: embeds normalized.json -> <app-support>/universe/universe.sqlite (needs the embedding model already installed)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`)
+dart run tool/lore/audit_corpus.dart   # where the corpus is missing data or can't be understood: stat coverage per kind, spoken names that don't resolve, alias groups, listings (reads normalized.json; run after every refresh)
+flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus through the FULL pipeline with the installed LLM tier: question -> draft -> polished (or which guard kept the draft); `--dart-define=AVA_LORE_MODEL=quality` for the 1.7B tier. Overwrites build/windows Release ava.exe, like build_universe_db
 
 # Performance guard rails — run before/after any STT / parser / pipeline change
 powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
@@ -259,7 +261,7 @@ what the coarse `QuestionKind` implies. The same enum's `key` is the
 drift. `retrieve()` fetches listings/stock/mine sites for every item/commodity
 regardless of phrasing — gating data on the classifier lost real data every
 time a phrasing missed a regex — and the synthesizer decides what to show: an
-attribute question gets that fact first plus one identity line, a family
+attribute question gets that fact alone (an identity line only when it's missing), a family
 question over a short set of values gets a by-size comparison
 (`answersAcrossVariants` in `lore_session.dart`, else it asks "which size?"),
 and "I don't have X" fires only for a *recognised* attribute that's missing.
@@ -268,6 +270,39 @@ Every reply carries `LoreReply.understood`, shown as "Understood as" in the
 trace dialog. **To extend it**: add the failing real question to
 `test/fixtures/lore_question_corpus.json`, run it against the real corpus
 (command above), then fix the lexicon/pipeline — not a one-off alias.
+
+**Rankings** ("fastest light fighter", "heaviest size 3 laser repeater",
+"best place to mine iron", "where to sell Agricium for the most"):
+`QuestionParser` turns a superlative into `QuestionFrame.ranking` — one that
+names its attribute ("fastest" → speed) or a generic one that takes it from
+the question ("most cargo"); none for a specific named item/ship (that asks
+for its value). `Ranking.scopeWords` is what's left once entity names,
+attribute phrases and filler are gone; `DriftLoreRepository` resolves it
+against the corpus (family hit + size slot, then a ship role from
+`Ships.role`, split on "/", then a head noun like "fighter", then a kind
+noun like "ship") and sorts `EntityAttributes` on the attribute's
+`rankMeasure`; place rankings reorder mine sites (yield) or listings (buy or
+sell price, one entry per place). `LoreSession` always answers a ranking,
+never asks "which size?". `EntityIndex` matches exact names in a first pass
+and fuzzy ones only over leftover words whose window doesn't start or end
+on filler or a generic noun ("ship" once fuzzy-matched the Shiv) or is only
+stat vocabulary ("range" once matched the Ranger); its widest window is the
+longest indexed name, not a fixed four.
+
+**Spoken names and groups.** Full names are exact keys; aliases are kept
+apart: an item's trailing word pair and code-free name, a ship's code-free
+name (`spokenCore`: maker code and part code dropped, "F7C-S Hornet Ghost Mk
+II" → "hornet ghost mk ii") and every prefix of it. An alias one entity
+answers to is a nickname; one several entities of one kind answer to is a
+**group** hit (`isGroupId`, `EntityIndex.groupMembers`: "hornet" ×16,
+"gimbal mount" ×47) — never an arbitrary pick. A group question gets a
+comparison when short, else the spread ("Across 16 Hornet variants, radar
+signature runs …") and an invite to name one; "Tell me about the Hornet"
+lists the variants. A real name always beats a group ("gladius" is the
+Gladius). A stat that is also an entity's name ("armor", "hydrogen fuel" are
+commodities) is the stat when the question names something else
+(`QuestionParser`). `tool/lore/audit_corpus.dart` checks every entity's
+spoken forms against the real index.
 
 **Routing lives in `CommandRunner` (`app_providers.dart`), not a separate
 pipeline.** `routeUtterance` (`lib/game/domain/lore/utterance_router.dart`)
@@ -308,16 +343,27 @@ reply live on the main page (`ask_field.dart`, replies logged into
 same family so the prompt builder never branches on tier, just context size.
 `LlamaServerManager` (mirrors `WhisperServerManager`) spawns `llama-server`
 lazily — only when a question actually needs it — and is hooked into
-`main.dart`'s `_killEngines`. `LorePromptBuilder` keeps its system prompt
-byte-identical per language so `cache_prompt` actually hits; `LlmLoreSynthesizer`
-asks for schema-constrained JSON and additionally verifies every `usedFacts`
-string is a real substring of a line the FACTS block sent — grammar-constrained
-decoding guarantees valid JSON *shape*, never truth, and a smaller model is
-more likely to hit that gap. Any failure (transport, HTTP, schema, or a
-groundedness miss) falls back to `TemplateLoreSynthesizer`, which needs no LLM
-at all. `loreSynthesizerProvider` never blocks a question on a cold server
-start: not-yet-ready answers from the template for that turn while the server
-warms up in the background for the next one.
+`main.dart`'s `_killEngines`. **The LLM only rewords, it never answers.** The
+lore path is: hear → question → understand (`QuestionParser` + `EntityIndex`)
+→ find data (`DriftLoreRepository`) → build the response
+(`LoreSession.decide` + `TemplateLoreSynthesizer`, a correct, concise draft:
+grouped loadouts, grouped thousands) → humanize (`LlmLorePolisher`) → reply.
+The polisher sends only QUESTION + DRAFT (`LorePromptBuilder`, system prompt
+byte-identical per language so `cache_prompt` hits) and asks for plain text —
+**no JSON-schema grammar**: llama-server rejects a grammar-constrained request
+to Qwen3 with thinking disabled (HTTP 400, "empty grammar stack after
+accepting piece: <think>"). The polished text replaces the draft only if it
+passes `polishRejection`: no number the draft lacks, every number of the
+draft's first sentence kept *with its count* (a three-way tie stays a tie),
+no capitalized name the draft/question never used, no echoed question, no
+em dash, at most 1.5x the draft (1.8x for a non-English reply language).
+Hedges, asks, teaches and not-founds are never polished. Any failure → the
+draft is the reply (`LoreReplyMode.template`); a kept polish is
+`LoreReplyMode.polished` with `LoreReply.draft` shown under it in the trace.
+`loreSynthesizerProvider` never blocks a question on a cold server start:
+not-yet-ready answers from the template for that turn while the server warms
+up for the next one. `tool/lore/eval_lore.dart` runs the question corpus
+through all of it with the installed model (see Commands).
 
 **Nothing here calls the network at runtime.** `api.star-citizen.wiki` is a
 corpus-*builder* dependency (`tool/lore/fetch_sources.dart`), never touched by
@@ -327,10 +373,28 @@ the only thing the running app reads; missing is not an error, just "corpus
 not installed." **The Windows installer bundles a seed copy**: `tool/release.sh
 windows` copies whatever a maintainer built with
 `tool/lore/refresh_corpus.ps1` into the Release folder as a loose file next to
-`ava.exe`, and `universeDbProvider` copies it into `<app-support>` the first
-time lore looks and finds nothing placed — a no-op once something's there, so
-a user-refreshed (or future in-app-downloaded) corpus always wins and an
-in-place update never overwrites one.
+`ava.exe`, and `placeCorpus` (`universe_db_locator.dart`, via
+`corpusStateProvider`) copies it into `<app-support>` when nothing is placed
+or the placed corpus has an older schema — a user-refreshed corpus of the same
+schema always wins. The schema version is read from the SQLite header
+(`user_version`) before opening; a mismatch is `CorpusState.outdated`, shown
+in the Lore card, never opened or migrated.
+
+**One stat table.** Every numeric/text stat is an `EntityAttributes` row
+keyed by `Measure` (`lib/game/domain/lore/measure.dart`) — no JSON blobs;
+`LoreAttribute.measures`/`format` turn them into the fact strings answers use,
+and `rankMeasure` is the sort key for ranking questions. It covers weapons,
+shields, power plants, coolers, quantum drives, missiles, ships (flight,
+agility, fuel, quantum, armor, insurance, mass) and minerals; a phrase two
+stats share ("damage": a gun's DPS, a missile's damage) is resolved by
+`kAlternativeAttributes` to whichever the entity has. `ShopInventory` prices
+items, commodities and ships (buy, sell, rent); `QuestionFrame.priceSide`
+says which the question asked, and price answers name places ("Lorville in
+Stanton"), cheapest first. Stage 1 (`fetch_sources.dart`) runs
+`enforceCorpusIntegrity` before writing: stub loadout rows are dropped and
+counted, any other dangling reference fails the build. Schema, every stat's
+source field, and integrity policy: `docs/lore-corpus-sources.md` ("Data
+model").
 
 ## Windows installer
 

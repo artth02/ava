@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 /// Shared llama.cpp resolution helpers, used by [LlamaServerManager] —
 /// mirrors `whisper_model.dart`'s role for whisper.cpp.
 
-/// Which tier of Qwen3 `LlmLoreSynthesizer` runs — same family and chat
+/// Which tier of Qwen3 `LlmLorePolisher` runs — same family and chat
 /// template as each other, so nothing about the prompt builder changes
 /// between them (`docs/lore-rag-plan.md`, tiered-generation decision): only
 /// the file downloaded and the context size differ.

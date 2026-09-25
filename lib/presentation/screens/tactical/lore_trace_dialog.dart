@@ -11,10 +11,10 @@ Future<void> showLoreTraceDialog(
       builder: (_) => LoreTraceDialog(question: question, reply: reply),
     );
 
-/// What actually happened for one lore turn — which path answered it (LLM vs
-/// template), how long it took, and — for the LLM path — exactly which
-/// retrieved fact lines it drew on (the groundedness check's own evidence,
-/// see `LlmLoreSynthesizer._parseAndVerify`). No diagram: lore's shape
+/// What actually happened for one lore turn — template draft or LLM-polished,
+/// how long it took, what the pipeline understood, the fact values it drew
+/// on, and — when polished — the draft the LLM reworded, right under the
+/// reply so any wording drift shows side by side. No diagram: lore's shape
 /// (retrieve → decide → synthesize) doesn't fit `CommandTraceDialog`'s fixed
 /// mic-to-injection pipeline layout, so this is its own, simpler dialog.
 class LoreTraceDialog extends StatelessWidget {
@@ -35,7 +35,7 @@ class LoreTraceDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    final isLlm = reply.mode == LoreReplyMode.llm;
+    final polished = reply.mode == LoreReplyMode.polished;
 
     return Dialog(
       insetPadding: const EdgeInsets.all(24),
@@ -79,12 +79,24 @@ class LoreTraceDialog extends StatelessWidget {
                         ),
                         child: Text(reply.answer, style: const TextStyle(fontSize: 13)),
                       ),
+                      if (polished && reply.draft != null) ...[
+                        const SizedBox(height: 6),
+                        Text(l10n.loreTraceDraft,
+                            style: TextStyle(
+                                color: AvaTheme.textDim,
+                                fontSize: 11,
+                                letterSpacing: 1,
+                                fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 4),
+                        Text(reply.draft!,
+                            style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
+                      ],
                       const SizedBox(height: 14),
                       _Row(
                         label: l10n.loreTraceMode,
                         child: _Badge(
-                          color: isLlm ? AvaTheme.accent : AvaTheme.textDim,
-                          text: isLlm ? l10n.loreTraceModeLlm : l10n.loreTraceModeTemplate,
+                          color: polished ? AvaTheme.accent : AvaTheme.textDim,
+                          text: polished ? l10n.loreTraceModePolished : l10n.loreTraceModeTemplate,
                         ),
                       ),
                       _Row(label: l10n.loreTraceOutcome, child: Text(_outcomeText(l10n))),
@@ -117,13 +129,6 @@ class LoreTraceDialog extends StatelessWidget {
                             padding: const EdgeInsets.only(bottom: 4),
                             child: Text('• $fact', style: const TextStyle(fontSize: 12)),
                           ),
-                      ],
-                      if (reply.followUpQuestion != null) ...[
-                        const SizedBox(height: 10),
-                        _Row(
-                          label: l10n.loreTraceFollowUp,
-                          child: Text(reply.followUpQuestion!),
-                        ),
                       ],
                     ],
                   ),

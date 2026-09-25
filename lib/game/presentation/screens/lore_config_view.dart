@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../presentation/providers/lore_providers.dart';
 import '../../../presentation/theme/ava_theme.dart';
 import '../../../presentation/widgets/settings_card.dart';
+import '../../data/db/universe_db_locator.dart' show CorpusState;
 
 /// Game-configuration Lore section: on/off toggle + corpus status. This is
 /// Star-Citizen-specific (the placed universe corpus), so it lives in the
@@ -20,6 +21,7 @@ class LoreConfigView extends ConsumerWidget {
     final l10n = AppL10n.of(context);
     final enabled = ref.watch(loreEnabledProvider);
     final corpusMeta = ref.watch(corpusMetaProvider);
+    final outdated = ref.watch(corpusStateProvider).value == CorpusState.outdated;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
@@ -33,7 +35,7 @@ class LoreConfigView extends ConsumerWidget {
             onChanged: (on) => ref.read(loreEnabledProvider.notifier).set(on),
           ),
           Text(
-            corpusMeta.when(
+            outdated ? l10n.loreCorpusOutdated : corpusMeta.when(
               data: (meta) => meta == null
                   ? l10n.loreCorpusNotInstalled
                   : l10n.loreCorpusStatus(

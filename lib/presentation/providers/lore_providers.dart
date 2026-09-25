@@ -18,7 +18,7 @@ import '../../core/setup/dependency_probe.dart';
 import '../../game/data/db/database.dart';
 import '../../game/data/db/universe_db_locator.dart';
 import '../../game/data/lore/drift_lore_repository.dart';
-import '../../game/data/lore/llm_lore_synthesizer.dart';
+import '../../game/data/lore/llm_lore_polisher.dart';
 import '../../game/data/lore/template_lore_synthesizer.dart';
 import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/lore/lore_reply.dart';
@@ -42,13 +42,20 @@ class LoreEnabled extends Notifier<bool> {
   }
 }
 
-/// The placed corpus, or null when nothing has been built into
-/// `<app-support>/universe/universe.sqlite` yet (`build_universe_db.dart`).
-/// Missing is not an error — lore reports "corpus not installed".
-final universeDbProvider = FutureProvider<UniverseDatabase?>((ref) async {
+/// Places the bundled seed if it's needed ([placeCorpus]) and reports
+/// whether the corpus at `<app-support>/universe/universe.sqlite` can be
+/// opened by this app — `outdated` for one built for another schema.
+final corpusStateProvider = FutureProvider<CorpusState>((ref) async {
   final dir = (await getApplicationSupportDirectory()).path;
-  seedBundledCorpusIfMissing(dir);
-  if (!isInstalled(dir)) return null;
+  return placeCorpus(dir, appSchemaVersion: UniverseDatabase.kSchemaVersion);
+});
+
+/// The placed corpus, or null when none is [CorpusState.ready] — missing
+/// or outdated is not an error, lore just reports it
+/// ([corpusStateProvider]).
+final universeDbProvider = FutureProvider<UniverseDatabase?>((ref) async {
+  if (await ref.watch(corpusStateProvider.future) != CorpusState.ready) return null;
+  final dir = (await getApplicationSupportDirectory()).path;
   final db = UniverseDatabase(NativeDatabase(File(universeDbPath(dir))));
   ref.onDispose(db.close);
   return db;
@@ -103,7 +110,7 @@ class ReplyLanguagePref extends Notifier<String> {
   }
 }
 
-/// Which `LoreModel` tier `LlmLoreSynthesizer` loads (persisted). `fast` by
+/// Which `LoreModel` tier `LlmLorePolisher` runs on (persisted). `fast` by
 /// default so lore works without a 1 GB+ download up front.
 final loreModelProvider =
     NotifierProvider<LoreModelPref, LoreModel>(LoreModelPref.new);
@@ -171,10 +178,10 @@ final llmStatusProvider = FutureProvider<LlmStatus>((ref) async {
   };
 });
 
-/// Delegates to the LLM once its server is ready; otherwise answers from
+/// Polishes through the LLM once its server is ready; otherwise answers from
 /// [template] immediately (never blocks a question on a cold start) and, if
 /// nothing is already starting, kicks off [LlamaServerManager.ensureRunning]
-/// in the background so the *next* question can use it.
+/// in the background so the *next* question can be polished.
 class _LazyLlmSynthesizer implements LoreAnswerSynthesizer {
   _LazyLlmSynthesizer({
     required this.manager,
@@ -198,7 +205,7 @@ class _LazyLlmSynthesizer implements LoreAnswerSynthesizer {
   }) {
     if (!manager.isReady) {
       if (manager.status != LlamaServerStatus.starting) {
-        log?.info('Lore LLM warming up — answering from template for now');
+        log?.info('Lore LLM warming up — answering unpolished for now');
         unawaited(manager.ensureRunning());
       }
       return template.synthesize(decision,
@@ -209,10 +216,9 @@ class _LazyLlmSynthesizer implements LoreAnswerSynthesizer {
   }
 }
 
-/// The no-LLM template path when lore is off, the LLM files aren't
-/// installed, or the server never becomes ready; otherwise a synthesizer that
-/// prefers the LLM once it's warm and falls back to template per turn until
-/// then.
+/// Stage 5 (build the response) always runs as the template; with the LLM
+/// tier installed, stage 6 (humanize) rewords its draft once the server is
+/// warm (`LlmLorePolisher`). Lore off or no LLM files: template only.
 final loreSynthesizerProvider = FutureProvider<LoreAnswerSynthesizer>((ref) async {
   final template = TemplateLoreSynthesizer();
   if (!ref.watch(loreEnabledProvider)) return template;
@@ -225,9 +231,9 @@ final loreSynthesizerProvider = FutureProvider<LoreAnswerSynthesizer>((ref) asyn
     manager: manager,
     template: template,
     log: log,
-    llmFactory: () => LlmLoreSynthesizer(
+    llmFactory: () => LlmLorePolisher(
       llm: ChatCompletionClient(endpoint: manager.chatCompletionsUri),
-      fallback: template,
+      builder: TemplateLoreSynthesizer(withOpeners: false),
       log: log,
     ),
   );

@@ -457,6 +457,10 @@ class AppL10nEn extends AppL10n {
   String get loreCorpusNotInstalled => 'No corpus installed.';
 
   @override
+  String get loreCorpusOutdated =>
+      'The installed corpus is from a different A.V.A version and can\'t be used. Reinstall A.V.A to get a matching one.';
+
+  @override
   String loreCorpusStatus(
     String corpusVersion,
     String gameVersion,
@@ -515,7 +519,10 @@ class AppL10nEn extends AppL10n {
   String get loreTraceMode => 'Mode';
 
   @override
-  String get loreTraceModeLlm => 'LLM';
+  String get loreTraceModePolished => 'LLM polish';
+
+  @override
+  String get loreTraceDraft => 'DRAFT BEFORE POLISH';
 
   @override
   String get loreTraceModeTemplate => 'Template';
@@ -549,9 +556,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loreTraceUsedFacts => 'Facts used';
-
-  @override
-  String get loreTraceFollowUp => 'Follow-up';
 
   @override
   String loreLatencyMs(int ms) {

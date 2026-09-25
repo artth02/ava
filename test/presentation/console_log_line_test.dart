@@ -16,10 +16,11 @@ Keybind _key(String raw) =>
 
 const _reply = LoreReply(
   answer: 'The Gladius carries two size 3 laser repeaters.',
+  draft: 'The Gladius comes with 2 CF-337 Panther Repeaters.',
   usedFacts: ['Gladius: 2x size 3 laser repeater hardpoints'],
   sources: ['game data 4.10.0'],
   languageTag: 'en-US',
-  mode: LoreReplyMode.llm,
+  mode: LoreReplyMode.polished,
   outcome: LoreOutcome.answered,
   latency: Duration(milliseconds: 420),
 );
@@ -177,7 +178,10 @@ void main() {
 
     expect(find.text('Lore reply'), findsOneWidget);
     expect(find.text(_reply.answer), findsOneWidget);
-    expect(find.text('LLM'), findsOneWidget);
+    expect(find.text('LLM polish'), findsOneWidget);
+    // A polished reply shows the draft it was reworded from, right under it.
+    expect(find.text('DRAFT BEFORE POLISH'), findsOneWidget);
+    expect(find.text(_reply.draft!), findsOneWidget);
     expect(find.text('Answered'), findsOneWidget);
     expect(find.text(_reply.sources.first), findsOneWidget);
     expect(find.text('• ${_reply.usedFacts.first}'), findsOneWidget);

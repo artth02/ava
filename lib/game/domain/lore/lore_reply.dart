@@ -4,14 +4,21 @@ library;
 
 import 'lore_session.dart';
 
-enum LoreReplyMode { llm, template }
+enum LoreReplyMode {
+  /// Worded by the deterministic response builder (`TemplateLoreSynthesizer`).
+  template,
+
+  /// The builder's draft, reworded as natural speech by the LLM
+  /// ([LoreReply.draft] keeps the original). Truth never changes here, only
+  /// wording (`LlmLorePolisher`).
+  polished,
+}
 
 enum LoreOutcome { answered, asked, taught, notFound, cancelled, expired }
 
 class LoreReply {
   const LoreReply({
     required this.answer,
-    this.followUpQuestion,
     this.usedFacts = const [],
     this.sources = const [],
     required this.languageTag,
@@ -19,18 +26,28 @@ class LoreReply {
     required this.outcome,
     this.latency = Duration.zero,
     this.understood,
+    this.hedged = false,
+    this.draft,
   });
 
   final String answer;
-  final String? followUpQuestion;
+
+  /// The answer opens with an honest gap ("I don't have mass data for …")
+  /// rather than the asked fact — never polished, its wording matters more
+  /// than its style.
+  final bool hedged;
+
+  /// For a [LoreReplyMode.polished] reply, the builder's draft it was
+  /// reworded from — shown under the answer in the trace, so any drift in
+  /// wording is visible side by side.
+  final String? draft;
 
   /// What the pipeline took the question to mean (`understandingOf` in
   /// `lore_session.dart`) — shown in the trace dialog so a wrong answer shows
   /// whether parsing, entity resolution or phrasing went wrong.
   final String? understood;
 
-  /// Fact lines the reply actually drew on — the LLM path's groundedness
-  /// check verifies each is a substring of a line the FACTS block sent.
+  /// Fact values the reply drew on, as the builder used them.
   final List<String> usedFacts;
 
   /// Attribution lines ("game data 4.10.0", "starcitizen.tools, CC BY-SA 4.0").

@@ -54,7 +54,7 @@ class ChatCompletionRequest {
 
   /// llama.cpp extra: reuses the KV cache across requests that share a
   /// prefix — the system prompt is kept byte-identical build to build so this
-  /// actually hits (`LorePromptBuilder.kSystemPrompt`).
+  /// actually hits (`LorePromptBuilder.kSystemPromptTemplate`).
   final bool cachePrompt;
 
   /// llama.cpp extra, passed straight to the Jinja chat template. Qwen3's

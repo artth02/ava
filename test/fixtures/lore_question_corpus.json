@@ -1,16 +1,22 @@
 {
-  "_comment": "Real questions from live testing, run end to end (parser -> EntityIndex -> repository -> decide -> template) by test/game/data/lore/lore_question_corpus_test.dart: against a small fixture DB in every `flutter test`, and against the real corpus when AVA_LORE_DB points at a universe.sqlite. `about` = QuestionFrame.askedAbout labels; `contains`/`notContains` are checked against the reply text. Expectations are phrased so they hold for the fixture and the real corpus alike. `gap: true` = a known miss: reported, never fails; drop the flag once it passes.",
+  "_comment": "Real questions from live testing, run end to end (parser -> EntityIndex -> repository -> decide -> template) by test/game/data/lore/lore_question_corpus_test.dart: against a small fixture DB in every `flutter test`, and against the real corpus when AVA_LORE_DB points at a universe.sqlite. `about` = QuestionFrame.askedAbout labels; `contains`/`notContains` are checked against the reply text; `order` lists substrings that must appear in that order. Expectations are phrased so they hold for the fixture and the real corpus alike. `gap: true` = a known miss: reported, never fails; drop the flag once it passes.",
   "cases": [
     {
       "ask": "What's the mass of the Panther Repeater?",
       "about": ["mass"],
       "contains": ["The CF-337 Panther Repeater weighs 200 kg."],
-      "notContains": ["DPS", "I don't have"]
+      "notContains": ["DPS", "I don't have", "It's a"]
+    },
+    {
+      "ask": "What's the range of the Panther Repeater?",
+      "about": ["range"],
+      "contains": ["The CF-337 Panther Repeater has a range of 1,924 m."],
+      "notContains": ["DPS", "Klaus & Werner", "It's a", "I don't have"]
     },
     {
       "ask": "How far does a size 3 laser repeater reach?",
       "about": ["range"],
-      "contains": ["1924 m"],
+      "contains": ["1,924 m"],
       "notContains": ["Ship Ammunition", "I don't have"]
     },
     {
@@ -34,19 +40,19 @@
     {
       "ask": "What's iron scanner code?",
       "about": ["scanner signal"],
-      "contains": ["Iron has a scanner signal of 4270."],
+      "contains": ["Iron has a scanner signal of 4,270."],
       "notContains": ["I don't have", "Instability"]
     },
     {
       "ask": "What's iron radar signature?",
       "about": ["radar signature", "scanner signal"],
-      "contains": ["scanner signal of 4270"],
+      "contains": ["scanner signal of 4,270"],
       "notContains": ["I don't have"]
     },
     {
       "ask": "How unstable is iron?",
       "about": ["instability"],
-      "contains": ["Iron has an instability of 50.0."],
+      "contains": ["Iron has an instability of 50."],
       "notContains": ["I don't have"]
     },
     {
@@ -64,8 +70,8 @@
     {
       "ask": "What's the mass of the Gladius?",
       "about": ["mass"],
-      "contains": ["I don't have mass data for the Gladius."],
-      "notContains": []
+      "contains": ["The Gladius weighs 55,646 kg."],
+      "notContains": ["I don't have"]
     },
     {
       "ask": "What's the rarity of the Tarantula GT-220?",
@@ -77,6 +83,151 @@
       "ask": "Tell me about the Panther Repeater",
       "about": [],
       "contains": ["CF-337 Panther Repeater is a laser repeater"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "Which light fighter is the fastest?",
+      "about": ["speed"],
+      "contains": ["Fastest light fighters: ", " m/s)"],
+      "notContains": ["I don't have", "Which size"]
+    },
+    {
+      "ask": "What's the fastest ship?",
+      "about": ["speed"],
+      "contains": ["Fastest ships: ", " m/s)"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What's the heaviest size 3 laser repeater?",
+      "about": ["mass"],
+      "contains": ["Heaviest size 3 laser repeaters: ", "(200 kg)"],
+      "notContains": ["Which size", "I don't have"]
+    },
+    {
+      "ask": "Which ship has the most cargo?",
+      "about": ["cargo"],
+      "contains": ["Ships with the most cargo: ", " SCU)"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "Best place to mine iron?",
+      "about": ["location"],
+      "contains": ["Best places to mine Iron: ", "%)"],
+      "notContains": ["plus", "I don't have"]
+    },
+    {
+      "ask": "Where can I sell Agricium for the most?",
+      "about": ["location", "price"],
+      "contains": ["Best places to sell Agricium: ", " in Nyx (", " aUEC)"],
+      "notContains": ["I don't have", "Admin - "]
+    },
+    {
+      "ask": "What's the Hornet's radar signature?",
+      "about": ["radar signature", "scanner signal"],
+      "contains": ["Hornet variants, radar signature runs IR ", "Name one, like the "],
+      "notContains": ["Voir", "I don't have", "scanner signal", "exact match"]
+    },
+    {
+      "ask": "What's the Hornet Ghost Mk II's radar signature?",
+      "about": ["radar signature", "scanner signal"],
+      "contains": ["The F7C-S Hornet Ghost Mk II has a radar signature of IR 1,693, EM 6,083-11,123."],
+      "notContains": ["I don't have", "Across"]
+    },
+    {
+      "ask": "Which Hornet is the fastest?",
+      "about": ["speed"],
+      "contains": ["Fastest Hornets: ", " m/s)"],
+      "notContains": ["I don't have", "Gladius", "Arrow"]
+    },
+    {
+      "ask": "Tell me about the Hornet",
+      "about": [],
+      "contains": ["The Hornet comes in ", " variants: ", "Name one for details."],
+      "notContains": ["I don't have", "exact match"]
+    },
+    {
+      "ask": "What's the rarity of Quantainium?",
+      "about": ["rarity"],
+      "contains": ["Quantainium is legendary."],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "Where can I mine Quantainium?",
+      "about": ["location"],
+      "contains": ["Quantainium can be mined at "],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What's the rarity of the Panther Repeater?",
+      "about": ["rarity"],
+      "contains": ["I don't have rarity data for the CF-337 Panther Repeater."],
+      "notContains": []
+    },
+    {
+      "ask": "Where can I buy the Panther Repeater?",
+      "about": ["location", "price"],
+      "contains": ["You can buy it at ", " aUEC)"],
+      "order": ["You can buy it at ", "It comes standard on "],
+      "notContains": ["I don't have", "sells", "Teach's"]
+    },
+    {
+      "ask": "How much is the F7C Hornet Mk II?",
+      "about": ["price"],
+      "contains": ["You can buy it at Lorville in Stanton ("],
+      "notContains": ["I don't have", "Across"]
+    },
+    {
+      "ask": "What's the cheapest place to rent a Cutlass Black?",
+      "about": ["price"],
+      "contains": ["Cheapest places to rent Cutlass Black: ", " aUEC)"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What's the Arbiter's shield regen?",
+      "about": ["shield regen"],
+      "contains": ["regenerates 600 HP/s."],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What's the lock time of the Assailant IV Missile?",
+      "about": ["lock time"],
+      "contains": ["The Assailant IV Missile locks on in 1.3 s."],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "How much damage does the Assailant IV Missile do?",
+      "about": ["DPS", "damage"],
+      "contains": ["The Assailant IV Missile deals 6,500 damage."],
+      "notContains": ["I don't have", "DPS"]
+    },
+    {
+      "ask": "What's the Gladius's armor?",
+      "about": ["armor"],
+      "contains": ["The Gladius has 3,300 HP of armor."],
+      "notContains": ["I don't have", "commodity"]
+    },
+    {
+      "ask": "How agile is the Gladius?",
+      "about": ["agility"],
+      "contains": ["The Gladius turns at pitch 68, yaw 52, roll 200 °/s."],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "How much hydrogen fuel does the Gladius hold?",
+      "about": ["hydrogen fuel capacity"],
+      "contains": ["The Gladius has a hydrogen fuel capacity of 1.6."],
+      "notContains": ["I don't have", "commodity"]
+    },
+    {
+      "ask": "What's the insurance claim time of the Gladius?",
+      "about": ["claim time"],
+      "contains": ["The Gladius has a claim time of 5.83 min."],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "Which ship has the longest quantum range?",
+      "about": ["quantum range"],
+      "contains": ["Ships with the longest quantum range: ", " Gm)"],
       "notContains": ["I don't have"]
     }
   ]

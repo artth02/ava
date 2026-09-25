@@ -292,6 +292,8 @@
   "@loreEnabledSubtitle": {},
   "loreCorpusNotInstalled": "No corpus installed.",
   "@loreCorpusNotInstalled": {},
+  "loreCorpusOutdated": "The installed corpus is from a different A.V.A version and can't be used. Reinstall A.V.A to get a matching one.",
+  "@loreCorpusOutdated": {},
   "loreCorpusStatus": "Corpus v{corpusVersion} · SC {gameVersion} · {chunkCount} entries",
   "@loreCorpusStatus": {
     "placeholders": {
@@ -335,8 +337,10 @@
   "@loreTraceTitle": {},
   "loreTraceMode": "Mode",
   "@loreTraceMode": {},
-  "loreTraceModeLlm": "LLM",
-  "@loreTraceModeLlm": {},
+  "loreTraceModePolished": "LLM polish",
+  "@loreTraceModePolished": {"description": "Trace mode badge: the template draft was reworded into natural speech by the local LLM."},
+  "loreTraceDraft": "DRAFT BEFORE POLISH",
+  "@loreTraceDraft": {"description": "Trace label above the template draft a polished lore reply was reworded from."},
   "loreTraceModeTemplate": "Template",
   "@loreTraceModeTemplate": {},
   "loreTraceOutcome": "Outcome",
@@ -359,8 +363,6 @@
   "@loreTraceSources": {},
   "loreTraceUsedFacts": "Facts used",
   "@loreTraceUsedFacts": {},
-  "loreTraceFollowUp": "Follow-up",
-  "@loreTraceFollowUp": {},
   "loreLatencyMs": "{ms} ms",
   "@loreLatencyMs": {
     "placeholders": { "ms": { "type": "int" } }

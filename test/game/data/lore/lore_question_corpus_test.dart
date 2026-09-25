@@ -5,11 +5,15 @@ import 'dart:math';
 import 'package:ava/game/data/db/database.dart';
 import 'package:ava/game/data/lore/drift_lore_repository.dart';
 import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
+import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
+import 'package:ava/game/domain/lore/question_parser.dart';
 import 'package:ava/game/domain/usecases/ask_lore.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/universe_fixtures.dart';
 
 /// End-to-end guard for lore answers: every question in
 /// `test/fixtures/lore_question_corpus.json` goes through the real pipeline
@@ -98,6 +102,15 @@ Future<void> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
     for (final s in (c['notContains'] as List).cast<String>()) {
       if (reply.answer.contains(s)) problems.add('should not say "$s"');
     }
+    var from = 0;
+    for (final s in ((c['order'] as List?) ?? const []).cast<String>()) {
+      final at = reply.answer.indexOf(s, from);
+      if (at < 0) {
+        problems.add('"$s" missing or out of order');
+        break;
+      }
+      from = at + s.length;
+    }
 
     final status = problems.isEmpty ? 'PASS' : (gap ? 'GAP ' : 'FAIL');
     report
@@ -115,6 +128,23 @@ Future<void> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
     print(report);
   }
   expect(failures, isEmpty, reason: 'see the report above');
+
+  // Every stat phrase keeps its meaning next to a named ship — even one that
+  // is some entity's name ("armor", "hydrogen fuel" are commodities) or one
+  // edit from one ("range" fuzzy-matched the Ranger).
+  const parser = QuestionParser();
+  final lost = <String>[];
+  for (final a in LoreAttribute.values.where((a) => a.measures.isNotEmpty)) {
+    for (final p in a.phrases) {
+      final q = "What's the Gladius's $p?";
+      final frame = parser.parse(q, entityHits: repo.resolveEntities(q));
+      if (!frame.askedAbout.contains(a) || frame.entityHits.firstOrNull?.ref.name != 'Gladius') {
+        lost.add('"$p" (${a.name}): about ${frame.askedAbout.map((x) => x.name).toList()}, '
+            'hits ${frame.entityHits.map((h) => h.ref.name).toList()}');
+      }
+    }
+  }
+  expect(lost, isEmpty, reason: 'stat phrases lost next to a named ship');
 }
 
 bool _sameSet(Set<String> a, Set<String> b) => a.length == b.length && a.containsAll(b);
@@ -129,8 +159,8 @@ Future<void> _seedFixture(UniverseDatabase db) async {
 
   await db.into(db.manufacturers).insert(ManufacturersCompanion.insert(id: 'AOPOA', name: 'Aopoa'));
 
-  Future<void> gun(String id, String name, int size, int mass, {String maker = 'KLWE'}) =>
-      db.into(db.items).insert(ItemsCompanion.insert(
+  Future<void> gun(String id, String name, int size, int mass, {String maker = 'KLWE'}) async {
+    await db.into(db.items).insert(ItemsCompanion.insert(
             id: id,
             name: name,
             nameNorm: name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
@@ -142,10 +172,16 @@ Future<void> _seedFixture(UniverseDatabase db) async {
             manufacturerId: Value(maker),
             size: Value(size),
             grade: const Value('A'),
-            dps: const Value(545.6),
             description: 'A laser repeater.',
-            specsJson: '{"mass":$mass,"rpm":750,"range":1924,"rarity":null}',
           ));
+    await putMeasures(db, EntityKind.item, id, {
+      Measure.dps: 545.6,
+      Measure.mass: mass,
+      Measure.rateOfFire: 750,
+      Measure.range: 1924,
+    });
+  }
+
   await gun('KLWE_LaserRepeater_S1', 'CF-117 Bulldog Repeater', 1, 120);
   await gun('KLWE_LaserRepeater_S2', 'CF-227 Badger Repeater', 2, 160);
   await gun('KLWE_LaserRepeater_S3', 'CF-337 Panther Repeater', 3, 200);
@@ -153,6 +189,20 @@ Future<void> _seedFixture(UniverseDatabase db) async {
   // A second maker's laser repeater family — the real-corpus bug where the
   // "laser repeater" alias kept only one maker only shows up with two.
   await gun('AOPOA_LaserRepeater_S3', 'Yeng’tu Repeater', 3, 150, maker: 'AOPOA');
+  // One edit from "range": found live, "what's the range of the Panther
+  // Repeater" fuzzy-matched it and lost the attribute.
+  await db.into(db.manufacturers).insert(ManufacturersCompanion.insert(id: 'TARS', name: 'Tarsus'));
+  await db.into(db.items).insert(ItemsCompanion.insert(
+        id: 'QDRV_TARS_S03_Ranger_SCItem',
+        name: 'Ranger',
+        nameNorm: 'ranger',
+        family: 'TARS:QuantumDrive:UNDEFINED',
+        kind: ItemKind.quantumDrive.name,
+        type: 'QuantumDrive',
+        manufacturerId: const Value('TARS'),
+        size: const Value(3),
+        description: 'Rely on the Ranger to guide you through the stars.',
+      ));
 
   await db.into(db.ships).insert(ShipsCompanion.insert(
         id: 'AEGS_Gladius',
@@ -162,8 +212,13 @@ Future<void> _seedFixture(UniverseDatabase db) async {
         role: 'Light Fighter',
         description: 'A fast, agile fighter.',
         hardpointSummary: '3x S3 weapon',
-        specsJson: '{"speed_scm":226,"speed_max":1193,"shield_hp":6336,"health":6110}',
       ));
+  await putMeasures(db, EntityKind.ship, 'AEGS_Gladius', {
+    Measure.speedScm: 226,
+    Measure.speedMax: 1193,
+    Measure.shieldHp: 6336,
+    Measure.hullHp: 6110,
+  });
   for (final port in ['hardpoint_weapon_left', 'hardpoint_weapon_right']) {
     await db.into(db.shipLoadouts).insert(ShipLoadoutsCompanion.insert(
           shipId: 'AEGS_Gladius', itemId: 'KLWE_LaserRepeater_S3', port: port));
@@ -174,15 +229,191 @@ Future<void> _seedFixture(UniverseDatabase db) async {
         name: 'Iron',
         nameNorm: 'iron',
         kind: 'mineral',
-        specsJson: '{"commodity_groups":["Metal"],"mining_instability":50.0,'
-            '"mining_resistance":-0.4,"scanner_signal":4270.0}',
       ));
+  await putMeasures(db, EntityKind.commodity, 'Iron', {
+    Measure.miningInstability: 50.0,
+    Measure.miningResistance: -0.4,
+    Measure.scannerSignal: 4270.0,
+  });
+  Future<void> ship(String id, String name, String role, Map<Measure, Object> stats) async {
+    await db.into(db.ships).insert(ShipsCompanion.insert(
+          id: id,
+          name: name,
+          nameNorm: name.toLowerCase(),
+          manufacturerId: const Value('AEGS'),
+          role: role,
+          description: '',
+          hardpointSummary: '',
+        ));
+    await putMeasures(db, EntityKind.ship, id, stats);
+  }
+
+  await putMeasures(db, EntityKind.ship, 'AEGS_Gladius', {
+    Measure.mass: 55646,
+    // Flight and ops (live 4.10).
+    Measure.speedBoost: 520,
+    Measure.agilityPitch: 68,
+    Measure.agilityYaw: 52,
+    Measure.agilityRoll: 200,
+    Measure.hydrogenFuel: 1.6,
+    Measure.quantumFuel: 0.6,
+    Measure.quantumRange: 32223415682,
+    Measure.armorHp: 3300,
+    Measure.insuranceClaim: 5.83,
+  });
+  // Commodities named like stats: "armor" / "hydrogen fuel" next to a named
+  // ship are the stat.
+  for (final (id, name) in [('Armor', 'Armor'), ('HydrogenFuel', 'Hydrogen Fuel'), ('Hydrogen', 'Hydrogen')]) {
+    await db.into(db.commodities).insert(CommoditiesCompanion.insert(
+        id: id, name: name, nameNorm: name.toLowerCase(), kind: 'trade'));
+  }
+
+  // Seven real Hornet variants (live values): "the Hornet" names none of them
+  // and has more distinct radar signatures than a comparison lists.
+  for (final (id, name, speed, ir, idle, max) in [
+    ('ANVL_Hornet_F7A_Mk1', 'F7A Hornet Mk I', 1146, 5459, 18288, 36933),
+    ('ANVL_Hornet_F7A_Mk2', 'F7A Hornet Mk II', 1146, 9652, 27541, 45079),
+    ('ANVL_Hornet_F7C', 'F7C Hornet Mk I', 1150, 5215, 14253, 32898),
+    ('ANVL_Hornet_F7C_Mk2', 'F7C Hornet Mk II', 1150, 8252, 30708, 48246),
+    ('ANVL_Hornet_F7C_Wildfire', 'F7C Hornet Wildfire Mk I', 1150, 4920, 16170, 34815),
+    ('ANVL_Hornet_F7CM_Mk2', 'F7C-M Super Hornet Mk II', 1125, 9169, 23171, 40709),
+    ('ANVL_Hornet_F7CS_Mk2', 'F7C-S Hornet Ghost Mk II', 1150, 1693, 6083, 11123),
+  ]) {
+    await db.into(db.ships).insert(ShipsCompanion.insert(
+          id: id,
+          name: name,
+          nameNorm: name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+              .replaceAll(RegExp(r'\s+'), ' ').trim(),
+          manufacturerId: const Value('AEGS'),
+          role: 'Medium Fighter',
+          description: '',
+          hardpointSummary: '',
+        ));
+    await putMeasures(db, EntityKind.ship, id, {
+      Measure.speedMax: speed,
+      Measure.speedScm: 220,
+      Measure.emissionIr: ir,
+      Measure.emissionEmIdle: idle,
+      Measure.emissionEmMax: max,
+    });
+  }
+  await putMeasures(db, EntityKind.ship, 'ANVL_Hornet_F7C_Mk2', {Measure.quantumRange: 98749177090});
+
+  await ship('RSI_Aurora_MR', 'Aurora MR', 'Starter / Light Fighter',
+      {Measure.speedMax: 1140, Measure.speedScm: 200, Measure.cargoScu: 3});
+  await ship('ANVL_Arrow', 'Arrow', 'Light Fighter',
+      {Measure.speedMax: 1236, Measure.speedScm: 250});
+  await ship('MISC_Hull_C', 'Hull C', 'Heavy Freight',
+      {Measure.speedMax: 900, Measure.speedScm: 100, Measure.cargoScu: 4608});
+
+  await db.into(db.commodities).insert(CommoditiesCompanion.insert(
+        id: 'Agricium', name: 'Agricium', nameNorm: 'agricium', kind: 'trade'));
+  await db.into(db.locations).insert(
+      LocationsCompanion.insert(id: 'NYX', name: 'Nyx', nameNorm: 'nyx', kind: 'system'));
+  for (final (terminal, name, place, placeName, buy, sell) in [
+    ('terminal-802', 'Admin - Stanton Gateway (Nyx)', 'starmap_stanton-gateway', 'Stanton Gateway', null, 10000.0),
+    ('terminal-830', "Admin - People's Service Station Alpha", 'starmap_pssa',
+        "People's Service Station Alpha", null, 9900.0),
+    ('terminal-778', 'Levski', 'starmap_levski', 'Levski', 8379.0, null),
+  ]) {
+    await db.into(db.locations).insert(LocationsCompanion.insert(
+          id: place,
+          name: placeName,
+          nameNorm: placeName.toLowerCase(),
+          kind: 'station',
+          parentId: const Value('NYX'),
+        ));
+    await db.into(db.shops).insert(
+        ShopsCompanion.insert(id: terminal, name: name, locationId: Value(place)));
+    await db.into(db.shopInventory).insert(ShopInventoryCompanion.insert(
+          shopId: terminal,
+          itemId: 'Agricium',
+          priceBuy: Value(buy),
+          priceSell: Value(sell),
+        ));
+  }
+
+  // A shield and a missile with their component stats (live 4.10 values).
+  for (final (code, name) in [('BEHR', 'Behring'), ('TALN', 'Talon')]) {
+    await db.into(db.manufacturers).insertOnConflictUpdate(
+        ManufacturersCompanion.insert(id: code, name: name));
+  }
+  for (final (id, name, kind, type, family, size, maker, stats) in [
+    ('SHLD_BEHR_S01_6SA_SCItem', "6SA 'Arbiter'", ItemKind.shield, 'Shield', 'BEHR:Shield:Generic', 1,
+        'BEHR', <Measure, Object>{Measure.shieldHp: 3000, Measure.shieldRegen: 600}),
+    ('MISL_S04_CS_TALN_Assailant', 'Assailant IV Missile', ItemKind.missile, 'Missile',
+        'TALN:Missile:Missile', 4, 'TALN', <Measure, Object>{
+          Measure.missileDamage: 6500,
+          Measure.lockTime: 1.3,
+          Measure.lockRange: 25000,
+          Measure.missileSpeed: 686,
+          Measure.missileTracking: 'cross-section',
+        }),
+  ]) {
+    await db.into(db.items).insert(ItemsCompanion.insert(
+          id: id,
+          name: name,
+          nameNorm: name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+              .replaceAll(RegExp(r'\s+'), ' ').trim(),
+          family: family,
+          kind: kind.name,
+          type: type,
+          manufacturerId: Value(maker),
+          size: Value(size),
+          description: '$name.',
+        ));
+    await putMeasures(db, EntityKind.item, id, stats);
+  }
+
+  // Item and ship terminals (live 4.10 prices): the corpus had none before.
+  await db.into(db.locations).insert(LocationsCompanion.insert(
+      id: 'STANTON', name: 'Stanton', nameNorm: 'stanton', kind: 'system'));
+  for (final (id, name, parent) in [
+    ('starmap_lorville', 'Lorville', 'STANTON'),
+    ('starmap_pyro-gateway', 'Pyro Gateway', 'NYX'),
+  ]) {
+    await db.into(db.locations).insert(LocationsCompanion.insert(
+        id: id, name: name, nameNorm: name.toLowerCase(), kind: 'station', parentId: Value(parent)));
+  }
+  await db.into(db.ships).insert(ShipsCompanion.insert(
+        id: 'DRAK_Cutlass_Black',
+        name: 'Cutlass Black',
+        nameNorm: 'cutlass black',
+        role: 'Medium Freight / Gun Ship',
+        description: '',
+        hardpointSummary: '',
+      ));
+  for (final (terminal, name, place, item, buy, rent) in [
+    ('terminal-790', "Teach's Item Shop - Levski", 'starmap_levski', 'KLWE_LaserRepeater_S3', 42715.0, null),
+    ('terminal-772', 'Ship Weapons - Pyro Gateway', 'starmap_pyro-gateway', 'KLWE_LaserRepeater_S3', 42715.0, null),
+    ('terminal-149', 'New Deal - Teasa Spaceport - Lorville', 'starmap_lorville', 'ANVL_Hornet_F7C_Mk2', 4650340.0, null),
+    ('terminal-773', 'Vantage Rentals - Pyro Gateway (Nyx)', 'starmap_pyro-gateway', 'DRAK_Cutlass_Black', null, 52920.0),
+    ('terminal-789', "Teach's Rentals - Levski", 'starmap_levski', 'DRAK_Cutlass_Black', null, 52920.0),
+  ]) {
+    await db.into(db.shops).insertOnConflictUpdate(
+        ShopsCompanion.insert(id: terminal, name: name, locationId: Value(place)));
+    await db.into(db.shopInventory).insert(ShopInventoryCompanion.insert(
+          shopId: terminal,
+          itemId: item,
+          priceBuy: Value(buy),
+          priceRent: Value(rent),
+        ));
+  }
+
+  // Wiki id "Quantanium", name "Quantainium": Strata's spelling of the id is
+  // what joined it (commodityJoinKeys).
+  await db.into(db.commodities).insert(CommoditiesCompanion.insert(
+        id: 'Quantanium', name: 'Quantainium', nameNorm: 'quantainium', kind: 'mineral'));
+  await putMeasures(db, EntityKind.commodity, 'Quantanium', {
+    Measure.miningInstability: 950.0,
+    Measure.rarity: 'Legendary',
+  });
+
   await db.into(db.commodities).insert(CommoditiesCompanion.insert(
         id: 'ShipAmmoSize3',
         name: 'Ship Ammunition - Size 3',
         nameNorm: 'ship ammunition size 3',
         kind: 'trade',
-        specsJson: '{"commodity_groups":["ProcessedGoods"]}',
       ));
 
   await db.into(db.locations).insert(
@@ -204,4 +435,9 @@ Future<void> _seedFixture(UniverseDatabase db) async {
           note: 'Ship mining, ~${pct.toStringAsFixed(1)}% relative yield.',
         ));
   }
+  await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
+        commodityId: 'Quantanium',
+        locationId: 'strata_blo',
+        note: 'Ship mining, ~4.2% relative yield.',
+      ));
 }

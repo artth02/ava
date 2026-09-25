@@ -18,10 +18,20 @@ void main() {
           size: 3,
           grade: 'A',
           manufacturerId: 'KLWE',
-          dps: 545.6,
           description: 'A true fire-and-forget weapon.',
-          specsJson: '{"rpm": 750}',
         ),
+      ],
+      attributes: [
+        AttributeDraft(
+            entityKind: EntityKind.item,
+            entityId: 'KLWE_LaserRepeater_S3',
+            measure: Measure.dps,
+            value: MeasureValue.number(545.6)),
+        AttributeDraft(
+            entityKind: EntityKind.item,
+            entityId: 'KLWE_LaserRepeater_S3',
+            measure: Measure.rateOfFire,
+            value: MeasureValue.number(750)),
       ],
       ships: const [
         ShipDraft(
@@ -32,7 +42,6 @@ void main() {
           role: 'Light Fighter',
           description: 'A fast, agile fighter.',
           hardpointSummary: '3x S3 weapon',
-          specsJson: '{}',
         ),
       ],
       shipLoadouts: const [
@@ -70,7 +79,6 @@ void main() {
         kind: 'utility',
         type: 'Misc',
         description: '',
-        specsJson: '{}',
       ),
     ]);
 
@@ -80,26 +88,59 @@ void main() {
   });
 
   test('a ship chunk includes crew, cargo and the hardpoint summary', () {
-    final draft = CorpusDraft(ships: const [
-      ShipDraft(
-        id: 'AEGS_Gladius',
-        name: 'Gladius',
-        nameNorm: 'gladius',
-        role: 'Light Fighter',
-        crewMin: 1,
-        crewMax: 1,
-        cargoScu: 0,
-        description: 'A fast, agile fighter.',
-        hardpointSummary: '3x S3 weapon',
-        specsJson: '{}',
-      ),
-    ]);
+    AttributeDraft ship(Measure m, double v) => AttributeDraft(
+        entityKind: EntityKind.ship, entityId: 'AEGS_Gladius', measure: m, value: MeasureValue.number(v));
+    final draft = CorpusDraft(
+      ships: const [
+        ShipDraft(
+          id: 'AEGS_Gladius',
+          name: 'Gladius',
+          nameNorm: 'gladius',
+          role: 'Light Fighter',
+          description: 'A fast, agile fighter.',
+          hardpointSummary: '3x S3 weapon',
+        ),
+      ],
+      attributes: [
+        ship(Measure.crewMin, 1),
+        ship(Measure.crewMax, 1),
+        ship(Measure.cargoScu, 0),
+      ],
+    );
 
     final chunk = buildChunks(draft).single;
     expect(chunk.kind, 'ship');
     expect(chunk.body, contains('Crew 1.'));
     expect(chunk.body, isNot(contains('Cargo')), reason: '0 SCU is not worth a line');
     expect(chunk.body, contains('3x S3 weapon.'));
+    expect(chunk.body, isNot(contains('Sold at')), reason: 'no listing, no line');
+  });
+
+  test('a ship chunk says where it is sold and rented, cheapest first, five named', () {
+    final draft = CorpusDraft(
+      ships: const [
+        ShipDraft(
+          id: 'AEGS_Avenger_Titan',
+          name: 'Avenger Titan',
+          nameNorm: 'avenger titan',
+          role: 'Light Freight',
+          description: '',
+          hardpointSummary: '',
+        ),
+      ],
+      shops: [for (var i = 1; i <= 7; i++) ShopDraft(id: 't$i', name: 'Terminal $i')],
+      shopInventory: [
+        const ShopInventoryDraft(shopId: 't1', itemId: 'AEGS_Avenger_Titan', priceBuy: 1358280),
+        const ShopInventoryDraft(shopId: 't2', itemId: 'AEGS_Avenger_Titan', priceBuy: 1290370),
+        for (var i = 3; i <= 7; i++)
+          ShopInventoryDraft(shopId: 't$i', itemId: 'AEGS_Avenger_Titan', priceRent: 27000.0 + i),
+      ],
+    );
+
+    final body = buildChunks(draft).single.body;
+    expect(body, contains('Sold at: Terminal 2 (1290370 aUEC), Terminal 1 (1358280 aUEC).'));
+    expect(body, contains('Rented at: Terminal 3 (27003 aUEC), Terminal 4 (27004 aUEC), '
+        'Terminal 5 (27005 aUEC), Terminal 6 (27006 aUEC), Terminal 7 (27007 aUEC).'));
   });
 
   test('a location with no prose produces no chunk', () {

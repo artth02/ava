@@ -178,9 +178,9 @@ void main() {
         "Not sure I have exactly that. Here's what I know: Titanium is a trade commodity.");
   });
 
-  test('an attribute question answers that fact first, in one sentence, with '
-      'a one-line identity — not the whole stat block (real feedback on '
-      '"mass of the Panther Repeater")', () async {
+  test('an attribute question answers that fact alone, in one sentence — no '
+      'identity line, not the whole stat block (real feedback on "mass" and '
+      '"range of the Panther Repeater")', () async {
     final synth = TemplateLoreSynthesizer(random: Random(1));
     const item = LoreCandidate(
       ref: EntityRef(kind: EntityKind.item, id: 'p', name: 'CF-337 Panther Repeater'),
@@ -204,8 +204,9 @@ void main() {
         Answer(LoreContext(frame: frame, candidates: const [item])),
         languageTag: 'en-US');
 
-    expect(reply.answer, endsWith('The CF-337 Panther Repeater weighs 200 kg. '
-        "It's a size 3 laser repeater from Klaus & Werner."));
+    expect(reply.answer, endsWith('The CF-337 Panther Repeater weighs 200 kg.'));
+    expect(reply.answer, isNot(contains("It's a")));
+    expect(reply.answer, isNot(contains('Klaus & Werner')));
     expect(reply.answer, isNot(contains('DPS')));
     expect(reply.answer, isNot(contains('1924')));
     expect(reply.usedFacts, contains('200 kg'));
@@ -452,5 +453,244 @@ void main() {
     final reply = await synth.synthesize(Answer(ctx), languageTag: 'en-US');
     expect(reply.answer, startsWith("I don't have an exact match for that."));
     expect(reply.answer, contains('Tarantula GT-870 Mark 1 Cannon'));
+  });
+
+  group('ranked answers', () {
+    Future<String> answer(Ranking r, LoreContext Function(QuestionFrame f) ctx) async {
+      final frame = QuestionFrame(rawText: 'q', kind: QuestionKind.describe, ranking: r);
+      final reply = await TemplateLoreSynthesizer(random: Random(1))
+          .synthesize(Answer(ctx(frame)), languageTag: 'en-US');
+      return reply.answer;
+    }
+
+    LoreCandidate ship(String name, String value) => LoreCandidate(
+        ref: EntityRef(kind: EntityKind.ship, id: name, name: name), rankValue: value);
+
+    test('a superlative naming its attribute heads the list with that word', () async {
+      final text = await answer(
+          const Ranking(LoreAttribute.speed, RankOrder.highest, word: 'fastest', implied: true),
+          (f) => LoreContext(frame: f, rankScope: 'light fighters', candidates: [
+                ship('Arrow', '1,236 m/s'),
+                ship('Gladius', '1,193 m/s'),
+              ]));
+      expect(text, endsWith('Fastest light fighters: Arrow (1,236 m/s) and Gladius (1,193 m/s).'));
+    });
+
+    test('a generic superlative names the attribute; "best" reads as "highest"', () async {
+      final text = await answer(
+          const Ranking(LoreAttribute.shield, RankOrder.highest, word: 'best'),
+          (f) => LoreContext(frame: f, rankScope: 'ships', candidates: [ship('Idris', '90,000 HP')]));
+      expect(text, endsWith('Ships with the highest shield: Idris (90,000 HP).'));
+    });
+
+    test('nothing to rank is said plainly, with no cheerful opener', () async {
+      final text = await answer(
+          const Ranking(LoreAttribute.mass, RankOrder.highest, word: 'heaviest', implied: true),
+          (f) => LoreContext(frame: f, rankScope: 'ships'));
+      expect(text, "I don't have mass data for ships.");
+    });
+
+    test('place rankings name the place and its system, never the raw terminal', () async {
+      const agricium = LoreCandidate(
+          ref: EntityRef(kind: EntityKind.commodity, id: 'Agricium', name: 'Agricium'));
+      final sell = await answer(
+          const Ranking(LoreAttribute.price, RankOrder.highest, word: 'most', side: PriceSide.sell),
+          (f) => LoreContext(frame: f, candidates: const [agricium], listings: const [
+                ShopListing(
+                    shopName: 'Admin - Stanton Gateway (Nyx)',
+                    locationChain: ['Stanton Gateway', 'Nyx'],
+                    priceSell: 10000),
+              ]));
+      expect(sell, endsWith('Best places to sell Agricium: Stanton Gateway in Nyx (10,000 aUEC).'));
+
+      final mine = await answer(
+          const Ranking(LoreAttribute.location, RankOrder.highest, word: 'best'),
+          (f) => LoreContext(frame: f, candidates: const [agricium], mineSites: const [
+                MineSite(locationChain: ['Bloom', 'Pyro'], note: '', relativeYield: 35),
+              ]));
+      expect(mine, endsWith('Best places to mine Agricium: Bloom in Pyro (~35%).'));
+    });
+  });
+
+  group('a group of variants ("the Hornet")', () {
+    const hornet = EntityHit(
+      ref: EntityRef(kind: EntityKind.ship, id: 'group:ship:hornet', name: 'Hornet'),
+      family: 'group:ship:hornet',
+      score: 0.7,
+      matchedText: 'hornet',
+    );
+    LoreCandidate variant(String name, int ir, int idle, int max) {
+      final measures = {
+        Measure.emissionIr: MeasureValue.number(ir.toDouble()),
+        Measure.emissionEmIdle: MeasureValue.number(idle.toDouble()),
+        Measure.emissionEmMax: MeasureValue.number(max.toDouble()),
+      };
+      return LoreCandidate(
+        ref: EntityRef(kind: EntityKind.ship, id: name, name: name),
+        facts: {
+          'manufacturer': 'Anvil Aerospace',
+          ...measureFacts(measures, [LoreAttribute.radarSignature]),
+          'loadout': 'the $name guns',
+        },
+        measures: measures,
+      );
+    }
+
+    final seven = [
+      variant('F7A Hornet Mk I', 5459, 18288, 36933),
+      variant('F7A Hornet Mk II', 9652, 27541, 45079),
+      variant('F7C Hornet Mk I', 5215, 14253, 32898),
+      variant('F7C Hornet Mk II', 8252, 30708, 48246),
+      variant('F7C Hornet Wildfire Mk I', 4920, 16170, 34815),
+      variant('F7C-M Super Hornet Mk II', 9169, 23171, 40709),
+      variant('F7C-S Hornet Ghost Mk II', 1693, 6083, 11123),
+    ];
+    Future<String> ask(String question, Set<LoreAttribute> about, List<LoreCandidate> ships) async {
+      final frame = QuestionFrame(
+          rawText: question,
+          kind: QuestionKind.describe,
+          entityHits: const [hornet],
+          attributes: about);
+      final reply = await TemplateLoreSynthesizer(withOpeners: false)
+          .synthesize(Answer(LoreContext(frame: frame, candidates: ships)), languageTag: 'en-US');
+      return reply.answer;
+    }
+
+    test('more values than a comparison can list: the spread, then an invite to '
+        'name one — no "no scanner signal data" for a ship', () async {
+      expect(
+          await ask("What's the Hornet's radar signature?",
+              {LoreAttribute.radarSignature, LoreAttribute.scannerSignal}, seven),
+          'Across 7 Hornet variants, radar signature runs IR 1,693-9,652, EM 6,083-48,246. '
+          'Name one, like the F7A Hornet Mk I, for its exact numbers.');
+    });
+
+    test('a stat with no single range says it differs', () async {
+      expect(await ask("What's the Hornet's loadout?", {LoreAttribute.loadout}, seven),
+          'Hornet loadout differs across 7 variants. '
+          'Name one, like the F7A Hornet Mk I, for its exact numbers.');
+    });
+
+    test('a short group is still compared value by value', () async {
+      final answer = await ask("What's the Hornet's radar signature?",
+          {LoreAttribute.radarSignature}, seven.take(3).toList());
+      expect(answer, startsWith('Hornet radar signature: IR 5,459'));
+      expect(answer, isNot(contains('Name one')));
+    });
+
+    test('"Tell me about the Hornet" names the variants instead of describing 7', () async {
+      expect(await ask('Tell me about the Hornet', const {}, seven),
+          'The Hornet comes in 7 variants: F7A Hornet Mk I, F7C Hornet Mk I, F7A Hornet Mk II, '
+          'F7C Hornet Mk II, F7C Hornet Wildfire Mk I, plus 2 more. Name one for details.');
+    });
+  });
+
+  group('price lines', () {
+    const titan = LoreCandidate(
+      ref: EntityRef(kind: EntityKind.ship, id: 'AEGS_Avenger_Titan', name: 'Avenger Titan'),
+      facts: {'role': 'Light Freight'},
+    );
+    const listings = [
+      ShopListing(
+          shopName: "Teach's Ship Shop - Levski",
+          locationChain: ['Levski', 'Delamar', 'Nyx'],
+          priceBuy: 1358280),
+      ShopListing(
+          shopName: 'New Deal - Teasa Spaceport - Lorville',
+          locationChain: ['Lorville', 'Hurston', 'Stanton'],
+          priceBuy: 1290370),
+      ShopListing(
+          shopName: "Teach's Rentals - Levski",
+          locationChain: ['Levski', 'Delamar', 'Nyx'],
+          priceRent: 27166),
+      ShopListing(
+          shopName: 'Traveler Rentals - Area 18',
+          locationChain: ['Area18', 'ArcCorp', 'Stanton'],
+          priceRent: 27166),
+    ];
+    Future<String> ask(String q, PriceSide side,
+        {LoreCandidate subject = titan, List<ShopListing> at = listings}) async {
+      final frame = QuestionFrame(
+          rawText: q,
+          kind: QuestionKind.describe,
+          attributes: const {LoreAttribute.price},
+          priceSide: side);
+      final reply = await TemplateLoreSynthesizer(withOpeners: false).synthesize(
+          Answer(LoreContext(frame: frame, candidates: [subject], listings: at)),
+          languageTag: 'en-US');
+      return reply.answer;
+    }
+
+    test('the asked side first, cheapest place first, then renting — places, '
+        'not raw terminal names', () async {
+      expect(await ask('How much is the Avenger Titan?', PriceSide.buy),
+          'You can buy it at Lorville in Stanton (1,290,370 aUEC) and Levski in Nyx (1,358,280 aUEC). '
+          'You can rent it at Levski in Nyx (27,166 aUEC) and Area18 in Stanton (27,166 aUEC).');
+    });
+
+    test('asked to rent: renting leads', () async {
+      expect(await ask('Where can I rent an Avenger Titan?', PriceSide.rent),
+          startsWith('You can rent it at Levski in Nyx (27,166 aUEC)'));
+    });
+
+    test('a terminal that only buys from the pilot is a place to sell — the old '
+        'line read "You can buy it at … (sells 150,000 aUEC)"', () async {
+      const quantainium = LoreCandidate(
+          ref: EntityRef(kind: EntityKind.commodity, id: 'Quantanium', name: 'Quantainium'));
+      final answer = await ask('How much is Quantainium?', PriceSide.buy, subject: quantainium, at: const [
+        ShopListing(shopName: 'Admin - Levski', locationChain: ['Levski', 'Nyx'], priceSell: 140000),
+        ShopListing(shopName: 'Admin - Ruin Station', locationChain: ['Ruin Station', 'Pyro'], priceSell: 130000),
+        ShopListing(shopName: 'Fallow Field', locationChain: ['Fallow Field', 'Pyro'], priceSell: 170000),
+        ShopListing(shopName: 'Canard View', locationChain: ['Canard View', 'Pyro'], priceSell: 170000),
+      ]);
+      expect(answer,
+          'You can sell it at Fallow Field in Pyro (170,000 aUEC), Canard View in Pyro (170,000 aUEC), '
+          'Levski in Nyx (140,000 aUEC), plus 1 more.');
+    });
+  });
+
+  group('a missile answers "damage" and "speed" with its own stats', () {
+    Future<String> ask(Map<String, String> facts, Set<LoreAttribute> about) async {
+      final frame = QuestionFrame(rawText: 'x', kind: QuestionKind.describe, attributes: about);
+      final missile = LoreCandidate(
+        ref: const EntityRef(kind: EntityKind.item, id: 'm', name: 'Assailant IV Missile'),
+        facts: {'type': 'Missile', 'class': 'missile', ...facts},
+      );
+      final reply = await TemplateLoreSynthesizer(withOpeners: false)
+          .synthesize(Answer(LoreContext(frame: frame, candidates: [missile])), languageTag: 'en-US');
+      return reply.answer;
+    }
+
+    const damage = {LoreAttribute.dps, LoreAttribute.missileDamage};
+
+    test('its damage, lock and tracking', () async {
+      expect(await ask({'missile damage': '7,400', 'lock time': '1.3 s', 'tracking': 'cross-section'},
+              {...damage, LoreAttribute.lockTime, LoreAttribute.tracking}),
+          'The Assailant IV Missile deals 7,400 damage, locks on in 1.3 s and tracks '
+          'cross-section signatures.');
+    });
+
+    test('no damage on file names the missile\'s stat, not DPS', () async {
+      expect(await ask(const {}, damage), startsWith("I don't have damage data for the Assailant"));
+    });
+
+    test('a missile\'s speed', () async {
+      expect(await ask({'missile speed': '686 m/s'}, {LoreAttribute.speed, LoreAttribute.missileSpeed}),
+          'The Assailant IV Missile has a speed of 686 m/s.');
+    });
+  });
+
+  test('rarity reads as a word ("Quantainium is legendary.")', () async {
+    final frame = QuestionFrame(
+        rawText: "what's the rarity of quantainium",
+        kind: QuestionKind.describe,
+        attributes: const {LoreAttribute.rarity});
+    const ore = LoreCandidate(
+      ref: EntityRef(kind: EntityKind.commodity, id: 'Quantanium', name: 'Quantainium'),
+      facts: {'kind': 'mineral', 'rarity': 'Legendary'},
+    );
+    final reply = await TemplateLoreSynthesizer(withOpeners: false)
+        .synthesize(Answer(LoreContext(frame: frame, candidates: const [ore])), languageTag: 'en-US');
+    expect(reply.answer, 'Quantainium is legendary.');
   });
 }

@@ -1,4 +1,5 @@
 import 'package:ava/game/data/db/database.dart';
+import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,9 +22,7 @@ void main() {
           kind: ItemKind.weaponGun.name,
           type: 'LaserRepeater',
           manufacturerId: const Value('klwe'),
-          dps: const Value(545.6),
           description: 'A size 3 laser repeater.',
-          specsJson: '{}',
         ));
     await db.into(db.ships).insert(ShipsCompanion.insert(
           id: 'aegs_gladius',
@@ -32,7 +31,6 @@ void main() {
           role: 'Light Fighter',
           description: 'A fast, agile fighter.',
           hardpointSummary: '2x S3 weapon',
-          specsJson: '{}',
         ));
     await db.into(db.shipLoadouts).insert(ShipLoadoutsCompanion.insert(
           shipId: 'aegs_gladius',
@@ -77,7 +75,6 @@ void main() {
           kind: ItemKind.weaponGun.name,
           type: 'LaserRepeater',
           description: 'A size 3 laser repeater.',
-          specsJson: '{}',
         ));
     await db.into(db.shopInventory).insert(ShopInventoryCompanion.insert(
           shopId: 'levski-trade',
@@ -118,5 +115,43 @@ void main() {
 
     final chunks = await db.chunksByIds([vectors.single.id]);
     expect(chunks.single.title, 'Panther Repeater');
+  });
+
+  test('attributesOf returns each entity\'s typed measures, numbers and text', () async {
+    Future<void> put(String kind, String id, String measure, {double? n, String? t}) =>
+        db.into(db.entityAttributes).insert(EntityAttributesCompanion.insert(
+            entityKind: kind, entityId: id, measure: measure,
+            numValue: Value(n), textValue: Value(t)));
+    await put('item', 'klwe_laserrepeater_s3', 'mass', n: 200);
+    await put('item', 'klwe_laserrepeater_s3', 'rarity', t: 'Rare');
+    await put('item', 'other', 'mass', n: 150);
+    await put('ship', 'klwe_laserrepeater_s3', 'mass', n: 9); // other kind, same id
+
+    final out = await db.attributesOf(EntityKind.item, ['klwe_laserrepeater_s3']);
+
+    expect(out.keys, ['klwe_laserrepeater_s3']);
+    expect(out['klwe_laserrepeater_s3'], {
+      Measure.mass: MeasureValue.number(200),
+      Measure.rarity: MeasureValue.text('Rare'),
+    });
+  });
+
+  test('an attribute row must hold exactly one of number/text (CHECK)', () async {
+    Future<void> put({double? n, String? t}) =>
+        db.into(db.entityAttributes).insert(EntityAttributesCompanion.insert(
+            entityKind: 'item', entityId: 'x', measure: 'mass',
+            numValue: Value(n), textValue: Value(t)));
+
+    await expectLater(put(n: 1, t: 'one'), throwsA(isA<SqliteException>()));
+    await expectLater(put(), throwsA(isA<SqliteException>()));
+  });
+
+  test('a corpus of another schema version is refused, never migrated', () async {
+    await db.close(); // one UniverseDatabase at a time, as in the app
+    final old = UniverseDatabase(
+        NativeDatabase.memory(setup: (raw) => raw.execute('PRAGMA user_version = 3')));
+    addTearDown(old.close);
+
+    await expectLater(old.corpusMeta(), throwsStateError);
   });
 }

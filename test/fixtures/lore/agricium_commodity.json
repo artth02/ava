@@ -16,7 +16,11 @@
         "terminal_name": "Admin - Stanton Gateway (Nyx)",
         "starmap_location": {
           "uuid": "6396623a-61bd-4ced-9c8b-77c47753ef8f",
-          "name": "Stanton Gateway"
+          "name": "Stanton Gateway",
+          "slug": "stanton-gateway",
+          "type_name": "Manmade",
+          "parent_name": "Nyx",
+          "star_system_name": "Nyx"
         },
         "date_updated": "2026-09-19T02:04:42+00:00"
       },
@@ -28,7 +32,11 @@
         "terminal_name": "Levski",
         "starmap_location": {
           "uuid": "468d4102-a210-47b5-8bc3-084f791a173c",
-          "name": "Levski"
+          "name": "Levski",
+          "slug": "levski",
+          "type_name": "Manmade",
+          "parent_name": "Nyx",
+          "star_system_name": "Nyx"
         },
         "date_updated": "2026-09-19T02:04:42+00:00"
       }

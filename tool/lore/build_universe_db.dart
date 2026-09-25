@@ -20,6 +20,8 @@ import 'package:ava/core/ml/text_embedder.dart';
 import 'package:ava/game/data/db/database.dart';
 import 'package:ava/game/data/db/universe_db_locator.dart';
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
+import 'package:ava/game/domain/lore/lore_entities.dart' show EntityKind;
+import 'package:ava/game/domain/lore/measure.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
@@ -88,6 +90,25 @@ class _BuilderAppState extends State<_BuilderApp> {
       );
 }
 
+/// One `attributes[]` entry, validated on the way in: the kind and measure
+/// must be known names and exactly one of number/text set (throws
+/// otherwise) — stage 1's contract, re-checked rather than trusted.
+EntityAttributesCompanion _attributeRow(Map<String, dynamic> a) {
+  final kind = EntityKind.values.byName(a['entityKind'] as String);
+  final measure = Measure.values.byName(a['measure'] as String);
+  final value = MeasureValue.stored((a['number'] as num?)?.toDouble(), a['text'] as String?);
+  if (measure.isText != value.isText) {
+    throw StateError('${measure.name} of ${a['entityId']} has the wrong value type: $value');
+  }
+  return EntityAttributesCompanion.insert(
+    entityKind: kind.name,
+    entityId: a['entityId'] as String,
+    measure: measure.name,
+    numValue: Value(value.number),
+    textValue: Value(value.text),
+  );
+}
+
 Future<void> _build(void Function(String) log) async {
   const inPath =
       String.fromEnvironment('AVA_LORE_IN', defaultValue: _defaultIn);
@@ -106,6 +127,10 @@ Future<void> _build(void Function(String) log) async {
 
   log('reading $inPath...');
   final json = jsonDecode(inFile.readAsStringSync()) as Map<String, dynamic>;
+  if (json['corpusVersion'] != kCorpusVersion) {
+    throw StateError('$inPath is corpus v${json['corpusVersion']}, this builder writes '
+        'v$kCorpusVersion — rerun `dart run tool/lore/fetch_sources.dart` first.');
+  }
   List<Map<String, dynamic>> listOf(String key) =>
       (json[key] as List).cast<Map<String, dynamic>>();
 
@@ -165,9 +190,7 @@ Future<void> _build(void Function(String) log) async {
               size: Value((i['size'] as num?)?.toInt()),
               grade: Value(i['grade'] as String?),
               manufacturerId: Value(i['manufacturerId'] as String?),
-              dps: Value((i['dps'] as num?)?.toDouble()),
               description: i['description'] as String,
-              specsJson: i['specsJson'] as String,
             ),
         ],
         mode: InsertMode.insertOrReplace,
@@ -184,12 +207,8 @@ Future<void> _build(void Function(String) log) async {
               role: s['role'] as String,
               career: Value(s['career'] as String?),
               sizeClass: Value(s['sizeClass'] as String?),
-              crewMin: Value((s['crewMin'] as num?)?.toInt()),
-              crewMax: Value((s['crewMax'] as num?)?.toInt()),
-              cargoScu: Value((s['cargoScu'] as num?)?.toDouble()),
               description: s['description'] as String,
               hardpointSummary: s['hardpointSummary'] as String,
-              specsJson: s['specsJson'] as String,
             ),
         ],
         mode: InsertMode.insertOrReplace,
@@ -241,6 +260,7 @@ Future<void> _build(void Function(String) log) async {
               itemId: i['itemId'] as String,
               priceBuy: Value((i['priceBuy'] as num?)?.toDouble()),
               priceSell: Value((i['priceSell'] as num?)?.toDouble()),
+              priceRent: Value((i['priceRent'] as num?)?.toDouble()),
             ),
         ],
         mode: InsertMode.insertOrReplace,
@@ -254,10 +274,16 @@ Future<void> _build(void Function(String) log) async {
               name: c['name'] as String,
               nameNorm: c['nameNorm'] as String,
               kind: c['kind'] as String,
-              specsJson: c['specsJson'] as String,
             ),
         ],
         mode: InsertMode.insertOrReplace,
+      );
+      batch.insertAll(
+        db.entityAttributes,
+        [
+          for (final a in listOf('attributes'))
+            _attributeRow(a),
+        ],
       );
       batch.insertAll(
         db.mineableSites,
@@ -316,6 +342,7 @@ Future<void> _build(void Function(String) log) async {
 
     log('wrote $dbPath (${chunks.length} chunks, '
         '${listOf('items').length} items, ${listOf('ships').length} ships, '
+        '${listOf('attributes').length} attributes, '
         '${listOf('commodities').length} commodities)');
   } finally {
     await embedder.dispose();

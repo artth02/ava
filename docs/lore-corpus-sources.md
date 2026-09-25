@@ -32,10 +32,10 @@ full comparison.
 | Endpoint | What it gives | Gotcha found the hard way |
 |---|---|---|
 | `GET /api/vehicles` (list) | Ship roster + slugs | **Missing the gun nested inside a gimbal mount** — everything else (missile racks, shields, coolers, power plants, quantum drives) comes through fine from the list; only the gun doesn't. Fixed by fetching each ship's own detail endpoint too (below). |
-| `GET /api/vehicles/{slug}` (detail) | Full ship, `ports[]` complete including the gun | One call per ship (297 total). This is *why* the builder is slow now — see budget below. |
-| `GET /api/items?filter[type]=X` | Items of one kind, paginated | `type`/`sub_type` don't distinguish weapon *lines* (a Klaus & Werner laser repeater and someone else's ballistic cannon both report `sub_type: "Gun"`). Use `vehicle_weapon.type` ("Laser Repeater") for the family grouping instead — see `kItemKindApiTypes` in `corpus_manifest.dart` for the kind→API-type map. |
+| `GET /api/vehicles/{slug}` (detail) | Full ship, `ports[]` complete including the gun; `uex_prices.purchase[]`/`rental[]` (where it's sold and rented, with prices); flight and ops stats (`speed.boost_forward`, `agility`, `fuel`, `quantum`, `armor`, `insurance`, `mass_total`) | One call per ship (297 total). This is *why* the builder is slow now — see budget below. A terminal can appear in both `purchase[]` and `rental[]`: one listing row, both prices. |
+| `GET /api/items?filter[type]=X` | Items of one kind, paginated, **with `uex_prices`** (where each item is sold) and each kind's own stat block (`shield`, `power_plant`, `cooler`, `quantum_drive.standard_jump`, `missile`, `vehicle_weapon`, `emission`) | `type`/`sub_type` don't distinguish weapon *lines* (a Klaus & Werner laser repeater and someone else's ballistic cannon both report `sub_type: "Gun"`). Use `vehicle_weapon.type` ("Laser Repeater") for the family grouping instead — see `kItemKindApiTypes` in `corpus_manifest.dart` for the kind→API-type map. Unlike commodities, item prices *are* on the list rows — no per-item detail call. |
 | `GET /api/commodities` (list) | Commodity roster | **`uex_prices` is always `null` on the list response**, even with `?include=locations`. Real terminal buy/sell data only appears on the single-resource endpoint. |
-| `GET /api/commodities/{slug}?include=locations` (detail) | `uex_prices.purchase[]` — real per-terminal prices, dated | One call per commodity (206 total). The API reports `0` for the direction a terminal doesn't do (buy-only vs. sell-only) — converted to `null` on our side, never both null. |
+| `GET /api/commodities/{slug}?include=locations` (detail) | `uex_prices.purchase[]` — real per-terminal prices, dated | One call per commodity (206 total). The API reports `0` for the direction a terminal doesn't do (buy-only vs. sell-only) — converted to `null` on our side, never both null. Each terminal also carries `starmap_location {name, slug, type_name, parent_name, star_system_name}` — its uuid is a starmap id no other source uses, so the shop is joined to `Locations` by name (`resolveShopLocations`, see "Data model" below). |
 | `GET /api/starsystems` | Official, multilingual system prose | Used directly from the list — no per-system detail call needed. |
 | `GET /api/galactapedia` | CIG's in-universe encyclopedia, multilingual, `translations` inline in the list | Filter out `"Pending review by the Ark research team..."` stub articles and anything under 30 characters — not every article has been written yet. |
 
@@ -51,10 +51,12 @@ deferred, not required for the corpus to work).
 [`mining_data.json`](https://github.com/SeekND/Strata) — a community mining
 reference for Star Citizen — directly from `raw.githubusercontent.com`, same
 build-time-only posture as `api.star-citizen.wiki`. It fills `MineableSites`
-(the one table listed above as never sourced) and adds mining-relevant facts
-(`scanner_signal`, `mining_instability`, `mining_resistance`) to whichever
-`Commodities` rows the wiki already ingested — merged into the existing
-`specsJson`, never overwriting it.
+and adds mining-relevant measures (`scannerSignal`, `miningInstability`,
+`miningResistance`, and `rarity` from `scanner_signals[].tier`) as
+`EntityAttributes` rows for whichever `Commodities` the wiki already ingested
+(`strataCommodityAttributes`). Only the tiers `common`/`uncommon`/`rare`/
+`epic`/`legendary` are a rarity; `fps` and `vehicle` name a mining method.
+An ore whose entries disagree on the tier gets no rarity, and the log says so.
 
 **Caveat: the Strata repo has no LICENSE file** (checked live via the GitHub
 API). Its numbers — ore instability/resistance, the scanner signal a
@@ -66,11 +68,14 @@ always credited (`kStrataAttribution` in `corpus_manifest.dart`, stored as
 `CorpusMeta['attributionMining']`). Revisit this posture if SeekND ever adds
 explicit terms.
 
-**Name matching, not shared ids.** Strata uses its own uppercase ore/location
-keys (`IRON`, `AARON_HALO`), unrelated to the wiki's slugs — every join is by
-`normalizeName(display name)` (`lib/core/text/normalize.dart`). A commodity or
-location with no match is skipped and counted in the build log, never
-fuzzy-guessed. Locations Strata has that the wiki's `/api/starsystems` never
+**Name matching, then the id.** Strata uses its own uppercase ore/location
+keys (`IRON`, `AARON_HALO`) — joins are by `normalizeName(display name)`
+(`lib/core/text/normalize.dart`), and for commodities also by the wiki's own
+id (`commodityJoinKeys`): Strata spells some ores its own way ("Quantanium",
+"Carinitepure"), but those are the game's class names, which the wiki ids
+share (`Quantanium`, `CarinitePure`). Found by the audit: Quantainium had no
+mine site and no mining stat at all. A commodity or location with no match is
+skipped and named in the build log, never fuzzy-guessed. Locations Strata has that the wiki's `/api/starsystems` never
 produces (asteroid belts, Lagrange points, clusters — the wiki only rows
 systems, not sites inside them) get a new `Locations` row,
 `strataNewLocations`, id-prefixed `strata_` to avoid colliding with a wiki id.
@@ -81,6 +86,81 @@ different Q&A shape) and `refineries` (yield comparison is a planning/economy
 feature, not a "what's the X of Y" lookup). Pick these up only if a real
 question demonstrates a real gap, same discipline as everything else in this
 file.
+
+## Data model (schema v5, corpus v3)
+
+`lib/game/data/db/database.dart`. Identity and facet columns stay on the
+entity tables (they filter and disambiguate); **every stat lives in one typed
+table**, `EntityAttributes`, one row per (entity, `Measure`) — so every source
+writes the same shape, every answer reads it through one formatter
+(`LoreAttribute.format`), and a ranking ("fastest light fighter") is an
+indexed sort.
+
+```
+Manufacturers     id PK · name
+Items             id PK · name · nameNorm · family · kind · type · subType · size · grade
+                  · manufacturerId → Manufacturers · description
+Ships             id PK · name · nameNorm · manufacturerId → Manufacturers · role · career
+                  · sizeClass · description · hardpointSummary
+Commodities       id PK · name · nameNorm · kind (mineral|trade)
+Locations         id PK · name · nameNorm · kind (free text) · parentId → Locations
+EntityAttributes  (entityKind, entityId, measure) PK · numValue REAL? · textValue TEXT?
+                  CHECK exactly one value · index (measure, entityKind, numValue)
+ShipLoadouts      (shipId → Ships, itemId → Items, port) PK
+Shops             id PK · name · locationId → Locations
+ShopInventory     (shopId → Shops, itemId → Items|Commodities|Ships) PK
+                  · priceBuy · priceSell · priceRent (ships)
+MineableSites     (commodityId → Commodities, locationId → Locations) PK · note
+LoreChunks        id PK · kind · entityRef → its entity · title · body · sourceRef · license
+                  · embedding (384 × float32 LE)
+CorpusMeta        key PK · value
+```
+
+`Measure` (`lib/game/domain/lore/measure.dart`) is the closed list of stats
+with their units. A parser writes a measure only when the API reported a
+number for it (`AttributeDraft.number`), never a placeholder zero. Adding a
+stat = a new `Measure` value, the parser line that fills it, and the
+`LoreAttribute` that prints it.
+
+| Entity | Measures (unit) | Source field |
+|---|---|---|
+| any item | `mass` kg, `rarity` (text), `emissionIr`/`emissionEmIdle`/`emissionEmMax` | `mass`, `rarity`, `emission.ir/em_min/em_max` |
+| gun | `dps`, `rateOfFire` rpm, `range` m, `alphaDamage`, `ammoCapacity` rounds (only when > 0; an energy gun has a capacitor) | `vehicle_weapon.*` |
+| shield | `shieldHp` HP, `shieldRegen` HP/s | `shield.max_health`, `shield.regen_rate` |
+| power plant / cooler | `powerOutput`, `coolingRate` (the game's segment counts, no unit) | `power_plant.power_segment_generation`, `cooler.coolant_segment_generation` |
+| quantum drive | `quantumSpeed` m/s, `quantumSpool` s | `quantum_drive.standard_jump.drive_speed/spool_up_time` |
+| missile | `missileDamage`, `lockTime` s, `lockRange` m, `missileSpeed` m/s, `range` m (flight), `missileTracking` (text: infrared / electromagnetic / cross-section) | `missile.*` |
+| ship | `speedScm`/`speedMax`/`speedBoost` m/s, `shieldHp` HP, `shieldRegen` HP/s, `hullHp`/`armorHp` HP, `quantumSpeed` m/s, `quantumSpool` s, `quantumRange` m (printed in Gm), `quantumFuel`, `hydrogenFuel`, `emission*`, `crossSection*`, `cargoScu` SCU, `crewMin`/`crewMax`, `mass` kg (`mass_total`: as flown with its stock loadout), `agilityPitch/Yaw/Roll` °/s, `insuranceClaim` min | vehicle detail |
+| mineral | `scannerSignal`, `miningInstability`, `miningResistance`, `rarity` (text) | Strata |
+
+**Units are never guessed.** The fuel capacities print bare because neither
+the API nor the wiki's own ship pages state their unit (starcitizen.tools
+shows the Hornet Mk II's "Hydrogen fuel 3.8", "Quantum fuel 0.9"); the
+quantum range is meters, confirmed by the same page showing 98,749,177,090 as
+"98.7 Gm".
+
+**Shop locations.** A terminal's `starmap_location` reuses an already-ingested
+location with the same normalized name (a system, a Strata site); otherwise it
+becomes a new `starmap_<slug>` row (`kind: station` for man-made places) under
+its named parent, else its star system. Price answers can then say where a
+terminal is.
+
+**Integrity check** (`corpus_integrity.dart`, run by stage 1 before writing):
+every `→` above is verified. Policy: a stock-loadout row naming an item that
+was never ingested (an unreleased/debug stub the item parser filters, such as
+`QDRV_WETK_S04_Idris_TEMP`) is dropped and counted in the log; **any other**
+dangling reference, the same measure twice for one entity, the same terminal
+listing one entity twice, or a listing whose id names no table (or more than
+one) throws and the build fails. A broken corpus never ships.
+
+**Versions.** `UniverseDatabase.kSchemaVersion` is written into SQLite's
+`user_version`; the app reads it from the file header before opening
+anything (`corpusSchemaVersion`, `universe_db_locator.dart`). A placed corpus
+of another schema is reported as outdated in the Lore config card, never
+opened, and never migrated in place (the `MigrationStrategy` throws as a
+guard). `kCorpusVersion` (in `normalized.json` and `CorpusMeta`) is the
+ingest shape: stage 2 refuses a `normalized.json` from another version, so
+stage 1 always runs again after an ingest change.
 
 ## Refreshing the corpus
 
@@ -112,26 +192,76 @@ structured tables and embeddings together — to
 **Ships in the installer.** `tool/release.sh windows` copies whatever sits at
 `<app-support>/universe/universe.sqlite` into the Release folder as a loose
 `universe.sqlite` next to `ava.exe` before zipping/packaging (a warning, not a
-failure, if nothing's there — run this refresh first). Every fresh install
-seeds its own `<app-support>/universe/universe.sqlite` from that bundled copy
-the first time lore looks for a corpus (`universeDbProvider`,
-`universe_db_locator.dart`) — an existing install is never overwritten by a
-newer bundled corpus on update, so re-run the refresh and reinstall (or wait
-for an in-app updater, not built yet) to pick up a patch's changes.
+failure, if nothing's there — run this refresh first). `placeCorpus`
+(`universe_db_locator.dart`) copies that bundled copy into
+`<app-support>/universe/universe.sqlite` when nothing is placed **or** the
+placed corpus has an older schema than the bundled one, so an app update that
+changes the schema also delivers a corpus it can read. A placed corpus of the
+same schema is never overwritten (a user refresh wins), so picking up a new
+game patch with the same schema still means re-running the refresh (or an
+in-app updater, not built yet).
 
-**Request budget**, current corpus (2026-09-23, SC 4.10.0-LIVE): 297 vehicle
-detail calls + 9 paginated item-type fetches (903 items) + 206 commodity
+**Request budget**, current corpus (2026-09-25, SC 4.10.x-LIVE): 299 vehicle
+detail calls + 9 paginated item-type fetches (947 items) + 206 commodity
 detail calls + a handful of starsystem/galactapedia pages (90 systems, 1480
-galactapedia articles) ≈ 550 requests, a courtesy 150 ms pace between each →
-a few minutes end to end. The vehicle and commodity detail calls are the bulk
-of it and the reason a refresh isn't instant; if `api.star-citizen.wiki` ever
-exposes guns/prices on the list endpoints this collapses to a handful of
-paginated calls.
+galactapedia articles) + one Strata `mining_data.json` ≈ 550 requests, a
+courtesy 150 ms pace between each → about 8 minutes end to end. The vehicle
+and commodity detail calls are the bulk of it and the reason a refresh isn't
+instant; if `api.star-citizen.wiki` ever exposes guns/prices on the list
+endpoints this collapses to a handful of paginated calls.
 
-**Last real run's numbers** (2026-09-23): 297 ships / 6170 loadout rows, 903
-items, 206 commodities / 2576 terminal listings across 116 shops, 90 star
-systems, 1479 usable galactapedia entries → **2975 chunks**. These will drift
-every patch; don't treat them as current without re-running the builder.
+**Last real run's numbers** (2026-09-25, corpus v3 / schema v5): 299 ships /
+6189 loadout rows (44 stub rows dropped by the integrity check, naming 9
+never-ingested items), 947 items, 206 commodities; **5798 terminal listings**
+across 243 shops, every one placed (2590 for items, 632 for ships — sold or
+rented — and 2576 for commodities); 281 locations (90 systems, 86 Strata
+sites, 105 terminal places); 355 mine sites for 36 Strata ores; **11423
+`EntityAttributes` rows**; 1479 usable galactapedia entries → **3021
+chunks**. Audit: items with a listing 403/947, ships 173/299; every ore with
+an "(Ore)"/"(Raw)" form has mining data. These will drift every patch; don't
+treat them as current without re-running the builder.
+
+## Auditing the corpus
+
+```bash
+dart run tool/lore/audit_corpus.dart [path/to/normalized.json]
+```
+
+The standing answer to "A.V.A said it doesn't know, is the data really
+missing?". Pure Dart, reads the stage-1 output, builds the real
+`EntityIndex`, never fails. Run it after every refresh and compare with the
+last run. It prints four sections:
+
+- **Coverage**: per stat and entity kind, how many entities an answer would
+  have a value for, decided by `LoreAttribute.format` (the call answers make).
+  A stat at `-` for a kind that should have it is a parser gap; a low count
+  can be the source's truth (item `rarity` is on 26 size-0 components only —
+  the API has no rarity for weapons, so "rarity of the Panther Repeater" is
+  answered "I don't have" on purpose).
+- **Resolution**: every entity's spoken forms (full name, code-free name like
+  "hornet ghost mk ii", series word like "hornet") run through the index. A
+  **miss** is a name a pilot can't ask about. **By design** are: a word that
+  is another entity's real name ("gladius" is the base Gladius, not the
+  series; "centurion" is an item and a ship, the item wins), a full-name tie
+  (two ids, one name), and stat vocabulary ("hull" is never a name). The
+  remaining real misses are names whose only distinguishing part is the code
+  ("M3A Cannon" said as "cannon").
+- **Aliases**: groups built (a name several entities of one kind answer to:
+  "hornet" ×16, "gimbal mount" ×47 — asked about, they get a range across the
+  group, or "which size?" for items), aliases dropped because entities of
+  different kinds share them, full-name ties. A tie resolves to the variant
+  the corpus knows most about (listings + ships carrying it + stats), then
+  the shortest id: the real Cutlass Black, not its Best In Show edition that
+  no terminal sells or rents (found by the real-corpus run).
+- **Listings**: items, ships and commodities with a shop listing; ores with
+  mining stats but no mine site, and ores with no mining data at all.
+
+What the first audit found (2026-09-25, all fixed): names over four words
+never matched (the index tried windows of at most four); the trailing-pair
+alias shared by several entities ("missile rack" ×102, "mk ii" ×7) resolved to
+an arbitrary one; no ship series resolved ("hornet"); stat words fuzzy-matched
+names ("range" → the Ranger); items had no shop listing at all; Quantainium
+had no mine site (Strata's spelling).
 
 ## When something looks wrong after a refresh
 
@@ -143,7 +273,25 @@ every patch; don't treat them as current without re-running the builder.
   `star_citizen_wiki_source.dart` has the full explanation inline).
 - A commodity shows no prices → same shape of bug: confirm `uex_prices` came
   from the per-resource `fetchCommodityPrices` call, not the list.
+- An ore has no mine site, or a name can't be asked about → run the audit
+  (above); its Listings and Resolution sections name each one. An ore Strata
+  spells its own way joins through the wiki id (`commodityJoinKeys`); stage 1
+  names every Strata ore/location it still couldn't join.
 - New item/ship kinds needed → extend `kItemKindApiTypes`
   (`corpus_manifest.dart`) with the new `filter[type]` value(s); the API's
   `GET /api/items/filters` endpoint lists every valid `type`/`sub_type` with
   live counts if the exact string is unclear.
+- Stage 1 fails with `Corpus integrity: N dangling or duplicate reference(s)`
+  → the message lists each one (`table.column: from -> to`). A source changed
+  shape or ids: fix the parser or the join, never loosen the check. Found on
+  the first real run: Strata lists an ore once per mining method under the
+  same display name (`CARINITE`, `CARINITE_vehicle`), which wrote the same
+  measure twice — `strataCommodityAttributes` now keeps the first and logs
+  any entry that disagrees.
+- Stage 2 fails with `normalized.json is corpus vN` → it was written by an
+  older stage 1; re-run `fetch_sources.dart` (an ingest-shape change bumps
+  `kCorpusVersion`).
+- The Lore card says the corpus "is from a different A.V.A version" → the
+  placed `universe.sqlite` has another schema than this build reads (checked
+  from the file header, never opened). Re-run the refresh, or reinstall so the
+  bundled seed replaces an older one.

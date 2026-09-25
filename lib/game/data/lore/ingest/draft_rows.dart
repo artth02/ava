@@ -4,6 +4,12 @@
 /// a database.
 library;
 
+import '../../../domain/lore/lore_entities.dart' show EntityKind;
+import '../../../domain/lore/measure.dart';
+
+export '../../../domain/lore/lore_entities.dart' show EntityKind;
+export '../../../domain/lore/measure.dart';
+
 class ManufacturerDraft {
   const ManufacturerDraft({required this.id, required this.name});
 
@@ -23,9 +29,7 @@ class ItemDraft {
     this.size,
     this.grade,
     this.manufacturerId,
-    this.dps,
     required this.description,
-    required this.specsJson,
   });
 
   final String id;
@@ -40,9 +44,7 @@ class ItemDraft {
   final int? size;
   final String? grade;
   final String? manufacturerId;
-  final double? dps;
   final String description;
-  final String specsJson;
 }
 
 class ShipDraft {
@@ -54,12 +56,8 @@ class ShipDraft {
     required this.role,
     this.career,
     this.sizeClass,
-    this.crewMin,
-    this.crewMax,
-    this.cargoScu,
     required this.description,
     required this.hardpointSummary,
-    required this.specsJson,
   });
 
   final String id;
@@ -69,12 +67,8 @@ class ShipDraft {
   final String role;
   final String? career;
   final String? sizeClass;
-  final int? crewMin;
-  final int? crewMax;
-  final double? cargoScu;
   final String description;
   final String hardpointSummary;
-  final String specsJson;
 }
 
 class ShipLoadoutDraft {
@@ -109,27 +103,57 @@ class LocationDraft {
   final String? description;
 }
 
+/// Where the source API says a terminal is (`uex_prices[].starmap_location`)
+/// — raw names, resolved to a `Locations` id by `resolveShopLocations`
+/// once every location source has been ingested.
+class StarmapPlace {
+  const StarmapPlace({
+    required this.key,
+    required this.name,
+    this.typeName,
+    this.parentName,
+    this.systemName,
+  });
+
+  /// Stable per place (the API's slug, else its uuid).
+  final String key;
+  final String name;
+
+  /// `Manmade`, `Manmade_VisibleOnInteraction`, … as the API reports it.
+  final String? typeName;
+  final String? parentName;
+  final String? systemName;
+}
+
 class ShopDraft {
   const ShopDraft(
-      {required this.id, required this.name, this.locationId});
+      {required this.id, required this.name, this.locationId, this.place});
 
   final String id;
   final String name;
   final String? locationId;
+
+  /// Unresolved API location, until `resolveShopLocations` sets [locationId].
+  final StarmapPlace? place;
 }
 
+/// One terminal price for an item, commodity or ship ([itemId]).
 class ShopInventoryDraft {
   const ShopInventoryDraft({
     required this.shopId,
     required this.itemId,
     this.priceBuy,
     this.priceSell,
+    this.priceRent,
   });
 
   final String shopId;
   final String itemId;
   final double? priceBuy;
   final double? priceSell;
+
+  /// A ship rental, per the terminal's own rental period.
+  final double? priceRent;
 }
 
 class CommodityDraft {
@@ -138,7 +162,6 @@ class CommodityDraft {
     required this.name,
     required this.nameNorm,
     required this.kind,
-    required this.specsJson,
     this.description,
   });
 
@@ -148,8 +171,43 @@ class CommodityDraft {
 
   /// `mineral|gas|harvestable|trade`.
   final String kind;
-  final String specsJson;
   final String? description;
+}
+
+/// One `EntityAttributes` row: a [Measure] of one entity.
+class AttributeDraft {
+  AttributeDraft({
+    required this.entityKind,
+    required this.entityId,
+    required this.measure,
+    required this.value,
+  }) {
+    if (measure.isText != value.isText) {
+      throw ArgumentError('${measure.name} holds ${measure.isText ? 'text' : 'a number'}, '
+          'got $value for $entityKind $entityId');
+    }
+  }
+
+  /// A number-valued measure from a raw JSON field, or null when the source
+  /// didn't report one (absent, null, or not a number).
+  static AttributeDraft? number(
+      EntityKind kind, String id, Measure measure, Object? raw) {
+    if (raw is! num) return null;
+    return AttributeDraft(
+        entityKind: kind, entityId: id, measure: measure, value: MeasureValue.number(raw.toDouble()));
+  }
+
+  /// A text-valued measure from a raw JSON field, or null when absent/empty.
+  static AttributeDraft? text(EntityKind kind, String id, Measure measure, Object? raw) {
+    if (raw is! String || raw.isEmpty) return null;
+    return AttributeDraft(
+        entityKind: kind, entityId: id, measure: measure, value: MeasureValue.text(raw));
+  }
+
+  final EntityKind entityKind;
+  final String entityId;
+  final Measure measure;
+  final MeasureValue value;
 }
 
 class MineableSiteDraft {
@@ -197,18 +255,22 @@ class CorpusDraft {
     List<ShopDraft>? shops,
     List<ShopInventoryDraft>? shopInventory,
     List<CommodityDraft>? commodities,
+    List<AttributeDraft>? attributes,
     List<MineableSiteDraft>? mineableSites,
     List<ChunkDraft>? chunks,
-  })  : manufacturers = manufacturers ?? [],
-        items = items ?? [],
-        ships = ships ?? [],
-        shipLoadouts = shipLoadouts ?? [],
-        locations = locations ?? [],
-        shops = shops ?? [],
-        shopInventory = shopInventory ?? [],
-        commodities = commodities ?? [],
-        mineableSites = mineableSites ?? [],
-        chunks = chunks ?? [];
+  })  : // Always its own growable copies — the integrity check and shop
+        // resolution edit a draft in place.
+        manufacturers = [...?manufacturers],
+        items = [...?items],
+        ships = [...?ships],
+        shipLoadouts = [...?shipLoadouts],
+        locations = [...?locations],
+        shops = [...?shops],
+        shopInventory = [...?shopInventory],
+        commodities = [...?commodities],
+        attributes = [...?attributes],
+        mineableSites = [...?mineableSites],
+        chunks = [...?chunks];
 
   final List<ManufacturerDraft> manufacturers;
   final List<ItemDraft> items;
@@ -218,6 +280,7 @@ class CorpusDraft {
   final List<ShopDraft> shops;
   final List<ShopInventoryDraft> shopInventory;
   final List<CommodityDraft> commodities;
+  final List<AttributeDraft> attributes;
   final List<MineableSiteDraft> mineableSites;
   final List<ChunkDraft> chunks;
 
@@ -230,7 +293,18 @@ class CorpusDraft {
     shops.addAll(other.shops);
     shopInventory.addAll(other.shopInventory);
     commodities.addAll(other.commodities);
+    attributes.addAll(other.attributes);
     mineableSites.addAll(other.mineableSites);
     chunks.addAll(other.chunks);
+  }
+
+  /// Every stored measure, grouped per entity — for code that reads the
+  /// draft back (chunk text), mirroring `UniverseDatabase.attributesOf`.
+  Map<(EntityKind, String), Map<Measure, MeasureValue>> attributesByEntity() {
+    final out = <(EntityKind, String), Map<Measure, MeasureValue>>{};
+    for (final a in attributes) {
+      (out[(a.entityKind, a.entityId)] ??= {})[a.measure] = a.value;
+    }
+    return out;
   }
 }

@@ -1,0 +1,225 @@
+/// Where the lore corpus is missing data or can't be understood — the
+/// standing answer to "why did A.V.A say it doesn't know?". Reads the stage-1
+/// output (`normalized.json`, the exact rows stage 2 inserts) and prints:
+///
+/// - **Coverage**: per stat ([LoreAttribute] with measures) and entity kind,
+///   how many entities an answer would actually have a value for — decided
+///   by [LoreAttribute.format], the same call answers make.
+/// - **Resolution**: every entity's spoken forms (full name, code-free name,
+///   series word) run through the real [EntityIndex]; a form that doesn't
+///   resolve to the entity (or a group containing it) is a pilot who can't
+///   ask about it.
+/// - **Aliases**: groups built, aliases dropped as ambiguous across kinds,
+///   and full-name ties (one name, several ids).
+/// - **Listings**: entities with no shop listing, ores with no mine site.
+///
+///   dart run tool/lore/audit_corpus.dart [path/to/normalized.json]
+///
+/// Report only: it never fails. Re-run after every corpus refresh and read
+/// the deltas (`docs/lore-corpus-sources.md`, "Auditing the corpus").
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:ava/game/data/db/database.dart' show EntityName;
+import 'package:ava/game/data/lore/entity_index.dart';
+import 'package:ava/game/domain/lore/lore_entities.dart';
+
+const _defaultPath = 'tool/lore/out/normalized.json';
+const _kinds = ['item', 'ship', 'commodity', 'location'];
+const _examples = 8;
+const _plural = {'item': 'items', 'ship': 'ships', 'commodity': 'commodities', 'location': 'locations'};
+
+void _out(String line) => stdout.writeln(line);
+
+void main(List<String> args) {
+  final path = args.isEmpty ? _defaultPath : args.first;
+  final file = File(path);
+  if (!file.existsSync()) {
+    stderr.writeln('No $path — run tool/lore/fetch_sources.dart first.');
+    exit(2);
+  }
+  final corpus = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+  List<Map<String, dynamic>> rows(String key) =>
+      ((corpus[key] as List?) ?? const []).cast<Map<String, dynamic>>();
+
+  // EntityName.weight, as UniverseDatabase.allEntityNames counts it.
+  final weight = <String, int>{};
+  for (final (key, field) in [
+    ('shopInventory', 'itemId'),
+    ('shipLoadouts', 'itemId'),
+    ('attributes', 'entityId'),
+  ]) {
+    for (final r in rows(key)) {
+      weight.update(r[field] as String, (n) => n + 1, ifAbsent: () => 1);
+    }
+  }
+  EntityName named(Map<String, dynamic> r, String kind) => EntityName(
+      id: r['id'] as String,
+      name: r['name'] as String,
+      nameNorm: r['nameNorm'] as String,
+      kind: kind,
+      family: r['family'] as String?,
+      weight: weight[r['id']] ?? 0);
+  final entities = <EntityName>[
+    for (final (key, kind) in [
+      ('items', 'item'),
+      ('ships', 'ship'),
+      ('commodities', 'commodity'),
+      ('locations', 'location'),
+    ])
+      for (final r in rows(key)) named(r, kind),
+  ];
+  final totals = {for (final k in _kinds) k: entities.where((e) => e.kind == k).length};
+  _out('Corpus: $path (corpus v${corpus['corpusVersion']}, game ${corpus['gameVersion']}, '
+      'built ${corpus['builtAt']})');
+  _out('Entities: ${[for (final k in _kinds) '${totals[k]} ${_plural[k]}'].join(', ')}\n');
+
+  _coverage(rows('attributes'), totals);
+  final index = EntityIndex.build(entities);
+  _resolution(index, entities);
+  _aliases(index, entities);
+  _listings(rows('shopInventory'), rows('mineableSites'), rows('attributes'), entities);
+}
+
+void _coverage(List<Map<String, dynamic>> attributes, Map<String, int> totals) {
+  final values = <(String, String), Map<Measure, MeasureValue>>{};
+  for (final a in attributes) {
+    final measure = Measure.values.byName(a['measure'] as String);
+    values.putIfAbsent((a['entityKind'] as String, a['entityId'] as String), () => {})[measure] =
+        MeasureValue.stored((a['number'] as num?)?.toDouble(), a['text'] as String?);
+  }
+  _out('== Coverage: entities an answer has a value for / entities of that kind');
+  _out('   ${'stat'.padRight(24)}${[for (final k in _kinds.take(3)) k.padRight(18)].join()}');
+  for (final attr in LoreAttribute.values.where((a) => a.measures.isNotEmpty)) {
+    final cells = <String>[];
+    var any = false;
+    for (final kind in _kinds.take(3)) {
+      final n = values.entries
+          .where((e) => e.key.$1 == kind && attr.format(e.value) != null)
+          .length;
+      any |= n > 0;
+      final total = totals[kind]!;
+      cells.add((n == 0 ? '-' : '$n/$total ${(100 * n / total).round()}%').padRight(18));
+    }
+    _out('   ${attr.name.padRight(24)}${cells.join()}${any ? '' : '  <- no data at all'}');
+  }
+  _out('');
+}
+
+/// Whether [hit] answers for [e]: it is [e], a group containing it, or its
+/// item type family ("ballistic gatling" -> every ballistic gatling).
+bool _covers(EntityIndex index, EntityHit hit, EntityName e) =>
+    hit.ref.id == e.id ||
+    index.groupMembers(hit.ref.id).contains(e.id) ||
+    (e.family != null && hit.ref.id == familyTypeKey(e.family!));
+
+void _resolution(EntityIndex index, List<EntityName> entities) {
+  _out('== Resolution: spoken forms that do not resolve to their entity');
+  final firstWordShips = <String, int>{};
+  for (final e in entities.where((e) => e.kind == 'ship')) {
+    final core = spokenCore(e);
+    if (core.isNotEmpty) firstWordShips.update(core.first, (n) => n + 1, ifAbsent: () => 1);
+  }
+  final byId = {for (final e in entities) (e.kind, e.id): e};
+  for (final kind in _kinds) {
+    final forms = <String, ({int checked, List<String> missed, List<String> named})>{};
+    void check(String form, String text, EntityName e) {
+      final hit = index.resolve(text).firstOrNull;
+      final f = forms[form] ?? (checked: 0, missed: <String>[], named: <String>[]);
+      if (hit == null || !_covers(index, hit, e)) {
+        final line = '"$text" -> ${hit?.ref.name ?? 'nothing'} (${e.name})';
+        // By design, not a miss: another entity's real name is exactly these
+        // words ("gladius" -> the base Gladius, "centurion" -> the item, not
+        // the ship), the entity shares its full name with another id, or the
+        // words are stat vocabulary ("hull"), which is never a name.
+        final other = hit == null ? null : byId[(hit.ref.kind.name, hit.ref.id)];
+        final byDesign = (other != null && (other.nameNorm == text || other.nameNorm == e.nameNorm)) ||
+            text.split(' ').every(kAttributeWords.contains);
+        (byDesign ? f.named : f.missed).add(line);
+      }
+      forms[form] = (checked: f.checked + 1, missed: f.missed, named: f.named);
+    }
+
+    final ofKind = entities.where((e) => e.kind == kind).toList();
+    final sameName = <String, int>{};
+    for (final e in ofKind) {
+      sameName.update(e.nameNorm, (n) => n + 1, ifAbsent: () => 1);
+    }
+    for (final e in ofKind) {
+      // A full-name tie can only ever resolve to one of its ids — reported
+      // under Aliases, not as a miss here.
+      if (sameName[e.nameNorm] == 1) check('full name', e.nameNorm, e);
+      if (kind != 'item' && kind != 'ship') continue;
+      final core = spokenCore(e);
+      if (core.isNotEmpty && core.join(' ') != e.nameNorm) check('code-free name', core.join(' '), e);
+      if (kind == 'ship' && core.length > 1 && (firstWordShips[core.first] ?? 0) > 1) {
+        check('series word', core.first, e);
+      }
+    }
+    for (final entry in forms.entries) {
+      final (:checked, :missed, :named) = entry.value;
+      _out('   $kind ${entry.key}: ${checked - missed.length - named.length}/$checked resolve'
+          '${named.isEmpty ? '' : ', ${named.length} by design'}'
+          '${missed.isEmpty ? '' : ', ${missed.length} miss'}');
+      for (final m in missed.take(_examples)) {
+        _out('      miss: $m');
+      }
+      for (final m in named.take(missed.isEmpty ? _examples : 3)) {
+        _out('      by design: $m');
+      }
+    }
+  }
+  _out('');
+}
+
+void _aliases(EntityIndex index, List<EntityName> entities) {
+  _out('== Aliases');
+  final summary = index.aliasSummary;
+  _out('   groups: ${summary.groups} (e.g. ${summary.groupExamples.take(_examples).join(', ')})');
+  _out('   dropped as ambiguous across kinds: ${summary.crossKind.length}'
+      '${summary.crossKind.isEmpty ? '' : ' (${summary.crossKind.take(_examples).join(', ')})'}');
+  final byName = <String, List<EntityName>>{};
+  for (final e in entities) {
+    byName.putIfAbsent(e.nameNorm, () => []).add(e);
+  }
+  final ties = byName.values.where((v) => v.length > 1).toList();
+  _out('   full-name ties (one name, several ids — resolves to one of them): ${ties.length}'
+      '${ties.isEmpty ? '' : ', e.g. ${ties.take(_examples).map((t) => '"${t.first.name}" x${t.length}').join(', ')}'}');
+  _out('');
+}
+
+void _listings(List<Map<String, dynamic>> inventory, List<Map<String, dynamic>> sites,
+    List<Map<String, dynamic>> attributes, List<EntityName> entities) {
+  _out('== Listings');
+  final listed = {for (final r in inventory) r['itemId'] as String};
+  for (final kind in ['item', 'ship', 'commodity']) {
+    final ofKind = entities.where((e) => e.kind == kind).toList();
+    final n = ofKind.where((e) => listed.contains(e.id)).length;
+    _out('   ${_plural[kind]} with a shop listing: $n/${ofKind.length}');
+  }
+  final withSites = {for (final s in sites) s['commodityId'] as String};
+  final mined = {
+    for (final a in attributes)
+      if (a['entityKind'] == 'commodity' &&
+          (a['measure'] == 'miningInstability' || a['measure'] == 'scannerSignal'))
+        a['entityId'] as String,
+  };
+  final names = {for (final e in entities.where((e) => e.kind == 'commodity')) e.id: e.name};
+  final noSite = mined.where((id) => !withSites.contains(id)).map((id) => names[id] ?? id).toList()
+    ..sort();
+  _out('   commodities with mine sites: ${withSites.length}; '
+      'with mining stats but no mine site: ${noSite.length}'
+      '${noSite.isEmpty ? '' : ' (${noSite.join(', ')})'}');
+  final minerals = entities
+      .where((e) => e.kind == 'commodity' && RegExp(r'\((?:ore|raw)\)$', caseSensitive: false).hasMatch(e.name))
+      .map((e) => e.name.replaceFirst(RegExp(r'\s*\((?:ore|raw)\)$', caseSensitive: false), ''))
+      .toSet();
+  final unmined = [
+    for (final e in entities.where((e) => e.kind == 'commodity'))
+      if (minerals.contains(e.name) && !withSites.contains(e.id) && !mined.contains(e.id)) e.name,
+  ]..sort();
+  _out('   ores (have an "(Ore)"/"(Raw)" form) with no mining data at all: ${unmined.length}'
+      '${unmined.isEmpty ? '' : ' (${unmined.join(', ')})'}');
+}

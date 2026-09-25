@@ -903,6 +903,12 @@ abstract class AppL10n {
   /// **'No corpus installed.'**
   String get loreCorpusNotInstalled;
 
+  /// No description provided for @loreCorpusOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'The installed corpus is from a different A.V.A version and can\'t be used. Reinstall A.V.A to get a matching one.'**
+  String get loreCorpusOutdated;
+
   /// No description provided for @loreCorpusStatus.
   ///
   /// In en, this message translates to:
@@ -1003,11 +1009,17 @@ abstract class AppL10n {
   /// **'Mode'**
   String get loreTraceMode;
 
-  /// No description provided for @loreTraceModeLlm.
+  /// Trace mode badge: the template draft was reworded into natural speech by the local LLM.
   ///
   /// In en, this message translates to:
-  /// **'LLM'**
-  String get loreTraceModeLlm;
+  /// **'LLM polish'**
+  String get loreTraceModePolished;
+
+  /// Trace label above the template draft a polished lore reply was reworded from.
+  ///
+  /// In en, this message translates to:
+  /// **'DRAFT BEFORE POLISH'**
+  String get loreTraceDraft;
 
   /// No description provided for @loreTraceModeTemplate.
   ///
@@ -1074,12 +1086,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Facts used'**
   String get loreTraceUsedFacts;
-
-  /// No description provided for @loreTraceFollowUp.
-  ///
-  /// In en, this message translates to:
-  /// **'Follow-up'**
-  String get loreTraceFollowUp;
 
   /// No description provided for @loreLatencyMs.
   ///

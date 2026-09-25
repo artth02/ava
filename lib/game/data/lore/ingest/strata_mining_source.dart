@@ -3,11 +3,9 @@
 /// from `tool/lore/fetch_sources.dart`. See `docs/lore-corpus-sources.md` for
 /// the attribution/no-LICENSE caveat this source ships under.
 ///
-/// Fills `MineableSites` and the mining-relevant commodity facts
-/// (`DriftLoreRepository._commoditySpecFacts`) — a table and a fact class
-/// that already existed and were already tested, just never populated (see
-/// `docs/lore-corpus-sources.md`'s former "Not sourced from anywhere yet"
-/// note). Every id here is resolved against the *already-ingested*
+/// Fills `MineableSites` and the mining-relevant commodity measures
+/// (`EntityAttributes`: instability, resistance, scanner signal). Every id
+/// here is resolved against the *already-ingested*
 /// `api.star-citizen.wiki` commodities/locations by normalized display name
 /// ([normalizeName]) — Strata uses its own uppercase ore/location keys, not
 /// the wiki's slugs, so name matching is the only join key available. A
@@ -32,49 +30,99 @@ double? parseRelativeYield(String note) {
 
 num? _num(dynamic v) => v is num ? v : null;
 
-/// `normalizeName(ore display name) -> {mining_instability, mining_resistance,
-/// scanner_signal}` (each present only when Strata has it). Callers merge
-/// this into the matching [CommodityDraft.specsJson] — decode, merge, encode
-/// — rather than overwrite, since the wiki source already wrote
-/// `commodity_groups` there.
+/// The join map both Strata joins use: each commodity's normalized display
+/// name, plus its normalized wiki id where no name already claims that key.
+/// Strata spells some ores its own way ("Quantanium", "Carinitepure") but
+/// its keys are the game's class names, which the wiki ids share
+/// (`Quantanium`, `CarinitePure`) — found by `tool/lore/audit_corpus.dart`:
+/// Quantainium had no mine site and no mining stat at all.
+Map<String, String> commodityJoinKeys(Iterable<CommodityDraft> commodities) {
+  final keys = {for (final c in commodities) c.nameNorm: c.id};
+  for (final c in commodities) {
+    keys.putIfAbsent(normalizeName(c.id), () => c.id);
+  }
+  return keys;
+}
+
+/// Strata's `scanner_signals[].tier` values that are a rarity. The others
+/// ("fps", "vehicle") name the mining method, not how rare the ore is.
+const _rarityTiers = {'common', 'uncommon', 'rare', 'epic', 'legendary'};
+
+/// Mining stats ([Measure.miningInstability], [Measure.miningResistance],
+/// [Measure.scannerSignal], and [Measure.rarity] from the scanner-signal
+/// tiers, each only when Strata has it) for every ore that matches an
+/// already-ingested commodity ([commodityIdByNormName], built by
+/// [commodityJoinKeys]); an ore with no match is skipped, never guessed.
 ///
-/// `scanner_signal` is the mean of every `scanner_signals` entry whose
+/// The scanner signal is the mean of every `scanner_signals` entry whose
 /// `ore_hint` names this ore (an ore can have several entries across mining
 /// context/tier) — a defensible single number, not invented precision; the
 /// per-context breakdown is out of scope for now.
-Map<String, Map<String, num>> strataCommoditySpecs(Map<String, dynamic> miningData) {
+///
+/// Strata can list one ore once per mining method (`CARINITE` for hand
+/// mining, `CARINITE_vehicle` for ROC) under the same display name: the
+/// first entry's value wins per measure, and [onConflict] is told about any
+/// later entry that disagrees — never two rows for one measure.
+List<AttributeDraft> strataCommodityAttributes(
+  Map<String, dynamic> miningData, {
+  required Map<String, String> commodityIdByNormName,
+  void Function(String tag)? onConflict,
+}) {
   final oreElements = (miningData['ore_elements'] as Map?)?.cast<String, dynamic>() ?? const {};
   final scannerSignals =
       (miningData['scanner_signals'] as Map?)?.cast<String, dynamic>() ?? const {};
 
   final signalsByOreKey = <String, List<num>>{};
+  final tiersByOreKey = <String, Set<String>>{};
   for (final raw in scannerSignals.values) {
     if (raw is! Map) continue;
     final oreHint = _text(raw['ore_hint'] as String?);
+    if (oreHint == null) continue;
     final value = _num(raw['signal_value']);
-    if (oreHint == null || value == null) continue;
-    signalsByOreKey.putIfAbsent(oreHint, () => []).add(value);
+    if (value != null) signalsByOreKey.putIfAbsent(oreHint, () => []).add(value);
+    final tier = _text(raw['tier'] as String?)?.toLowerCase();
+    if (tier != null && _rarityTiers.contains(tier)) {
+      tiersByOreKey.putIfAbsent(oreHint, () => {}).add(tier);
+    }
   }
 
-  final out = <String, Map<String, num>>{};
+  final kept = <(String, Measure), AttributeDraft>{};
   for (final entry in oreElements.entries) {
     final el = entry.value;
     if (el is! Map) continue;
     final displayName = _text(el['display_name'] as String?);
     if (displayName == null) continue;
+    final id = commodityIdByNormName[normalizeName(displayName)];
+    if (id == null) continue;
 
-    final specs = <String, num>{};
-    final instability = _num(el['instability']);
-    if (instability != null) specs['mining_instability'] = instability;
-    final resistance = _num(el['resistance']);
-    if (resistance != null) specs['mining_resistance'] = resistance;
     final signals = signalsByOreKey[entry.key];
-    if (signals != null && signals.isNotEmpty) {
-      specs['scanner_signal'] = signals.reduce((a, b) => a + b) / signals.length;
+    // One rarity per ore, or none: disagreeing tiers are reported, never
+    // picked between.
+    final tiers = tiersByOreKey[entry.key] ?? const <String>{};
+    if (tiers.length > 1) {
+      onConflict?.call('$id rarity: ${entry.key} has tiers ${(tiers.toList()..sort()).join('/')}, '
+          'none kept');
     }
-    if (specs.isNotEmpty) out[normalizeName(displayName)] = specs;
+    final rarity = tiers.length == 1
+        ? '${tiers.single[0].toUpperCase()}${tiers.single.substring(1)}'
+        : null;
+    AttributeDraft? number(Measure m, Object? raw) =>
+        AttributeDraft.number(EntityKind.commodity, id, m, raw);
+    for (final a in [
+      ?number(Measure.miningInstability, el['instability']),
+      ?number(Measure.miningResistance, el['resistance']),
+      if (signals != null && signals.isNotEmpty)
+        ?number(Measure.scannerSignal, signals.reduce((a, b) => a + b) / signals.length),
+      ?AttributeDraft.text(EntityKind.commodity, id, Measure.rarity, rarity),
+    ]) {
+      final first = kept.putIfAbsent((id, a.measure), () => a);
+      if (!identical(first, a) && first.value != a.value) {
+        onConflict?.call('$id ${a.measure.name}: kept ${first.value}, '
+            '${entry.key} says ${a.value}');
+      }
+    }
   }
-  return out;
+  return kept.values.toList();
 }
 
 /// New [LocationDraft]s for Strata locations with no existing match —

@@ -130,26 +130,39 @@ bool answersAcrossVariants(QuestionFrame frame, LoreContext ctx) {
 }
 
 /// One-line "what the pipeline understood" for the trace dialog —
-/// `about: mass · entity: CF-337 Panther Repeater (item) · intent: describe`.
+/// `about: mass · entity: CF-337 Panther Repeater (item) · intent: describe`,
+/// plus `· also matched: …` for every further entity hit and `· rank:
+/// highest speed · scope: light fighters` for a ranking.
 String understandingOf(LoreDecision decision) {
-  final (frame, candidates) = switch (decision) {
-    Answer(:final context) => (context.frame, context.candidates),
-    Ask(:final context) => (context.frame, context.candidates),
-    Teach(:final context) => (context.frame, context.candidates),
-    NotFound(:final frame) => (frame, const <LoreCandidate>[]),
+  final (frame, ctx) = switch (decision) {
+    Answer(:final context) => (context.frame, context),
+    Ask(:final context) => (context.frame, context),
+    Teach(:final context) => (context.frame, context),
+    NotFound(:final frame) => (frame, null),
   };
+  final candidates = ctx?.candidates ?? const <LoreCandidate>[];
   final asked = frame.askedAbout;
   final about = asked.isEmpty
       ? 'general'
       : (asked.map((a) => a.label).toSet().toList()..sort()).join(', ');
+  final top = frame.entityHits.firstOrNull;
   final entity = switch (candidates.length) {
-    0 => frame.entityHits.isEmpty
-        ? 'none found'
-        : '${frame.entityHits.first.ref.name} (no record)',
+    0 => top == null ? 'none found' : '${top.ref.name} (no record)',
     1 => '${candidates.single.ref.name} (${candidates.single.ref.kind.name})',
+    // A family or group hit ("laser repeater", "Hornet") names what the
+    // candidates are; a ranking's candidates are just its top few.
+    _ when frame.ranking == null && top != null && top.family != null && top.ref.id == top.family =>
+      '${top.ref.name} (${candidates.length} variants)',
     _ => '${candidates.length} candidates',
   };
-  return 'about: $about · entity: $entity · intent: ${frame.kind.name}';
+  // Every other name the question's words matched — a stray one ("range" ->
+  // the Ranger) also blanks those words out of attribute matching.
+  final others = frame.entityHits.skip(1).map((h) => '${h.ref.name} ("${h.matchedText}")');
+  final also = others.isEmpty ? '' : ' · also matched: ${others.join(', ')}';
+  final ranking = frame.ranking;
+  final rank = ranking == null ? '' : ' · rank: ${ranking.describe}';
+  final scope = ctx?.rankScope == null ? '' : ' · scope: ${ctx!.rankScope}';
+  return 'about: $about · entity: $entity$also · intent: ${frame.kind.name}$rank$scope';
 }
 
 class LoreSession {
@@ -186,6 +199,9 @@ class LoreSession {
 
   /// Pure decision over [frame]/[ctx] — see the table in `docs/lore-rag-plan.md` §4.
   LoreDecision decide(QuestionFrame frame, LoreContext ctx) {
+    // A ranking is its own answer — even an empty one says honestly what
+    // it couldn't rank, instead of a generic "nothing on that".
+    if (frame.ranking != null) return Answer(ctx);
     if (ctx.isEmpty) return NotFound(frame);
     if (ctx.candidates.length <= 1) return Answer(ctx);
     if (ctx.missingFacets.isEmpty) return Answer(ctx);

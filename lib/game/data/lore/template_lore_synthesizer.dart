@@ -5,9 +5,9 @@
 /// / [LoreContext.passages].
 ///
 /// Answers are shaped by [QuestionFrame.askedAbout]: a question naming an
-/// attribute ("mass of the Panther") gets that fact first, in one sentence,
-/// plus a one-line identity; only a general "tell me about X" gets the full
-/// description.
+/// attribute ("mass of the Panther") gets that fact alone, in one sentence (a
+/// one-line identity only when the fact is missing); only a general "tell
+/// me about X" gets the full description.
 library;
 
 import 'dart:math';
@@ -17,6 +17,7 @@ import '../../../core/text/normalize.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../../domain/lore/lore_reply.dart';
 import '../../domain/lore/lore_session.dart';
+import 'entity_index.dart' show isGroupId;
 
 /// Opening phrases, one bank per [LoreDecision] shape. A [_SeededPicker]
 /// cycles each bank so six consecutive replies of the same shape don't sound
@@ -107,10 +108,16 @@ const _kItemTypeNames = {
 /// summarising the rest as "plus N more".
 const _kMaxPlaces = 5;
 
+/// Terminals quoted per price side — spoken, three places is plenty.
+const _kMaxListed = 3;
+
 String _article(String word) =>
     word.isNotEmpty && 'AEIOU'.contains(word[0].toUpperCase()) ? 'an' : 'a';
 
 String _capitalize(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+
+/// "10,000 aUEC" — whole credits, grouped.
+String _aUec(double price) => '${formatMeasureNumber(price.roundToDouble())} aUEC';
 
 /// The verb phrase answering [attr] with [value] inlined — several are
 /// joined with "and" ("weighs 200 kg and has a range of 1924 m").
@@ -126,7 +133,16 @@ String _predicate(LoreAttribute attr, String value) => switch (attr) {
       LoreAttribute.cargo => 'carries $value of cargo',
       LoreAttribute.loadout => 'comes with $value',
       LoreAttribute.shield => 'has $value of shields',
-      LoreAttribute.rarity => 'has a rarity of $value',
+      LoreAttribute.rarity => 'is ${value.toLowerCase()}',
+      LoreAttribute.shieldRegen => 'regenerates $value',
+      LoreAttribute.spoolTime => 'spools up in $value',
+      LoreAttribute.ammo => 'holds $value',
+      LoreAttribute.missileDamage => 'deals $value damage',
+      LoreAttribute.lockTime => 'locks on in $value',
+      LoreAttribute.tracking => 'tracks $value signatures',
+      LoreAttribute.boostSpeed => 'boosts to $value',
+      LoreAttribute.agility => 'turns at $value',
+      LoreAttribute.armor => 'has $value of armor',
       _ => 'has ${_article(attr.label)} ${attr.label} of $value',
     };
 
@@ -139,7 +155,11 @@ typedef _Body = ({String text, bool hedged, List<String> used});
 typedef _Row = ({String name, String? maker, String? size, String? value});
 
 class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
-  TemplateLoreSynthesizer({this.bank = const PhraseBank(), Random? random})
+  /// [withOpeners] off gives bare drafts ("The Gladius has a speed of …")
+  /// for `LlmLorePolisher` to reword — the LLM supplies its own natural
+  /// opening, and a canned "Right, so." would only be reworded away.
+  TemplateLoreSynthesizer(
+      {this.bank = const PhraseBank(), Random? random, this.withOpeners = true})
       : _random = random ?? Random() {
     _answer = _SeededPicker(bank.answerOpeners, _random);
     _ask = _SeededPicker(bank.askOpeners, _random);
@@ -149,6 +169,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
 
   final PhraseBank bank;
   final Random _random;
+  final bool withOpeners;
   late final _SeededPicker _answer;
   late final _SeededPicker _ask;
   late final _SeededPicker _teach;
@@ -165,13 +186,15 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     final String answer;
     final LoreOutcome outcome;
     var used = const <String>[];
+    var hedged = false;
     switch (decision) {
       case Answer(:final context):
         final body = _answerBody(context);
         // A "found it" opener right before an admission that it didn't find
         // that detail reads as self-contradictory — skip it when hedging.
-        answer = body.hedged ? body.text : '${_answer.next()} ${body.text}';
+        answer = body.hedged || !withOpeners ? body.text : '${_answer.next()} ${body.text}';
         used = body.used;
+        hedged = body.hedged;
         outcome = LoreOutcome.answered;
       case Ask(:final facet, :final options):
         answer = '${_ask.next()} ${_askBody(facet, options)}';
@@ -196,10 +219,14 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       outcome: outcome,
       latency: sw.elapsed,
       understood: understandingOf(decision),
+      hedged: hedged,
     );
   }
 
   _Body _answerBody(LoreContext ctx) {
+    if (ctx.frame.ranking case final ranking?) {
+      if (_ranked(ctx, ranking) case final body?) return body;
+    }
     final asked = ctx.frame.askedAbout;
     if (asked.isNotEmpty && ctx.candidates.length == 1) {
       return _focusedOne(ctx, ctx.candidates.single, asked);
@@ -208,6 +235,97 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       return _comparison(ctx, asked);
     }
     return _general(ctx);
+  }
+
+  // ---- ranked: "fastest light fighter", "best place to mine iron" --------
+
+  /// The ranked list the repository already ordered, top [kMaxRanked],
+  /// under a heading built from the pilot's own superlative ("Fastest light
+  /// fighters: …"). Null when a place ranking has nothing to rank (an item
+  /// has no mine sites) — the plain answer covers it.
+  _Body? _ranked(LoreContext ctx, Ranking r) {
+    final used = <String>[];
+    final subject = ctx.candidates.firstOrNull;
+    switch (r.attribute) {
+      case LoreAttribute.location:
+        if (subject == null || ctx.mineSites.isEmpty) return null;
+        final shown = [for (final m in ctx.mineSites.take(kMaxRanked)) _minePlace(m, used)];
+        final heading = r.order == RankOrder.highest ? 'Best places' : 'Lowest-yield places';
+        return (
+          text: '$heading to mine ${subject.ref.name}: ${naturalJoin(shown)}.',
+          hedged: false,
+          used: used,
+        );
+      case LoreAttribute.price:
+        if (subject == null) return null;
+        final side = r.side!;
+        if (ctx.listings.isEmpty) {
+          return (
+            text: "I don't have ${side.name} prices for ${_objectName(subject)}.",
+            hedged: true,
+            used: used,
+          );
+        }
+        final shown = [
+          for (final l in ctx.listings.take(kMaxRanked))
+            '${_shopPlace(l, used)} (${_aUec(l.priceOn(side)!)})',
+        ];
+        final heading = switch ((side, r.order)) {
+          (PriceSide.buy, RankOrder.lowest) => 'Cheapest places to buy',
+          (PriceSide.buy, RankOrder.highest) => 'Priciest places to buy',
+          (PriceSide.sell, RankOrder.highest) => 'Best places to sell',
+          (PriceSide.sell, RankOrder.lowest) => 'Worst places to sell',
+          (PriceSide.rent, RankOrder.lowest) => 'Cheapest places to rent',
+          (PriceSide.rent, RankOrder.highest) => 'Priciest places to rent',
+        };
+        return (text: '$heading ${subject.ref.name}: ${naturalJoin(shown)}.', hedged: false, used: used);
+      default:
+        final scope = ctx.rankScope;
+        if (ctx.candidates.isEmpty) {
+          return (
+            text: "I don't have ${r.attribute.label} data${scope == null ? '' : ' for $scope'}.",
+            hedged: true,
+            used: used,
+          );
+        }
+        final shown = [
+          for (final c in ctx.candidates)
+            c.rankValue == null ? c.ref.name : '${c.ref.name} (${c.rankValue})',
+        ];
+        used.addAll(ctx.candidates.map((c) => c.rankValue).whereType<String>());
+        final word = switch (r.word) { 'best' => 'highest', 'worst' => 'lowest', final w => w };
+        final heading = r.implied
+            ? '${_capitalize(r.word)} ${scope ?? 'matches'}'
+            : '${_capitalize(scope ?? 'top matches')} with the $word ${r.attribute.label}';
+        return (text: '$heading: ${naturalJoin(shown)}.', hedged: false, used: used);
+    }
+  }
+
+  /// "Bloom in Pyro (~35%)" — the site, its system, and its yield share.
+  String _minePlace(MineSite m, List<String> used) {
+    final chain = m.locationChain;
+    final place = chain.isEmpty
+        ? m.note
+        : chain.length > 1
+            ? '${chain.first} in ${chain.last}'
+            : chain.first;
+    used.add(place);
+    final pct = m.relativeYield;
+    return pct == null ? place : '$place (~${pct.toStringAsFixed(0)}%)';
+  }
+
+  /// "Stanton Gateway in Nyx" — where the terminal is, which reads better
+  /// than its raw terminal name ("Admin - Stanton Gateway (Nyx)"); the name
+  /// only when the terminal has no location.
+  String _shopPlace(ShopListing l, List<String> used) {
+    final chain = l.locationChain;
+    final place = chain.isEmpty
+        ? l.shopName
+        : chain.length > 1
+            ? '${chain.first} in ${chain.last}'
+            : chain.first;
+    used.add(place);
+    return place;
   }
 
   // ---- focused: one candidate, asked about specific attributes ----------
@@ -233,9 +351,19 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       if (predicates.isNotEmpty) '${_subject(c)} ${naturalJoin(predicates)}.',
     ];
     final missingLabels = [
-      for (final a in _reportable(missing, answered, c.ref.kind)) a.label,
+      for (final a in _reportable(missing, answered, c)) a.label,
     ];
 
+    // A price question ("where can I buy X") leads with the terminals; where
+    // else it turns up (mine sites, stock on ships) follows.
+    if (asked.contains(LoreAttribute.price)) {
+      final lines = _priceLines(ctx, used);
+      if (lines.isNotEmpty) {
+        sentences.addAll(lines);
+      } else {
+        missingLabels.add('shop');
+      }
+    }
     if (asked.contains(LoreAttribute.location)) {
       final line = _whereLine(ctx, c, used,
           includeShops: !asked.contains(LoreAttribute.price));
@@ -245,21 +373,18 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         missingLabels.add('location');
       }
     }
-    if (asked.contains(LoreAttribute.price)) {
-      if (ctx.listings.isNotEmpty) {
-        sentences.add('You can buy it at ${_listingsLine(ctx, used)}.');
-      } else {
-        missingLabels.add('shop');
-      }
-    }
 
     final hedged = sentences.isEmpty;
     if (missingLabels.isNotEmpty) {
       final gap = "I don't have ${naturalJoin(missingLabels)} data for ${_objectName(c)}.";
       hedged ? sentences.insert(0, gap) : sentences.add(gap);
     }
-    final identity = _identity(c, asked);
-    if (identity != null) sentences.add(identity);
+    // Answered: the asked fact only, the full name already says which one.
+    // Nothing answered: "what it is" is all there is to say.
+    if (hedged) {
+      final identity = _identity(c, asked);
+      if (identity != null) sentences.add(identity);
+    }
     return (text: sentences.join(' '), hedged: hedged, used: used);
   }
 
@@ -269,22 +394,11 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   String? _whereLine(LoreContext ctx, LoreCandidate c, List<String> used,
       {required bool includeShops}) {
     if (ctx.mineSites.isNotEmpty) {
-      final shown = ctx.mineSites.take(_kMaxPlaces).map((m) {
-        final chain = m.locationChain;
-        final place = chain.isEmpty
-            ? m.note
-            : chain.length > 1
-                ? '${chain.first} in ${chain.last}'
-                : chain.first;
-        used.add(place);
-        final pct = m.relativeYield;
-        return pct == null ? place : '$place (~${pct.toStringAsFixed(0)}%)';
-      }).toList();
+      final shown = [for (final m in ctx.mineSites.take(_kMaxPlaces)) _minePlace(m, used)];
       return '${c.ref.name} can be mined at ${_withMore(shown, ctx.mineSites.length)}.';
     }
     final parts = <String>[
-      if (includeShops && ctx.listings.isNotEmpty)
-        'You can buy it at ${_listingsLine(ctx, used)}.',
+      if (includeShops) ..._priceLines(ctx, used),
       if (ctx.stockOnShips.isNotEmpty)
         'It comes standard on '
             '${_withMore(ctx.stockOnShips.take(_kMaxPlaces).toList(), ctx.stockOnShips.length)}.',
@@ -297,7 +411,8 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   /// wholly missing alternative group is named once, by the member that fits
   /// the entity (a ship's radar signature, a rock's scanner signal).
   List<LoreAttribute> _reportable(
-      List<LoreAttribute> missing, Set<LoreAttribute> answered, EntityKind kind) {
+      List<LoreAttribute> missing, Set<LoreAttribute> answered, LoreCandidate c) {
+    final missile = c.facts['type'] == 'Missile';
     final out = <LoreAttribute>[];
     for (final a in missing) {
       final group = kAlternativeAttributes.where((g) => g.contains(a)).firstOrNull;
@@ -306,9 +421,12 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         continue;
       }
       if (group.any(answered.contains)) continue;
-      final preferred =
-          kind == EntityKind.commodity ? LoreAttribute.scannerSignal : LoreAttribute.radarSignature;
-      final pick = group.contains(preferred) ? preferred : group.first;
+      final preferred = {
+        c.ref.kind == EntityKind.commodity ? LoreAttribute.scannerSignal : LoreAttribute.radarSignature,
+        missile ? LoreAttribute.missileDamage : LoreAttribute.dps,
+        missile ? LoreAttribute.missileSpeed : LoreAttribute.speed,
+      };
+      final pick = group.where(preferred.contains).firstOrNull ?? group.first;
       if (!out.contains(pick)) out.add(pick);
     }
     return out;
@@ -322,11 +440,13 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   _Body _comparison(LoreContext ctx, Set<LoreAttribute> asked) {
     final used = <String>[];
     final sentences = <String>[];
-    final missing = <String>[];
+    final missing = <LoreAttribute>[];
+    final answered = <LoreAttribute>{};
     final hit = ctx.frame.entityHits.firstOrNull;
     final family = hit != null && hit.family != null && hit.ref.id == hit.family
         ? hit.ref.name
         : null;
+    var invite = false;
 
     for (final attr in LoreAttribute.values) {
       if (!asked.contains(attr) || !attr.isFact) continue;
@@ -341,9 +461,10 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       ];
       final known = rows.where((r) => r.value != null).toList();
       if (known.isEmpty) {
-        missing.add(attr.label);
+        missing.add(attr);
         continue;
       }
+      answered.add(attr);
       used.addAll(known.map((r) => r.value!));
       final label = family == null ? attr.label : '$family ${attr.label}';
       final values = known.map((r) => r.value).toSet();
@@ -352,6 +473,23 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
             ? 'all of them'
             : naturalJoin(known.map((r) => r.name).toList());
         sentences.add('${_capitalize(label)} is ${values.single} for $who.');
+        continue;
+      }
+
+      // Too many values to list (16 Hornets, 16 radar signatures): say the
+      // spread, then invite the pilot to name one.
+      if (values.length > kMaxComparisonGroups) {
+        final groups = [
+          for (final c in ctx.candidates)
+            if (attr.valueIn(c.facts) != null) c.measures,
+        ];
+        final range = attr.formatRange(measureExtremes(groups, highest: false),
+            measureExtremes(groups, highest: true));
+        final variants = '${known.length} ${family == null ? '' : '$family '}variants';
+        sentences.add(range == null
+            ? '${_capitalize(label)} differs across ${known.length} variants.'
+            : 'Across $variants, ${attr.label} runs $range.');
+        invite = true;
         continue;
       }
 
@@ -372,8 +510,15 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     }
 
     final hedged = sentences.isEmpty;
-    if (missing.isNotEmpty) {
-      sentences.add("I don't have ${naturalJoin(missing)} data for any of them.");
+    final reportable = [
+      for (final a in _reportable(missing, answered, ctx.candidates.first)) a.label,
+    ];
+    if (reportable.isNotEmpty) {
+      sentences.add("I don't have ${naturalJoin(reportable)} data for any of them.");
+    }
+    if (invite) {
+      sentences.add('Name one, like ${_objectName(_example(ctx.candidates))}, '
+          'for its exact numbers.');
     }
     return (text: sentences.join(' '), hedged: hedged, used: used);
   }
@@ -406,6 +551,20 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   /// candidate — a broad question can resolve to [Answer] on passage matches
   /// alone ([LoreContext.isEmpty] counts [LoreContext.passages] too).
   _Body _general(LoreContext ctx) {
+    // "Tell me about the Hornet": sixteen descriptions is not an answer —
+    // name the variants and let the pilot pick one.
+    final hit = ctx.frame.entityHits.firstOrNull;
+    if (hit != null && isGroupId(hit.ref.id) && ctx.candidates.length > 1) {
+      // Plainest models first (shortest name), the order _example picks by.
+      final names = [for (final c in ctx.candidates) c.ref.name]
+        ..sort((a, b) => a.length != b.length ? a.length.compareTo(b.length) : a.compareTo(b));
+      return (
+        text: 'The ${hit.ref.name} comes in ${names.length} variants: '
+            '${_withMore(names.take(_kMaxPlaces).toList(), names.length)}. Name one for details.',
+        hedged: false,
+        used: names,
+      );
+    }
     final lines = [for (final c in ctx.candidates) _lineFor(c)];
     if (lines.isEmpty && ctx.passages.isNotEmpty) {
       final passage = ctx.passages.first;
@@ -475,8 +634,8 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         EntityKind.commodity || EntityKind.location => c.ref.name,
       };
 
-  /// One short "what is it" line after a focused answer — skips whatever the
-  /// answer itself already said (asked size / manufacturer).
+  /// One short "what is it" line after a hedged focused answer — skips what
+  /// the answer itself already said (asked size / manufacturer).
   String? _identity(LoreCandidate c, Set<LoreAttribute> asked) {
     final f = c.facts;
     final maker = f['manufacturer'] != null && !asked.contains(LoreAttribute.manufacturer)
@@ -502,6 +661,15 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         return kind == null ? null : "It's ${_article(kind)} $kind.";
     }
   }
+
+  /// The member to name as an example of a group: the shortest name (the
+  /// plainest model), ties alphabetical.
+  LoreCandidate _example(List<LoreCandidate> candidates) => ([...candidates]
+        ..sort((a, b) {
+          final byLength = a.ref.name.length.compareTo(b.ref.name.length);
+          return byLength != 0 ? byLength : a.ref.name.compareTo(b.ref.name);
+        }))
+      .first;
 
   String _withMore(List<String> shown, int total) => total > shown.length
       ? '${shown.join(', ')}, plus ${total - shown.length} more'
@@ -539,6 +707,22 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     if (f['range'] != null) sentence.write(' Range: ${f['range']}.');
     if (f['mass'] != null) sentence.write(' Mass: ${f['mass']}.');
     if (f['rarity'] != null) sentence.write(' Rarity: ${f['rarity']}.');
+    // Each component kind's headline stat — an entity only has its own.
+    if (f['alpha damage'] != null) sentence.write(' Alpha damage: ${f['alpha damage']}.');
+    if (f['ammo'] != null) sentence.write(' Ammo: ${f['ammo']}.');
+    if (f['shield'] != null) {
+      final regen = f['shield regen'];
+      sentence.write(' Shield: ${f['shield']}${regen == null ? '' : ', regenerating $regen'}.');
+    }
+    if (f['power output'] != null) sentence.write(' Power output: ${f['power output']}.');
+    if (f['cooling rate'] != null) sentence.write(' Cooling rate: ${f['cooling rate']}.');
+    if (f['quantum speed'] != null) {
+      final spool = f['spool time'];
+      sentence.write(' Quantum speed: ${f['quantum speed']}${spool == null ? '' : ', spooling in $spool'}.');
+    }
+    if (f['missile damage'] != null) sentence.write(' Damage: ${f['missile damage']}.');
+    if (f['lock time'] != null) sentence.write(' Lock time: ${f['lock time']}.');
+    if (f['tracking'] != null) sentence.write(' Tracks ${f['tracking']} signatures.');
     return sentence.toString();
   }
 
@@ -565,6 +749,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     if (f['radar cross-section'] != null) {
       sentence.write(' Radar cross-section: ${f['radar cross-section']}.');
     }
+    if (f['mass'] != null) sentence.write(' Mass: ${f['mass']}.');
     return sentence.toString();
   }
 
@@ -583,6 +768,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     if (f['mining resistance'] != null) {
       sentence.write(' Resistance: ${f['mining resistance']}.');
     }
+    if (f['rarity'] != null) sentence.write(' Rarity: ${f['rarity']}.');
     return sentence.toString();
   }
 
@@ -593,17 +779,37 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         : '${c.ref.name} is a place.';
   }
 
-  String _listingsLine(LoreContext ctx, List<String> used) {
-    final shown = ctx.listings.take(_kMaxPlaces).map((l) {
-      used.add(l.shopName);
-      final price = l.priceBuy != null
-          ? 'buys ${l.priceBuy!.round()}'
-          : l.priceSell != null
-              ? 'sells ${l.priceSell!.round()}'
-              : null;
-      return price == null ? l.shopName : '${l.shopName} ($price aUEC)';
-    }).toList();
-    return _withMore(shown, ctx.listings.length);
+  /// "You can buy it at Teasa Spaceport in Lorville (4,650,340 aUEC)." — one
+  /// sentence per price side that has terminals, at most two, the asked side
+  /// ([QuestionFrame.priceSide], else buy) first. Buying and renting list
+  /// the cheapest place first, selling the best-paying; one entry per place,
+  /// [_kMaxListed] shown. The old line quoted raw terminal names and read
+  /// "You can buy it at … (sells 150,000 aUEC)" for a terminal that only
+  /// buys from the pilot.
+  List<String> _priceLines(LoreContext ctx, List<String> used) {
+    final asked = ctx.frame.priceSide ?? PriceSide.buy;
+    final lines = <String>[];
+    for (final side in [asked, ...PriceSide.values.where((s) => s != asked)]) {
+      final priced = [
+        for (final l in ctx.listings)
+          if (l.priceOn(side) != null) l,
+      ]..sort((a, b) => side == PriceSide.sell
+          ? b.priceOn(side)!.compareTo(a.priceOn(side)!)
+          : a.priceOn(side)!.compareTo(b.priceOn(side)!));
+      final places = <String>{};
+      final perPlace = [
+        for (final l in priced)
+          if (places.add(l.locationChain.firstOrNull ?? l.shopName)) l,
+      ];
+      if (perPlace.isEmpty) continue;
+      final shown = [
+        for (final l in perPlace.take(_kMaxListed))
+          '${_shopPlace(l, used)} (${_aUec(l.priceOn(side)!)})',
+      ];
+      lines.add('You can ${side.name} it at ${_withMore(shown, perPlace.length)}.');
+      if (lines.length == 2) break;
+    }
+    return lines;
   }
 
   List<String> _sources(LoreDecision decision) {
