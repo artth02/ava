@@ -4,8 +4,8 @@ import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/providers/ava_state_provider.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/listening_providers.dart';
+import 'package:ava/presentation/screens/tactical/ask_field.dart';
 import 'package:ava/presentation/screens/tactical/console_log_view.dart';
-import 'package:ava/presentation/screens/tactical/dev_query_field.dart';
 import 'package:ava/presentation/screens/tactical/last_command_card.dart';
 import 'package:ava/presentation/screens/tactical/tactical_panel.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
@@ -55,7 +55,7 @@ void main() {
 
     expect(find.byType(LastCommandCard), findsOneWidget);
     expect(find.byType(ConsoleLogView), findsOneWidget);
-    expect(find.byType(DevQueryField), findsOneWidget);
+    expect(find.byType(AskField), findsOneWidget);
   });
 
   testWidgets('logs hidden: only the card remains (no history, no field)',
@@ -64,7 +64,7 @@ void main() {
 
     expect(find.byType(LastCommandCard), findsOneWidget);
     expect(find.byType(ConsoleLogView), findsNothing);
-    expect(find.byType(DevQueryField), findsNothing);
+    expect(find.byType(AskField), findsNothing);
   });
 
   testWidgets('logs shown: the compact bars sit between the wordmark and the card',
@@ -121,6 +121,6 @@ void main() {
     await tester.pump();
 
     expect(find.byType(ConsoleLogView), findsNothing);
-    expect(find.byType(DevQueryField), findsNothing);
+    expect(find.byType(AskField), findsNothing);
   });
 }

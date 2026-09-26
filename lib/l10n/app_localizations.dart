@@ -348,7 +348,7 @@ abstract class AppL10n {
   /// No description provided for @devQueryHint.
   ///
   /// In en, this message translates to:
-  /// **'Type a command (dev)…'**
+  /// **'Ask anything…'**
   String get devQueryHint;
 
   /// No description provided for @devQuerySend.
@@ -519,12 +519,6 @@ abstract class AppL10n {
   /// **'TTS engine'**
   String get settingsTtsEngine;
 
-  /// No description provided for @settingsTtsStub.
-  ///
-  /// In en, this message translates to:
-  /// **'edge-tts / Kokoro-TTS — configured in a later build'**
-  String get settingsTtsStub;
-
   /// No description provided for @settingsMicrophone.
   ///
   /// In en, this message translates to:
@@ -588,7 +582,7 @@ abstract class AppL10n {
   /// No description provided for @settingsSpokenRepliesOff.
   ///
   /// In en, this message translates to:
-  /// **'Commands run silently — no voice output.'**
+  /// **'Commands run silently · no voice output.'**
   String get settingsSpokenRepliesOff;
 
   /// No description provided for @settingsVoiceSource.
@@ -786,7 +780,7 @@ abstract class AppL10n {
   /// No description provided for @settingsMicLevelHint.
   ///
   /// In en, this message translates to:
-  /// **'Speak normally — bars must cross the line to trigger listening.'**
+  /// **'Speak normally · bars must cross the line to trigger listening.'**
   String get settingsMicLevelHint;
 
   /// No description provided for @settingsMicLevelError.
@@ -864,7 +858,7 @@ abstract class AppL10n {
   /// No description provided for @settingsSttMissing.
   ///
   /// In en, this message translates to:
-  /// **'Speech engine not installed — drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.'**
+  /// **'Speech engine not installed · drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.'**
   String get settingsSttMissing;
 
   /// No description provided for @settingsIntentModel.
@@ -884,6 +878,220 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Download'**
   String get installDownloadAction;
+
+  /// No description provided for @loreSectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Lore'**
+  String get loreSectionLabel;
+
+  /// No description provided for @loreEnabledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask about the universe'**
+  String get loreEnabledTitle;
+
+  /// No description provided for @loreEnabledSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ships, weapons, where to buy · grounded in the placed corpus, never invented.'**
+  String get loreEnabledSubtitle;
+
+  /// No description provided for @loreCorpusNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'No corpus installed.'**
+  String get loreCorpusNotInstalled;
+
+  /// No description provided for @loreCorpusOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'The installed corpus is from a different A.V.A version and can\'t be used. Reinstall A.V.A to get a matching one.'**
+  String get loreCorpusOutdated;
+
+  /// No description provided for @loreCorpusStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Corpus v{corpusVersion} · SC {gameVersion} · {chunkCount} entries'**
+  String loreCorpusStatus(
+    String corpusVersion,
+    String gameVersion,
+    String chunkCount,
+  );
+
+  /// No description provided for @loreModelSectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Generation'**
+  String get loreModelSectionLabel;
+
+  /// No description provided for @loreModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Phrases answers from the retrieved facts. Without this, replies use a fixed template · still grounded, just less natural.'**
+  String get loreModelHint;
+
+  /// No description provided for @loreModelFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast · Qwen3-0.6B (default)'**
+  String get loreModelFast;
+
+  /// No description provided for @loreModelQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality · Qwen3-1.7B'**
+  String get loreModelQuality;
+
+  /// No description provided for @loreLlmStatusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'LLM: ready'**
+  String get loreLlmStatusReady;
+
+  /// No description provided for @loreLlmStatusStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'LLM: starting…'**
+  String get loreLlmStatusStarting;
+
+  /// No description provided for @loreLlmStatusIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'LLM: installed'**
+  String get loreLlmStatusIdle;
+
+  /// No description provided for @loreLlmStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'LLM: unavailable'**
+  String get loreLlmStatusFailed;
+
+  /// No description provided for @loreLlmStatusNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'LLM: not installed'**
+  String get loreLlmStatusNotInstalled;
+
+  /// No description provided for @loreReplyLanguageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply language'**
+  String get loreReplyLanguageLabel;
+
+  /// No description provided for @loreReplyLanguageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lore answers only · command confirmations and speech recognition stay English. Template-mode answers stay English too.'**
+  String get loreReplyLanguageHint;
+
+  /// No description provided for @loreWaitingFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for: {facet} ({options})'**
+  String loreWaitingFor(String facet, String options);
+
+  /// No description provided for @loreCancelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get loreCancelAction;
+
+  /// No description provided for @loreTraceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lore reply'**
+  String get loreTraceTitle;
+
+  /// No description provided for @loreTraceMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get loreTraceMode;
+
+  /// Trace mode badge: the template draft was reworded into natural speech by the local LLM.
+  ///
+  /// In en, this message translates to:
+  /// **'LLM polish'**
+  String get loreTraceModePolished;
+
+  /// Trace label above the template draft a polished lore reply was reworded from.
+  ///
+  /// In en, this message translates to:
+  /// **'DRAFT BEFORE POLISH'**
+  String get loreTraceDraft;
+
+  /// No description provided for @loreTraceModeTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get loreTraceModeTemplate;
+
+  /// No description provided for @loreTraceOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Outcome'**
+  String get loreTraceOutcome;
+
+  /// Trace row: what the lore pipeline took the question to mean (asked-about attribute, resolved entity, intent).
+  ///
+  /// In en, this message translates to:
+  /// **'Understood as'**
+  String get loreTraceUnderstood;
+
+  /// No description provided for @loreTraceOutcomeAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered'**
+  String get loreTraceOutcomeAnswered;
+
+  /// No description provided for @loreTraceOutcomeAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked a clarifying question'**
+  String get loreTraceOutcomeAsked;
+
+  /// No description provided for @loreTraceOutcomeTaught.
+  ///
+  /// In en, this message translates to:
+  /// **'Explained the facet'**
+  String get loreTraceOutcomeTaught;
+
+  /// No description provided for @loreTraceOutcomeNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Not found in the corpus'**
+  String get loreTraceOutcomeNotFound;
+
+  /// No description provided for @loreTraceOutcomeCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get loreTraceOutcomeCancelled;
+
+  /// No description provided for @loreTraceOutcomeExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get loreTraceOutcomeExpired;
+
+  /// No description provided for @loreTraceSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get loreTraceSources;
+
+  /// No description provided for @loreTraceUsedFacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Facts used'**
+  String get loreTraceUsedFacts;
+
+  /// No description provided for @loreLatencyMs.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String loreLatencyMs(int ms);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

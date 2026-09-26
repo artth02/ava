@@ -1,0 +1,1007 @@
+{
+  "uuid": "b6b59889-7226-458e-a6b0-1c9392128a3c",
+  "class_name": "AEGS_Gladius",
+  "name": "Gladius",
+  "slug": "aegs-gladius",
+  "description": {
+    "en_EN": "The Gladius is an older design which has been updated over the years to keep up with modern technology. In military circles, the Gladius is beloved for its performance and its simplicity. A fast, light fighter with a laser-focus on dogfighting, the Gladius is an ideal interceptor or escort ship.",
+    "de_DE": "Die Gladius ist ein älteres Design, das im Laufe der Jahre aktualisiert wurde, um mit der modernen Technologie Schritt zu halten. In militärischen Kreisen ist die Gladius wegen ihrer Leistung und ihrer Einfachheit sehr beliebt. Die Gladius ist ein schneller, leichter Kämpfer mit einem Fokus auf Luftkampf und ist ein idealer Abfangjäger oder Begleitschiff.",
+    "zh_CN": "格拉迪乌斯是一种较老的设计，经过多年更新，已跟上现代技术的步伐。在军事领域，格拉迪乌斯因其性能和简洁性而备受喜爱。格拉迪乌斯是一种速度快、重量轻的战斗机，主要用于狗斗，是理想的拦截舰或护航舰。",
+    "fr_FR": "The Gladius is an older design which has been updated over the years to keep up with modern technology. In military circles, the Gladius is beloved for its performance and its simplicity. A fast, light fighter with a laser-focus on dogfighting, the Gladius is an ideal interceptor or escort ship."
+  },
+  "manufacturer": {
+    "name": "Aegis Dynamics",
+    "code": "AEGS",
+    "uuid": "cf4a74bf-eb2c-462a-9b78-f7f2724c31d2",
+    "link": "https://api.star-citizen.wiki/api/manufacturers/AEGS"
+  },
+  "role": "Light Fighter",
+  "career": "Combat",
+  "size_class": 2,
+  "crew": {
+    "min": 1,
+    "max": 1,
+    "weapon": null,
+    "operation": null
+  },
+  "cargo_capacity": 0,
+  "mass_hull": 48552,
+  "mass_loadout": 7094,
+  "mass_total": 55646,
+  "speed": {
+    "scm": 226,
+    "max": 1193
+  },
+  "shield_hp": 6336,
+  "health": 6110,
+  "quantum": {
+    "quantum_speed": 161410900
+  },
+  "emission": {
+    "ir": 8711,
+    "em_idle": 22078,
+    "em_max": 40520
+  },
+  "cross_section": {
+    "length": 6923,
+    "width": 1731,
+    "height": 8654
+  },
+  "ports": [
+    {
+      "name": "hardpoint_gun_left_wing",
+      "position": null,
+      "class_name": "Mount_Gimbal_S3",
+      "editable": true,
+      "editable_children": false,
+      "equipped_item_uuid": "8197c45b-eaf4-4836-a8f0-837d1875cd9c",
+      "type": "Turret",
+      "sub_type": "GunTurret",
+      "subtype": "GunTurret",
+      "sizes": {
+        "min": 3,
+        "max": 3
+      },
+      "compatible_types": [
+        {
+          "type": "Turret",
+          "sub_types": [
+            "Gun",
+            "GunTurret"
+          ]
+        },
+        {
+          "type": "WeaponGun",
+          "sub_types": [
+            "Gun"
+          ]
+        }
+      ],
+      "health": 1024,
+      "equipped_item": {
+        "uuid": "8197c45b-eaf4-4836-a8f0-837d1875cd9c",
+        "name": "VariPuck S3 Gimbal Mount",
+        "class_name": "Mount_Gimbal_S3",
+        "type": "Turret",
+        "type_label": "Turret",
+        "sub_type": "GunTurret",
+        "sub_type_label": "Gun Turret",
+        "classification": "Ship.Turret.GunTurret",
+        "classification_label": "Gun Turret",
+        "is_base_variant": false,
+        "variant_name": null,
+        "link": "https://api.star-citizen.wiki/api/items/8197c45b-eaf4-4836-a8f0-837d1875cd9c",
+        "web_url": "https://api.star-citizen.wiki/items/varipuck-s3-gimbal-mount",
+        "size": 3,
+        "mass": 75,
+        "grade": "A",
+        "class": null,
+        "manufacturer": {
+          "name": "Flashfire Systems",
+          "code": "FFSY",
+          "uuid": "b9b97673-c585-4e0a-b229-a0a3c79668c3",
+          "link": "https://api.star-citizen.wiki/api/manufacturers/FFSY"
+        },
+        "turret": {
+          "rotation_style": "SingleAxis",
+          "mounts": 1,
+          "min_size": 3,
+          "max_size": 3,
+          "yaw_axis": {
+            "slaved_only": false,
+            "speed": 80,
+            "time_to_full_speed": 0.3,
+            "acceleration_decay": 5
+          },
+          "pitch_axis": {
+            "slaved_only": false,
+            "speed": 80,
+            "time_to_full_speed": 0.3,
+            "acceleration_decay": 5
+          }
+        },
+        "version": "4.10.0-LIVE.12519617"
+      },
+      "attached_vehicle": null,
+      "ports": [
+        {
+          "name": "hardpoint_class_2",
+          "position": null,
+          "class_name": "KLWE_LaserRepeater_S3",
+          "editable": true,
+          "editable_children": false,
+          "equipped_item_uuid": "bd13235d-1261-4b71-b32f-aed1a8beb526",
+          "type": "WeaponGun",
+          "sub_type": "Gun",
+          "subtype": "Gun",
+          "sizes": {
+            "min": 3,
+            "max": 3
+          },
+          "compatible_types": [
+            {
+              "type": "WeaponGun",
+              "sub_types": [
+                "Gun"
+              ]
+            }
+          ],
+          "health": 1500,
+          "equipped_item": {
+            "uuid": "bd13235d-1261-4b71-b32f-aed1a8beb526",
+            "name": "CF-337 Panther Repeater",
+            "class_name": "KLWE_LaserRepeater_S3",
+            "type": "WeaponGun",
+            "type_label": "Weapon Gun",
+            "sub_type": "Gun",
+            "sub_type_label": "Gun",
+            "classification": "Ship.Weapon.Gun",
+            "classification_label": "Gun",
+            "is_base_variant": false,
+            "variant_name": null,
+            "link": "https://api.star-citizen.wiki/api/items/bd13235d-1261-4b71-b32f-aed1a8beb526",
+            "web_url": "https://api.star-citizen.wiki/items/cf-337-panther-repeater",
+            "size": 3,
+            "mass": 200,
+            "grade": "A",
+            "class": null,
+            "manufacturer": {
+              "name": "Klaus & Werner",
+              "code": "KLWE",
+              "uuid": "1aa076d5-ac29-4c61-a905-d3ea39cf167a",
+              "link": "https://api.star-citizen.wiki/api/manufacturers/KLWE"
+            },
+            "vehicle_weapon": {
+              "class": "Gun",
+              "type": "Laser Repeater",
+              "capacity": 0,
+              "range": 1924,
+              "damage_per_shot": 43.7,
+              "regeneration": 15,
+              "rpm": 750,
+              "damages": [
+                {
+                  "type": "impact",
+                  "name": "energy",
+                  "damage": 43.65
+                }
+              ],
+              "modes": [
+                {
+                  "mode": "Single",
+                  "localised": "[SEMI]",
+                  "type": "sequence",
+                  "rpm": 750,
+                  "rounds_per_minute": 750,
+                  "ammo_per_shot": 1,
+                  "pellets_per_shot": 1,
+                  "damage_per_second": 545.6,
+                  "heat_per_shot": 0,
+                  "wear_per_shot": 0,
+                  "heat_per_second": null,
+                  "wear_per_second": null,
+                  "fire_during_spin_up": null,
+                  "shot_count": null,
+                  "cooldown_time": null,
+                  "sequence_mode": "Looping",
+                  "charge_up_time": null,
+                  "charge_down_time": null,
+                  "full_damage_range": null,
+                  "zero_damage_range": null,
+                  "hit_type": null,
+                  "hit_radius": null,
+                  "min_energy_draw": null,
+                  "max_energy_draw": null,
+                  "healing_mode": null,
+                  "healing_per_second": null,
+                  "ammo_per_mscu": null,
+                  "medical_ammo_type": null,
+                  "external_healing": null,
+                  "toggle": null,
+                  "max_distance": null,
+                  "max_sensor_distance": null,
+                  "auto_dosage_modifier": null,
+                  "healing_break_time": null,
+                  "max_dose_for_auto_adjustment": null,
+                  "battery_drain_per_second": null,
+                  "material_efficiency": null,
+                  "max_health_repair_rate": null,
+                  "max_damage_map_repair_rate": null,
+                  "health_to_ammo_ratio": null,
+                  "ramp_up_time": null,
+                  "ramp_down_time": null,
+                  "max_vehicle_damage_ratio": null,
+                  "repaired_material_ratio": null,
+                  "salvage_can_fire_on_full": null,
+                  "damage_threshold": null,
+                  "minimum_distance": null,
+                  "maximum_distance": null,
+                  "beam_radius": null,
+                  "collection_rate": null,
+                  "energy_draw": null,
+                  "mining_extractor_tag": null,
+                  "toggle_mode": null
+                }
+              ],
+              "damage": {
+                "sustained_60s": 278.9,
+                "burst": 545.6,
+                "alpha_total": 43.7,
+                "max": "Infinite",
+                "maximum": "Infinite",
+                "dps": {
+                  "physical": 0,
+                  "energy": 545.6,
+                  "distortion": 0,
+                  "thermal": 0,
+                  "biochemical": 0,
+                  "stun": 0
+                },
+                "alpha": {
+                  "physical": 0,
+                  "energy": 43.65,
+                  "distortion": 0,
+                  "thermal": 0,
+                  "biochemical": 0,
+                  "stun": 0
+                }
+              },
+              "spread": {
+                "min": 0.6,
+                "max": 0.6,
+                "minimum": 0.6,
+                "maximum": 0.6,
+                "first_attack": 0.022,
+                "per_attack": 0.022,
+                "decay": 2
+              },
+              "capacitor": {
+                "max_ammo_load": 75,
+                "regen_per_second": 15,
+                "cooldown": 0.74,
+                "requested_ammo_load": 18187,
+                "costs_per_shot": 48.5
+              },
+              "ammunition": {
+                "uuid": "4573987a-bfd2-4a4d-b97a-7a613e0efd70",
+                "size": 3,
+                "lifetime": 1.3,
+                "speed": 1480,
+                "range": 1924,
+                "capacity": 0,
+                "initial_capacity": 0,
+                "damage_falloff_level_1": 0,
+                "damage_falloff_level_2": 0,
+                "damage_falloff_level_3": 0,
+                "max_penetration_thickness": 0.5,
+                "penetration": {
+                  "base_distance": 0.085,
+                  "near_radius": 0,
+                  "far_radius": 0,
+                  "angle": null
+                },
+                "impact_damage": [
+                  {
+                    "type": "impact",
+                    "name": "Energy",
+                    "damage": 43.65
+                  }
+                ],
+                "impact_damage_map": {
+                  "energy": 43.65
+                },
+                "conversion_rate": 129,
+                "impulse_scale": 1,
+                "bullet_type": -1
+              },
+              "magazine_volume": {
+                "micro_scu": 0,
+                "scu": 0
+              }
+            },
+            "ammunition": {
+              "uuid": "4573987a-bfd2-4a4d-b97a-7a613e0efd70",
+              "size": 3,
+              "lifetime": 1.3,
+              "speed": 1480,
+              "range": 1924,
+              "capacity": 0,
+              "initial_capacity": 0,
+              "damage_falloff_level_1": 0,
+              "damage_falloff_level_2": 0,
+              "damage_falloff_level_3": 0,
+              "max_penetration_thickness": 0.5,
+              "penetration": {
+                "base_distance": 0.085,
+                "near_radius": 0,
+                "far_radius": 0,
+                "angle": null
+              },
+              "impact_damage": [
+                {
+                  "type": "impact",
+                  "name": "Energy",
+                  "damage": 43.65
+                }
+              ],
+              "impact_damage_map": {
+                "energy": 43.65
+              },
+              "conversion_rate": 129,
+              "impulse_scale": 1,
+              "bullet_type": -1
+            },
+            "resource_network": {
+              "is_networked": true,
+              "is_relay": false,
+              "default_priority": 50,
+              "states": [
+                {
+                  "name": "Online",
+                  "signature": {
+                    "em": null,
+                    "ir": null
+                  },
+                  "deltas": [
+                    {
+                      "type": "Consumption",
+                      "resource": "Power",
+                      "rate": 1,
+                      "minimum_fraction": 0,
+                      "generated_resource": null,
+                      "generated_rate": null,
+                      "discharge": null,
+                      "no_over_generation": null,
+                      "binary_evaluation": null,
+                      "composition": null
+                    }
+                  ],
+                  "power_ranges": [
+                    {
+                      "start": 0,
+                      "modifier": 1,
+                      "register_range": 0
+                    },
+                    {
+                      "start": 0,
+                      "modifier": 1,
+                      "register_range": 0
+                    },
+                    {
+                      "start": 0,
+                      "modifier": 1,
+                      "register_range": 0
+                    }
+                  ]
+                }
+              ],
+              "repair": {
+                "max_repair_count": 1,
+                "time_to_repair": 34,
+                "health_ratio": 0.2
+              },
+              "usage": {
+                "power": {
+                  "min": 0,
+                  "max": 1,
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "coolant": {
+                  "min": 0,
+                  "max": 1,
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "generation": {
+                "coolant": null,
+                "power": null
+              }
+            },
+            "emission": {
+              "ir": 0,
+              "em_min": 0,
+              "em_max": 0,
+              "em_decay": 0.15
+            },
+            "version": "4.10.0-LIVE.12519617"
+          },
+          "attached_vehicle": null,
+          "ports": [
+            {
+              "name": "BAR1",
+              "position": null,
+              "class_name": null,
+              "editable": false,
+              "editable_children": false,
+              "equipped_item_uuid": null,
+              "type": "",
+              "sub_type": "",
+              "subtype": "",
+              "sizes": {
+                "min": 1,
+                "max": 1
+              },
+              "compatible_types": [
+                {
+                  "type": "WeaponAttachment",
+                  "sub_types": [
+                    "Barrel"
+                  ]
+                }
+              ],
+              "health": null,
+              "equipped_item": null,
+              "attached_vehicle": null,
+              "ports": null,
+              "category_label": null,
+              "required_tags": null,
+              "port_tags": null,
+              "version": null
+            },
+            {
+              "name": "MEC",
+              "position": null,
+              "class_name": null,
+              "editable": false,
+              "editable_children": false,
+              "equipped_item_uuid": null,
+              "type": "",
+              "sub_type": "",
+              "subtype": "",
+              "sizes": {
+                "min": 1,
+                "max": 1
+              },
+              "compatible_types": [
+                {
+                  "type": "WeaponAttachment",
+                  "sub_types": [
+                    "FiringMechanism"
+                  ]
+                }
+              ],
+              "health": null,
+              "equipped_item": null,
+              "attached_vehicle": null,
+              "ports": null,
+              "category_label": null,
+              "required_tags": null,
+              "port_tags": null,
+              "version": null
+            },
+            {
+              "name": "POW",
+              "position": null,
+              "class_name": null,
+              "editable": false,
+              "editable_children": false,
+              "equipped_item_uuid": null,
+              "type": "",
+              "sub_type": "",
+              "subtype": "",
+              "sizes": {
+                "min": 1,
+                "max": 1
+              },
+              "compatible_types": [
+                {
+                  "type": "WeaponAttachment",
+                  "sub_types": [
+                    "PowerArray"
+                  ]
+                }
+              ],
+              "health": null,
+              "equipped_item": null,
+              "attached_vehicle": null,
+              "ports": null,
+              "category_label": null,
+              "required_tags": null,
+              "port_tags": null,
+              "version": null
+            },
+            {
+              "name": "VEN",
+              "position": null,
+              "class_name": null,
+              "editable": false,
+              "editable_children": false,
+              "equipped_item_uuid": null,
+              "type": "",
+              "sub_type": "",
+              "subtype": "",
+              "sizes": {
+                "min": 1,
+                "max": 1
+              },
+              "compatible_types": [
+                {
+                  "type": "WeaponAttachment",
+                  "sub_types": [
+                    "Ventilation"
+                  ]
+                }
+              ],
+              "health": null,
+              "equipped_item": null,
+              "attached_vehicle": null,
+              "ports": null,
+              "category_label": null,
+              "required_tags": null,
+              "port_tags": null,
+              "version": null
+            }
+          ],
+          "category_label": null,
+          "required_tags": null,
+          "port_tags": null,
+          "version": null
+        }
+      ],
+      "category_label": "Turrets",
+      "required_tags": null,
+      "port_tags": null,
+      "version": null
+    },
+    {
+      "name": "hardpoint_missilerack_left_wing_outer",
+      "position": null,
+      "class_name": "MRCK_S03_BEHR_Dual_S02",
+      "editable": true,
+      "editable_children": false,
+      "equipped_item_uuid": "6bea95f5-2898-434c-bffe-4b2b332d6440",
+      "type": "MissileLauncher",
+      "sub_type": "MissileRack",
+      "subtype": "MissileRack",
+      "sizes": {
+        "min": 3,
+        "max": 3
+      },
+      "compatible_types": [
+        {
+          "type": "MissileLauncher",
+          "sub_types": [
+            "MissileRack"
+          ]
+        },
+        {
+          "type": "BombLauncher",
+          "sub_types": [
+            "BombRack"
+          ]
+        }
+      ],
+      "health": 200,
+      "equipped_item": {
+        "uuid": "6bea95f5-2898-434c-bffe-4b2b332d6440",
+        "name": "MSD-322 Missile Rack",
+        "class_name": "MRCK_S03_BEHR_Dual_S02",
+        "type": "MissileLauncher",
+        "type_label": "Missile Launcher",
+        "sub_type": "MissileRack",
+        "sub_type_label": "Missile Rack",
+        "classification": "Ship.MissileLauncher.MissileRack",
+        "classification_label": "Missile Rack",
+        "is_base_variant": true,
+        "variant_name": null,
+        "link": "https://api.star-citizen.wiki/api/items/6bea95f5-2898-434c-bffe-4b2b332d6440",
+        "web_url": "https://api.star-citizen.wiki/items/msd-322-missile-rack-3",
+        "size": 3,
+        "mass": 20,
+        "grade": "A",
+        "class": null,
+        "manufacturer": {
+          "name": "Behring Applied Technology",
+          "code": "BEHR",
+          "uuid": "65a5d887-3b21-4046-a718-6912c0c7c3be",
+          "link": "https://api.star-citizen.wiki/api/manufacturers/BEHR"
+        },
+        "missile_rack": {
+          "missile_count": 2,
+          "missile_size": 2
+        },
+        "resource_network": {
+          "is_networked": true,
+          "is_relay": false,
+          "default_priority": 50,
+          "states": [
+            {
+              "name": "Idle",
+              "signature": {
+                "em": null,
+                "ir": null
+              },
+              "deltas": [
+                {
+                  "type": "NetworkReflection",
+                  "resource": "Power",
+                  "rate": null,
+                  "minimum_fraction": null,
+                  "generated_resource": null,
+                  "generated_rate": null,
+                  "discharge": null,
+                  "no_over_generation": null,
+                  "binary_evaluation": 0,
+                  "composition": null
+                }
+              ],
+              "power_ranges": [
+                {
+                  "start": 0,
+                  "modifier": 1,
+                  "register_range": 0
+                },
+                {
+                  "start": 0,
+                  "modifier": 1,
+                  "register_range": 0
+                },
+                {
+                  "start": 0,
+                  "modifier": 1,
+                  "register_range": 0
+                }
+              ]
+            }
+          ],
+          "repair": {
+            "max_repair_count": 1,
+            "time_to_repair": 120,
+            "health_ratio": 0.2
+          },
+          "usage": {
+            "power": {
+              "min": 0,
+              "max": 0,
+              "minimum": 0,
+              "maximum": 0
+            },
+            "coolant": {
+              "min": null,
+              "max": null,
+              "minimum": null,
+              "maximum": null
+            }
+          },
+          "generation": {
+            "coolant": null,
+            "power": null
+          }
+        },
+        "emission": null,
+        "version": "4.10.0-LIVE.12519617"
+      },
+      "attached_vehicle": null,
+      "ports": [
+        {
+          "name": "missile_01_attach",
+          "position": null,
+          "class_name": "MISL_S02_IR_FSKI_Ignite",
+          "editable": true,
+          "editable_children": true,
+          "equipped_item_uuid": "d358cf84-9c78-4929-a2ad-b9caade81962",
+          "type": "Missile",
+          "sub_type": "Missile",
+          "subtype": "Missile",
+          "sizes": {
+            "min": 2,
+            "max": 2
+          },
+          "compatible_types": [
+            {
+              "type": "Missile",
+              "sub_types": [
+                "Missile"
+              ]
+            }
+          ],
+          "health": 25,
+          "equipped_item": {
+            "uuid": "d358cf84-9c78-4929-a2ad-b9caade81962",
+            "name": "Ignite II Missile",
+            "class_name": "MISL_S02_IR_FSKI_Ignite",
+            "type": "Missile",
+            "type_label": "Missile",
+            "sub_type": "Missile",
+            "sub_type_label": "Missile",
+            "classification": "Ship.Missile.Missile",
+            "classification_label": "Missile",
+            "is_base_variant": false,
+            "variant_name": null,
+            "link": "https://api.star-citizen.wiki/api/items/d358cf84-9c78-4929-a2ad-b9caade81962",
+            "web_url": "https://api.star-citizen.wiki/items/ignite-ii-missile",
+            "size": 2,
+            "mass": 113,
+            "grade": "A",
+            "class": null,
+            "manufacturer": {
+              "name": "FireStorm Kinetics",
+              "code": "FSKI",
+              "uuid": "5f81335d-44e6-4104-841e-c5af9df06829",
+              "link": "https://api.star-citizen.wiki/api/manufacturers/FSKI"
+            },
+            "missile": {
+              "cluster_size": null,
+              "signal_type": "Infrared",
+              "tracking_signal_min": 17.8,
+              "lock_time": 0.3,
+              "lock_range_max": 10000,
+              "lock_range_min": 1800,
+              "lock_angle": 60,
+              "speed": 1029,
+              "fuel_tank_size": 40,
+              "explosion_radius_min": 7,
+              "explosion_radius_max": 8,
+              "flight": {
+                "enable_lifetime": 1,
+                "max_lifetime": 30,
+                "range": 30870,
+                "speed": 1029,
+                "boost_speed": 200,
+                "intercept_speed": 450,
+                "terminal_speed": 500,
+                "boost_phase_duration": 1,
+                "terminal_phase_engagement_time": 0.5,
+                "terminal_phase_engagement_angle": 120,
+                "fuel_tank_size": 40
+              },
+              "target_lock": {
+                "signal_resilience_min": 1,
+                "signal_resilience_max": 1.7,
+                "range_max": 10000,
+                "range_min": 1800,
+                "angle": 60,
+                "signal_amplifier": 2.5,
+                "increase_rate": 1.6,
+                "allow_dumb_firing": 1
+              },
+              "explosion": {
+                "is_cluster": false,
+                "cluster_size": null,
+                "requires_launcher": 1,
+                "allow_dumb_firing": 1,
+                "radius_min": 7,
+                "radius_max": 8,
+                "safety_distance": 5,
+                "proximity": 0.5
+              },
+              "delays": {
+                "arm_time": 1.25,
+                "ignite_time": 0.2,
+                "collision_delay_time": 0.5,
+                "lock_time": 0.3
+              },
+              "damage_total": 1440,
+              "damages": [
+                {
+                  "type": "detonation",
+                  "name": "Physical",
+                  "damage": 1440
+                }
+              ],
+              "damage_map": {
+                "physical": 1440,
+                "energy": 0,
+                "distortion": 0,
+                "thermal": 0,
+                "biochemical": 0,
+                "stun": 0
+              }
+            },
+            "version": "4.10.0-LIVE.12519617"
+          },
+          "attached_vehicle": null,
+          "ports": null,
+          "category_label": null,
+          "required_tags": null,
+          "port_tags": null,
+          "version": null
+        },
+        {
+          "name": "missile_02_attach",
+          "position": null,
+          "class_name": "MISL_S02_IR_FSKI_Ignite",
+          "editable": true,
+          "editable_children": true,
+          "equipped_item_uuid": "d358cf84-9c78-4929-a2ad-b9caade81962",
+          "type": "Missile",
+          "sub_type": "Missile",
+          "subtype": "Missile",
+          "sizes": {
+            "min": 2,
+            "max": 2
+          },
+          "compatible_types": [
+            {
+              "type": "Missile",
+              "sub_types": [
+                "Missile"
+              ]
+            }
+          ],
+          "health": 25,
+          "equipped_item": {
+            "uuid": "d358cf84-9c78-4929-a2ad-b9caade81962",
+            "name": "Ignite II Missile",
+            "class_name": "MISL_S02_IR_FSKI_Ignite",
+            "type": "Missile",
+            "type_label": "Missile",
+            "sub_type": "Missile",
+            "sub_type_label": "Missile",
+            "classification": "Ship.Missile.Missile",
+            "classification_label": "Missile",
+            "is_base_variant": false,
+            "variant_name": null,
+            "link": "https://api.star-citizen.wiki/api/items/d358cf84-9c78-4929-a2ad-b9caade81962",
+            "web_url": "https://api.star-citizen.wiki/items/ignite-ii-missile",
+            "size": 2,
+            "mass": 113,
+            "grade": "A",
+            "class": null,
+            "manufacturer": {
+              "name": "FireStorm Kinetics",
+              "code": "FSKI",
+              "uuid": "5f81335d-44e6-4104-841e-c5af9df06829",
+              "link": "https://api.star-citizen.wiki/api/manufacturers/FSKI"
+            },
+            "missile": {
+              "cluster_size": null,
+              "signal_type": "Infrared",
+              "tracking_signal_min": 17.8,
+              "lock_time": 0.3,
+              "lock_range_max": 10000,
+              "lock_range_min": 1800,
+              "lock_angle": 60,
+              "speed": 1029,
+              "fuel_tank_size": 40,
+              "explosion_radius_min": 7,
+              "explosion_radius_max": 8,
+              "flight": {
+                "enable_lifetime": 1,
+                "max_lifetime": 30,
+                "range": 30870,
+                "speed": 1029,
+                "boost_speed": 200,
+                "intercept_speed": 450,
+                "terminal_speed": 500,
+                "boost_phase_duration": 1,
+                "terminal_phase_engagement_time": 0.5,
+                "terminal_phase_engagement_angle": 120,
+                "fuel_tank_size": 40
+              },
+              "target_lock": {
+                "signal_resilience_min": 1,
+                "signal_resilience_max": 1.7,
+                "range_max": 10000,
+                "range_min": 1800,
+                "angle": 60,
+                "signal_amplifier": 2.5,
+                "increase_rate": 1.6,
+                "allow_dumb_firing": 1
+              },
+              "explosion": {
+                "is_cluster": false,
+                "cluster_size": null,
+                "requires_launcher": 1,
+                "allow_dumb_firing": 1,
+                "radius_min": 7,
+                "radius_max": 8,
+                "safety_distance": 5,
+                "proximity": 0.5
+              },
+              "delays": {
+                "arm_time": 1.25,
+                "ignite_time": 0.2,
+                "collision_delay_time": 0.5,
+                "lock_time": 0.3
+              },
+              "damage_total": 1440,
+              "damages": [
+                {
+                  "type": "detonation",
+                  "name": "Physical",
+                  "damage": 1440
+                }
+              ],
+              "damage_map": {
+                "physical": 1440,
+                "energy": 0,
+                "distortion": 0,
+                "thermal": 0,
+                "biochemical": 0,
+                "stun": 0
+              }
+            },
+            "version": "4.10.0-LIVE.12519617"
+          },
+          "attached_vehicle": null,
+          "ports": null,
+          "category_label": null,
+          "required_tags": null,
+          "port_tags": null,
+          "version": null
+        }
+      ],
+      "category_label": "Missile & Bomb Racks",
+      "required_tags": null,
+      "port_tags": null,
+      "version": null
+    },
+    {
+      "name": "hardpoint_seat_access",
+      "position": null,
+      "class_name": "AEGS_Gladius_SCItem_SeatAccess",
+      "editable": false,
+      "editable_children": false,
+      "equipped_item_uuid": "bbe309d4-3f38-4c36-9a29-341b6a0e6f4d",
+      "type": "SeatAccess",
+      "sub_type": "UNDEFINED",
+      "subtype": "UNDEFINED",
+      "sizes": {
+        "min": 1,
+        "max": 1
+      },
+      "compatible_types": [
+        {
+          "type": "SeatAccess",
+          "sub_types": []
+        }
+      ],
+      "health": null,
+      "equipped_item": {
+        "uuid": "bbe309d4-3f38-4c36-9a29-341b6a0e6f4d",
+        "name": "Access",
+        "class_name": "AEGS_Gladius_SCItem_SeatAccess",
+        "type": "SeatAccess",
+        "type_label": "Seat Access",
+        "sub_type": "UNDEFINED",
+        "sub_type_label": "Undefined",
+        "classification": null,
+        "classification_label": null,
+        "is_base_variant": true,
+        "variant_name": null,
+        "link": "https://api.star-citizen.wiki/api/items/bbe309d4-3f38-4c36-9a29-341b6a0e6f4d",
+        "web_url": "https://api.star-citizen.wiki/items/access-4",
+        "size": 1,
+        "mass": 1,
+        "grade": 1,
+        "class": null,
+        "manufacturer": {
+          "name": "Aegis Dynamics",
+          "code": "AEGS",
+          "uuid": "cf4a74bf-eb2c-462a-9b78-f7f2724c31d2",
+          "link": "https://api.star-citizen.wiki/api/manufacturers/AEGS"
+        },
+        "version": "4.10.0-LIVE.12519617"
+      },
+      "attached_vehicle": null,
+      "ports": null,
+      "category_label": "Crew Stations",
+      "required_tags": null,
+      "port_tags": null,
+      "version": null
+    }
+  ]
+}

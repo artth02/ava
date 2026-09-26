@@ -6,8 +6,10 @@ import 'package:ava/game/data/intent/fake_intent_parser.dart';
 import 'package:ava/game/data/keybind/default_keymap_repository.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/domain/entities/tts_voice.dart';
+import 'package:ava/game/domain/utterance_outcome.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
+import 'package:ava/presentation/providers/lore_providers.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,10 @@ void main() {
         testFocusGuardOverride,
         runtimeProvider.overrideWith((ref) async => keybinds),
         intentParserProvider.overrideWith((ref) async => const FakeIntentParser()),
+        // Lore isn't under test here, and it would otherwise touch
+        // path_provider (getApplicationSupportDirectory) unmocked in this file.
+        universeDbProvider.overrideWith((ref) async => null),
+        llmFilesInstalledProvider.overrideWith((ref) async => false),
       ],
     );
     addTearDown(c.dispose);
@@ -113,7 +119,8 @@ void main() {
 
     expect(speakers[TtsEngine.edge]?.spoken ?? const [], isEmpty);
     // command still executed
-    expect(c.read(commandRunnerProvider).value?.didExecute, isTrue);
+    final outcome = c.read(commandRunnerProvider).value as CommandRan?;
+    expect(outcome?.result.didExecute, isTrue);
   });
 
   test('nothing is spoken when the speaker is unavailable', () async {

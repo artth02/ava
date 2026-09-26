@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../logging/console_log.dart';
+import '../platform/process_job.dart';
 import 'whisper_model.dart';
 
 enum WhisperServerStatus { ready, unavailable }
@@ -18,6 +19,7 @@ class WhisperServerManager {
     this.port = 8177,
     this.log,
     this.startupTimeout = const Duration(seconds: 25),
+    this.processJob,
   });
 
   final WhisperModelPref modelPref;
@@ -30,6 +32,10 @@ class WhisperServerManager {
   final int port;
   final ConsoleLog? log;
   final Duration startupTimeout;
+
+  /// Ties the spawned process to this app's own lifetime — see
+  /// `WindowsProcessJob`. Null (no-op) off Windows or in tests.
+  final ProcessJob? processJob;
 
   Process? _process;
   WhisperServerStatus _status = WhisperServerStatus.unavailable;
@@ -69,6 +75,7 @@ class WhisperServerManager {
     ];
     log?.info('Spawning whisper-server on :$port  (${_basename(model)})');
     _process = await Process.start(exe, args);
+    processJob?.assign(_process!.pid);
     _process!.stdout
         .transform(utf8.decoder)
         .transform(const LineSplitter())

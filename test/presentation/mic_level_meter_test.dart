@@ -166,7 +166,7 @@ void main() {
     await pump(tester, probeFails: false);
     expect(
       find.text(
-          'Speak normally — bars must cross the line to trigger listening.'),
+          'Speak normally · bars must cross the line to trigger listening.'),
       findsOneWidget,
     );
   });

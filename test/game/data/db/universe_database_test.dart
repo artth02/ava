@@ -1,4 +1,5 @@
 import 'package:ava/game/data/db/database.dart';
+import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,9 +22,7 @@ void main() {
           kind: ItemKind.weaponGun.name,
           type: 'LaserRepeater',
           manufacturerId: const Value('klwe'),
-          dps: const Value(545.6),
           description: 'A size 3 laser repeater.',
-          specsJson: '{}',
         ));
     await db.into(db.ships).insert(ShipsCompanion.insert(
           id: 'aegs_gladius',
@@ -32,7 +31,6 @@ void main() {
           role: 'Light Fighter',
           description: 'A fast, agile fighter.',
           hardpointSummary: '2x S3 weapon',
-          specsJson: '{}',
         ));
     await db.into(db.shipLoadouts).insert(ShipLoadoutsCompanion.insert(
           shipId: 'aegs_gladius',
@@ -40,9 +38,10 @@ void main() {
           port: 'hardpoint_weapon_left',
         ));
 
-    final items = await db.itemsInFamily('KLWE:WeaponGun:LaserRepeater');
+    final items = await db.itemsOfFamilyType('WeaponGun:LaserRepeater');
     expect(items, hasLength(1));
     expect(items.single.name, 'CF-337 Panther Repeater');
+    expect(await db.itemsOfFamilyType('WeaponGun:LaserCannon'), isEmpty);
 
     final ships = await db.shipsByIds(['aegs_gladius']);
     expect(ships.single.name, 'Gladius');
@@ -52,6 +51,42 @@ void main() {
 
     final names = await db.allEntityNames();
     expect(names.map((e) => e.kind).toSet(), {'item', 'ship'});
+  });
+
+  test('a shop listing round-trips separate buy and sell prices', () async {
+    await db.into(db.locations).insert(LocationsCompanion.insert(
+          id: 'stanton-levski',
+          name: 'Levski',
+          nameNorm: 'levski',
+          kind: 'station',
+        ));
+    await db.into(db.shops).insert(ShopsCompanion.insert(
+          id: 'levski-trade',
+          name: 'Trade & Development Division',
+          locationId: const Value('stanton-levski'),
+        ));
+    await db.into(db.manufacturers).insert(
+        ManufacturersCompanion.insert(id: 'klwe', name: 'Klaus & Werner'));
+    await db.into(db.items).insert(ItemsCompanion.insert(
+          id: 'klwe_laserrepeater_s3',
+          name: 'CF-337 Panther Repeater',
+          nameNorm: 'cf 337 panther repeater',
+          family: 'KLWE:WeaponGun:LaserRepeater',
+          kind: ItemKind.weaponGun.name,
+          type: 'LaserRepeater',
+          description: 'A size 3 laser repeater.',
+        ));
+    await db.into(db.shopInventory).insert(ShopInventoryCompanion.insert(
+          shopId: 'levski-trade',
+          itemId: 'klwe_laserrepeater_s3',
+          priceBuy: const Value(8379.0),
+          priceSell: const Value(0.0),
+        ));
+
+    final listings = await db.listingsForItems(['klwe_laserrepeater_s3']);
+    expect(listings.single.shopName, 'Trade & Development Division');
+    expect(listings.single.priceBuy, 8379.0);
+    expect(listings.single.priceSell, 0.0);
   });
 
   test('corpusMeta round-trips as a key/value map', () async {
@@ -80,5 +115,43 @@ void main() {
 
     final chunks = await db.chunksByIds([vectors.single.id]);
     expect(chunks.single.title, 'Panther Repeater');
+  });
+
+  test('attributesOf returns each entity\'s typed measures, numbers and text', () async {
+    Future<void> put(String kind, String id, String measure, {double? n, String? t}) =>
+        db.into(db.entityAttributes).insert(EntityAttributesCompanion.insert(
+            entityKind: kind, entityId: id, measure: measure,
+            numValue: Value(n), textValue: Value(t)));
+    await put('item', 'klwe_laserrepeater_s3', 'mass', n: 200);
+    await put('item', 'klwe_laserrepeater_s3', 'rarity', t: 'Rare');
+    await put('item', 'other', 'mass', n: 150);
+    await put('ship', 'klwe_laserrepeater_s3', 'mass', n: 9); // other kind, same id
+
+    final out = await db.attributesOf(EntityKind.item, ['klwe_laserrepeater_s3']);
+
+    expect(out.keys, ['klwe_laserrepeater_s3']);
+    expect(out['klwe_laserrepeater_s3'], {
+      Measure.mass: MeasureValue.number(200),
+      Measure.rarity: MeasureValue.text('Rare'),
+    });
+  });
+
+  test('an attribute row must hold exactly one of number/text (CHECK)', () async {
+    Future<void> put({double? n, String? t}) =>
+        db.into(db.entityAttributes).insert(EntityAttributesCompanion.insert(
+            entityKind: 'item', entityId: 'x', measure: 'mass',
+            numValue: Value(n), textValue: Value(t)));
+
+    await expectLater(put(n: 1, t: 'one'), throwsA(isA<SqliteException>()));
+    await expectLater(put(), throwsA(isA<SqliteException>()));
+  });
+
+  test('a corpus of another schema version is refused, never migrated', () async {
+    await db.close(); // one UniverseDatabase at a time, as in the app
+    final old = UniverseDatabase(
+        NativeDatabase.memory(setup: (raw) => raw.execute('PRAGMA user_version = 3')));
+    addTearDown(old.close);
+
+    await expectLater(old.corpusMeta(), throwsStateError);
   });
 }

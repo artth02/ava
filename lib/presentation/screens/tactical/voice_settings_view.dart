@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/audio/stt_model.dart';
+import '../../../core/llm/llama_paths.dart';
 import '../../../core/setup/artifact_manifest.dart' show kManifest;
 import '../../../core/setup/dependency.dart' show DependencyId;
 import '../../../core/setup/dependency_probe.dart' show sttDependency;
 import '../../../domain/entities/audio_input_device.dart';
 import '../../../domain/entities/tts_voice.dart';
+import '../../../domain/reply_language.dart';
 import '../../../domain/tts_voice_catalog.dart' show voiceById;
 import '../../../domain/tts_voice_presets.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/audio_providers.dart';
 import '../../providers/dependency_install_provider.dart';
 import '../../providers/listening_providers.dart';
+import '../../providers/lore_providers.dart';
 import '../../providers/voice_providers.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/ava_slider.dart';
@@ -48,6 +51,12 @@ class VoiceSettingsView extends ConsumerWidget {
         ],
         const SizedBox(height: 14),
         const _ReplyVoiceCard(),
+        if (ref.watch(loreEnabledProvider)) ...const [
+          SizedBox(height: 14),
+          _LoreModelCard(),
+          SizedBox(height: 14),
+          _LoreReplyLanguageCard(),
+        ],
       ],
     );
   }
@@ -454,6 +463,111 @@ class _ReplyVoiceCard extends ConsumerWidget {
             ),
           const _VoiceTestRow(),
         ],
+      ],
+    );
+  }
+}
+
+/// The lore LLM tier (fast/quality) — shown only while lore is on, next to
+/// the Spoken Reply card rather than as its own settings surface.
+class _LoreModelCard extends ConsumerWidget {
+  const _LoreModelCard();
+
+  DependencyId _depFor(LoreModel m) =>
+      m == LoreModel.fast ? DependencyId.loreModelFast : DependencyId.loreModelQuality;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final selected = ref.watch(loreModelProvider);
+    final fastMissing =
+        (ref.watch(missingDependenciesProvider(DependencyId.loreModelFast)).value ??
+                const [])
+            .isNotEmpty;
+    final qualityMissing = (ref
+                .watch(missingDependenciesProvider(DependencyId.loreModelQuality))
+                .value ??
+            const [])
+        .isNotEmpty;
+    final status = ref.watch(llmStatusProvider);
+
+    return SettingsCard(
+      label: l10n.loreModelSectionLabel,
+      children: [
+        Text(l10n.loreModelHint, style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
+        SettingsDropdown<LoreModel>(
+          value: selected,
+          onChanged: (m) {
+            if (m != null) ref.read(loreModelProvider.notifier).set(m);
+          },
+          selectedItemBuilder: (context) => [
+            for (final m in LoreModel.values)
+              Text(m == LoreModel.fast ? l10n.loreModelFast : l10n.loreModelQuality),
+          ],
+          items: [
+            for (final m in LoreModel.values)
+              DropdownMenuItem(
+                value: m,
+                child: Row(
+                  children: [
+                    InstallLeading(
+                      id: _depFor(m),
+                      show: m == LoreModel.fast ? fastMissing : qualityMissing,
+                    ),
+                    Expanded(
+                      child: Text(m == LoreModel.fast ? l10n.loreModelFast : l10n.loreModelQuality),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        InstallProgressRow(ids: const [DependencyId.loreModelFast, DependencyId.loreModelQuality]),
+        Text(
+          status.when(
+            data: (s) => switch (s) {
+              LlmStatus.ready => l10n.loreLlmStatusReady,
+              LlmStatus.starting => l10n.loreLlmStatusStarting,
+              LlmStatus.idle => l10n.loreLlmStatusIdle,
+              LlmStatus.failed => l10n.loreLlmStatusFailed,
+              LlmStatus.notInstalled => l10n.loreLlmStatusNotInstalled,
+            },
+            loading: () => '…',
+            error: (_, _) => l10n.loreLlmStatusFailed,
+          ),
+          style: TextStyle(color: AvaTheme.textDim, fontSize: 12),
+        ),
+      ],
+    );
+  }
+}
+
+/// The lore reply language — shown only while lore is on. Independent of the
+/// Spoken Reply voice on purpose: TTS voices are English-only (both accents
+/// above), while lore replies span 11 languages.
+class _LoreReplyLanguageCard extends ConsumerWidget {
+  const _LoreReplyLanguageCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final selected = ref.watch(replyLanguageProvider);
+
+    return SettingsCard(
+      label: l10n.loreReplyLanguageLabel,
+      children: [
+        Text(l10n.loreReplyLanguageHint,
+            style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
+        SettingsDropdown<String>(
+          value: selected,
+          onChanged: (tag) {
+            if (tag != null) ref.read(replyLanguageProvider.notifier).set(tag);
+          },
+          items: [
+            for (final l in kReplyLanguages)
+              DropdownMenuItem(value: l.tag, child: Text('${l.name} (${l.tag})')),
+          ],
+        ),
       ],
     );
   }

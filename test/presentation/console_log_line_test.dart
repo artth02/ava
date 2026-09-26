@@ -2,6 +2,7 @@ import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/trace/command_trace.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/game/domain/entities/keybind.dart';
+import 'package:ava/game/domain/lore/lore_reply.dart';
 import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/screens/tactical/console_log_view.dart';
@@ -12,6 +13,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Keybind _key(String raw) =>
     Keybind(action: 'x', rawInput: raw, scancodes: const [0x1E]);
+
+const _reply = LoreReply(
+  answer: 'The Gladius carries two size 3 laser repeaters.',
+  draft: 'The Gladius comes with 2 CF-337 Panther Repeaters.',
+  usedFacts: ['Gladius: 2x size 3 laser repeater hardpoints'],
+  sources: ['game data 4.10.0'],
+  languageTag: 'en-US',
+  mode: LoreReplyMode.polished,
+  outcome: LoreOutcome.answered,
+  latency: Duration(milliseconds: 420),
+);
 
 Future<void> _pump(WidgetTester tester, ConsoleLog log) async {
   SharedPreferences.setMockInitialValues({});
@@ -131,13 +143,14 @@ void main() {
       ..intent('llm line')
       ..keybind('bind line')
       ..inject('inj line')
-      ..commandRun('cmd line');
+      ..commandRun('cmd line')
+      ..loreReply('lore line', data: _reply);
     await _pump(tester, log);
 
     final lefts = {
       for (final m in [
         'info line', 'ok line', 'warn line', 'err line', 'stt line',
-        'llm line', 'bind line', 'inj line', 'cmd line',
+        'llm line', 'bind line', 'inj line', 'cmd line', 'lore line',
       ])
         m: tester.getTopLeft(find.text(m)).dx,
     };
@@ -145,10 +158,32 @@ void main() {
 
     // and each tag sits inside its column, brackets included
     for (final tag in ['[INFO]', '[OK]', '[WARN]', '[ERR]', '[STT]', '[LLM]',
-        '[BIND]', '[INJ]', '[CMD]']) {
+        '[BIND]', '[INJ]', '[CMD]', '[LORE]']) {
       expect(find.text(tag), findsOneWidget, reason: tag);
       expect(tester.getTopRight(find.text(tag)).dx,
           lessThanOrEqualTo(lefts.values.first), reason: tag);
     }
+  });
+
+  testWidgets('a lore reply shows DETAILS and opens its trace dialog',
+      (tester) async {
+    final log = ConsoleLog()..loreReply('where do I buy fuel', data: _reply);
+    await _pump(tester, log);
+
+    expect(find.text('where do I buy fuel'), findsOneWidget);
+    expect(find.text('DETAILS'), findsOneWidget);
+
+    await tester.tap(find.text('DETAILS'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lore reply'), findsOneWidget);
+    expect(find.text(_reply.answer), findsOneWidget);
+    expect(find.text('LLM polish'), findsOneWidget);
+    // A polished reply shows the draft it was reworded from, right under it.
+    expect(find.text('DRAFT BEFORE POLISH'), findsOneWidget);
+    expect(find.text(_reply.draft!), findsOneWidget);
+    expect(find.text('Answered'), findsOneWidget);
+    expect(find.text(_reply.sources.first), findsOneWidget);
+    expect(find.text('• ${_reply.usedFacts.first}'), findsOneWidget);
   });
 }

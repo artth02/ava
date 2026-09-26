@@ -156,7 +156,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.container.read(spokenRepliesProvider), isFalse);
-    expect(find.text('Commands run silently — no voice output.'), findsOneWidget);
+    expect(find.text('Commands run silently · no voice output.'), findsOneWidget);
     expect(find.text('Voice source'), findsNothing);
   });
 

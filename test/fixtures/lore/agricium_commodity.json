@@ -1,0 +1,45 @@
+{
+  "uuid": "dc6fbcbb-5990-4ed5-82ee-93152dab7845",
+  "key": "Agricium",
+  "name": "Agricium",
+  "slug": "agricium",
+  "description": "A rare and valuable silvery metal with a blue-green sheen. Malleable, ductile, and largely non-reactive.",
+  "is_mineable": false,
+  "commodity_groups": ["Metal"],
+  "uex_prices": {
+    "purchase": [
+      {
+        "price_buy": 0,
+        "price_sell": 9700,
+        "terminal_id": 802,
+        "terminal_code": "STANTG",
+        "terminal_name": "Admin - Stanton Gateway (Nyx)",
+        "starmap_location": {
+          "uuid": "6396623a-61bd-4ced-9c8b-77c47753ef8f",
+          "name": "Stanton Gateway",
+          "slug": "stanton-gateway",
+          "type_name": "Manmade",
+          "parent_name": "Nyx",
+          "star_system_name": "Nyx"
+        },
+        "date_updated": "2026-09-19T02:04:42+00:00"
+      },
+      {
+        "price_buy": 8379,
+        "price_sell": 0,
+        "terminal_id": 778,
+        "terminal_code": "LEVSKI",
+        "terminal_name": "Levski",
+        "starmap_location": {
+          "uuid": "468d4102-a210-47b5-8bc3-084f791a173c",
+          "name": "Levski",
+          "slug": "levski",
+          "type_name": "Manmade",
+          "parent_name": "Nyx",
+          "star_system_name": "Nyx"
+        },
+        "date_updated": "2026-09-19T02:04:42+00:00"
+      }
+    ]
+  }
+}

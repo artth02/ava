@@ -8,6 +8,7 @@ import '../../core/setup/dependency_installer.dart';
 import '../../core/setup/dependency_probe.dart';
 import 'app_providers.dart';
 import 'listening_providers.dart';
+import 'lore_providers.dart';
 import 'voice_providers.dart';
 
 final dependencyProbeProvider =
@@ -191,6 +192,12 @@ class Installs extends Notifier<Map<DependencyId, InstallState>> {
     }
     if (ids.contains(DependencyId.embeddingModel)) {
       ref.invalidate(textEmbedderProvider);
+    }
+    if (ids.contains(DependencyId.llamaBinary) ||
+        ids.contains(DependencyId.loreModelFast) ||
+        ids.contains(DependencyId.loreModelQuality)) {
+      ref.invalidate(llmFilesInstalledProvider);
+      ref.invalidate(llamaServerManagerProvider);
     }
   }
 

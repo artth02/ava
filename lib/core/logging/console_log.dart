@@ -11,7 +11,8 @@ enum LogKind {
   intent, // Layer 2 parsed JSON
   keybind, // Layer 3 match
   inject, // Layer 4/5 OS injection
-  commandRun; // one full command attempt — friendly summary + trace
+  commandRun, // one full command attempt — friendly summary + trace
+  loreReply; // one lore question/answer turn — friendly summary + trace
 
   /// Shown when the console is in non-verbose mode: the command-pipeline
   /// lifecycle (ask → parse → match → inject → result) plus hard errors.
@@ -70,6 +71,7 @@ class ConsoleLog {
   void inject(String m) => add(LogKind.inject, m);
   void commandRun(String m, {Object? data}) =>
       add(LogKind.commandRun, m, data: data);
+  void loreReply(String m, {Object? data}) => add(LogKind.loreReply, m, data: data);
 
   Future<void> dispose() => _controller.close();
 }

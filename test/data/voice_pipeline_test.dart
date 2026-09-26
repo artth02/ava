@@ -15,6 +15,7 @@ import 'package:ava/game/data/keybind/default_keymap_repository.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
+import 'package:ava/presentation/providers/lore_providers.dart';
 import 'package:ava/presentation/providers/listening_providers.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -123,6 +124,11 @@ void main() {
         testFocusGuardOverride,
         runtimeProvider.overrideWith((ref) async => keybinds),
         intentParserProvider.overrideWith((ref) async => const FakeIntentParser()),
+        // Lore isn't under test here, and it would otherwise touch
+        // path_provider (getApplicationSupportDirectory) unmocked in this file.
+        universeDbProvider.overrideWith((ref) async => null),
+        textEmbedderProvider.overrideWith((ref) async => null),
+        llmFilesInstalledProvider.overrideWith((ref) async => false),
       ],
     );
     addTearDown(c.dispose);

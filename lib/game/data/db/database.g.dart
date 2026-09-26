@@ -307,32 +307,12 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _dpsMeta = const VerificationMeta('dps');
-  @override
-  late final GeneratedColumn<double> dps = GeneratedColumn<double>(
-    'dps',
-    aliasedName,
-    true,
-    type: DriftSqlType.double,
-    requiredDuringInsert: false,
-  );
   static const VerificationMeta _descriptionMeta = const VerificationMeta(
     'description',
   );
   @override
   late final GeneratedColumn<String> description = GeneratedColumn<String>(
     'description',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _specsJsonMeta = const VerificationMeta(
-    'specsJson',
-  );
-  @override
-  late final GeneratedColumn<String> specsJson = GeneratedColumn<String>(
-    'specs_json',
     aliasedName,
     false,
     type: DriftSqlType.string,
@@ -350,9 +330,7 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     size,
     grade,
     manufacturerId,
-    dps,
     description,
-    specsJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -438,12 +416,6 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         ),
       );
     }
-    if (data.containsKey('dps')) {
-      context.handle(
-        _dpsMeta,
-        dps.isAcceptableOrUnknown(data['dps']!, _dpsMeta),
-      );
-    }
     if (data.containsKey('description')) {
       context.handle(
         _descriptionMeta,
@@ -454,14 +426,6 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
       );
     } else if (isInserting) {
       context.missing(_descriptionMeta);
-    }
-    if (data.containsKey('specs_json')) {
-      context.handle(
-        _specsJsonMeta,
-        specsJson.isAcceptableOrUnknown(data['specs_json']!, _specsJsonMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_specsJsonMeta);
     }
     return context;
   }
@@ -512,17 +476,9 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         DriftSqlType.string,
         data['${effectivePrefix}manufacturer_id'],
       ),
-      dps: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}dps'],
-      ),
       description: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}description'],
-      )!,
-      specsJson: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}specs_json'],
       )!,
     );
   }
@@ -549,9 +505,7 @@ class Item extends DataClass implements Insertable<Item> {
   final int? size;
   final String? grade;
   final String? manufacturerId;
-  final double? dps;
   final String description;
-  final String specsJson;
   const Item({
     required this.id,
     required this.name,
@@ -563,9 +517,7 @@ class Item extends DataClass implements Insertable<Item> {
     this.size,
     this.grade,
     this.manufacturerId,
-    this.dps,
     required this.description,
-    required this.specsJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -588,11 +540,7 @@ class Item extends DataClass implements Insertable<Item> {
     if (!nullToAbsent || manufacturerId != null) {
       map['manufacturer_id'] = Variable<String>(manufacturerId);
     }
-    if (!nullToAbsent || dps != null) {
-      map['dps'] = Variable<double>(dps);
-    }
     map['description'] = Variable<String>(description);
-    map['specs_json'] = Variable<String>(specsJson);
     return map;
   }
 
@@ -614,9 +562,7 @@ class Item extends DataClass implements Insertable<Item> {
       manufacturerId: manufacturerId == null && nullToAbsent
           ? const Value.absent()
           : Value(manufacturerId),
-      dps: dps == null && nullToAbsent ? const Value.absent() : Value(dps),
       description: Value(description),
-      specsJson: Value(specsJson),
     );
   }
 
@@ -636,9 +582,7 @@ class Item extends DataClass implements Insertable<Item> {
       size: serializer.fromJson<int?>(json['size']),
       grade: serializer.fromJson<String?>(json['grade']),
       manufacturerId: serializer.fromJson<String?>(json['manufacturerId']),
-      dps: serializer.fromJson<double?>(json['dps']),
       description: serializer.fromJson<String>(json['description']),
-      specsJson: serializer.fromJson<String>(json['specsJson']),
     );
   }
   @override
@@ -655,9 +599,7 @@ class Item extends DataClass implements Insertable<Item> {
       'size': serializer.toJson<int?>(size),
       'grade': serializer.toJson<String?>(grade),
       'manufacturerId': serializer.toJson<String?>(manufacturerId),
-      'dps': serializer.toJson<double?>(dps),
       'description': serializer.toJson<String>(description),
-      'specsJson': serializer.toJson<String>(specsJson),
     };
   }
 
@@ -672,9 +614,7 @@ class Item extends DataClass implements Insertable<Item> {
     Value<int?> size = const Value.absent(),
     Value<String?> grade = const Value.absent(),
     Value<String?> manufacturerId = const Value.absent(),
-    Value<double?> dps = const Value.absent(),
     String? description,
-    String? specsJson,
   }) => Item(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -688,9 +628,7 @@ class Item extends DataClass implements Insertable<Item> {
     manufacturerId: manufacturerId.present
         ? manufacturerId.value
         : this.manufacturerId,
-    dps: dps.present ? dps.value : this.dps,
     description: description ?? this.description,
-    specsJson: specsJson ?? this.specsJson,
   );
   Item copyWithCompanion(ItemsCompanion data) {
     return Item(
@@ -706,11 +644,9 @@ class Item extends DataClass implements Insertable<Item> {
       manufacturerId: data.manufacturerId.present
           ? data.manufacturerId.value
           : this.manufacturerId,
-      dps: data.dps.present ? data.dps.value : this.dps,
       description: data.description.present
           ? data.description.value
           : this.description,
-      specsJson: data.specsJson.present ? data.specsJson.value : this.specsJson,
     );
   }
 
@@ -727,9 +663,7 @@ class Item extends DataClass implements Insertable<Item> {
           ..write('size: $size, ')
           ..write('grade: $grade, ')
           ..write('manufacturerId: $manufacturerId, ')
-          ..write('dps: $dps, ')
-          ..write('description: $description, ')
-          ..write('specsJson: $specsJson')
+          ..write('description: $description')
           ..write(')'))
         .toString();
   }
@@ -746,9 +680,7 @@ class Item extends DataClass implements Insertable<Item> {
     size,
     grade,
     manufacturerId,
-    dps,
     description,
-    specsJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -764,9 +696,7 @@ class Item extends DataClass implements Insertable<Item> {
           other.size == this.size &&
           other.grade == this.grade &&
           other.manufacturerId == this.manufacturerId &&
-          other.dps == this.dps &&
-          other.description == this.description &&
-          other.specsJson == this.specsJson);
+          other.description == this.description);
 }
 
 class ItemsCompanion extends UpdateCompanion<Item> {
@@ -780,9 +710,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   final Value<int?> size;
   final Value<String?> grade;
   final Value<String?> manufacturerId;
-  final Value<double?> dps;
   final Value<String> description;
-  final Value<String> specsJson;
   final Value<int> rowid;
   const ItemsCompanion({
     this.id = const Value.absent(),
@@ -795,9 +723,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.size = const Value.absent(),
     this.grade = const Value.absent(),
     this.manufacturerId = const Value.absent(),
-    this.dps = const Value.absent(),
     this.description = const Value.absent(),
-    this.specsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ItemsCompanion.insert({
@@ -811,9 +737,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.size = const Value.absent(),
     this.grade = const Value.absent(),
     this.manufacturerId = const Value.absent(),
-    this.dps = const Value.absent(),
     required String description,
-    required String specsJson,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -821,8 +745,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
        family = Value(family),
        kind = Value(kind),
        type = Value(type),
-       description = Value(description),
-       specsJson = Value(specsJson);
+       description = Value(description);
   static Insertable<Item> custom({
     Expression<String>? id,
     Expression<String>? name,
@@ -834,9 +757,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Expression<int>? size,
     Expression<String>? grade,
     Expression<String>? manufacturerId,
-    Expression<double>? dps,
     Expression<String>? description,
-    Expression<String>? specsJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -850,9 +771,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       if (size != null) 'size': size,
       if (grade != null) 'grade': grade,
       if (manufacturerId != null) 'manufacturer_id': manufacturerId,
-      if (dps != null) 'dps': dps,
       if (description != null) 'description': description,
-      if (specsJson != null) 'specs_json': specsJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -868,9 +787,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Value<int?>? size,
     Value<String?>? grade,
     Value<String?>? manufacturerId,
-    Value<double?>? dps,
     Value<String>? description,
-    Value<String>? specsJson,
     Value<int>? rowid,
   }) {
     return ItemsCompanion(
@@ -884,9 +801,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       size: size ?? this.size,
       grade: grade ?? this.grade,
       manufacturerId: manufacturerId ?? this.manufacturerId,
-      dps: dps ?? this.dps,
       description: description ?? this.description,
-      specsJson: specsJson ?? this.specsJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -924,14 +839,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     if (manufacturerId.present) {
       map['manufacturer_id'] = Variable<String>(manufacturerId.value);
     }
-    if (dps.present) {
-      map['dps'] = Variable<double>(dps.value);
-    }
     if (description.present) {
       map['description'] = Variable<String>(description.value);
-    }
-    if (specsJson.present) {
-      map['specs_json'] = Variable<String>(specsJson.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -952,9 +861,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
           ..write('size: $size, ')
           ..write('grade: $grade, ')
           ..write('manufacturerId: $manufacturerId, ')
-          ..write('dps: $dps, ')
           ..write('description: $description, ')
-          ..write('specsJson: $specsJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1035,39 +942,6 @@ class $ShipsTable extends Ships with TableInfo<$ShipsTable, Ship> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _crewMinMeta = const VerificationMeta(
-    'crewMin',
-  );
-  @override
-  late final GeneratedColumn<int> crewMin = GeneratedColumn<int>(
-    'crew_min',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _crewMaxMeta = const VerificationMeta(
-    'crewMax',
-  );
-  @override
-  late final GeneratedColumn<int> crewMax = GeneratedColumn<int>(
-    'crew_max',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _cargoScuMeta = const VerificationMeta(
-    'cargoScu',
-  );
-  @override
-  late final GeneratedColumn<double> cargoScu = GeneratedColumn<double>(
-    'cargo_scu',
-    aliasedName,
-    true,
-    type: DriftSqlType.double,
-    requiredDuringInsert: false,
-  );
   static const VerificationMeta _descriptionMeta = const VerificationMeta(
     'description',
   );
@@ -1090,17 +964,6 @@ class $ShipsTable extends Ships with TableInfo<$ShipsTable, Ship> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _specsJsonMeta = const VerificationMeta(
-    'specsJson',
-  );
-  @override
-  late final GeneratedColumn<String> specsJson = GeneratedColumn<String>(
-    'specs_json',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1110,12 +973,8 @@ class $ShipsTable extends Ships with TableInfo<$ShipsTable, Ship> {
     role,
     career,
     sizeClass,
-    crewMin,
-    crewMax,
-    cargoScu,
     description,
     hardpointSummary,
-    specsJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1179,24 +1038,6 @@ class $ShipsTable extends Ships with TableInfo<$ShipsTable, Ship> {
         sizeClass.isAcceptableOrUnknown(data['size_class']!, _sizeClassMeta),
       );
     }
-    if (data.containsKey('crew_min')) {
-      context.handle(
-        _crewMinMeta,
-        crewMin.isAcceptableOrUnknown(data['crew_min']!, _crewMinMeta),
-      );
-    }
-    if (data.containsKey('crew_max')) {
-      context.handle(
-        _crewMaxMeta,
-        crewMax.isAcceptableOrUnknown(data['crew_max']!, _crewMaxMeta),
-      );
-    }
-    if (data.containsKey('cargo_scu')) {
-      context.handle(
-        _cargoScuMeta,
-        cargoScu.isAcceptableOrUnknown(data['cargo_scu']!, _cargoScuMeta),
-      );
-    }
     if (data.containsKey('description')) {
       context.handle(
         _descriptionMeta,
@@ -1218,14 +1059,6 @@ class $ShipsTable extends Ships with TableInfo<$ShipsTable, Ship> {
       );
     } else if (isInserting) {
       context.missing(_hardpointSummaryMeta);
-    }
-    if (data.containsKey('specs_json')) {
-      context.handle(
-        _specsJsonMeta,
-        specsJson.isAcceptableOrUnknown(data['specs_json']!, _specsJsonMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_specsJsonMeta);
     }
     return context;
   }
@@ -1264,18 +1097,6 @@ class $ShipsTable extends Ships with TableInfo<$ShipsTable, Ship> {
         DriftSqlType.string,
         data['${effectivePrefix}size_class'],
       ),
-      crewMin: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}crew_min'],
-      ),
-      crewMax: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}crew_max'],
-      ),
-      cargoScu: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}cargo_scu'],
-      ),
       description: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}description'],
@@ -1283,10 +1104,6 @@ class $ShipsTable extends Ships with TableInfo<$ShipsTable, Ship> {
       hardpointSummary: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}hardpoint_summary'],
-      )!,
-      specsJson: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}specs_json'],
       )!,
     );
   }
@@ -1305,12 +1122,8 @@ class Ship extends DataClass implements Insertable<Ship> {
   final String role;
   final String? career;
   final String? sizeClass;
-  final int? crewMin;
-  final int? crewMax;
-  final double? cargoScu;
   final String description;
   final String hardpointSummary;
-  final String specsJson;
   const Ship({
     required this.id,
     required this.name,
@@ -1319,12 +1132,8 @@ class Ship extends DataClass implements Insertable<Ship> {
     required this.role,
     this.career,
     this.sizeClass,
-    this.crewMin,
-    this.crewMax,
-    this.cargoScu,
     required this.description,
     required this.hardpointSummary,
-    required this.specsJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1342,18 +1151,8 @@ class Ship extends DataClass implements Insertable<Ship> {
     if (!nullToAbsent || sizeClass != null) {
       map['size_class'] = Variable<String>(sizeClass);
     }
-    if (!nullToAbsent || crewMin != null) {
-      map['crew_min'] = Variable<int>(crewMin);
-    }
-    if (!nullToAbsent || crewMax != null) {
-      map['crew_max'] = Variable<int>(crewMax);
-    }
-    if (!nullToAbsent || cargoScu != null) {
-      map['cargo_scu'] = Variable<double>(cargoScu);
-    }
     map['description'] = Variable<String>(description);
     map['hardpoint_summary'] = Variable<String>(hardpointSummary);
-    map['specs_json'] = Variable<String>(specsJson);
     return map;
   }
 
@@ -1372,18 +1171,8 @@ class Ship extends DataClass implements Insertable<Ship> {
       sizeClass: sizeClass == null && nullToAbsent
           ? const Value.absent()
           : Value(sizeClass),
-      crewMin: crewMin == null && nullToAbsent
-          ? const Value.absent()
-          : Value(crewMin),
-      crewMax: crewMax == null && nullToAbsent
-          ? const Value.absent()
-          : Value(crewMax),
-      cargoScu: cargoScu == null && nullToAbsent
-          ? const Value.absent()
-          : Value(cargoScu),
       description: Value(description),
       hardpointSummary: Value(hardpointSummary),
-      specsJson: Value(specsJson),
     );
   }
 
@@ -1400,12 +1189,8 @@ class Ship extends DataClass implements Insertable<Ship> {
       role: serializer.fromJson<String>(json['role']),
       career: serializer.fromJson<String?>(json['career']),
       sizeClass: serializer.fromJson<String?>(json['sizeClass']),
-      crewMin: serializer.fromJson<int?>(json['crewMin']),
-      crewMax: serializer.fromJson<int?>(json['crewMax']),
-      cargoScu: serializer.fromJson<double?>(json['cargoScu']),
       description: serializer.fromJson<String>(json['description']),
       hardpointSummary: serializer.fromJson<String>(json['hardpointSummary']),
-      specsJson: serializer.fromJson<String>(json['specsJson']),
     );
   }
   @override
@@ -1419,12 +1204,8 @@ class Ship extends DataClass implements Insertable<Ship> {
       'role': serializer.toJson<String>(role),
       'career': serializer.toJson<String?>(career),
       'sizeClass': serializer.toJson<String?>(sizeClass),
-      'crewMin': serializer.toJson<int?>(crewMin),
-      'crewMax': serializer.toJson<int?>(crewMax),
-      'cargoScu': serializer.toJson<double?>(cargoScu),
       'description': serializer.toJson<String>(description),
       'hardpointSummary': serializer.toJson<String>(hardpointSummary),
-      'specsJson': serializer.toJson<String>(specsJson),
     };
   }
 
@@ -1436,12 +1217,8 @@ class Ship extends DataClass implements Insertable<Ship> {
     String? role,
     Value<String?> career = const Value.absent(),
     Value<String?> sizeClass = const Value.absent(),
-    Value<int?> crewMin = const Value.absent(),
-    Value<int?> crewMax = const Value.absent(),
-    Value<double?> cargoScu = const Value.absent(),
     String? description,
     String? hardpointSummary,
-    String? specsJson,
   }) => Ship(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1452,12 +1229,8 @@ class Ship extends DataClass implements Insertable<Ship> {
     role: role ?? this.role,
     career: career.present ? career.value : this.career,
     sizeClass: sizeClass.present ? sizeClass.value : this.sizeClass,
-    crewMin: crewMin.present ? crewMin.value : this.crewMin,
-    crewMax: crewMax.present ? crewMax.value : this.crewMax,
-    cargoScu: cargoScu.present ? cargoScu.value : this.cargoScu,
     description: description ?? this.description,
     hardpointSummary: hardpointSummary ?? this.hardpointSummary,
-    specsJson: specsJson ?? this.specsJson,
   );
   Ship copyWithCompanion(ShipsCompanion data) {
     return Ship(
@@ -1470,16 +1243,12 @@ class Ship extends DataClass implements Insertable<Ship> {
       role: data.role.present ? data.role.value : this.role,
       career: data.career.present ? data.career.value : this.career,
       sizeClass: data.sizeClass.present ? data.sizeClass.value : this.sizeClass,
-      crewMin: data.crewMin.present ? data.crewMin.value : this.crewMin,
-      crewMax: data.crewMax.present ? data.crewMax.value : this.crewMax,
-      cargoScu: data.cargoScu.present ? data.cargoScu.value : this.cargoScu,
       description: data.description.present
           ? data.description.value
           : this.description,
       hardpointSummary: data.hardpointSummary.present
           ? data.hardpointSummary.value
           : this.hardpointSummary,
-      specsJson: data.specsJson.present ? data.specsJson.value : this.specsJson,
     );
   }
 
@@ -1493,12 +1262,8 @@ class Ship extends DataClass implements Insertable<Ship> {
           ..write('role: $role, ')
           ..write('career: $career, ')
           ..write('sizeClass: $sizeClass, ')
-          ..write('crewMin: $crewMin, ')
-          ..write('crewMax: $crewMax, ')
-          ..write('cargoScu: $cargoScu, ')
           ..write('description: $description, ')
-          ..write('hardpointSummary: $hardpointSummary, ')
-          ..write('specsJson: $specsJson')
+          ..write('hardpointSummary: $hardpointSummary')
           ..write(')'))
         .toString();
   }
@@ -1512,12 +1277,8 @@ class Ship extends DataClass implements Insertable<Ship> {
     role,
     career,
     sizeClass,
-    crewMin,
-    crewMax,
-    cargoScu,
     description,
     hardpointSummary,
-    specsJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -1530,12 +1291,8 @@ class Ship extends DataClass implements Insertable<Ship> {
           other.role == this.role &&
           other.career == this.career &&
           other.sizeClass == this.sizeClass &&
-          other.crewMin == this.crewMin &&
-          other.crewMax == this.crewMax &&
-          other.cargoScu == this.cargoScu &&
           other.description == this.description &&
-          other.hardpointSummary == this.hardpointSummary &&
-          other.specsJson == this.specsJson);
+          other.hardpointSummary == this.hardpointSummary);
 }
 
 class ShipsCompanion extends UpdateCompanion<Ship> {
@@ -1546,12 +1303,8 @@ class ShipsCompanion extends UpdateCompanion<Ship> {
   final Value<String> role;
   final Value<String?> career;
   final Value<String?> sizeClass;
-  final Value<int?> crewMin;
-  final Value<int?> crewMax;
-  final Value<double?> cargoScu;
   final Value<String> description;
   final Value<String> hardpointSummary;
-  final Value<String> specsJson;
   final Value<int> rowid;
   const ShipsCompanion({
     this.id = const Value.absent(),
@@ -1561,12 +1314,8 @@ class ShipsCompanion extends UpdateCompanion<Ship> {
     this.role = const Value.absent(),
     this.career = const Value.absent(),
     this.sizeClass = const Value.absent(),
-    this.crewMin = const Value.absent(),
-    this.crewMax = const Value.absent(),
-    this.cargoScu = const Value.absent(),
     this.description = const Value.absent(),
     this.hardpointSummary = const Value.absent(),
-    this.specsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ShipsCompanion.insert({
@@ -1577,20 +1326,15 @@ class ShipsCompanion extends UpdateCompanion<Ship> {
     required String role,
     this.career = const Value.absent(),
     this.sizeClass = const Value.absent(),
-    this.crewMin = const Value.absent(),
-    this.crewMax = const Value.absent(),
-    this.cargoScu = const Value.absent(),
     required String description,
     required String hardpointSummary,
-    required String specsJson,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
        nameNorm = Value(nameNorm),
        role = Value(role),
        description = Value(description),
-       hardpointSummary = Value(hardpointSummary),
-       specsJson = Value(specsJson);
+       hardpointSummary = Value(hardpointSummary);
   static Insertable<Ship> custom({
     Expression<String>? id,
     Expression<String>? name,
@@ -1599,12 +1343,8 @@ class ShipsCompanion extends UpdateCompanion<Ship> {
     Expression<String>? role,
     Expression<String>? career,
     Expression<String>? sizeClass,
-    Expression<int>? crewMin,
-    Expression<int>? crewMax,
-    Expression<double>? cargoScu,
     Expression<String>? description,
     Expression<String>? hardpointSummary,
-    Expression<String>? specsJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1615,12 +1355,8 @@ class ShipsCompanion extends UpdateCompanion<Ship> {
       if (role != null) 'role': role,
       if (career != null) 'career': career,
       if (sizeClass != null) 'size_class': sizeClass,
-      if (crewMin != null) 'crew_min': crewMin,
-      if (crewMax != null) 'crew_max': crewMax,
-      if (cargoScu != null) 'cargo_scu': cargoScu,
       if (description != null) 'description': description,
       if (hardpointSummary != null) 'hardpoint_summary': hardpointSummary,
-      if (specsJson != null) 'specs_json': specsJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1633,12 +1369,8 @@ class ShipsCompanion extends UpdateCompanion<Ship> {
     Value<String>? role,
     Value<String?>? career,
     Value<String?>? sizeClass,
-    Value<int?>? crewMin,
-    Value<int?>? crewMax,
-    Value<double?>? cargoScu,
     Value<String>? description,
     Value<String>? hardpointSummary,
-    Value<String>? specsJson,
     Value<int>? rowid,
   }) {
     return ShipsCompanion(
@@ -1649,12 +1381,8 @@ class ShipsCompanion extends UpdateCompanion<Ship> {
       role: role ?? this.role,
       career: career ?? this.career,
       sizeClass: sizeClass ?? this.sizeClass,
-      crewMin: crewMin ?? this.crewMin,
-      crewMax: crewMax ?? this.crewMax,
-      cargoScu: cargoScu ?? this.cargoScu,
       description: description ?? this.description,
       hardpointSummary: hardpointSummary ?? this.hardpointSummary,
-      specsJson: specsJson ?? this.specsJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1683,23 +1411,11 @@ class ShipsCompanion extends UpdateCompanion<Ship> {
     if (sizeClass.present) {
       map['size_class'] = Variable<String>(sizeClass.value);
     }
-    if (crewMin.present) {
-      map['crew_min'] = Variable<int>(crewMin.value);
-    }
-    if (crewMax.present) {
-      map['crew_max'] = Variable<int>(crewMax.value);
-    }
-    if (cargoScu.present) {
-      map['cargo_scu'] = Variable<double>(cargoScu.value);
-    }
     if (description.present) {
       map['description'] = Variable<String>(description.value);
     }
     if (hardpointSummary.present) {
       map['hardpoint_summary'] = Variable<String>(hardpointSummary.value);
-    }
-    if (specsJson.present) {
-      map['specs_json'] = Variable<String>(specsJson.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -1717,12 +1433,8 @@ class ShipsCompanion extends UpdateCompanion<Ship> {
           ..write('role: $role, ')
           ..write('career: $career, ')
           ..write('sizeClass: $sizeClass, ')
-          ..write('crewMin: $crewMin, ')
-          ..write('crewMax: $crewMax, ')
-          ..write('cargoScu: $cargoScu, ')
           ..write('description: $description, ')
           ..write('hardpointSummary: $hardpointSummary, ')
-          ..write('specsJson: $specsJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2136,7 +1848,8 @@ class Location extends DataClass implements Insertable<Location> {
   final String name;
   final String nameNorm;
 
-  /// `system|planet|moon|station|city|outpost|lagrange`.
+  /// Free text from the source: `system|planet|moon|station|asteroid_belt|
+  /// lagrange|cluster|…`.
   final String kind;
   final String? parentId;
   const Location({
@@ -2628,17 +2341,47 @@ class $ShopInventoryTable extends ShopInventory
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _priceMeta = const VerificationMeta('price');
+  static const VerificationMeta _priceBuyMeta = const VerificationMeta(
+    'priceBuy',
+  );
   @override
-  late final GeneratedColumn<double> price = GeneratedColumn<double>(
-    'price',
+  late final GeneratedColumn<double> priceBuy = GeneratedColumn<double>(
+    'price_buy',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _priceSellMeta = const VerificationMeta(
+    'priceSell',
+  );
+  @override
+  late final GeneratedColumn<double> priceSell = GeneratedColumn<double>(
+    'price_sell',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _priceRentMeta = const VerificationMeta(
+    'priceRent',
+  );
+  @override
+  late final GeneratedColumn<double> priceRent = GeneratedColumn<double>(
+    'price_rent',
     aliasedName,
     true,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
   @override
-  List<GeneratedColumn> get $columns => [shopId, itemId, price];
+  List<GeneratedColumn> get $columns => [
+    shopId,
+    itemId,
+    priceBuy,
+    priceSell,
+    priceRent,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2667,10 +2410,22 @@ class $ShopInventoryTable extends ShopInventory
     } else if (isInserting) {
       context.missing(_itemIdMeta);
     }
-    if (data.containsKey('price')) {
+    if (data.containsKey('price_buy')) {
       context.handle(
-        _priceMeta,
-        price.isAcceptableOrUnknown(data['price']!, _priceMeta),
+        _priceBuyMeta,
+        priceBuy.isAcceptableOrUnknown(data['price_buy']!, _priceBuyMeta),
+      );
+    }
+    if (data.containsKey('price_sell')) {
+      context.handle(
+        _priceSellMeta,
+        priceSell.isAcceptableOrUnknown(data['price_sell']!, _priceSellMeta),
+      );
+    }
+    if (data.containsKey('price_rent')) {
+      context.handle(
+        _priceRentMeta,
+        priceRent.isAcceptableOrUnknown(data['price_rent']!, _priceRentMeta),
       );
     }
     return context;
@@ -2690,9 +2445,17 @@ class $ShopInventoryTable extends ShopInventory
         DriftSqlType.string,
         data['${effectivePrefix}item_id'],
       )!,
-      price: attachedDatabase.typeMapping.read(
+      priceBuy: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
-        data['${effectivePrefix}price'],
+        data['${effectivePrefix}price_buy'],
+      ),
+      priceSell: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}price_sell'],
+      ),
+      priceRent: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}price_rent'],
       ),
     );
   }
@@ -2706,20 +2469,37 @@ class $ShopInventoryTable extends ShopInventory
 class ShopInventoryData extends DataClass
     implements Insertable<ShopInventoryData> {
   final String shopId;
+
+  /// The priced entity: an item, a commodity or a ship (`corpus_integrity`
+  /// requires it to name exactly one).
   final String itemId;
-  final double? price;
+
+  /// What the pilot pays ([priceBuy]), is paid ([priceSell]) or pays to rent
+  /// ([priceRent], ships only). A terminal usually does one of them for a
+  /// given entity — all nullable, never all null.
+  final double? priceBuy;
+  final double? priceSell;
+  final double? priceRent;
   const ShopInventoryData({
     required this.shopId,
     required this.itemId,
-    this.price,
+    this.priceBuy,
+    this.priceSell,
+    this.priceRent,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['shop_id'] = Variable<String>(shopId);
     map['item_id'] = Variable<String>(itemId);
-    if (!nullToAbsent || price != null) {
-      map['price'] = Variable<double>(price);
+    if (!nullToAbsent || priceBuy != null) {
+      map['price_buy'] = Variable<double>(priceBuy);
+    }
+    if (!nullToAbsent || priceSell != null) {
+      map['price_sell'] = Variable<double>(priceSell);
+    }
+    if (!nullToAbsent || priceRent != null) {
+      map['price_rent'] = Variable<double>(priceRent);
     }
     return map;
   }
@@ -2728,9 +2508,15 @@ class ShopInventoryData extends DataClass
     return ShopInventoryCompanion(
       shopId: Value(shopId),
       itemId: Value(itemId),
-      price: price == null && nullToAbsent
+      priceBuy: priceBuy == null && nullToAbsent
           ? const Value.absent()
-          : Value(price),
+          : Value(priceBuy),
+      priceSell: priceSell == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priceSell),
+      priceRent: priceRent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priceRent),
     );
   }
 
@@ -2742,7 +2528,9 @@ class ShopInventoryData extends DataClass
     return ShopInventoryData(
       shopId: serializer.fromJson<String>(json['shopId']),
       itemId: serializer.fromJson<String>(json['itemId']),
-      price: serializer.fromJson<double?>(json['price']),
+      priceBuy: serializer.fromJson<double?>(json['priceBuy']),
+      priceSell: serializer.fromJson<double?>(json['priceSell']),
+      priceRent: serializer.fromJson<double?>(json['priceRent']),
     );
   }
   @override
@@ -2751,24 +2539,32 @@ class ShopInventoryData extends DataClass
     return <String, dynamic>{
       'shopId': serializer.toJson<String>(shopId),
       'itemId': serializer.toJson<String>(itemId),
-      'price': serializer.toJson<double?>(price),
+      'priceBuy': serializer.toJson<double?>(priceBuy),
+      'priceSell': serializer.toJson<double?>(priceSell),
+      'priceRent': serializer.toJson<double?>(priceRent),
     };
   }
 
   ShopInventoryData copyWith({
     String? shopId,
     String? itemId,
-    Value<double?> price = const Value.absent(),
+    Value<double?> priceBuy = const Value.absent(),
+    Value<double?> priceSell = const Value.absent(),
+    Value<double?> priceRent = const Value.absent(),
   }) => ShopInventoryData(
     shopId: shopId ?? this.shopId,
     itemId: itemId ?? this.itemId,
-    price: price.present ? price.value : this.price,
+    priceBuy: priceBuy.present ? priceBuy.value : this.priceBuy,
+    priceSell: priceSell.present ? priceSell.value : this.priceSell,
+    priceRent: priceRent.present ? priceRent.value : this.priceRent,
   );
   ShopInventoryData copyWithCompanion(ShopInventoryCompanion data) {
     return ShopInventoryData(
       shopId: data.shopId.present ? data.shopId.value : this.shopId,
       itemId: data.itemId.present ? data.itemId.value : this.itemId,
-      price: data.price.present ? data.price.value : this.price,
+      priceBuy: data.priceBuy.present ? data.priceBuy.value : this.priceBuy,
+      priceSell: data.priceSell.present ? data.priceSell.value : this.priceSell,
+      priceRent: data.priceRent.present ? data.priceRent.value : this.priceRent,
     );
   }
 
@@ -2777,50 +2573,65 @@ class ShopInventoryData extends DataClass
     return (StringBuffer('ShopInventoryData(')
           ..write('shopId: $shopId, ')
           ..write('itemId: $itemId, ')
-          ..write('price: $price')
+          ..write('priceBuy: $priceBuy, ')
+          ..write('priceSell: $priceSell, ')
+          ..write('priceRent: $priceRent')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(shopId, itemId, price);
+  int get hashCode =>
+      Object.hash(shopId, itemId, priceBuy, priceSell, priceRent);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ShopInventoryData &&
           other.shopId == this.shopId &&
           other.itemId == this.itemId &&
-          other.price == this.price);
+          other.priceBuy == this.priceBuy &&
+          other.priceSell == this.priceSell &&
+          other.priceRent == this.priceRent);
 }
 
 class ShopInventoryCompanion extends UpdateCompanion<ShopInventoryData> {
   final Value<String> shopId;
   final Value<String> itemId;
-  final Value<double?> price;
+  final Value<double?> priceBuy;
+  final Value<double?> priceSell;
+  final Value<double?> priceRent;
   final Value<int> rowid;
   const ShopInventoryCompanion({
     this.shopId = const Value.absent(),
     this.itemId = const Value.absent(),
-    this.price = const Value.absent(),
+    this.priceBuy = const Value.absent(),
+    this.priceSell = const Value.absent(),
+    this.priceRent = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ShopInventoryCompanion.insert({
     required String shopId,
     required String itemId,
-    this.price = const Value.absent(),
+    this.priceBuy = const Value.absent(),
+    this.priceSell = const Value.absent(),
+    this.priceRent = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : shopId = Value(shopId),
        itemId = Value(itemId);
   static Insertable<ShopInventoryData> custom({
     Expression<String>? shopId,
     Expression<String>? itemId,
-    Expression<double>? price,
+    Expression<double>? priceBuy,
+    Expression<double>? priceSell,
+    Expression<double>? priceRent,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (shopId != null) 'shop_id': shopId,
       if (itemId != null) 'item_id': itemId,
-      if (price != null) 'price': price,
+      if (priceBuy != null) 'price_buy': priceBuy,
+      if (priceSell != null) 'price_sell': priceSell,
+      if (priceRent != null) 'price_rent': priceRent,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2828,13 +2639,17 @@ class ShopInventoryCompanion extends UpdateCompanion<ShopInventoryData> {
   ShopInventoryCompanion copyWith({
     Value<String>? shopId,
     Value<String>? itemId,
-    Value<double?>? price,
+    Value<double?>? priceBuy,
+    Value<double?>? priceSell,
+    Value<double?>? priceRent,
     Value<int>? rowid,
   }) {
     return ShopInventoryCompanion(
       shopId: shopId ?? this.shopId,
       itemId: itemId ?? this.itemId,
-      price: price ?? this.price,
+      priceBuy: priceBuy ?? this.priceBuy,
+      priceSell: priceSell ?? this.priceSell,
+      priceRent: priceRent ?? this.priceRent,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2848,8 +2663,14 @@ class ShopInventoryCompanion extends UpdateCompanion<ShopInventoryData> {
     if (itemId.present) {
       map['item_id'] = Variable<String>(itemId.value);
     }
-    if (price.present) {
-      map['price'] = Variable<double>(price.value);
+    if (priceBuy.present) {
+      map['price_buy'] = Variable<double>(priceBuy.value);
+    }
+    if (priceSell.present) {
+      map['price_sell'] = Variable<double>(priceSell.value);
+    }
+    if (priceRent.present) {
+      map['price_rent'] = Variable<double>(priceRent.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -2862,7 +2683,9 @@ class ShopInventoryCompanion extends UpdateCompanion<ShopInventoryData> {
     return (StringBuffer('ShopInventoryCompanion(')
           ..write('shopId: $shopId, ')
           ..write('itemId: $itemId, ')
-          ..write('price: $price, ')
+          ..write('priceBuy: $priceBuy, ')
+          ..write('priceSell: $priceSell, ')
+          ..write('priceRent: $priceRent, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2913,19 +2736,8 @@ class $CommoditiesTable extends Commodities
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _specsJsonMeta = const VerificationMeta(
-    'specsJson',
-  );
   @override
-  late final GeneratedColumn<String> specsJson = GeneratedColumn<String>(
-    'specs_json',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [id, name, nameNorm, kind, specsJson];
+  List<GeneratedColumn> get $columns => [id, name, nameNorm, kind];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2967,14 +2779,6 @@ class $CommoditiesTable extends Commodities
     } else if (isInserting) {
       context.missing(_kindMeta);
     }
-    if (data.containsKey('specs_json')) {
-      context.handle(
-        _specsJsonMeta,
-        specsJson.isAcceptableOrUnknown(data['specs_json']!, _specsJsonMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_specsJsonMeta);
-    }
     return context;
   }
 
@@ -3000,10 +2804,6 @@ class $CommoditiesTable extends Commodities
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
       )!,
-      specsJson: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}specs_json'],
-      )!,
     );
   }
 
@@ -3020,13 +2820,11 @@ class Commodity extends DataClass implements Insertable<Commodity> {
 
   /// `mineral|gas|harvestable|trade`.
   final String kind;
-  final String specsJson;
   const Commodity({
     required this.id,
     required this.name,
     required this.nameNorm,
     required this.kind,
-    required this.specsJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3035,7 +2833,6 @@ class Commodity extends DataClass implements Insertable<Commodity> {
     map['name'] = Variable<String>(name);
     map['name_norm'] = Variable<String>(nameNorm);
     map['kind'] = Variable<String>(kind);
-    map['specs_json'] = Variable<String>(specsJson);
     return map;
   }
 
@@ -3045,7 +2842,6 @@ class Commodity extends DataClass implements Insertable<Commodity> {
       name: Value(name),
       nameNorm: Value(nameNorm),
       kind: Value(kind),
-      specsJson: Value(specsJson),
     );
   }
 
@@ -3059,7 +2855,6 @@ class Commodity extends DataClass implements Insertable<Commodity> {
       name: serializer.fromJson<String>(json['name']),
       nameNorm: serializer.fromJson<String>(json['nameNorm']),
       kind: serializer.fromJson<String>(json['kind']),
-      specsJson: serializer.fromJson<String>(json['specsJson']),
     );
   }
   @override
@@ -3070,7 +2865,6 @@ class Commodity extends DataClass implements Insertable<Commodity> {
       'name': serializer.toJson<String>(name),
       'nameNorm': serializer.toJson<String>(nameNorm),
       'kind': serializer.toJson<String>(kind),
-      'specsJson': serializer.toJson<String>(specsJson),
     };
   }
 
@@ -3079,13 +2873,11 @@ class Commodity extends DataClass implements Insertable<Commodity> {
     String? name,
     String? nameNorm,
     String? kind,
-    String? specsJson,
   }) => Commodity(
     id: id ?? this.id,
     name: name ?? this.name,
     nameNorm: nameNorm ?? this.nameNorm,
     kind: kind ?? this.kind,
-    specsJson: specsJson ?? this.specsJson,
   );
   Commodity copyWithCompanion(CommoditiesCompanion data) {
     return Commodity(
@@ -3093,7 +2885,6 @@ class Commodity extends DataClass implements Insertable<Commodity> {
       name: data.name.present ? data.name.value : this.name,
       nameNorm: data.nameNorm.present ? data.nameNorm.value : this.nameNorm,
       kind: data.kind.present ? data.kind.value : this.kind,
-      specsJson: data.specsJson.present ? data.specsJson.value : this.specsJson,
     );
   }
 
@@ -3103,14 +2894,13 @@ class Commodity extends DataClass implements Insertable<Commodity> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('nameNorm: $nameNorm, ')
-          ..write('kind: $kind, ')
-          ..write('specsJson: $specsJson')
+          ..write('kind: $kind')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, nameNorm, kind, specsJson);
+  int get hashCode => Object.hash(id, name, nameNorm, kind);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3118,8 +2908,7 @@ class Commodity extends DataClass implements Insertable<Commodity> {
           other.id == this.id &&
           other.name == this.name &&
           other.nameNorm == this.nameNorm &&
-          other.kind == this.kind &&
-          other.specsJson == this.specsJson);
+          other.kind == this.kind);
 }
 
 class CommoditiesCompanion extends UpdateCompanion<Commodity> {
@@ -3127,14 +2916,12 @@ class CommoditiesCompanion extends UpdateCompanion<Commodity> {
   final Value<String> name;
   final Value<String> nameNorm;
   final Value<String> kind;
-  final Value<String> specsJson;
   final Value<int> rowid;
   const CommoditiesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.nameNorm = const Value.absent(),
     this.kind = const Value.absent(),
-    this.specsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CommoditiesCompanion.insert({
@@ -3142,19 +2929,16 @@ class CommoditiesCompanion extends UpdateCompanion<Commodity> {
     required String name,
     required String nameNorm,
     required String kind,
-    required String specsJson,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
        nameNorm = Value(nameNorm),
-       kind = Value(kind),
-       specsJson = Value(specsJson);
+       kind = Value(kind);
   static Insertable<Commodity> custom({
     Expression<String>? id,
     Expression<String>? name,
     Expression<String>? nameNorm,
     Expression<String>? kind,
-    Expression<String>? specsJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3162,7 +2946,6 @@ class CommoditiesCompanion extends UpdateCompanion<Commodity> {
       if (name != null) 'name': name,
       if (nameNorm != null) 'name_norm': nameNorm,
       if (kind != null) 'kind': kind,
-      if (specsJson != null) 'specs_json': specsJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3172,7 +2955,6 @@ class CommoditiesCompanion extends UpdateCompanion<Commodity> {
     Value<String>? name,
     Value<String>? nameNorm,
     Value<String>? kind,
-    Value<String>? specsJson,
     Value<int>? rowid,
   }) {
     return CommoditiesCompanion(
@@ -3180,7 +2962,6 @@ class CommoditiesCompanion extends UpdateCompanion<Commodity> {
       name: name ?? this.name,
       nameNorm: nameNorm ?? this.nameNorm,
       kind: kind ?? this.kind,
-      specsJson: specsJson ?? this.specsJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3200,9 +2981,6 @@ class CommoditiesCompanion extends UpdateCompanion<Commodity> {
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
     }
-    if (specsJson.present) {
-      map['specs_json'] = Variable<String>(specsJson.value);
-    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3216,7 +2994,381 @@ class CommoditiesCompanion extends UpdateCompanion<Commodity> {
           ..write('name: $name, ')
           ..write('nameNorm: $nameNorm, ')
           ..write('kind: $kind, ')
-          ..write('specsJson: $specsJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EntityAttributesTable extends EntityAttributes
+    with TableInfo<$EntityAttributesTable, EntityAttribute> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EntityAttributesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _entityKindMeta = const VerificationMeta(
+    'entityKind',
+  );
+  @override
+  late final GeneratedColumn<String> entityKind = GeneratedColumn<String>(
+    'entity_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _measureMeta = const VerificationMeta(
+    'measure',
+  );
+  @override
+  late final GeneratedColumn<String> measure = GeneratedColumn<String>(
+    'measure',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _numValueMeta = const VerificationMeta(
+    'numValue',
+  );
+  @override
+  late final GeneratedColumn<double> numValue = GeneratedColumn<double>(
+    'num_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _textValueMeta = const VerificationMeta(
+    'textValue',
+  );
+  @override
+  late final GeneratedColumn<String> textValue = GeneratedColumn<String>(
+    'text_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    entityKind,
+    entityId,
+    measure,
+    numValue,
+    textValue,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'entity_attributes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EntityAttribute> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('entity_kind')) {
+      context.handle(
+        _entityKindMeta,
+        entityKind.isAcceptableOrUnknown(data['entity_kind']!, _entityKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityKindMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('measure')) {
+      context.handle(
+        _measureMeta,
+        measure.isAcceptableOrUnknown(data['measure']!, _measureMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_measureMeta);
+    }
+    if (data.containsKey('num_value')) {
+      context.handle(
+        _numValueMeta,
+        numValue.isAcceptableOrUnknown(data['num_value']!, _numValueMeta),
+      );
+    }
+    if (data.containsKey('text_value')) {
+      context.handle(
+        _textValueMeta,
+        textValue.isAcceptableOrUnknown(data['text_value']!, _textValueMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entityKind, entityId, measure};
+  @override
+  EntityAttribute map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EntityAttribute(
+      entityKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_kind'],
+      )!,
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      measure: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}measure'],
+      )!,
+      numValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}num_value'],
+      ),
+      textValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text_value'],
+      ),
+    );
+  }
+
+  @override
+  $EntityAttributesTable createAlias(String alias) {
+    return $EntityAttributesTable(attachedDatabase, alias);
+  }
+}
+
+class EntityAttribute extends DataClass implements Insertable<EntityAttribute> {
+  /// [EntityKind.name] — `item|ship|commodity|location`.
+  final String entityKind;
+  final String entityId;
+
+  /// [Measure.name].
+  final String measure;
+  final double? numValue;
+  final String? textValue;
+  const EntityAttribute({
+    required this.entityKind,
+    required this.entityId,
+    required this.measure,
+    this.numValue,
+    this.textValue,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['entity_kind'] = Variable<String>(entityKind);
+    map['entity_id'] = Variable<String>(entityId);
+    map['measure'] = Variable<String>(measure);
+    if (!nullToAbsent || numValue != null) {
+      map['num_value'] = Variable<double>(numValue);
+    }
+    if (!nullToAbsent || textValue != null) {
+      map['text_value'] = Variable<String>(textValue);
+    }
+    return map;
+  }
+
+  EntityAttributesCompanion toCompanion(bool nullToAbsent) {
+    return EntityAttributesCompanion(
+      entityKind: Value(entityKind),
+      entityId: Value(entityId),
+      measure: Value(measure),
+      numValue: numValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numValue),
+      textValue: textValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(textValue),
+    );
+  }
+
+  factory EntityAttribute.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EntityAttribute(
+      entityKind: serializer.fromJson<String>(json['entityKind']),
+      entityId: serializer.fromJson<String>(json['entityId']),
+      measure: serializer.fromJson<String>(json['measure']),
+      numValue: serializer.fromJson<double?>(json['numValue']),
+      textValue: serializer.fromJson<String?>(json['textValue']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'entityKind': serializer.toJson<String>(entityKind),
+      'entityId': serializer.toJson<String>(entityId),
+      'measure': serializer.toJson<String>(measure),
+      'numValue': serializer.toJson<double?>(numValue),
+      'textValue': serializer.toJson<String?>(textValue),
+    };
+  }
+
+  EntityAttribute copyWith({
+    String? entityKind,
+    String? entityId,
+    String? measure,
+    Value<double?> numValue = const Value.absent(),
+    Value<String?> textValue = const Value.absent(),
+  }) => EntityAttribute(
+    entityKind: entityKind ?? this.entityKind,
+    entityId: entityId ?? this.entityId,
+    measure: measure ?? this.measure,
+    numValue: numValue.present ? numValue.value : this.numValue,
+    textValue: textValue.present ? textValue.value : this.textValue,
+  );
+  EntityAttribute copyWithCompanion(EntityAttributesCompanion data) {
+    return EntityAttribute(
+      entityKind: data.entityKind.present
+          ? data.entityKind.value
+          : this.entityKind,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      measure: data.measure.present ? data.measure.value : this.measure,
+      numValue: data.numValue.present ? data.numValue.value : this.numValue,
+      textValue: data.textValue.present ? data.textValue.value : this.textValue,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EntityAttribute(')
+          ..write('entityKind: $entityKind, ')
+          ..write('entityId: $entityId, ')
+          ..write('measure: $measure, ')
+          ..write('numValue: $numValue, ')
+          ..write('textValue: $textValue')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(entityKind, entityId, measure, numValue, textValue);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EntityAttribute &&
+          other.entityKind == this.entityKind &&
+          other.entityId == this.entityId &&
+          other.measure == this.measure &&
+          other.numValue == this.numValue &&
+          other.textValue == this.textValue);
+}
+
+class EntityAttributesCompanion extends UpdateCompanion<EntityAttribute> {
+  final Value<String> entityKind;
+  final Value<String> entityId;
+  final Value<String> measure;
+  final Value<double?> numValue;
+  final Value<String?> textValue;
+  final Value<int> rowid;
+  const EntityAttributesCompanion({
+    this.entityKind = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.measure = const Value.absent(),
+    this.numValue = const Value.absent(),
+    this.textValue = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EntityAttributesCompanion.insert({
+    required String entityKind,
+    required String entityId,
+    required String measure,
+    this.numValue = const Value.absent(),
+    this.textValue = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : entityKind = Value(entityKind),
+       entityId = Value(entityId),
+       measure = Value(measure);
+  static Insertable<EntityAttribute> custom({
+    Expression<String>? entityKind,
+    Expression<String>? entityId,
+    Expression<String>? measure,
+    Expression<double>? numValue,
+    Expression<String>? textValue,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (entityKind != null) 'entity_kind': entityKind,
+      if (entityId != null) 'entity_id': entityId,
+      if (measure != null) 'measure': measure,
+      if (numValue != null) 'num_value': numValue,
+      if (textValue != null) 'text_value': textValue,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EntityAttributesCompanion copyWith({
+    Value<String>? entityKind,
+    Value<String>? entityId,
+    Value<String>? measure,
+    Value<double?>? numValue,
+    Value<String?>? textValue,
+    Value<int>? rowid,
+  }) {
+    return EntityAttributesCompanion(
+      entityKind: entityKind ?? this.entityKind,
+      entityId: entityId ?? this.entityId,
+      measure: measure ?? this.measure,
+      numValue: numValue ?? this.numValue,
+      textValue: textValue ?? this.textValue,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (entityKind.present) {
+      map['entity_kind'] = Variable<String>(entityKind.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (measure.present) {
+      map['measure'] = Variable<String>(measure.value);
+    }
+    if (numValue.present) {
+      map['num_value'] = Variable<double>(numValue.value);
+    }
+    if (textValue.present) {
+      map['text_value'] = Variable<String>(textValue.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EntityAttributesCompanion(')
+          ..write('entityKind: $entityKind, ')
+          ..write('entityId: $entityId, ')
+          ..write('measure: $measure, ')
+          ..write('numValue: $numValue, ')
+          ..write('textValue: $textValue, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4219,6 +4371,9 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
   late final $ShopsTable shops = $ShopsTable(this);
   late final $ShopInventoryTable shopInventory = $ShopInventoryTable(this);
   late final $CommoditiesTable commodities = $CommoditiesTable(this);
+  late final $EntityAttributesTable entityAttributes = $EntityAttributesTable(
+    this,
+  );
   late final $MineableSitesTable mineableSites = $MineableSitesTable(this);
   late final $LoreChunksTable loreChunks = $LoreChunksTable(this);
   late final $CorpusMetaTableTable corpusMetaTable = $CorpusMetaTableTable(
@@ -4248,6 +4403,10 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     'idx_commodities_name_norm',
     'CREATE INDEX idx_commodities_name_norm ON commodities (name_norm)',
   );
+  late final Index idxEntityAttributesRank = Index(
+    'idx_entity_attributes_rank',
+    'CREATE INDEX idx_entity_attributes_rank ON entity_attributes (measure, entity_kind, num_value)',
+  );
   late final Index idxLoreChunksEntityRef = Index(
     'idx_lore_chunks_entity_ref',
     'CREATE INDEX idx_lore_chunks_entity_ref ON lore_chunks (entity_ref)',
@@ -4265,6 +4424,7 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     shops,
     shopInventory,
     commodities,
+    entityAttributes,
     mineableSites,
     loreChunks,
     corpusMetaTable,
@@ -4274,6 +4434,7 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     idxLocationsNameNorm,
     idxShopInventoryItem,
     idxCommoditiesNameNorm,
+    idxEntityAttributesRank,
     idxLoreChunksEntityRef,
   ];
 }
@@ -4444,9 +4605,7 @@ typedef $$ItemsTableCreateCompanionBuilder =
       Value<int?> size,
       Value<String?> grade,
       Value<String?> manufacturerId,
-      Value<double?> dps,
       required String description,
-      required String specsJson,
       Value<int> rowid,
     });
 typedef $$ItemsTableUpdateCompanionBuilder =
@@ -4461,9 +4620,7 @@ typedef $$ItemsTableUpdateCompanionBuilder =
       Value<int?> size,
       Value<String?> grade,
       Value<String?> manufacturerId,
-      Value<double?> dps,
       Value<String> description,
-      Value<String> specsJson,
       Value<int> rowid,
     });
 
@@ -4526,18 +4683,8 @@ class $$ItemsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<double> get dps => $composableBuilder(
-    column: $table.dps,
-    builder: (column) => ColumnFilters(column),
-  );
-
   ColumnFilters<String> get description => $composableBuilder(
     column: $table.description,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get specsJson => $composableBuilder(
-    column: $table.specsJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4601,18 +4748,8 @@ class $$ItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<double> get dps => $composableBuilder(
-    column: $table.dps,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get description => $composableBuilder(
     column: $table.description,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get specsJson => $composableBuilder(
-    column: $table.specsJson,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -4658,16 +4795,10 @@ class $$ItemsTableAnnotationComposer
     builder: (column) => column,
   );
 
-  GeneratedColumn<double> get dps =>
-      $composableBuilder(column: $table.dps, builder: (column) => column);
-
   GeneratedColumn<String> get description => $composableBuilder(
     column: $table.description,
     builder: (column) => column,
   );
-
-  GeneratedColumn<String> get specsJson =>
-      $composableBuilder(column: $table.specsJson, builder: (column) => column);
 }
 
 class $$ItemsTableTableManager
@@ -4708,9 +4839,7 @@ class $$ItemsTableTableManager
                 Value<int?> size = const Value.absent(),
                 Value<String?> grade = const Value.absent(),
                 Value<String?> manufacturerId = const Value.absent(),
-                Value<double?> dps = const Value.absent(),
                 Value<String> description = const Value.absent(),
-                Value<String> specsJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ItemsCompanion(
                 id: id,
@@ -4723,9 +4852,7 @@ class $$ItemsTableTableManager
                 size: size,
                 grade: grade,
                 manufacturerId: manufacturerId,
-                dps: dps,
                 description: description,
-                specsJson: specsJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4740,9 +4867,7 @@ class $$ItemsTableTableManager
                 Value<int?> size = const Value.absent(),
                 Value<String?> grade = const Value.absent(),
                 Value<String?> manufacturerId = const Value.absent(),
-                Value<double?> dps = const Value.absent(),
                 required String description,
-                required String specsJson,
                 Value<int> rowid = const Value.absent(),
               }) => ItemsCompanion.insert(
                 id: id,
@@ -4755,9 +4880,7 @@ class $$ItemsTableTableManager
                 size: size,
                 grade: grade,
                 manufacturerId: manufacturerId,
-                dps: dps,
                 description: description,
-                specsJson: specsJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4800,12 +4923,8 @@ typedef $$ShipsTableCreateCompanionBuilder =
       required String role,
       Value<String?> career,
       Value<String?> sizeClass,
-      Value<int?> crewMin,
-      Value<int?> crewMax,
-      Value<double?> cargoScu,
       required String description,
       required String hardpointSummary,
-      required String specsJson,
       Value<int> rowid,
     });
 typedef $$ShipsTableUpdateCompanionBuilder =
@@ -4817,12 +4936,8 @@ typedef $$ShipsTableUpdateCompanionBuilder =
       Value<String> role,
       Value<String?> career,
       Value<String?> sizeClass,
-      Value<int?> crewMin,
-      Value<int?> crewMax,
-      Value<double?> cargoScu,
       Value<String> description,
       Value<String> hardpointSummary,
-      Value<String> specsJson,
       Value<int> rowid,
     });
 
@@ -4870,21 +4985,6 @@ class $$ShipsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get crewMin => $composableBuilder(
-    column: $table.crewMin,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get crewMax => $composableBuilder(
-    column: $table.crewMax,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<double> get cargoScu => $composableBuilder(
-    column: $table.cargoScu,
-    builder: (column) => ColumnFilters(column),
-  );
-
   ColumnFilters<String> get description => $composableBuilder(
     column: $table.description,
     builder: (column) => ColumnFilters(column),
@@ -4892,11 +4992,6 @@ class $$ShipsTableFilterComposer
 
   ColumnFilters<String> get hardpointSummary => $composableBuilder(
     column: $table.hardpointSummary,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get specsJson => $composableBuilder(
-    column: $table.specsJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4945,21 +5040,6 @@ class $$ShipsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get crewMin => $composableBuilder(
-    column: $table.crewMin,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get crewMax => $composableBuilder(
-    column: $table.crewMax,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<double> get cargoScu => $composableBuilder(
-    column: $table.cargoScu,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get description => $composableBuilder(
     column: $table.description,
     builder: (column) => ColumnOrderings(column),
@@ -4967,11 +5047,6 @@ class $$ShipsTableOrderingComposer
 
   ColumnOrderings<String> get hardpointSummary => $composableBuilder(
     column: $table.hardpointSummary,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get specsJson => $composableBuilder(
-    column: $table.specsJson,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -5008,15 +5083,6 @@ class $$ShipsTableAnnotationComposer
   GeneratedColumn<String> get sizeClass =>
       $composableBuilder(column: $table.sizeClass, builder: (column) => column);
 
-  GeneratedColumn<int> get crewMin =>
-      $composableBuilder(column: $table.crewMin, builder: (column) => column);
-
-  GeneratedColumn<int> get crewMax =>
-      $composableBuilder(column: $table.crewMax, builder: (column) => column);
-
-  GeneratedColumn<double> get cargoScu =>
-      $composableBuilder(column: $table.cargoScu, builder: (column) => column);
-
   GeneratedColumn<String> get description => $composableBuilder(
     column: $table.description,
     builder: (column) => column,
@@ -5026,9 +5092,6 @@ class $$ShipsTableAnnotationComposer
     column: $table.hardpointSummary,
     builder: (column) => column,
   );
-
-  GeneratedColumn<String> get specsJson =>
-      $composableBuilder(column: $table.specsJson, builder: (column) => column);
 }
 
 class $$ShipsTableTableManager
@@ -5066,12 +5129,8 @@ class $$ShipsTableTableManager
                 Value<String> role = const Value.absent(),
                 Value<String?> career = const Value.absent(),
                 Value<String?> sizeClass = const Value.absent(),
-                Value<int?> crewMin = const Value.absent(),
-                Value<int?> crewMax = const Value.absent(),
-                Value<double?> cargoScu = const Value.absent(),
                 Value<String> description = const Value.absent(),
                 Value<String> hardpointSummary = const Value.absent(),
-                Value<String> specsJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShipsCompanion(
                 id: id,
@@ -5081,12 +5140,8 @@ class $$ShipsTableTableManager
                 role: role,
                 career: career,
                 sizeClass: sizeClass,
-                crewMin: crewMin,
-                crewMax: crewMax,
-                cargoScu: cargoScu,
                 description: description,
                 hardpointSummary: hardpointSummary,
-                specsJson: specsJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5098,12 +5153,8 @@ class $$ShipsTableTableManager
                 required String role,
                 Value<String?> career = const Value.absent(),
                 Value<String?> sizeClass = const Value.absent(),
-                Value<int?> crewMin = const Value.absent(),
-                Value<int?> crewMax = const Value.absent(),
-                Value<double?> cargoScu = const Value.absent(),
                 required String description,
                 required String hardpointSummary,
-                required String specsJson,
                 Value<int> rowid = const Value.absent(),
               }) => ShipsCompanion.insert(
                 id: id,
@@ -5113,12 +5164,8 @@ class $$ShipsTableTableManager
                 role: role,
                 career: career,
                 sizeClass: sizeClass,
-                crewMin: crewMin,
-                crewMax: crewMax,
-                cargoScu: cargoScu,
                 description: description,
                 hardpointSummary: hardpointSummary,
-                specsJson: specsJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5702,14 +5749,18 @@ typedef $$ShopInventoryTableCreateCompanionBuilder =
     ShopInventoryCompanion Function({
       required String shopId,
       required String itemId,
-      Value<double?> price,
+      Value<double?> priceBuy,
+      Value<double?> priceSell,
+      Value<double?> priceRent,
       Value<int> rowid,
     });
 typedef $$ShopInventoryTableUpdateCompanionBuilder =
     ShopInventoryCompanion Function({
       Value<String> shopId,
       Value<String> itemId,
-      Value<double?> price,
+      Value<double?> priceBuy,
+      Value<double?> priceSell,
+      Value<double?> priceRent,
       Value<int> rowid,
     });
 
@@ -5732,8 +5783,18 @@ class $$ShopInventoryTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<double> get price => $composableBuilder(
-    column: $table.price,
+  ColumnFilters<double> get priceBuy => $composableBuilder(
+    column: $table.priceBuy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get priceSell => $composableBuilder(
+    column: $table.priceSell,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get priceRent => $composableBuilder(
+    column: $table.priceRent,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5757,8 +5818,18 @@ class $$ShopInventoryTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<double> get price => $composableBuilder(
-    column: $table.price,
+  ColumnOrderings<double> get priceBuy => $composableBuilder(
+    column: $table.priceBuy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get priceSell => $composableBuilder(
+    column: $table.priceSell,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get priceRent => $composableBuilder(
+    column: $table.priceRent,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -5778,8 +5849,14 @@ class $$ShopInventoryTableAnnotationComposer
   GeneratedColumn<String> get itemId =>
       $composableBuilder(column: $table.itemId, builder: (column) => column);
 
-  GeneratedColumn<double> get price =>
-      $composableBuilder(column: $table.price, builder: (column) => column);
+  GeneratedColumn<double> get priceBuy =>
+      $composableBuilder(column: $table.priceBuy, builder: (column) => column);
+
+  GeneratedColumn<double> get priceSell =>
+      $composableBuilder(column: $table.priceSell, builder: (column) => column);
+
+  GeneratedColumn<double> get priceRent =>
+      $composableBuilder(column: $table.priceRent, builder: (column) => column);
 }
 
 class $$ShopInventoryTableTableManager
@@ -5821,24 +5898,32 @@ class $$ShopInventoryTableTableManager
               ({
                 Value<String> shopId = const Value.absent(),
                 Value<String> itemId = const Value.absent(),
-                Value<double?> price = const Value.absent(),
+                Value<double?> priceBuy = const Value.absent(),
+                Value<double?> priceSell = const Value.absent(),
+                Value<double?> priceRent = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShopInventoryCompanion(
                 shopId: shopId,
                 itemId: itemId,
-                price: price,
+                priceBuy: priceBuy,
+                priceSell: priceSell,
+                priceRent: priceRent,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String shopId,
                 required String itemId,
-                Value<double?> price = const Value.absent(),
+                Value<double?> priceBuy = const Value.absent(),
+                Value<double?> priceSell = const Value.absent(),
+                Value<double?> priceRent = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShopInventoryCompanion.insert(
                 shopId: shopId,
                 itemId: itemId,
-                price: price,
+                priceBuy: priceBuy,
+                priceSell: priceSell,
+                priceRent: priceRent,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5885,7 +5970,6 @@ typedef $$CommoditiesTableCreateCompanionBuilder =
       required String name,
       required String nameNorm,
       required String kind,
-      required String specsJson,
       Value<int> rowid,
     });
 typedef $$CommoditiesTableUpdateCompanionBuilder =
@@ -5894,7 +5978,6 @@ typedef $$CommoditiesTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String> nameNorm,
       Value<String> kind,
-      Value<String> specsJson,
       Value<int> rowid,
     });
 
@@ -5924,11 +6007,6 @@ class $$CommoditiesTableFilterComposer
 
   ColumnFilters<String> get kind => $composableBuilder(
     column: $table.kind,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get specsJson => $composableBuilder(
-    column: $table.specsJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5961,11 +6039,6 @@ class $$CommoditiesTableOrderingComposer
     column: $table.kind,
     builder: (column) => ColumnOrderings(column),
   );
-
-  ColumnOrderings<String> get specsJson => $composableBuilder(
-    column: $table.specsJson,
-    builder: (column) => ColumnOrderings(column),
-  );
 }
 
 class $$CommoditiesTableAnnotationComposer
@@ -5988,9 +6061,6 @@ class $$CommoditiesTableAnnotationComposer
 
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
-
-  GeneratedColumn<String> get specsJson =>
-      $composableBuilder(column: $table.specsJson, builder: (column) => column);
 }
 
 class $$CommoditiesTableTableManager
@@ -6028,14 +6098,12 @@ class $$CommoditiesTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String> nameNorm = const Value.absent(),
                 Value<String> kind = const Value.absent(),
-                Value<String> specsJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CommoditiesCompanion(
                 id: id,
                 name: name,
                 nameNorm: nameNorm,
                 kind: kind,
-                specsJson: specsJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6044,14 +6112,12 @@ class $$CommoditiesTableTableManager
                 required String name,
                 required String nameNorm,
                 required String kind,
-                required String specsJson,
                 Value<int> rowid = const Value.absent(),
               }) => CommoditiesCompanion.insert(
                 id: id,
                 name: name,
                 nameNorm: nameNorm,
                 kind: kind,
-                specsJson: specsJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -6086,6 +6152,227 @@ typedef $$CommoditiesTableProcessedTableManager =
         BaseReferences<_$UniverseDatabase, $CommoditiesTable, Commodity>,
       ),
       Commodity,
+      PrefetchHooks Function()
+    >;
+typedef $$EntityAttributesTableCreateCompanionBuilder =
+    EntityAttributesCompanion Function({
+      required String entityKind,
+      required String entityId,
+      required String measure,
+      Value<double?> numValue,
+      Value<String?> textValue,
+      Value<int> rowid,
+    });
+typedef $$EntityAttributesTableUpdateCompanionBuilder =
+    EntityAttributesCompanion Function({
+      Value<String> entityKind,
+      Value<String> entityId,
+      Value<String> measure,
+      Value<double?> numValue,
+      Value<String?> textValue,
+      Value<int> rowid,
+    });
+
+class $$EntityAttributesTableFilterComposer
+    extends Composer<_$UniverseDatabase, $EntityAttributesTable> {
+  $$EntityAttributesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get entityKind => $composableBuilder(
+    column: $table.entityKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get measure => $composableBuilder(
+    column: $table.measure,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get numValue => $composableBuilder(
+    column: $table.numValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get textValue => $composableBuilder(
+    column: $table.textValue,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$EntityAttributesTableOrderingComposer
+    extends Composer<_$UniverseDatabase, $EntityAttributesTable> {
+  $$EntityAttributesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get entityKind => $composableBuilder(
+    column: $table.entityKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get measure => $composableBuilder(
+    column: $table.measure,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get numValue => $composableBuilder(
+    column: $table.numValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get textValue => $composableBuilder(
+    column: $table.textValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$EntityAttributesTableAnnotationComposer
+    extends Composer<_$UniverseDatabase, $EntityAttributesTable> {
+  $$EntityAttributesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get entityKind => $composableBuilder(
+    column: $table.entityKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get measure =>
+      $composableBuilder(column: $table.measure, builder: (column) => column);
+
+  GeneratedColumn<double> get numValue =>
+      $composableBuilder(column: $table.numValue, builder: (column) => column);
+
+  GeneratedColumn<String> get textValue =>
+      $composableBuilder(column: $table.textValue, builder: (column) => column);
+}
+
+class $$EntityAttributesTableTableManager
+    extends
+        RootTableManager<
+          _$UniverseDatabase,
+          $EntityAttributesTable,
+          EntityAttribute,
+          $$EntityAttributesTableFilterComposer,
+          $$EntityAttributesTableOrderingComposer,
+          $$EntityAttributesTableAnnotationComposer,
+          $$EntityAttributesTableCreateCompanionBuilder,
+          $$EntityAttributesTableUpdateCompanionBuilder,
+          (
+            EntityAttribute,
+            BaseReferences<
+              _$UniverseDatabase,
+              $EntityAttributesTable,
+              EntityAttribute
+            >,
+          ),
+          EntityAttribute,
+          PrefetchHooks Function()
+        > {
+  $$EntityAttributesTableTableManager(
+    _$UniverseDatabase db,
+    $EntityAttributesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EntityAttributesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EntityAttributesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EntityAttributesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> entityKind = const Value.absent(),
+                Value<String> entityId = const Value.absent(),
+                Value<String> measure = const Value.absent(),
+                Value<double?> numValue = const Value.absent(),
+                Value<String?> textValue = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EntityAttributesCompanion(
+                entityKind: entityKind,
+                entityId: entityId,
+                measure: measure,
+                numValue: numValue,
+                textValue: textValue,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String entityKind,
+                required String entityId,
+                required String measure,
+                Value<double?> numValue = const Value.absent(),
+                Value<String?> textValue = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EntityAttributesCompanion.insert(
+                entityKind: entityKind,
+                entityId: entityId,
+                measure: measure,
+                numValue: numValue,
+                textValue: textValue,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EntityAttributesTable, EntityAttribute>(table),
+                  BaseReferences<
+                    _$UniverseDatabase,
+                    $EntityAttributesTable,
+                    EntityAttribute
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$EntityAttributesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UniverseDatabase,
+      $EntityAttributesTable,
+      EntityAttribute,
+      $$EntityAttributesTableFilterComposer,
+      $$EntityAttributesTableOrderingComposer,
+      $$EntityAttributesTableAnnotationComposer,
+      $$EntityAttributesTableCreateCompanionBuilder,
+      $$EntityAttributesTableUpdateCompanionBuilder,
+      (
+        EntityAttribute,
+        BaseReferences<
+          _$UniverseDatabase,
+          $EntityAttributesTable,
+          EntityAttribute
+        >,
+      ),
+      EntityAttribute,
       PrefetchHooks Function()
     >;
 typedef $$MineableSitesTableCreateCompanionBuilder =
@@ -6711,6 +6998,8 @@ class $UniverseDatabaseManager {
       $$ShopInventoryTableTableManager(_db, _db.shopInventory);
   $$CommoditiesTableTableManager get commodities =>
       $$CommoditiesTableTableManager(_db, _db.commodities);
+  $$EntityAttributesTableTableManager get entityAttributes =>
+      $$EntityAttributesTableTableManager(_db, _db.entityAttributes);
   $$MineableSitesTableTableManager get mineableSites =>
       $$MineableSitesTableTableManager(_db, _db.mineableSites);
   $$LoreChunksTableTableManager get loreChunks =>

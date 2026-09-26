@@ -57,6 +57,13 @@ Decisions taken in this plan (one line each):
   keystrokes, imperatives never become chat.
 - **`lore.enabled` defaults on.** No injection, no network, lazy resource load.
 
+> **Data sources superseded**: the `scunpacked-data` + `starcitizen.tools`-scraping
+> row above was replaced during increment 2 by `api.star-citizen.wiki` (structured
+> specs, prose and real terminal prices, one documented API). See
+> `docs/lore-corpus-sources.md` for what's actually pulled, the gotchas found
+> building it, and how to refresh the corpus after a game patch — that file is the
+> maintenance doc; this one stays the historical design record.
+
 Verified externally: llama.cpp latest release `b10809` (assets
 `llama-b10809-bin-win-{cpu,vulkan,cuda-12.4}-x64.zip`; macOS is now `.tar.gz`,
 the current manifest wrongly assumes `.zip`); `unsloth/Qwen3-1.7B-GGUF` file
@@ -115,6 +122,11 @@ increment 3 should know about:
 `*Norm` columns use `normalizeName()`, extracted from `ShipLexicon`'s
 normalizer into `lib/core/text/normalize.dart` (both reuse it now). Round-trip
 test: `test/game/data/db/universe_database_test.dart`.
+
+> **Superseded (schema v4):** stats moved out of the `specsJson`/`dps`/`crew*`/`cargoScu`
+> columns below into one typed `EntityAttributes` table, shops now resolve to real
+> `Locations`, and every reference is checked at build time. The current model is in
+> `docs/lore-corpus-sources.md` ("Data model"); the block below is the original v1 design.
 
 ```dart
 Manufacturers(id PK, name)
@@ -353,6 +365,14 @@ asks again (`NewQuestion`), or ends (`Cancelled`, `Unparsed`).
 ---
 
 ## 6. Generation (increment 4)
+
+> **Superseded (1.40.0):** the LLM no longer writes answers from a FACTS block.
+> `TemplateLoreSynthesizer` builds a correct, concise draft and `LlmLorePolisher`
+> only rewords it (plain text, guarded: numbers, names, length, no echoed
+> question); `LlmLoreSynthesizer` and its JSON-schema/`usedFacts` groundedness
+> check are gone (a JSON-schema grammar makes llama-server reject Qwen3 requests
+> with thinking disabled). See the CLAUDE.md Lore section. The design below is
+> the original increment-4 plan.
 
 `lib/core/llm/` (generic, no game concepts):
 

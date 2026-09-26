@@ -1,3 +1,4 @@
+import 'package:ava/core/llm/llama_paths.dart';
 import 'package:ava/core/setup/artifact_manifest.dart';
 import 'package:ava/core/setup/dependency.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,5 +80,36 @@ void main() {
     expect(whisper.artifactsFor(TargetOs.linux), isEmpty);
     expect(whisper.artifactsFor(TargetOs.macos), isEmpty);
     expect(whisper.artifactsFor(TargetOs.windows), isNotEmpty);
+  });
+
+  test('llama.cpp is Windows-only (lore generation, not intent parsing)', () {
+    final llama = kManifest[DependencyId.llamaBinary]!;
+    expect(llama.platforms, {TargetOs.windows});
+    expect(llama.artifactsFor(TargetOs.windows), hasLength(1));
+    expect(llama.spec.title, contains('Lore'));
+  });
+
+  test('the quality lore model has a pinned size and sha256', () {
+    final quality =
+        kManifest[DependencyId.loreModelQuality]!.artifactsFor(TargetOs.windows).single;
+    expect(quality.sizeBytes, 1107409472);
+    expect(quality.sha256, hasLength(64));
+    expect(RegExp(r'^[0-9a-f]{64}$').hasMatch(quality.sha256!), isTrue);
+  });
+
+  test('the fast lore model file name matches LoreModel.fast', () {
+    final fast =
+        kManifest[DependencyId.loreModelFast]!.artifactsFor(TargetOs.windows).single;
+    expect(fast.destName, LoreModel.fast.fileName);
+  });
+
+  test('the quality lore model file name matches LoreModel.quality', () {
+    final quality =
+        kManifest[DependencyId.loreModelQuality]!.artifactsFor(TargetOs.windows).single;
+    expect(quality.destName, LoreModel.quality.fileName);
+  });
+
+  test('the llama.cpp release tag looks like a real weekly tag', () {
+    expect(RegExp(r'^b\d{4,5}$').hasMatch(kLlamaCppTag), isTrue);
   });
 }

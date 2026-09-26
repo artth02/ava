@@ -15,12 +15,21 @@ void main() {
 
   test('intentEngine + setupCompleted persist across instances', () async {
     final a = await SettingsStore.open();
-    await a.setIntentEngine(IntentEngine.llama.id);
+    await a.setIntentEngine(IntentEngine.keyword.id);
     await a.setSetupCompleted(true);
 
     final b = await SettingsStore.open();
-    expect(IntentEngine.fromId(b.intentEngine), IntentEngine.llama);
+    expect(IntentEngine.fromId(b.intentEngine), IntentEngine.keyword);
     expect(b.setupCompleted, isTrue);
+  });
+
+  test('a pref file from a build with the removed "llama" engine still opens '
+      'and degrades to embedding', () async {
+    final a = await SettingsStore.open();
+    await a.setIntentEngine('llama');
+
+    final b = await SettingsStore.open();
+    expect(IntentEngine.fromId(b.intentEngine), IntentEngine.embedding);
   });
 
   test('setupCompleted defaults to false', () async {
@@ -46,5 +55,44 @@ void main() {
 
     final b = await SettingsStore.open();
     expect(b.customKeybinds, {'v_toggle_landing_system': 'Left Alt + G'});
+  });
+
+  test('loreEnabled defaults on, persists across instances', () async {
+    final a = await SettingsStore.open();
+    expect(a.loreEnabled, isTrue);
+
+    await a.setLoreEnabled(false);
+
+    final b = await SettingsStore.open();
+    expect(b.loreEnabled, isFalse);
+  });
+
+  test('loreModel: unset is null (LoreModel.fromId defaults to fast)', () async {
+    final s = await SettingsStore.open();
+    expect(s.loreModel, isNull);
+  });
+
+  test('loreModel persists across instances', () async {
+    final a = await SettingsStore.open();
+    await a.setLoreModel('quality');
+
+    final b = await SettingsStore.open();
+    expect(b.loreModel, 'quality');
+  });
+
+  test('replyLanguage defaults to English, persists across instances', () async {
+    final a = await SettingsStore.open();
+    expect(a.replyLanguage, 'en-US');
+
+    await a.setReplyLanguage('pt-BR');
+
+    final b = await SettingsStore.open();
+    expect(b.replyLanguage, 'pt-BR');
+  });
+
+  test('an unrecognised persisted replyLanguage falls back to English', () async {
+    SharedPreferences.setMockInitialValues({'lore.replyLanguage': 'xx-XX'});
+    final s = await SettingsStore.open();
+    expect(s.replyLanguage, 'en-US');
   });
 }

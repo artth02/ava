@@ -1,0 +1,35 @@
+{
+  "uuid": "bd13235d-1261-4b71-b32f-aed1a8beb526",
+  "slug": "cf-337-panther-repeater",
+  "name": "CF-337 Panther Repeater",
+  "class_name": "KLWE_LaserRepeater_S3",
+  "classification": "Ship.Weapon.Gun",
+  "description": {
+    "en_EN": "The CF-337 Panther is the size three model in Klaus & Werner's laser repeater line. The Panther is a true fire-and-forget weapon with a respectable power consumption-to-damage ratio.",
+    "de_DE": "Der CF-337 Panther ist das S3 Modell in Klaus & Werners Laser-Repetierer-Reihe."
+  },
+  "size": 3,
+  "mass": 200,
+  "grade": "A",
+  "manufacturer": {
+    "name": "Klaus & Werner",
+    "code": "KLWE",
+    "uuid": "1aa076d5-ac29-4c61-a905-d3ea39cf167a",
+    "link": "https://api.star-citizen.wiki/api/manufacturers/KLWE"
+  },
+  "type": "WeaponGun",
+  "type_label": "Weapon Gun",
+  "sub_type": "Gun",
+  "sub_type_label": "Gun",
+  "rarity": null,
+  "vehicle_weapon": {
+    "class": "Gun",
+    "type": "Laser Repeater",
+    "range": 1924,
+    "rpm": 750,
+    "modes": [
+      { "mode": "Single", "rpm": 750, "damage_per_second": 545.6 }
+    ]
+  },
+  "uex_prices": { "purchase": [] }
+}

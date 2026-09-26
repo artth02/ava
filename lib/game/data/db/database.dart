@@ -1,5 +1,8 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/lore/lore_entities.dart' show EntityKind;
+import '../../domain/lore/measure.dart';
+
 part 'database.g.dart';
 
 /// Item taxonomy for [Items.kind] (ADR-06 §1). Stored as [ItemKind.name].
@@ -44,9 +47,7 @@ class Items extends Table {
   IntColumn get size => integer().nullable()();
   TextColumn get grade => text().nullable()();
   TextColumn get manufacturerId => text().nullable()();
-  RealColumn get dps => real().nullable()();
   TextColumn get description => text()();
-  TextColumn get specsJson => text()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -62,12 +63,8 @@ class Ships extends Table {
   TextColumn get role => text()();
   TextColumn get career => text().nullable()();
   TextColumn get sizeClass => text().nullable()();
-  IntColumn get crewMin => integer().nullable()();
-  IntColumn get crewMax => integer().nullable()();
-  RealColumn get cargoScu => real().nullable()();
   TextColumn get description => text()();
   TextColumn get hardpointSummary => text()();
-  TextColumn get specsJson => text()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -90,7 +87,8 @@ class Locations extends Table {
   TextColumn get name => text()();
   TextColumn get nameNorm => text()();
 
-  /// `system|planet|moon|station|city|outpost|lagrange`.
+  /// Free text from the source: `system|planet|moon|station|asteroid_belt|
+  /// lagrange|cluster|…`.
   TextColumn get kind => text()();
   TextColumn get parentId => text().nullable()();
 
@@ -110,8 +108,17 @@ class Shops extends Table {
 @TableIndex(name: 'idx_shop_inventory_item', columns: {#itemId})
 class ShopInventory extends Table {
   TextColumn get shopId => text()();
+
+  /// The priced entity: an item, a commodity or a ship (`corpus_integrity`
+  /// requires it to name exactly one).
   TextColumn get itemId => text()();
-  RealColumn get price => real().nullable()();
+
+  /// What the pilot pays ([priceBuy]), is paid ([priceSell]) or pays to rent
+  /// ([priceRent], ships only). A terminal usually does one of them for a
+  /// given entity — all nullable, never all null.
+  RealColumn get priceBuy => real().nullable()();
+  RealColumn get priceSell => real().nullable()();
+  RealColumn get priceRent => real().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {shopId, itemId};
@@ -125,10 +132,35 @@ class Commodities extends Table {
 
   /// `mineral|gas|harvestable|trade`.
   TextColumn get kind => text()();
-  TextColumn get specsJson => text()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Every numeric/text stat of every entity, one row per (entity, [Measure]) —
+/// the one place stats live, so every source writes the same shape and a
+/// ranking ("fastest light fighter") is a plain indexed sort. Exactly one of
+/// [numValue]/[textValue] is set (CHECK below; `MeasureValue.stored` enforces
+/// it again on read).
+@TableIndex(
+    name: 'idx_entity_attributes_rank', columns: {#measure, #entityKind, #numValue})
+@DataClassName('EntityAttribute')
+class EntityAttributes extends Table {
+  /// [EntityKind.name] — `item|ship|commodity|location`.
+  TextColumn get entityKind => text()();
+  TextColumn get entityId => text()();
+
+  /// [Measure.name].
+  TextColumn get measure => text()();
+  RealColumn get numValue => real().nullable()();
+  TextColumn get textValue => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {entityKind, entityId, measure};
+
+  @override
+  List<String> get customConstraints =>
+      const ['CHECK ((num_value IS NULL) <> (text_value IS NULL))'];
 }
 
 class MineableSites extends Table {
@@ -184,6 +216,7 @@ class EntityName {
     required this.nameNorm,
     required this.kind,
     this.family,
+    this.weight = 0,
   });
 
   final String id;
@@ -193,6 +226,11 @@ class EntityName {
   /// `item|ship|commodity|location`.
   final String kind;
   final String? family;
+
+  /// How much the corpus knows about it: terminal listings + ships carrying
+  /// it + stats. Picks between entities sharing one full name (the Cutlass
+  /// Black over its Best In Show edition, which no terminal sells or rents).
+  final int weight;
 }
 
 /// One shop's listing for an item, joined with the shop's location id.
@@ -202,14 +240,18 @@ class ShopListingRow {
     required this.shopId,
     required this.shopName,
     this.locationId,
-    this.price,
+    this.priceBuy,
+    this.priceSell,
+    this.priceRent,
   });
 
   final String itemId;
   final String shopId;
   final String shopName;
   final String? locationId;
-  final double? price;
+  final double? priceBuy;
+  final double? priceSell;
+  final double? priceRent;
 }
 
 class ShipLoadoutRow {
@@ -261,6 +303,7 @@ class ChunkVectorRow {
   Shops,
   ShopInventory,
   Commodities,
+  EntityAttributes,
   MineableSites,
   LoreChunks,
   CorpusMetaTable,
@@ -270,8 +313,39 @@ class UniverseDatabase extends _$UniverseDatabase {
   /// open their own (placed file, placed file, in-memory respectively).
   UniverseDatabase(super.executor);
 
+  /// Written into SQLite's `user_version` by Drift on create; the locator
+  /// reads it back from the file header (`corpusSchemaVersion`) to tell an
+  /// old corpus apart before ever opening it.
+  static const int kSchemaVersion = 5;
+
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => kSchemaVersion;
+
+  /// A corpus is a build artifact, rebuilt from sources — never migrated in
+  /// place. The locator already refuses a file whose header says another
+  /// version; this is the guard behind it (Drift routes a downgrade here too).
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, from, to) async => throw StateError(
+            'universe.sqlite is schema v$from, this app reads v$to — '
+            'the corpus must be rebuilt, it is never migrated in place.'),
+      );
+
+  /// Every stored [Measure] for [ids] of one [kind], keyed by entity id.
+  /// Throws on a row naming an unknown measure or holding both/neither value
+  /// — a corrupt corpus fails loud instead of printing garbage.
+  Future<Map<String, Map<Measure, MeasureValue>>> attributesOf(
+      EntityKind kind, Iterable<String> ids) async {
+    final rows = await (select(entityAttributes)
+          ..where((t) => t.entityKind.equals(kind.name) & t.entityId.isIn(ids)))
+        .get();
+    final out = <String, Map<Measure, MeasureValue>>{};
+    for (final r in rows) {
+      (out[r.entityId] ??= {})[Measure.values.byName(r.measure)] =
+          MeasureValue.stored(r.numValue, r.textValue);
+    }
+    return out;
+  }
 
   Future<Map<String, String>> corpusMeta() async {
     final rows = await select(corpusMetaTable).get();
@@ -283,33 +357,97 @@ class UniverseDatabase extends _$UniverseDatabase {
     final shipRows = await select(ships).get();
     final commodityRows = await select(commodities).get();
     final locationRows = await select(locations).get();
+
+    // EntityName.weight: listings + stock rows + stats per id, three grouped
+    // counts rather than one query per entity.
+    final weight = <String, int>{};
+    Future<void> count(String sql) async {
+      for (final row in await customSelect(sql).get()) {
+        final id = row.read<String>('id');
+        weight[id] = (weight[id] ?? 0) + row.read<int>('n');
+      }
+    }
+
+    await count('SELECT item_id AS id, COUNT(*) AS n FROM shop_inventory GROUP BY item_id');
+    await count('SELECT item_id AS id, COUNT(*) AS n FROM ship_loadouts GROUP BY item_id');
+    await count('SELECT entity_id AS id, COUNT(*) AS n FROM entity_attributes GROUP BY entity_id');
+
+    EntityName named(String id, String name, String nameNorm, String kind, {String? family}) =>
+        EntityName(
+            id: id, name: name, nameNorm: nameNorm, kind: kind, family: family, weight: weight[id] ?? 0);
     return [
-      for (final r in itemRows)
-        EntityName(
-            id: r.id,
-            name: r.name,
-            nameNorm: r.nameNorm,
-            kind: 'item',
-            family: r.family),
-      for (final r in shipRows)
-        EntityName(id: r.id, name: r.name, nameNorm: r.nameNorm, kind: 'ship'),
-      for (final r in commodityRows)
-        EntityName(
-            id: r.id, name: r.name, nameNorm: r.nameNorm, kind: 'commodity'),
-      for (final r in locationRows)
-        EntityName(
-            id: r.id, name: r.name, nameNorm: r.nameNorm, kind: 'location'),
+      for (final r in itemRows) named(r.id, r.name, r.nameNorm, 'item', family: r.family),
+      for (final r in shipRows) named(r.id, r.name, r.nameNorm, 'ship'),
+      for (final r in commodityRows) named(r.id, r.name, r.nameNorm, 'commodity'),
+      for (final r in locationRows) named(r.id, r.name, r.nameNorm, 'location'),
     ];
   }
+
+  /// The [limit] entities with the highest (or lowest) [measure], ties by id
+  /// for a stable order — narrowed to one [kind] and/or the ids [within]
+  /// when given. [positiveOnly] drops zero/negative values (a lowest-speed
+  /// ranking shouldn't list parked ground vehicles at 0 m/s).
+  Future<List<({EntityKind kind, String id, double value})>> rankByMeasure(
+    Measure measure, {
+    required bool descending,
+    required int limit,
+    EntityKind? kind,
+    Iterable<String>? within,
+    bool positiveOnly = false,
+  }) async {
+    final query = select(entityAttributes)
+      ..where((t) {
+        var c = t.measure.equals(measure.name) & t.numValue.isNotNull();
+        if (kind != null) c = c & t.entityKind.equals(kind.name);
+        if (within != null) c = c & t.entityId.isIn(within);
+        if (positiveOnly) c = c & t.numValue.isBiggerThanValue(0);
+        return c;
+      })
+      ..orderBy([
+        (t) => OrderingTerm(
+            expression: t.numValue, mode: descending ? OrderingMode.desc : OrderingMode.asc),
+        (t) => OrderingTerm.asc(t.entityId),
+      ])
+      ..limit(limit);
+    return [
+      for (final r in await query.get())
+        (kind: EntityKind.values.byName(r.entityKind), id: r.entityId, value: r.numValue!),
+    ];
+  }
+
+  /// Every ship's (id, role) — the role index ranking scopes resolve
+  /// "light fighter" against.
+  Future<List<({String id, String role})>> shipRoles() async => [
+        for (final s in await select(ships).get()) (id: s.id, role: s.role),
+      ];
+
+  /// Ids of every item of one [ItemKind] (`weaponGun`, `missile`, …).
+  Future<List<String>> itemIdsOfKind(String kind) async => [
+        for (final i in await (select(items)..where((t) => t.kind.equals(kind))).get()) i.id,
+      ];
 
   Future<List<Item>> itemsByIds(Iterable<String> ids) =>
       (select(items)..where((t) => t.id.isIn(ids))).get();
 
-  Future<List<Item>> itemsInFamily(String family) =>
-      (select(items)..where((t) => t.family.equals(family))).get();
+  /// Every maker's items of one type/line — [typeKey] is a family minus its
+  /// manufacturer (`WeaponGun:LaserRepeater`). The LIKE narrows in SQL; the
+  /// exact suffix check drops anything its `_` wildcard over-matched.
+  Future<List<Item>> itemsOfFamilyType(String typeKey) async {
+    final rows = await (select(items)..where((t) => t.family.like('%:$typeKey'))).get();
+    return rows.where((i) => i.family.endsWith(':$typeKey')).toList();
+  }
 
   Future<List<Ship>> shipsByIds(Iterable<String> ids) =>
       (select(ships)..where((t) => t.id.isIn(ids))).get();
+
+  Future<List<Commodity>> commoditiesByIds(Iterable<String> ids) =>
+      (select(commodities)..where((t) => t.id.isIn(ids))).get();
+
+  Future<List<Location>> locationsByIds(Iterable<String> ids) =>
+      (select(locations)..where((t) => t.id.isIn(ids))).get();
+
+  Future<List<Manufacturer>> manufacturersByIds(Iterable<String> ids) =>
+      (select(manufacturers)..where((t) => t.id.isIn(ids))).get();
 
   Future<List<Location>> allLocations() => select(locations).get();
 
@@ -326,7 +464,9 @@ class UniverseDatabase extends _$UniverseDatabase {
           shopId: row.readTable(shops).id,
           shopName: row.readTable(shops).name,
           locationId: row.readTable(shops).locationId,
-          price: row.readTable(shopInventory).price,
+          priceBuy: row.readTable(shopInventory).priceBuy,
+          priceSell: row.readTable(shopInventory).priceSell,
+          priceRent: row.readTable(shopInventory).priceRent,
         ),
     ];
   }

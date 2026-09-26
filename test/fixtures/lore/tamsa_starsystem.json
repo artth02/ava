@@ -1,0 +1,11 @@
+{
+  "id": 422,
+  "code": "TAMSA",
+  "name": "Tamsa",
+  "status": "P",
+  "type": "SINGLE_STAR",
+  "description": {
+    "en_EN": "The Tamsa System is the most recent addition to the UEE and contains two planets in orbit around a black hole. It was discovered in 2943 by Banu explorer Kofi Bafeuma, who named it after visual artist Tamsa Wheel.",
+    "de_DE": "Das Tamsa-System ist die juengste Ergaenzung der UEE."
+  }
+}

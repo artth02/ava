@@ -10,11 +10,15 @@ enum DependencyId {
   /// (later) the lore-RAG store. Loose files.
   embeddingModel,
 
-  /// `llama-server` executable (`llama.cpp` release zip).
+  /// `llama-server` executable (`llama.cpp` release zip) — lore generation
+  /// only (`LlmLorePolisher`); `IntentEngine.llama` was removed.
   llamaBinary,
 
-  /// GGUF weights for `llama-server` (`IntentEngine.llama`).
-  llamaModel,
+  /// `Qwen3-0.6B-Q4_K_M.gguf` — `LoreModel.fast`, the default lore tier.
+  loreModelFast,
+
+  /// `Qwen3-1.7B-Q4_K_M.gguf` — `LoreModel.quality`, the opt-in upgrade.
+  loreModelQuality,
 
   /// `whisper-server` + `whisper-cli` (`whisper.cpp` release zip, Windows).
   whisperBinary,

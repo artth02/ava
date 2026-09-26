@@ -45,6 +45,9 @@ Future<List<DependencyId>> missingFor(
     if (_needsWhisperProgram(id) &&
         kManifest[DependencyId.whisperBinary]!.platforms.contains(target))
       DependencyId.whisperBinary,
+    if (_needsLlamaProgram(id) &&
+        kManifest[DependencyId.llamaBinary]!.platforms.contains(target))
+      DependencyId.llamaBinary,
     id,
   ];
   return [
@@ -57,6 +60,9 @@ bool _needsWhisperProgram(DependencyId id) =>
     id == DependencyId.whisperModelFast ||
     id == DependencyId.whisperModelStandard ||
     id == DependencyId.whisperModelAccurate;
+
+bool _needsLlamaProgram(DependencyId id) =>
+    id == DependencyId.loreModelFast || id == DependencyId.loreModelQuality;
 
 class DiskDependencyProbe implements DependencyProbe {
   /// The `*Dirs` overrides replace the folders searched (tests); by default each
@@ -105,7 +111,8 @@ class DiskDependencyProbe implements DependencyProbe {
             null;
       case DependencyId.embeddingModel:
       case DependencyId.llamaBinary:
-      case DependencyId.llamaModel:
+      case DependencyId.loreModelFast:
+      case DependencyId.loreModelQuality:
         return _presentInInstallDir(id);
     }
   }
