@@ -23,7 +23,7 @@ one (everything uses `core`). Dashed arrows leave the process.
 ```mermaid
 flowchart TB
     subgraph PRES["presentation · lib/presentation"]
-        UI["Home shell and sidebar, tactical panel<br/>(last-command card, log, voice bars, mic meter),<br/>Voice settings, Commands, Configuration"]
+        UI["Home shell and sidebar, tactical panel<br/>(chat and log tabs, voice bars, mic meter),<br/>Voice settings, Commands, Configuration"]
         PROV["Riverpod providers: app, listening, voice, audio,<br/>dependency_install, ava_state<br/>The only place concrete implementations are wired"]
     end
 

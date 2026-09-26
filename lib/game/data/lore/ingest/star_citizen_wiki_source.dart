@@ -97,6 +97,9 @@ StarmapPlace? _starmapPlace(dynamic v) {
   );
 }
 
+/// "HUR-L1" in "HUR-L1 Green Glade Station".
+final _lagrangePrefix = RegExp(r'^([A-Z]{2,4}\d?-L\d)\s');
+
 /// Gives every shop a real `Locations` id: a terminal's starmap place reuses
 /// an already-ingested location of the same normalized name (a system, or a
 /// Strata site), else becomes a new one (`starmap_<slug>`, `kind: station`
@@ -106,19 +109,30 @@ StarmapPlace? _starmapPlace(dynamic v) {
 /// many shops have no place at all (left with a null location).
 ({int added, int unplaced}) resolveShopLocations(CorpusDraft draft) {
   final existingByNorm = <String, String>{};
+  final kindById = <String, String>{};
   for (final l in draft.locations) {
     existingByNorm.putIfAbsent(l.nameNorm, () => l.id);
+    kindById[l.id] = l.kind;
   }
   final added = <String, LocationDraft>{};
   var unplaced = 0;
 
   String? parentFor(StarmapPlace place) {
+    String? named;
     for (final name in [place.parentName, place.systemName]) {
       if (name == null) continue;
-      final id = existingByNorm[normalizeName(name)];
+      named = existingByNorm[normalizeName(name)];
+      if (named != null) break;
+    }
+    // A Lagrange station's API parent is its system ("HUR-L1 Green Glade
+    // Station" -> Stanton); its name opens with the L-point it orbits, which
+    // Strata places under its planet.
+    if (named == null || kindById[named] == 'system') {
+      final lpoint = _lagrangePrefix.firstMatch(place.name)?.group(1);
+      final id = lpoint == null ? null : existingByNorm[normalizeName(lpoint)];
       if (id != null) return id;
     }
-    return null;
+    return named;
   }
 
   for (var i = 0; i < draft.shops.length; i++) {

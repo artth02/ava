@@ -44,15 +44,18 @@ import '../../game/domain/entities/keybind.dart';
 import '../../game/domain/intent_catalog.dart';
 import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/lore/lore_reply.dart';
+import '../../game/domain/lore/lore_session.dart';
 import '../../game/domain/lore/question_parser.dart';
 import '../../game/domain/lore/utterance_router.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../game/domain/repositories/keybind_repository.dart';
 import '../../game/domain/ship_lexicon.dart';
+import '../../game/domain/usecases/ask_lore.dart' show describeHits;
 import '../../game/domain/usecases/execute_command_chain.dart';
 import '../../game/domain/usecases/execute_voice_command.dart';
 import '../../game/domain/utterance_outcome.dart';
 import 'ava_state_provider.dart';
+import 'chat_providers.dart';
 import 'lore_providers.dart';
 import 'voice_providers.dart';
 
@@ -468,7 +471,9 @@ class SidebarCollapsed extends Notifier<bool> {
   }
 }
 
-/// Log history + dev command field under the last-command card (persisted).
+/// The chat/log area + ask field shown (true), or the compact view: the big
+/// voice bars and the latest exchange (persisted; the stored key predates the
+/// chat).
 final logPanelVisibleProvider =
     NotifierProvider<LogPanelVisible, bool>(LogPanelVisible.new);
 
@@ -492,49 +497,10 @@ typedef CommandRunLogData = ({
   List<Keybind> notPressed,
 });
 
-/// Lifecycle of a command shown on the "last command" card. Transitory states
-/// (e.g. in progress) slot in here and in the card's status switch.
-enum CommandRunStatus {
-  /// A keystroke was injected.
-  succeeded,
-
-  /// Recognised and resolved, but injection was withheld (game not
-  /// running/focused).
-  notInjected,
-}
-
-/// A recognised command shown on the card — injected, or withheld with a
-/// warning ([CommandRunStatus.notInjected]).
-class ExecutedCommand {
-  const ExecutedCommand({
-    required this.label,
-    required this.trace,
-    required this.at,
-    this.status = CommandRunStatus.succeeded,
-    this.keys = const [],
-  });
-
-  /// English label(s) of what ran; a chain's clauses joined with " · ".
-  final String label;
-  final CommandTrace trace;
-  final DateTime at;
-  final CommandRunStatus status;
-
-  /// The chords sent (or withheld), in press order, for the card's key display.
-  final List<Keybind> keys;
-}
-
-/// Most recent successfully executed command, for the tactical panel card.
-final lastExecutedCommandProvider =
-    NotifierProvider<LastExecutedCommand, ExecutedCommand?>(
-        LastExecutedCommand.new);
-
-class LastExecutedCommand extends Notifier<ExecutedCommand?> {
-  @override
-  ExecutedCommand? build() => null;
-
-  void record(ExecutedCommand command) => state = command;
-}
+/// What routing already did for a lore turn: the utterance's resolved names
+/// (null when lore had no repository to resolve against) and the recorder
+/// holding that step's timing.
+typedef _LoreTurnStart = ({List<EntityHit>? hits, TraceRecorder trace});
 
 final commandRunnerProvider =
     AsyncNotifierProvider<CommandRunner, UtteranceOutcome?>(CommandRunner.new);
@@ -549,17 +515,17 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   Future<void> _lock = Future<void>.value();
 
   /// Last addressed command text actually run + when. An identical command
-  /// inside [_dedupeWindow] is a repeat of one utterance (the streaming path
-  /// emits an early *and* an endpoint transcript) and is not run again — kept
-  /// at the whole-chain level (not per clause/action) so a multi-command
-  /// chain's early clauses don't misfire a second time just because the
-  /// chain's *last* action differs from its first.
+  /// inside [kUtteranceRepeatWindow] is a repeat of one utterance (the
+  /// streaming path emits an early *and* an endpoint transcript) and is not
+  /// run again — kept at the whole-chain level (not per clause/action) so a
+  /// multi-command chain's early clauses don't misfire a second time just
+  /// because the chain's *last* action differs from its first.
   String? _lastCommand;
   DateTime _lastFiredAt = DateTime.fromMillisecondsSinceEpoch(0);
-  static const _dedupeWindow = Duration(milliseconds: 1500);
 
-  /// Same idea, for lore: an identical question inside [_dedupeWindow] is a
-  /// repeat of one utterance, not a second question.
+  /// Same idea, for lore: an identical question inside
+  /// [kUtteranceRepeatWindow] is a repeat of one utterance, not a second
+  /// question.
   String? _lastLoreText;
   DateTime _lastLoreFiredAt = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -570,12 +536,10 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// utterance behind it) passes none, so those three stages are recorded as
   /// skipped here.
   Future<bool> run(String transcript, {TraceRecorder? trace}) {
-    final effectiveTrace = trace ??
-        (TraceRecorder()
-          ..skip('Mic', 'typed input')
-          ..skip('VAD', 'typed input')
-          ..skip('Speech-to-text', 'typed input'));
-    final result = _lock.then((_) => _run(transcript, effectiveTrace));
+    final via = trace == null ? ChatInput.typed : ChatInput.voice;
+    if (via == ChatInput.typed) _chat(PilotMessage(transcript, via: via));
+    final result =
+        _lock.then((_) => _run(transcript, trace ?? _typedTrace(), via: via));
     _lock = result.then<void>((_) {}, onError: (_) {});
     return result;
   }
@@ -583,6 +547,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// Bypasses the call-word gate (a typed question is unambiguous) and always
   /// goes through lore, following a pending clarification if there is one.
   Future<LoreReply?> runLore(String text) {
+    _chat(PilotMessage(text, via: ChatInput.typed));
     final result = _lock.then((_) => _runLoreDirect(text));
     _lock = result.then<void>((_) {}, onError: (_) {});
     return result;
@@ -592,22 +557,26 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// (`"AVA, ..."`) runs the normal command/lore pipeline, call-word gated
   /// exactly like voice; a bare question with no call word skips straight to
   /// [runLore] when lore is on, so a typed question never needs a prefix.
+  /// The typed text shows in the chat at once, before any reply.
   Future<void> ask(String text) {
+    _chat(PilotMessage(text, via: ChatInput.typed));
     final result = _lock.then((_) => _ask(text));
     _lock = result.then<void>((_) {}, onError: (_) {});
     return result;
   }
 
+  static TraceRecorder _typedTrace() => TraceRecorder()
+    ..skip('Mic', 'typed input')
+    ..skip('VAD', 'typed input')
+    ..skip('Speech-to-text', 'typed input');
+
+  void _chat(ChatMessage message) =>
+      ref.read(chatLogProvider.notifier).add(message);
+
   Future<void> _ask(String text) async {
     final address = await _parseAddress(text);
     if (address.addressed) {
-      await _run(
-        text,
-        TraceRecorder()
-          ..skip('Mic', 'typed input')
-          ..skip('VAD', 'typed input')
-          ..skip('Speech-to-text', 'typed input'),
-      );
+      await _run(text, _typedTrace(), via: ChatInput.typed);
       return;
     }
     if (isHelpQuestion(text)) {
@@ -617,6 +586,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     if (ref.read(loreEnabledProvider)) {
       await _runLoreDirect(text);
     } else {
+      _chat(NeedsCallWordNote());
       state = const AsyncData(Ignored(IgnoreReason.noCallWord));
     }
   }
@@ -628,7 +598,10 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     'Spoken reply',
   ];
 
-  Future<bool> _run(String transcript, TraceRecorder trace) async {
+  /// [via] typed: the caller already put the text in the chat. Spoken text
+  /// only goes there once it's addressed (background speech never does).
+  Future<bool> _run(String transcript, TraceRecorder trace,
+      {required ChatInput via}) async {
     final console = ref.read(consoleLogProvider);
 
     // Always surface the raw input text, verbose or not.
@@ -655,33 +628,52 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       return false;
     }
     final command = address.command;
+    if (via == ChatInput.voice) _chat(PilotMessage(transcript, via: via));
 
     final loreEnabled = ref.read(loreEnabledProvider);
     final commandsEnabled = ref.read(enabledCommandsProvider).isNotEmpty;
     final session = ref.read(loreSessionProvider);
     final questionShaped = isQuestionShaped(command);
 
-    LoreRepository? repo;
-    var hasEntityHit = false;
+    // Names are resolved once per utterance: routing needs them, and the
+    // lore turn reuses them (and this timing) rather than resolving again.
+    final loreTrace = TraceRecorder();
+    List<EntityHit>? loreHits;
     if (loreEnabled) {
-      repo = await ref.read(loreRepositoryProvider.future);
-      if (repo != null) hasEntityHit = repo.resolveEntities(command).isNotEmpty;
+      final repo = await ref.read(loreRepositoryProvider.future);
+      if (repo != null) {
+        loreHits = loreTrace.stepSync<List<EntityHit>>(
+            'Resolve names', () => repo.resolveEntities(command),
+            detail: describeHits);
+      }
+    }
+    final hits = loreHits ?? const <EntityHit>[];
+    final hasEntityHit = hits.isNotEmpty;
+    final lore = (hits: loreHits, trace: loreTrace);
+
+    // An optional "closest spots" offer only takes a place or a yes/no — any
+    // other utterance drops it and is routed as if nothing were pending.
+    final claimed = session.claims(command, hits);
+    if (!claimed && session.hasOffer) {
+      session.cancel();
+      syncLoreUi(ref, session);
     }
 
     final route = routeUtterance(
-      sessionPending: session.isPending,
+      sessionPending: claimed,
       loreEnabled: loreEnabled,
       questionShaped: questionShaped,
       commandsEnabled: commandsEnabled,
       hasEntityHit: hasEntityHit,
       isHelpQuestion: isHelpQuestion(command),
+      isLocationStatement: isLocationStatement(command, hits),
     );
 
     switch (route) {
       case SessionRoute():
         // No CommandTrace for lore — its own [loreReply] log entry carries
         // its trace (mode, facts used, latency; see lore_trace_dialog.dart).
-        await _continueLoreSession(command, console);
+        await _continueLoreSession(command, console, lore);
         return false;
 
       case HelpRoute():
@@ -689,7 +681,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
         return false;
 
       case LoreRoute():
-        await _askLoreAndReport(command, address.call, console);
+        await _askLoreAndReport(command, address.call, console, lore);
         return false;
 
       case CommandRoute():
@@ -701,6 +693,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
           loreEnabled: loreEnabled,
           hasEntityHit: hasEntityHit,
           call: address.call,
+          lore: lore,
         );
 
       case IgnoredRoute(:final reason):
@@ -716,12 +709,23 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
           trace.skip(stage, why);
         }
         final outcome = 'Ignored — $why';
+        final finished = trace.finish(outcome);
         console.commandRun(outcome,
             data: (
-              trace: trace.finish(outcome),
+              trace: finished,
               keybind: null,
               notPressed: const [],
             ));
+        // A repeat was already answered; the rest were addressed to A.V.A
+        // and deserve a word on why nothing happened.
+        if (reason != IgnoreReason.duplicateLore) {
+          _chat(CommandFeedback(
+            status: CommandFeedbackStatus.ignored,
+            label: outcome,
+            trace: finished,
+            ignored: reason,
+          ));
+        }
         state = AsyncData(Ignored(reason));
         return false;
     }
@@ -735,9 +739,11 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     required bool loreEnabled,
     required bool hasEntityHit,
     required String? call,
+    required _LoreTurnStart lore,
   }) async {
     final now = DateTime.now();
-    if (command == _lastCommand && now.difference(_lastFiredAt) < _dedupeWindow) {
+    if (command == _lastCommand &&
+        now.difference(_lastFiredAt) < kUtteranceRepeatWindow) {
       const reason = 'Duplicate — repeated, ignored';
       console.transcript('Ignored — $reason: "$transcript"');
       for (final stage in _preResolverStages) {
@@ -777,7 +783,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
           hasEntityHit: hasEntityHit,
         )) {
       console.transcript('Not a recognised command — trying lore: "$command"');
-      await _askLoreAndReport(command, call, console);
+      await _askLoreAndReport(command, call, console, lore);
       return false;
     }
 
@@ -819,28 +825,32 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       ],
     ));
 
-    // Recognised-but-not-injected (game not running/focused) still counts as
-    // a command run for the card, flagged with a warning instead of success.
+    // Recognised-but-not-injected (game not running/focused) is shown like a
+    // run, flagged with a warning instead of success; anything else that
+    // didn't run says why, with the keys it would have pressed.
     final injected = results.where((r) => r.didExecute).toList();
     final blocked = results
         .where((r) => r.outcome == CommandOutcome.gameNotFocused)
         .toList();
     final shown = injected.isNotEmpty ? injected : blocked;
-    if (shown.isNotEmpty) {
-      ref.read(lastExecutedCommandProvider.notifier).record(
-            ExecutedCommand(
-              label: shown
-                  .map((r) => kIntentByAction[r.intent?.action]?.label ?? r.message)
-                  .join(' · '),
-              trace: finished,
-              at: DateTime.now(),
-              status: injected.isNotEmpty
-                  ? CommandRunStatus.succeeded
-                  : CommandRunStatus.notInjected,
-              keys: [for (final r in shown) ...r.chords],
-            ),
-          );
-    }
+    _chat(CommandFeedback(
+      status: injected.isNotEmpty
+          ? CommandFeedbackStatus.executed
+          : blocked.isNotEmpty
+              ? CommandFeedbackStatus.notInjected
+              : CommandFeedbackStatus.failed,
+      label: shown.isEmpty
+          ? outcome
+          : shown
+              .map((r) => kIntentByAction[r.intent?.action]?.label ?? r.message)
+              .join(' · '),
+      trace: finished,
+      keys: [for (final r in shown) ...r.chords],
+      notPressed: [
+        for (final r in results)
+          if (!r.didExecute) ...r.wouldPress,
+      ],
+    ));
 
     return executed;
   }
@@ -851,9 +861,10 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// toggled off/corpus uninstalled between the route decision and here)
   /// degrades to [IgnoreReason.loreDisabled].
   Future<void> _askLoreAndReport(
-      String command, String? call, ConsoleLog console) async {
+      String command, String? call, ConsoleLog console, _LoreTurnStart lore) async {
     final now = DateTime.now();
-    if (command == _lastLoreText && now.difference(_lastLoreFiredAt) < _dedupeWindow) {
+    if (command == _lastLoreText &&
+        now.difference(_lastLoreFiredAt) < kUtteranceRepeatWindow) {
       console.transcript('Ignored — duplicate lore question: "$command"');
       state = const AsyncData(Ignored(IgnoreReason.duplicateLore));
       return;
@@ -861,6 +872,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
 
     final ask = await ref.read(askLoreProvider.future);
     if (ask == null) {
+      _chat(LoreUnavailableNote());
       state = const AsyncData(Ignored(IgnoreReason.loreDisabled));
       return;
     }
@@ -875,12 +887,15 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     }
 
     final reply = await ask.ask(command,
-        languageTag: ref.read(replyLanguageProvider), addressedCall: addressedShipId);
+        languageTag: ref.read(replyLanguageProvider),
+        addressedCall: addressedShipId,
+        hits: lore.hits,
+        trace: lore.trace);
     _lastLoreText = command;
     _lastLoreFiredAt = now;
     syncLoreUi(ref, ask.session);
 
-    console.loreReply(command, data: reply);
+    _logLore(console, command, reply);
     state = AsyncData(LoreReplied(reply));
   }
 
@@ -888,7 +903,8 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// three"`). Leaves state untouched (and the session pending) when the
   /// utterance still doesn't resolve the pending facet — nothing to report
   /// yet, same as the old "duplicate" early-outs never touched state either.
-  Future<void> _continueLoreSession(String command, ConsoleLog console) async {
+  Future<void> _continueLoreSession(
+      String command, ConsoleLog console, _LoreTurnStart lore) async {
     final ask = await ref.read(askLoreProvider.future);
     final session = ref.read(loreSessionProvider);
     if (ask == null) {
@@ -897,23 +913,45 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       // than leave the pilot stuck waiting forever.
       session.cancel();
       syncLoreUi(ref, session);
+      _chat(LoreUnavailableNote());
       state = const AsyncData(Ignored(IgnoreReason.loreDisabled));
       return;
     }
 
-    final reply =
-        await ask.continueSession(command, languageTag: ref.read(replyLanguageProvider));
+    final reply = await ask.continueSession(command,
+        languageTag: ref.read(replyLanguageProvider), hits: lore.hits, trace: lore.trace);
     syncLoreUi(ref, session);
-    if (reply == null) return;
+    if (reply == null) {
+      _noteStillWaiting(session);
+      return;
+    }
 
-    console.loreReply(command, data: reply);
+    _logLore(console, command, reply);
     state = AsyncData(LoreReplied(reply));
+  }
+
+  /// The reply entry (DETAILS opens its trace) plus its cost on one line, so
+  /// a slow or CPU-heavy turn shows in the log without opening anything; and
+  /// the reply's balloon in the chat.
+  void _logLore(ConsoleLog console, String question, LoreReply reply) {
+    console.loreReply(question, data: reply);
+    if (reply.stages.isNotEmpty) console.info('Lore turn ${stageSummary(reply)}');
+    _chat(AvaAnswer(question: question, reply: reply));
+  }
+
+  /// A message that didn't answer the pending ask gets no reply of its own
+  /// (the session stays pending); the chat says what's still awaited.
+  void _noteStillWaiting(LoreSession session) {
+    if (session.isPending) _chat(StillWaitingNote(session.state));
   }
 
   Future<LoreReply?> _runLoreDirect(String text) async {
     final session = ref.read(loreSessionProvider);
     final ask = await ref.read(askLoreProvider.future);
-    if (ask == null) return null;
+    if (ask == null) {
+      _chat(LoreUnavailableNote());
+      return null;
+    }
 
     // A follow-up that still doesn't resolve the pending facet returns null
     // (session stays pending, same as the voice path) — it never silently
@@ -924,8 +962,10 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
         : await ask.ask(text, languageTag: languageTag);
     syncLoreUi(ref, session);
     if (reply != null) {
-      ref.read(consoleLogProvider).loreReply(text, data: reply);
+      _logLore(ref.read(consoleLogProvider), text, reply);
       state = AsyncData(LoreReplied(reply));
+    } else {
+      _noteStillWaiting(session);
     }
     return reply;
   }
@@ -933,9 +973,9 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// A question about A.V.A itself ("what can you help me with?"), not the
   /// corpus — no repo/LLM call, built synchronously from already-curated
   /// data (`lib/game/domain/assistant_help.dart`). Reported through the same
-  /// [LoreReplied]/`console.loreReply` plumbing as a real lore turn so it
-  /// shows up in the log panel with a working DETAILS trace, without a new
-  /// outcome type or UI.
+  /// [LoreReplied]/[_logLore] plumbing as a real lore turn so it shows up in
+  /// the chat and the log with a working DETAILS trace, without a new outcome
+  /// type or UI.
   Future<void> _answerHelp(String question) async {
     final enabled = ref.read(enabledCommandsProvider);
     final commands = [
@@ -950,7 +990,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       mode: LoreReplyMode.template,
       outcome: LoreOutcome.answered,
     );
-    ref.read(consoleLogProvider).loreReply(question, data: reply);
+    _logLore(ref.read(consoleLogProvider), question, reply);
     state = AsyncData(LoreReplied(reply));
   }
 

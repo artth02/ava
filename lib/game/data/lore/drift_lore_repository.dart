@@ -6,11 +6,12 @@ library;
 import '../../../core/ml/text_embedder.dart';
 import '../../../core/text/natural_join.dart';
 import '../../../core/text/normalize.dart';
+import '../../../core/trace/command_trace.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../db/database.dart';
 import 'chunk_vectors.dart';
 import 'entity_index.dart';
-import 'ingest/strata_mining_source.dart' show parseRelativeYield;
+import 'ingest/strata_mining_source.dart' show parseRelativeYield, parseSiteMethod;
 
 const _facetPriority = [Facet.size, Facet.grade, Facet.variant, Facet.ship];
 
@@ -171,6 +172,14 @@ class DriftLoreRepository implements LoreRepository {
     return index.resolve(text, limit: limit);
   }
 
+  @override
+  PlacePath placeOf(String locationId) {
+    if (_entityIndex == null) {
+      throw StateError('DriftLoreRepository.warmUp() has not run yet.');
+    }
+    return _pathFor(locationId);
+  }
+
   /// The entity ids a group hit ([isGroupId]) stands for.
   List<String> _members(EntityHit hit) {
     final index = _entityIndex;
@@ -179,15 +188,29 @@ class DriftLoreRepository implements LoreRepository {
   }
 
   @override
-  Future<LoreContext> retrieve(QuestionFrame frame) async {
+  Future<LoreContext> retrieve(QuestionFrame frame, {TraceRecorder? trace}) async {
     final ranking = frame.ranking;
     if (ranking != null && ranking.attribute.rankMeasure != null) {
-      return _rankedByMeasure(frame, ranking);
+      return _timed(trace, 'Rank', () => _rankedByMeasure(frame, ranking),
+          detail: (ctx) => '${ctx.candidates.length} ranked');
     }
-    final candidates = await _buildCandidates(frame);
+    final candidates = await _timed(trace, 'Candidates', () => _buildCandidates(frame),
+        detail: (cs) => '${cs.length} found');
     final missing = _missingFacets(frame, candidates);
-    final passages = await _retrievePassages(frame, candidates);
+    final passages = await _retrievePassages(frame, candidates, trace);
+    return _timed(trace, 'Places', () => _withPlaces(frame, candidates, missing, passages, ranking),
+        detail: (ctx) => '${ctx.mineSites.length} sites, ${ctx.listings.length} listings');
+  }
 
+  /// [body] as a [trace] step when there's a trace to record into.
+  static Future<T> _timed<T>(TraceRecorder? trace, String label, Future<T> Function() body,
+          {String Function(T result)? detail}) =>
+      trace == null ? body() : trace.step(label, body, detail: detail);
+
+  /// Where the candidates are sold, mined or carried, and the answer's
+  /// reference place.
+  Future<LoreContext> _withPlaces(QuestionFrame frame, List<LoreCandidate> candidates,
+      List<Facet> missing, List<LorePassage> passages, Ranking? ranking) async {
     var listings = const <ShopListing>[];
     var stockOnShips = const <String>[];
     var mineSites = const <MineSite>[];
@@ -233,6 +256,7 @@ class DriftLoreRepository implements LoreRepository {
       mineSites = mineSites.reversed.toList();
     }
 
+    final near = frame.near;
     return LoreContext(
       frame: frame,
       candidates: candidates,
@@ -241,6 +265,7 @@ class DriftLoreRepository implements LoreRepository {
       listings: listings,
       mineSites: mineSites,
       stockOnShips: stockOnShips,
+      origin: near == null ? null : _pathFor(near.id),
     );
   }
 
@@ -383,7 +408,7 @@ class DriftLoreRepository implements LoreRepository {
     final seen = <String>{};
     return [
       for (final l in priced)
-        if (seen.add(l.locationChain.firstOrNull ?? l.shopName)) l,
+        if (seen.add(l.path.place?.id ?? l.shopName)) l,
     ];
   }
 
@@ -618,7 +643,7 @@ class DriftLoreRepository implements LoreRepository {
   // ---- passages ---------------------------------------------------------
 
   Future<List<LorePassage>> _retrievePassages(
-      QuestionFrame frame, List<LoreCandidate> candidates) async {
+      QuestionFrame frame, List<LoreCandidate> candidates, TraceRecorder? trace) async {
     final embedder = _embedder;
     final vectors = _vectors;
     if (embedder == null || vectors == null) return const [];
@@ -636,9 +661,14 @@ class DriftLoreRepository implements LoreRepository {
             : frame.rawText;
     if (queryText.trim().isEmpty) return const [];
 
-    final query = await embedder.embed(queryText);
+    final query = await _timed(trace, 'Embed question', () => embedder.embed(queryText),
+        detail: (_) => '"$queryText"');
     final boostRefs = candidates.map((c) => c.ref.id).toSet();
-    var hits = vectors.topK(query, boostRefs: boostRefs);
+    List<({int id, String kind, String? entityRef, double score})> search() =>
+        vectors.topK(query, boostRefs: boostRefs);
+    var hits = trace == null
+        ? search()
+        : trace.stepSync('Vector search', search, detail: (_) => '${vectors.length} chunks');
     if (frame.kind == QuestionKind.identifyShip) {
       hits = hits.where((h) => h.kind == 'ship').toList(growable: false);
     }
@@ -677,7 +707,7 @@ class DriftLoreRepository implements LoreRepository {
       for (final r in rows)
         ShopListing(
           shopName: r.shopName,
-          locationChain: _chainFor(r.locationId),
+          path: r.locationId == null ? PlacePath.none : _pathFor(r.locationId!),
           priceBuy: r.priceBuy,
           priceSell: r.priceSell,
           priceRent: r.priceRent,
@@ -693,11 +723,12 @@ class DriftLoreRepository implements LoreRepository {
     for (final id in commodityIds) {
       for (final s in await _db.sitesFor(id)) {
         final site = MineSite(
-          locationChain: _chainFor(s.locationId),
+          path: _pathFor(s.locationId),
           note: s.note,
           relativeYield: parseRelativeYield(s.note),
+          method: parseSiteMethod(s.note),
         );
-        final place = site.locationChain.isEmpty ? s.locationId : site.locationChain.first;
+        final place = site.path.place?.id ?? s.locationId;
         final kept = byPlace[place];
         if (kept == null || (site.relativeYield ?? -1) > (kept.relativeYield ?? -1)) {
           byPlace[place] = site;
@@ -708,19 +739,20 @@ class DriftLoreRepository implements LoreRepository {
       ..sort((a, b) => (b.relativeYield ?? -1).compareTo(a.relativeYield ?? -1));
   }
 
-  /// Nearest-first ancestor chain ("Levski", "Delamar", "Nyx") walked in
+  /// Nearest-first ancestor path ("Magda", "Hurston", "Stanton") walked in
   /// memory over the cached [_locationsById] map — a few hundred rows, no
-  /// per-call query.
-  List<String> _chainFor(String? locationId) {
-    final chain = <String>[];
-    var id = locationId;
-    var guard = 0;
-    while (id != null && guard++ < 10) {
+  /// per-call query. Stage 1's integrity check rejects parent cycles; the
+  /// seen-set only keeps a hand-edited corpus from looping.
+  PlacePath _pathFor(String locationId) {
+    final nodes = <PlaceNode>[];
+    final seen = <String>{};
+    String? id = locationId;
+    while (id != null && seen.add(id)) {
       final loc = _locationsById[id];
       if (loc == null) break;
-      chain.add(loc.name);
+      nodes.add(PlaceNode(id: loc.id, name: loc.name, kind: loc.kind));
       id = loc.parentId;
     }
-    return chain;
+    return PlacePath(nodes);
   }
 }

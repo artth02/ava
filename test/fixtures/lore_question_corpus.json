@@ -28,14 +28,147 @@
     {
       "ask": "where iron is located?",
       "about": ["location"],
-      "contains": ["Iron can be mined at"],
-      "notContains": ["I don't have", "Not sure"]
+      "contains": ["Iron is mined by ship in ", "Stanton", "Pyro", "Richest: "],
+      "order": ["Iron is mined by ship in ", "Richest: ", "Tell me where you are and I'll point you to the closest spots."],
+      "notContains": ["I don't have", "Not sure", "plus "],
+      "then": [
+        {
+          "say": "I'm at Lorville",
+          "contains": ["Closest to Lorville: Magda near Hurston (~35%)", "Elsewhere in Stanton: "],
+          "notContains": ["Tell me where you are", "I don't have"]
+        }
+      ]
+    },
+    {
+      "ask": "where iron is located?",
+      "about": ["location"],
+      "contains": ["Tell me where you are and I'll point you to the closest spots."],
+      "then": [
+        {
+          "say": "I am on stanton close to crusader",
+          "contains": ["Closest to Crusader: Yela Belt near Yela (~21%)", "Elsewhere in Stanton: "],
+          "notContains": ["Nothing near", "Tell me where you are", "I don't have"]
+        }
+      ]
+    },
+    {
+      "ask": "where can I find iron?",
+      "about": ["location"],
+      "contains": ["Tell me where you are"],
+      "then": [
+        {
+          "say": "pyro IV",
+          "contains": ["Pyro IV"],
+          "notContains": ["I don't have"]
+        },
+        {
+          "say": "Where can I find aluminium?",
+          "about": ["location"],
+          "contains": ["In Pyro: Terminus Belt", "In Stanton: Hurston (~44%)"],
+          "notContains": ["I don't have"]
+        },
+        {
+          "say": "What's the best system then?",
+          "about": ["location"],
+          "contains": ["Best systems to mine Aluminum: Stanton (up to ~44% at Hurston, "],
+          "order": ["Stanton (", "Nyx (~21% at Keeger Belt)", "Pyro (~15% at Terminus Belt)"],
+          "notContains": ["The term system", "I don't have"]
+        }
+      ]
+    },
+    {
+      "ask": "Where can I find tungstein?",
+      "about": ["location"],
+      "contains": ["Tungsten", "L-Point Field (Type F) in Stanton"],
+      "then": [
+        {
+          "say": "I am in Nyx",
+          "contains": ["Got it, you're in Nyx."]
+        },
+        {
+          "say": "Where can I find it?",
+          "about": ["location"],
+          "contains": ["None in Nyx.", "In Pyro: ", "In Stanton: L-Point Field (Type F) (~29%)"],
+          "notContains": ["I don't have"]
+        },
+        {
+          "say": "This means I can only mine it in pyro?",
+          "contains": [
+            "No, Tungsten is also mined by ship at L-Point Field (Type F) in Stanton (~29%).",
+            "In Pyro: "
+          ],
+          "notContains": ["I don't have", "It's a system"]
+        }
+      ]
+    },
+    {
+      "ask": "Where can I find iron?",
+      "about": ["location"],
+      "contains": ["Iron is mined by ship in "],
+      "then": [
+        {
+          "say": "What's the best system then?",
+          "contains": ["Best systems to mine Iron: Pyro ("],
+          "notContains": ["The term system", "I don't have"]
+        }
+      ]
+    },
+    {
+      "ask": "I'm in Stanton",
+      "about": ["pilot location"],
+      "contains": ["Got it, you're in Stanton."],
+      "then": [
+        {
+          "say": "Where can I mine iron?",
+          "contains": ["In Stanton: ", "Magda near Hurston (~35%)"],
+          "notContains": ["Nothing near", "Closest to Stanton", "I don't have"]
+        }
+      ]
     },
     {
       "ask": "Where to find iron?",
       "about": ["location"],
-      "contains": ["Iron can be mined at"],
-      "notContains": ["I don't have"]
+      "contains": ["Iron is mined by ship in ", "Tell me where you are"],
+      "notContains": ["I don't have"],
+      "then": [
+        {
+          "say": "no thanks",
+          "contains": ["Okay."]
+        }
+      ]
+    },
+    {
+      "ask": "Where's the closest place to mine iron?",
+      "about": ["location"],
+      "contains": ["Where are you? Name a planet, moon or station."],
+      "then": [
+        {
+          "say": "Port Tressler",
+          "contains": ["Closest to Port Tressler: ", "Calliope near MicroTech (~33%)", "Elsewhere in Stanton: "],
+          "notContains": ["Tell me where you are"]
+        }
+      ]
+    },
+    {
+      "ask": "Where can I mine iron near Hurston?",
+      "about": ["location"],
+      "contains": ["Closest to Hurston: Magda near Hurston (~35%)"],
+      "notContains": ["Tell me where you are", "I don't have"]
+    },
+    {
+      "ask": "I'm at Lorville",
+      "about": ["pilot location"],
+      "contains": ["Got it, you're at Lorville on Hurston."],
+      "then": [
+        {
+          "say": "Where can I buy the Panther Repeater?",
+          "contains": [
+            "Closest to Lorville, you can buy it at HUR-L2 Faithful Dream Station near Hurston (42,715 aUEC)",
+            "Elsewhere in Stanton: New Babbage near MicroTech (36,308 aUEC)"
+          ],
+          "notContains": ["I don't have", "Tell me where you are"]
+        }
+      ]
     },
     {
       "ask": "What's iron scanner code?",
@@ -154,7 +287,7 @@
     {
       "ask": "Where can I mine Quantainium?",
       "about": ["location"],
-      "contains": ["Quantainium can be mined at "],
+      "contains": ["Quantainium ", "mined by ship"],
       "notContains": ["I don't have"]
     },
     {

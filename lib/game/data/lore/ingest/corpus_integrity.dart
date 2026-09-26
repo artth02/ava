@@ -91,6 +91,21 @@ CorpusIntegrityReport enforceCorpusIntegrity(CorpusDraft draft,
   for (final l in draft.locations) {
     check('locations.parentId', l.id, l.parentId, ids[EntityKind.location]!);
   }
+  // Answers walk the tree up to the system ("closest spots"): a loop would
+  // make every place in it its own ancestor.
+  final parentOf = {for (final l in draft.locations) l.id: l.parentId};
+  final reported = <String>{};
+  for (final start in parentOf.keys) {
+    final seen = <String>{start};
+    var id = parentOf[start];
+    while (id != null) {
+      if (!seen.add(id)) {
+        if (reported.add(id)) problems.add('locations.parentId: cycle through $id');
+        break;
+      }
+      id = parentOf[id];
+    }
+  }
 
   final seenAttributes = <(EntityKind, String, Measure)>{};
   for (final a in draft.attributes) {

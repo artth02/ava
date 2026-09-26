@@ -89,12 +89,64 @@ class Success extends ChatCompletionResult {
     this.promptTokens,
     this.completionTokens,
     required this.elapsed,
+    this.timings,
   });
 
   final String content;
   final int? promptTokens;
   final int? completionTokens;
   final Duration elapsed;
+
+  /// llama.cpp's own breakdown of the call; null from a server that
+  /// doesn't send one.
+  final LlmTimings? timings;
+}
+
+/// llama-server's `timings` block: where the server's time went. The prompt
+/// part is what `cache_prompt` saves; generation is where a small model on
+/// the CPU spends most of it.
+class LlmTimings {
+  const LlmTimings({
+    required this.cachedTokens,
+    required this.promptTokens,
+    required this.promptMs,
+    required this.generatedTokens,
+    required this.generationMs,
+  });
+
+  /// Reads a `timings` JSON object; null when it isn't one or lacks a field.
+  static LlmTimings? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final promptN = json['prompt_n'], promptMs = json['prompt_ms'];
+    final predictedN = json['predicted_n'], predictedMs = json['predicted_ms'];
+    if (promptN is! num || promptMs is! num || predictedN is! num || predictedMs is! num) {
+      return null;
+    }
+    final cached = json['cache_n'];
+    return LlmTimings(
+      cachedTokens: cached is num ? cached.toInt() : 0,
+      promptTokens: promptN.toInt(),
+      promptMs: promptMs.toDouble(),
+      generatedTokens: predictedN.toInt(),
+      generationMs: predictedMs.toDouble(),
+    );
+  }
+
+  /// Prompt tokens served from the KV cache, not evaluated again.
+  final int cachedTokens;
+
+  /// Prompt tokens actually evaluated.
+  final int promptTokens;
+  final double promptMs;
+  final int generatedTokens;
+  final double generationMs;
+
+  /// "312 prompt tok (1024 cached) / 180 ms · 41 tok / 610 ms".
+  String describe() {
+    final cached = cachedTokens > 0 ? ' ($cachedTokens cached)' : '';
+    return '$promptTokens prompt tok$cached / ${promptMs.round()} ms · '
+        '$generatedTokens tok / ${generationMs.round()} ms';
+  }
 }
 
 class Failure extends ChatCompletionResult {
@@ -181,6 +233,7 @@ class ChatCompletionClient implements Llm {
       promptTokens: promptTokens,
       completionTokens: completionTokens,
       elapsed: sw.elapsed,
+      timings: LlmTimings.fromJson(json['timings']),
     );
   }
 

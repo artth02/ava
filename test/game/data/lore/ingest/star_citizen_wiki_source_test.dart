@@ -378,6 +378,40 @@ void main() {
       expect(result.added, 1);
       expect(result.unplaced, 1);
     });
+
+    test('a Lagrange station hangs under its L-point, not the system the API names', () {
+      final draft = CorpusDraft(
+        locations: const [
+          LocationDraft(id: 'STANTON', name: 'Stanton', nameNorm: 'stanton', kind: 'system'),
+          LocationDraft(
+              id: 'strata_hur-l1', name: 'HUR-L1', nameNorm: 'hur l1', kind: 'lagrange', parentId: 'strata_hur'),
+          LocationDraft(id: 'strata_cru', name: 'Crusader', nameNorm: 'crusader', kind: 'planet', parentId: 'STANTON'),
+        ],
+        shops: const [
+          // Live starmap_location rows (4.10).
+          ShopDraft(
+            id: 'terminal-1',
+            name: 'Admin - HUR-L1',
+            place: StarmapPlace(
+                key: 'hur-l1-green-glade-station',
+                name: 'HUR-L1 Green Glade Station',
+                parentName: 'Stanton',
+                systemName: 'Stanton'),
+          ),
+          ShopDraft(
+            id: 'terminal-2',
+            name: 'Orison',
+            place: StarmapPlace(key: 'orison', name: 'Orison', parentName: 'Crusader', systemName: 'Stanton'),
+          ),
+        ],
+      );
+
+      resolveShopLocations(draft);
+
+      final parent = {for (final l in draft.locations) l.name: l.parentId};
+      expect(parent['HUR-L1 Green Glade Station'], 'strata_hur-l1');
+      expect(parent['Orison'], 'strata_cru', reason: 'a named parent that is a planet stays');
+    });
   });
 
   test('parseStarSystem reads the system facts and its multilingual prose',

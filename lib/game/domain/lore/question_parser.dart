@@ -44,9 +44,36 @@ final _howToGetWords = RegExp(
   caseSensitive: false,
 );
 final _whereToMineWords = RegExp(
-  r'\b(?:mine|mining|harvest|harvesting)\b',
+  r'\b(?:mine|mining|harvest|harvesting|collect|collecting|gather|gathering|forage|foraging)\b',
   caseSensitive: false,
 );
+
+/// "Closest place to mine iron", "nearest terminal", "near me".
+final _nearestWords = RegExp(
+  r'\b(?:closest|nearest|near me|near here|around me|around here|close to me|close by|nearby)\b',
+  caseSensitive: false,
+);
+
+/// First person, then a place preposition: "I'm at Lorville", "we are
+/// orbiting Hurston", "currently on Daymar". Only a statement when it names
+/// a location and isn't question-shaped — see [isLocationStatement].
+final _locationStatement = RegExp(
+  r"^\W*(?:(?:hey|ok|okay|so|well)\W+)?(?:i'?m|i am|im|we'?re|we are|currently|now|right now)\b"
+  r'.*\b(?:at|on|in|near|around|by|orbiting|over|parked at|docked at|landed at|landed on)\b',
+  caseSensitive: false,
+);
+
+/// True when [text] tells A.V.A where the pilot is — not a question, opens
+/// in the first person with a place preposition, and [hits] include a
+/// location.
+bool isLocationStatement(String text, List<EntityHit> hits) =>
+    !isQuestionShaped(text) &&
+    opensWithPilotPlace(text) &&
+    hits.any((h) => h.ref.kind == EntityKind.location);
+
+/// [text] opens by saying where the pilot is ("I'm at Lorville, where can
+/// I sell iron?") — a question can do that too; its place is remembered.
+bool opensWithPilotPlace(String text) => _locationStatement.hasMatch(text);
 final _loadoutWords = RegExp(
   r"\b(?:loadout|components?|parts|equipped with|fitted with|stock (?:with|loadout)|"
   r"come(?:s)? equipped|what(?:'s| is| does it) (?:come|ship) with|hardpoints?|weapons? does)\b",
@@ -119,6 +146,9 @@ const _stopwords = {
   'find', 'get', 'buy',
   // Conversational filler ("tell me *about*", "can you give me some info").
   'about', 'can', 'you', 'give', 'some', 'information', 'details', 'know', 'please',
+  // Proximity words ([_nearestWords]) — they reorder places, they don't
+  // describe the thing asked about.
+  'closest', 'nearest', 'near', 'nearby', 'around', 'close',
 };
 
 List<String> _extractDescriptors(String text) {
@@ -190,7 +220,64 @@ final _superlativeIndex = [
 const _rankFillerWords = {
   ..._stopwords, 'one', 'ones', 'there', 'any', 'all', 'out', 'currently', 'right', 'now',
   'place', 'places', 'spot', 'spots', 'should', 'would', 'could', 'go', 'will',
+  // Conversation glue ("what's the best system *then*"), and the "s" of
+  // "what's" once normalized ("what s").
+  'then', 'also', 's',
 };
+
+/// A place ranking over whole star systems: "best system to mine iron".
+const _systemNouns = {'system', 'systems'};
+
+/// A place ranking about terminals rather than mine sites: "which system
+/// sells Agricium for the most".
+final _tradeWords =
+    RegExp(r'\b(?:sells?|sold|selling|buys?|buying|bought|purchase|rents?|rental|renting)\b');
+
+/// Words that point back at what was just discussed: "what's *its* mass",
+/// "best system *then*", "*and* the cheapest place?". Not "that"/"this": a
+/// relative clause ("the ship that has…") isn't a reference back.
+final _continuationCue = RegExp(r"\b(?:it|its|them|they|then|also|what about)\b|^\W*and\b");
+
+/// A pronoun standing in for the subject itself: with nothing else named,
+/// the question is about the last subject whatever else it says ("This
+/// means I can only mine *it* in Pyro?"). "then"/"also" only glue a
+/// sentence on, so they need the stricter every-word-frames test.
+final _subjectPronoun = RegExp(r'\b(?:it|its|them|they)\b');
+
+/// "Can I *only* mine it in Pyro?" — with a place named, a yes/no question
+/// about whether that place is the only one.
+final _onlyWord = RegExp(r'\bonly\b', caseSensitive: false);
+
+/// Words a follow-up can carry besides its question words: "tell me *more*
+/// about it", "what *else*".
+const _followUpFiller = {'it', 'its', 'them', 'they', 'then', 'also', 'more', 'else'};
+
+final _superlativeWords = {for (final s in _superlativeIndex) ...s.phrase.split(' ')};
+
+/// True when a question that names nothing ([normalized], entity names
+/// already cut out) reads as a follow-up to the last one: a pronoun stands
+/// in for the subject ("can I only mine *it* in Pyro?"), or every word only
+/// frames the question (filler, a superlative, a system noun, "then") and
+/// it either points back or asks something (an attribute, a superlative, a
+/// system ranking). "Which system is best?" and "what's its mass?" do;
+/// "what's the fastest ship then?" doesn't ("ship" scopes it), nor does
+/// "tell me about the javelin" (a name that didn't resolve).
+bool _readsAsFollowUp(String normalized, ({Set<LoreAttribute> attributes, String rest}) matched) {
+  if (_subjectPronoun.hasMatch(normalized)) return true;
+  final words = matched.rest.split(' ').where((w) => w.isNotEmpty).toList();
+  final onlyFraming = words.every((w) =>
+      w.length < 2 ||
+      _rankFillerWords.contains(w) ||
+      _followUpFiller.contains(w) ||
+      _systemNouns.contains(w) ||
+      _superlativeWords.contains(w));
+  if (!onlyFraming) return false;
+  final rest = ' ${matched.rest} ';
+  final asks = matched.attributes.isNotEmpty ||
+      words.any(_systemNouns.contains) ||
+      _superlativeIndex.any((s) => rest.contains(' ${s.phrase} '));
+  return asks || _continuationCue.hasMatch(normalized);
+}
 
 final _rentWords = RegExp(r'\b(?:rent|rental|renting|rented)\b');
 final _sellWords = RegExp(r'\b(?:sell|sold|selling)\b');
@@ -219,10 +306,19 @@ Ranking? _extractRanking(
   final text = ' ${matched.rest} ';
   final hit = _superlativeIndex.where((s) => text.contains(' ${s.phrase} ')).firstOrNull;
   if (hit == null) return null;
+  final bySystem = _systemNouns.any((n) => text.contains(' $n '));
 
   final LoreAttribute attribute;
   if (hit.implied != null) {
     attribute = hit.implied!.$1;
+  } else if (bySystem &&
+      !matched.attributes.contains(LoreAttribute.location) &&
+      !matched.attributes.contains(LoreAttribute.price)) {
+    // "Best system": a place ranking whose attribute is in the verb, if
+    // any — trading ("which system sells Agricium for the most") ranks
+    // terminals, anything else ("best system then", "best system to mine
+    // it") ranks mine sites.
+    attribute = _tradeWords.hasMatch(normalized) ? LoreAttribute.price : LoreAttribute.location;
   } else {
     final asked = matched.attributes;
     // "radar signature" also matches its alternative, the rock scanner
@@ -259,10 +355,14 @@ Ranking? _extractRanking(
   final scopeWords = matched.rest
       .replaceAll(RegExp(' ?\\b${RegExp.escape(hit.phrase)}\\b ?'), ' ')
       .split(' ')
-      .where((w) => w.isNotEmpty && !_rankFillerWords.contains(w))
+      .where((w) => w.isNotEmpty && !_rankFillerWords.contains(w) && !_systemNouns.contains(w))
       .join(' ');
   return Ranking(attribute, order,
-      word: hit.phrase, implied: hit.implied != null, side: side, scopeWords: scopeWords);
+      word: hit.phrase,
+      implied: hit.implied != null,
+      side: side,
+      scopeWords: scopeWords,
+      level: isPlace && bySystem ? PlaceLevel.system : PlaceLevel.site);
 }
 
 /// True when [hit]'s words sit inside a stat phrase the question
@@ -306,11 +406,15 @@ class QuestionParser {
   /// itself named a ship ("Gladius, what's your cargo?") — passed straight
   /// through as [QuestionFrame.addressedShipId]. [entityHits], when the caller
   /// has already resolved them, are carried on the frame and kept out of
-  /// attribute matching.
+  /// attribute matching. [carriedSubject] is the conversation's subject for
+  /// a question that named none ([QuestionFrame.followsUp]); it's answered
+  /// about as if it had been said, and the frame is marked
+  /// [QuestionFrame.carried].
   QuestionFrame parse(
     String text, {
     String? addressedCall,
     List<EntityHit> entityHits = const [],
+    EntityHit? carriedSubject,
   }) {
     final slots = _extractSlots(text);
     final unknown = <Facet>{};
@@ -330,9 +434,35 @@ class QuestionParser {
     // "What's the Gladius's armor?" asks about the Gladius.
     final question = normalizeName(text);
     final named = entityHits.where((h) => !_inStatPhrase(h, question)).toList();
-    final hits = named.isEmpty ? entityHits : named;
+    var hits = [
+      // Not in the text, so nothing of it is stripped from the question.
+      if (carriedSubject != null)
+        EntityHit(ref: carriedSubject.ref, family: carriedSubject.family, score: 1, matchedText: ''),
+      ...named.isEmpty ? entityHits : named,
+    ];
 
-    final withoutEntities = _stripEntities(text, hits);
+    // "I'm at Lorville": where the pilot is, not a question about Lorville.
+    if (isLocationStatement(text, hits)) {
+      final place = hits.firstWhere((h) => h.ref.kind == EntityKind.location);
+      return QuestionFrame(
+        rawText: text,
+        kind: QuestionKind.statesLocation,
+        entityHits: hits,
+        addressedShipId: addressedCall,
+        near: place.ref,
+      );
+    }
+
+    // A place named alongside the subject ("mine iron near Hurston", "buy
+    // the Panther in Lorville") is where the answer is relative to, not
+    // what it's about — it leaves the hits the answer is built from.
+    final subjects = hits.where((h) => h.ref.kind != EntityKind.location).toList();
+    final nearHit = subjects.isEmpty
+        ? null
+        : hits.where((h) => h.ref.kind == EntityKind.location).firstOrNull;
+    if (nearHit != null) hits = subjects;
+
+    final withoutEntities = _stripEntities(text, [...hits, ?nearHit]);
     final matched = _matchAttributes(withoutEntities);
     final ranking = _extractRanking(normalizeName(withoutEntities), matched, hits);
     var kind = _classify(withoutEntities);
@@ -356,6 +486,14 @@ class QuestionParser {
       priceSide: attributes.contains(LoreAttribute.price) || kind == QuestionKind.howToGet
           ? priceSideOf(normalizeName(withoutEntities))
           : null,
+      near: nearHit?.ref,
+      wantsNearest: _nearestWords.hasMatch(withoutEntities),
+      followsUp: subjects.isEmpty &&
+          addressedCall == null &&
+          kind != QuestionKind.identifyShip &&
+          _readsAsFollowUp(normalizeName(withoutEntities), matched),
+      carried: carriedSubject != null,
+      onlyIn: nearHit != null && _onlyWord.hasMatch(withoutEntities) ? nearHit.ref : null,
     );
   }
 }

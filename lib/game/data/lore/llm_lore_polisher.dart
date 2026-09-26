@@ -3,8 +3,9 @@
 /// concise draft; the LLM rewords it as natural speech for this question.
 /// **Truth is decided before this point — the LLM only changes wording.**
 ///
-/// Never polished: anything but an answer (asks, teaches, not-founds) and a
-/// hedged answer ("I don't have mass data for …") — their exact honest
+/// Never polished: anything but an answer (asks, teaches, not-founds), a
+/// hedged answer ("I don't have mass data for …") and an answer ordered
+/// around the pilot's place ("Closest to … Elsewhere in …") — their exact
 /// wording matters more than style. A polished reply is only kept if it
 /// passes every guard ([polishRejection]); otherwise, and on any transport or
 /// HTTP failure, the draft itself is the reply.
@@ -14,6 +15,7 @@ import 'dart:convert';
 
 import '../../../core/llm/chat_completion_client.dart';
 import '../../../core/logging/console_log.dart';
+import '../../../core/trace/command_trace.dart';
 import '../../domain/lore/lore_reply.dart';
 import '../../domain/lore/lore_session.dart';
 import 'lore_prompt_builder.dart';
@@ -122,38 +124,59 @@ class LlmLorePolisher implements LoreAnswerSynthesizer {
   }) async {
     final draft = await builder.synthesize(decision,
         languageTag: languageTag, turnSeed: turnSeed, history: history);
-    if (decision is! Answer || draft.outcome != LoreOutcome.answered || draft.hedged) {
-      return draft;
+    if (decision is! Answer || draft.outcome != LoreOutcome.answered) {
+      return draft.withStage(polishSkipped('fixed wording'));
     }
+    if (draft.hedged) return draft.withStage(polishSkipped('hedged answer'));
+    // "Closest to Crusader: … Elsewhere in Stanton: …" — the tiers are the
+    // meaning, and a small model flattens them (found live: "The iron is
+    // near Stanton, where Lyria is at ~35%").
+    if (decision.context.origin != null) {
+      return draft.withStage(polishSkipped('ordered around a place'));
+    }
+
+    // The closing offer is fixed wording — only what comes before it is
+    // reworded, and it's appended back unchanged.
+    final followUp = draft.followUp;
+    final body = followUp != null && draft.answer.endsWith(followUp)
+        ? draft.answer.substring(0, draft.answer.length - followUp.length).trim()
+        : draft.answer;
+    String withFollowUp(String text) => followUp == null ? text : '$text $followUp';
 
     final sw = Stopwatch()..start();
     final result = await llm.complete(ChatCompletionRequest(
       messages: prompt.build(
-          question: decision.context.frame.rawText, draft: draft.answer, languageTag: languageTag),
+          question: decision.context.frame.rawText, draft: body, languageTag: languageTag),
       seed: turnSeed,
       // Rewording, not creating — keep it close to the draft.
       temperature: 0.3,
     ));
 
+    sw.stop();
+    // Recorded whatever became of the result: a rejected polish cost the
+    // same CPU as a kept one.
+    TraceStep polishStep(TraceStepStatus status, String detail) =>
+        TraceStep(label: 'Polish', status: status, durationMs: sw.elapsedMilliseconds, detail: detail);
+
     switch (result) {
-      case Success(:final content):
+      case Success(:final content, :final timings):
+        final llmDetail = timings?.describe() ?? 'no server timings';
         final question = decision.context.frame.rawText.trim();
         var polished = cleanPolish(content);
         // A small model sometimes echoes the question before answering it.
         if (question.isNotEmpty && polished.toLowerCase().startsWith(question.toLowerCase())) {
           polished = polished.substring(question.length).trim();
         }
-        final rejection = polishRejection(draft.answer, polished,
+        final rejection = polishRejection(body, polished,
             languageTag: languageTag,
             question: decision.context.frame.rawText,
             names: [for (final c in decision.context.candidates) c.ref.name]);
         if (rejection != null) {
           log?.warning('Lore polish rejected ($rejection) · replying with the draft');
-          return draft;
+          return draft.withStage(polishStep(TraceStepStatus.error, 'rejected: $rejection · $llmDetail'));
         }
-        sw.stop();
         return LoreReply(
-          answer: polished,
+          answer: withFollowUp(polished),
           usedFacts: draft.usedFacts,
           sources: draft.sources,
           languageTag: languageTag,
@@ -162,14 +185,19 @@ class LlmLorePolisher implements LoreAnswerSynthesizer {
           latency: draft.latency + sw.elapsed,
           understood: draft.understood,
           draft: draft.answer,
+          followUp: followUp,
+          stages: [...draft.stages, polishStep(TraceStepStatus.ok, llmDetail)],
         );
       case Failure(:final error, :final detail):
         log?.warning('Lore polish call failed ($error): $detail · replying with the draft');
-        return draft;
+        return draft.withStage(polishStep(TraceStepStatus.error, '${error.name}: $detail'));
     }
   }
-
 }
+
+/// A "Polish" trace stage that didn't run, and why.
+TraceStep polishSkipped(String reason) =>
+    TraceStep(label: 'Polish', status: TraceStepStatus.skipped, detail: reason);
 
 /// The model's plain-text reply as a single clean line: a stray
 /// `<think>…</think>` block, a leading "REPLY:" label (the prompt's example

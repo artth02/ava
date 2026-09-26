@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:ava/core/llm/chat_completion_client.dart';
+import 'package:ava/core/trace/command_trace.dart';
 import 'package:ava/game/data/lore/llm_lore_polisher.dart';
 import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
@@ -55,6 +56,88 @@ void main() {
     final sent = llm.requests.single.messages.last.content;
     expect(sent, contains("QUESTION: What's the mass of the Panther Repeater?"));
     expect(sent, contains('DRAFT: $_draft'));
+  });
+
+  test('a closing offer is never sent to the LLM and comes back word for word', () async {
+    const iron = LoreCandidate(ref: EntityRef(kind: EntityKind.commodity, id: 'Iron', name: 'Iron'));
+    final sites = [
+      for (var i = 0; i < kMaxPlacesNamed + 1; i++)
+        MineSite(
+            path: PlacePath.named(['Site $i', 'Pyro']),
+            note: '',
+            relativeYield: 40.0 - i,
+            method: SiteMethod.ship),
+    ];
+    final decision = Answer(
+        LoreContext(
+          frame: const QuestionFrame(
+              rawText: 'Where is iron?', kind: QuestionKind.describe, attributes: {LoreAttribute.location}),
+          candidates: const [iron],
+          mineSites: sites,
+        ),
+        offer: OfferActivity.mine);
+    const body = 'Iron is mined by ship in Pyro. Richest: Site 0 in Pyro (~40%).';
+    final llm = FakeLlm(queue: [_says('You can mine iron in Pyro, richest at Site 0 in Pyro (~40%).')]);
+
+    final reply = await _polisher(llm).synthesize(decision, languageTag: 'en-US');
+
+    final offer = offerText(OfferActivity.mine);
+    expect(llm.requests.single.messages.last.content, allOf(contains('DRAFT: $body'), isNot(contains(offer))));
+    expect(reply.mode, LoreReplyMode.polished);
+    expect(reply.answer, 'You can mine iron in Pyro, richest at Site 0 in Pyro (~40%). $offer');
+    expect(reply.followUp, offer);
+    expect(reply.draft, '$body $offer');
+  });
+
+  test('an answer ordered around the pilot\'s place is never sent to the LLM: its tiers are '
+      'the meaning (found live: "Closest to … Elsewhere in Stanton" became "The iron is near '
+      'Stanton, where Lyria is at ~35%")', () async {
+    const iron = LoreCandidate(ref: EntityRef(kind: EntityKind.commodity, id: 'Iron', name: 'Iron'));
+    const stanton = PlaceNode(id: 'STANTON', name: 'Stanton', kind: 'system');
+    final decision = Answer(LoreContext(
+      frame: const QuestionFrame(
+          rawText: 'Where is iron?', kind: QuestionKind.describe, attributes: {LoreAttribute.location}),
+      candidates: const [iron],
+      mineSites: const [
+        MineSite(
+            path: PlacePath([
+              PlaceNode(id: 'lyr', name: 'Lyria', kind: 'moon'),
+              PlaceNode(id: 'arc', name: 'ArcCorp', kind: 'planet'),
+              stanton,
+            ]),
+            note: '',
+            relativeYield: 34.8,
+            method: SiteMethod.ship),
+      ],
+      origin: const PlacePath([stanton]),
+    ));
+    final llm = FakeLlm(queue: [_says('The iron is near Stanton, where Lyria is at ~35%.')]);
+
+    final reply = await _polisher(llm).synthesize(decision, languageTag: 'en-US');
+
+    expect(llm.requests, isEmpty);
+    expect(reply.mode, LoreReplyMode.template);
+    expect(reply.answer, 'In Stanton: Lyria near ArcCorp (~35%).');
+    expect(reply.stages.last.label, 'Polish');
+    expect(reply.stages.last.status, TraceStepStatus.skipped);
+  });
+
+  test('the polish is timed with the server\'s token counts, a rejected one too', () async {
+    const timings = LlmTimings(
+        cachedTokens: 400, promptTokens: 60, promptMs: 35, generatedTokens: 20, generationMs: 240);
+    final kept = await _polisher(FakeLlm(queue: [
+      const Success(
+          content: 'The Panther Repeater comes in at 200 kg.', elapsed: Duration.zero, timings: timings),
+    ])).synthesize(_massQuestion(), languageTag: 'en-US');
+    expect([for (final s in kept.stages) s.label], ['Draft', 'Polish']);
+    expect(kept.stages.last.detail, '60 prompt tok (400 cached) / 35 ms · 20 tok / 240 ms');
+
+    final rejected = await _polisher(FakeLlm(queue: [
+      const Success(content: 'It weighs 250 kg.', elapsed: Duration.zero, timings: timings),
+    ])).synthesize(_massQuestion(), languageTag: 'en-US');
+    expect(rejected.mode, LoreReplyMode.template);
+    expect(rejected.stages.last.status, TraceStepStatus.error);
+    expect(rejected.stages.last.detail, allOf(startsWith('rejected: '), endsWith('20 tok / 240 ms')));
   });
 
   group('guards: anything off and the draft is the reply', () {

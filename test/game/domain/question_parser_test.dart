@@ -396,4 +396,157 @@ void main() {
           isNot(contains(LoreAttribute.price)));
     });
   });
+
+  group('places: near, closest, "I\'m at"', () {
+    const parser = QuestionParser();
+    const iron = EntityHit(
+        ref: EntityRef(kind: EntityKind.commodity, id: 'Iron', name: 'Iron'), score: 1, matchedText: 'iron');
+    const hurston = EntityHit(
+        ref: EntityRef(kind: EntityKind.location, id: 'strata_hur', name: 'Hurston'),
+        score: 1,
+        matchedText: 'hurston');
+    const lorville = EntityHit(
+        ref: EntityRef(kind: EntityKind.location, id: 'starmap_lorville', name: 'Lorville'),
+        score: 1,
+        matchedText: 'lorville');
+
+    test('a place named next to the subject is where the answer is relative to', () {
+      final f = parser.parse('Where can I mine iron near Hurston?', entityHits: const [iron, hurston]);
+      expect(f.near, hurston.ref);
+      expect(f.entityHits.map((h) => h.ref.id), ['Iron']);
+      expect(f.askedAbout, contains(LoreAttribute.location));
+    });
+
+    test('a place asked about on its own is the subject, not a reference', () {
+      final f = parser.parse('Where is Lorville?', entityHits: const [lorville]);
+      expect(f.near, isNull);
+      expect(f.entityHits.single.ref, lorville.ref);
+    });
+
+    test('"closest", "nearest", "near me" want the nearest place', () {
+      for (final q in [
+        "Where's the closest place to mine iron?",
+        'Nearest spot for iron?',
+        'Where can I mine iron near me?',
+      ]) {
+        expect(parser.parse(q, entityHits: const [iron]).wantsNearest, isTrue, reason: q);
+      }
+      expect(parser.parse('Where can I mine iron?', entityHits: const [iron]).wantsNearest, isFalse);
+    });
+
+    test('"I\'m at Lorville" is a statement of where the pilot is', () {
+      for (final q in ["I'm at Lorville", 'we are parked at Lorville', 'currently on Lorville']) {
+        final f = parser.parse(q, entityHits: const [lorville]);
+        expect(f.kind, QuestionKind.statesLocation, reason: q);
+        expect(f.near, lorville.ref, reason: q);
+      }
+      // A question, or no place named: not a statement.
+      expect(parser.parse("I'm at Lorville?", entityHits: const [lorville]).kind,
+          isNot(QuestionKind.statesLocation));
+      expect(isLocationStatement("I'm at a loss", const []), isFalse);
+      expect(opensWithPilotPlace("I'm at Lorville, where can I sell iron?"), isTrue);
+    });
+
+    test('gathering verbs ask where it is', () {
+      for (final q in ['Where do I collect Pitambu?', 'Where can I gather Pitambu?']) {
+        expect(parser.parse(q).kind, QuestionKind.whereToMine, reason: q);
+      }
+    });
+  });
+
+  group('follow-ups: a question that names nothing, about the last subject', () {
+    const parser = QuestionParser();
+    const aluminum = EntityHit(
+        ref: EntityRef(kind: EntityKind.commodity, id: 'Aluminum', name: 'Aluminum'),
+        score: 1,
+        matchedText: 'aluminium');
+    const hurston = EntityHit(
+        ref: EntityRef(kind: EntityKind.location, id: 'strata_hur', name: 'Hurston'),
+        score: 1,
+        matchedText: 'hurston');
+
+    test('reads as a follow-up when every word only frames the question', () {
+      for (final q in [
+        "What's the best system then?", // found live
+        'Which system is best?',
+        "What's its mass?",
+        'Tell me more about it',
+        "What's the rarity?",
+      ]) {
+        expect(parser.parse(q).followsUp, isTrue, reason: q);
+      }
+    });
+
+    test('not when the question scopes itself, names something, or is a new search', () {
+      expect(parser.parse("What's the fastest ship then?").followsUp, isFalse,
+          reason: '"ship" scopes the ranking');
+      expect(parser.parse('Tell me about the javelin').followsUp, isFalse,
+          reason: 'a name that did not resolve is not a reference back');
+      expect(parser.parse('Which ship has the most cargo that I can buy?').followsUp, isFalse,
+          reason: 'a relative "that" is not a reference back');
+      expect(parser.parse('Where can I find aluminium?', entityHits: const [aluminum]).followsUp,
+          isFalse);
+      expect(parser.parse('which ship has two seats').followsUp, isFalse);
+    });
+
+    test('a pronoun standing in for the subject follows up whatever else is said; the place '
+        'named becomes the reference, and "only" asks whether it is the only one (found live: '
+        '"This means I can only mine it in pyro?" made Pyro the subject)', () {
+      const pyro = EntityHit(
+          ref: EntityRef(kind: EntityKind.location, id: 'PYRO', name: 'Pyro'), score: 1, matchedText: 'pyro');
+      const tungsten = EntityHit(
+          ref: EntityRef(kind: EntityKind.commodity, id: 'Tungsten', name: 'Tungsten'),
+          score: 1,
+          matchedText: 'tungstein');
+      const q = 'This means I can only mine it in pyro?';
+
+      expect(parser.parse(q, entityHits: const [pyro]).followsUp, isTrue);
+      final carried = parser.parse(q, entityHits: const [pyro], carriedSubject: tungsten);
+      expect(carried.entityHits.single.ref, tungsten.ref);
+      expect(carried.near, pyro.ref);
+      expect(carried.onlyIn, pyro.ref);
+      expect(parser.parse('Where can I mine tungsten in Pyro?', entityHits: const [tungsten, pyro]).onlyIn,
+          isNull, reason: 'no "only": a plain answer relative to Pyro');
+    });
+
+    test('a place alone keeps it a follow-up: the subject is still missing', () {
+      final f = parser.parse("What's near Hurston then?", entityHits: const [hurston]);
+      expect(f.followsUp, isTrue);
+    });
+
+    test('the carried subject is answered about as if said, and marked', () {
+      final f = parser.parse("What's the best system then?", carriedSubject: aluminum);
+      expect(f.carried, isTrue);
+      expect(f.followsUp, isFalse);
+      expect(f.entityHits.single.ref, aluminum.ref);
+      expect(f.ranking?.attribute, LoreAttribute.location);
+      expect(f.ranking?.level, PlaceLevel.system);
+      expect(f.ranking?.scopeWords, isEmpty, reason: '"system" and "then" frame, never scope');
+    });
+  });
+
+  group('rankings by star system', () {
+    const parser = QuestionParser();
+    const iron = EntityHit(
+        ref: EntityRef(kind: EntityKind.commodity, id: 'Iron', name: 'Iron'), score: 1, matchedText: 'iron');
+    const agricium = EntityHit(
+        ref: EntityRef(kind: EntityKind.commodity, id: 'Agricium', name: 'Agricium'),
+        score: 1,
+        matchedText: 'agricium');
+
+    test('"best system to mine iron" ranks mine sites by system', () {
+      final r = parser.parse("What's the best system to mine iron?", entityHits: const [iron]).ranking!;
+      expect((r.attribute, r.order, r.level), (LoreAttribute.location, RankOrder.highest, PlaceLevel.system));
+    });
+
+    test('a trading verb ranks terminals by system', () {
+      final r = parser.parse('Which system is best to sell Agricium?', entityHits: const [agricium]).ranking!;
+      expect((r.attribute, r.side, r.level), (LoreAttribute.price, PriceSide.sell, PlaceLevel.system));
+    });
+
+    test('without a system noun a place ranking stays per place', () {
+      final r = parser.parse('Best place to mine iron?', entityHits: const [iron]).ranking!;
+      expect(r.level, PlaceLevel.site);
+    });
+  });
 }

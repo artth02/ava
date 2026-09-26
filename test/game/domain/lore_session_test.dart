@@ -276,4 +276,178 @@ void main() {
       expect(line, endsWith('· rank: highest mass · scope: ships'));
     });
   });
+
+  group('where are you: offers and asks', () {
+    const iron = LoreCandidate(ref: EntityRef(kind: EntityKind.commodity, id: 'Iron', name: 'Iron'));
+    const lorville = EntityRef(kind: EntityKind.location, id: 'starmap_lorville', name: 'Lorville');
+    const lorvilleHit = EntityHit(ref: lorville, score: 1, matchedText: 'lorville');
+    const gladiusHit = EntityHit(
+        ref: EntityRef(kind: EntityKind.ship, id: 'AEGS_Gladius', name: 'Gladius'),
+        score: 1,
+        matchedText: 'gladius');
+    List<MineSite> sites(int n) => [
+          for (var i = 0; i < n; i++)
+            MineSite(path: PlacePath.named(['Site $i', 'Pyro']), note: '', method: SiteMethod.ship),
+        ];
+    LoreContext where(int sitesCount, {EntityRef? near, bool nearest = false}) {
+      final frame = QuestionFrame(
+        rawText: 'where is iron',
+        kind: QuestionKind.whereToMine,
+        near: near,
+        wantsNearest: nearest,
+      );
+      return LoreContext(frame: frame, candidates: const [iron], mineSites: sites(sitesCount));
+    }
+
+    test('more sites than an answer names: answer, then offer the closest', () {
+      final ctx = where(kMaxPlacesNamed + 1);
+      final d = LoreSession().decide(ctx.frame, ctx);
+      expect(d, isA<Answer>().having((a) => a.offer, 'offer', OfferActivity.mine));
+    });
+
+    test('no offer when every site is named or a place is already known', () {
+      final few = where(kMaxPlacesNamed);
+      expect((LoreSession().decide(few.frame, few) as Answer).offer, isNull);
+      final near = where(kMaxPlacesNamed + 1, near: lorville);
+      expect((LoreSession().decide(near.frame, near) as Answer).offer, isNull);
+    });
+
+    test('harvest-only sites offer to collect, not mine', () {
+      final frame = const QuestionFrame(rawText: 'x', kind: QuestionKind.whereToMine);
+      final ctx = LoreContext(frame: frame, candidates: const [iron], mineSites: [
+        for (var i = 0; i < kMaxPlacesNamed + 1; i++)
+          MineSite(path: PlacePath.named(['Site $i', 'Pyro']), note: '', method: SiteMethod.harvest),
+      ]);
+      expect(offerFor(frame, ctx), OfferActivity.collect);
+    });
+
+    test('"closest" with no known place asks where the pilot is', () {
+      final ctx = where(2, nearest: true);
+      expect(LoreSession().decide(ctx.frame, ctx), isA<AskLocation>());
+    });
+
+    test('an offer claims a place or a yes/no, and nothing else', () {
+      final session = LoreSession();
+      final ctx = where(kMaxPlacesNamed + 1);
+      session.commit(session.decide(ctx.frame, ctx), _dummyReply());
+      expect(session.hasOffer, isTrue);
+      expect(session.claims("I'm at Lorville", const [lorvilleHit]), isTrue);
+      expect(session.claims('no thanks', const []), isTrue);
+      expect(session.claims('yes', const []), isTrue);
+      expect(session.claims('landing gear down', const []), isFalse);
+      expect(session.claims("what's the Gladius's speed", const [gladiusHit]), isFalse);
+    });
+
+    test('a required ask claims everything, like a slot ask', () {
+      final session = LoreSession();
+      final ctx = where(2, nearest: true);
+      session.commit(session.decide(ctx.frame, ctx), _dummyReply());
+      expect(session.isPending, isTrue);
+      expect(session.hasOffer, isFalse);
+      expect(session.claims('landing gear down', const []), isTrue);
+    });
+
+    test('accept: a place answers, no declines, yes re-asks, noise drops an offer', () {
+      const parser = QuestionParser();
+      LoreSession offered() {
+        final s = LoreSession();
+        final ctx = where(kMaxPlacesNamed + 1);
+        s.commit(s.decide(ctx.frame, ctx), _dummyReply());
+        return s;
+      }
+
+      final given = offered().accept("I'm at Lorville", parser, hits: const [lorvilleHit]);
+      expect(given, isA<LocationGiven>().having((g) => g.location, 'location', lorville));
+
+      final declined = offered();
+      expect(declined.accept('nope', parser), isA<Declined>());
+      expect(declined.isPending, isFalse);
+
+      expect(offered().accept('yes please', parser), isA<Affirmed>());
+
+      final dropped = offered();
+      expect(dropped.accept('landing gear down', parser), isA<NotForMe>());
+      expect(dropped.isPending, isFalse);
+    });
+
+    test('the pilot location is kept until replaced, and only a location', () {
+      final session = LoreSession()..rememberLocation(lorville);
+      expect(session.pilotLocation, lorville);
+      session.cancel();
+      expect(session.pilotLocation, lorville);
+      expect(() => session.rememberLocation(gladiusHit.ref), throwsArgumentError);
+      session.reset();
+      expect(session.pilotLocation, isNull);
+    });
+
+    test('understandingOf names the reference place and the follow-up', () {
+      final ctx = where(kMaxPlacesNamed + 1);
+      expect(understandingOf(Answer(ctx, offer: OfferActivity.mine)), endsWith('· follow-up: closest spots'));
+      final near = where(2, near: lorville);
+      expect(understandingOf(Answer(near)), contains('· near: Lorville'));
+    });
+  });
+
+  group('lastSubject: what the conversation is about', () {
+    const aluminum = EntityHit(
+        ref: EntityRef(kind: EntityKind.commodity, id: 'Aluminum', name: 'Aluminum'),
+        score: 1,
+        matchedText: 'aluminium');
+    const pyro4 = EntityRef(kind: EntityKind.location, id: 'strata_py4', name: 'Pyro IV');
+    LoreContext about(List<EntityHit> hits, {Ranking? ranking, List<LoreCandidate> candidates = const []}) =>
+        LoreContext(
+          frame: QuestionFrame(
+              rawText: 'x', kind: QuestionKind.describe, entityHits: hits, ranking: ranking),
+          candidates: candidates,
+        );
+
+    test('an answer sets it: the subject named, never the place', () {
+      final session = LoreSession();
+      const place = EntityHit(ref: pyro4, score: 1, matchedText: 'pyro iv');
+      session.commit(Answer(about(const [place, aluminum])), _dummyReply());
+      expect(session.lastSubject?.ref, aluminum.ref);
+    });
+
+    test('a ranking with no named subject: its top entry', () {
+      final session = LoreSession();
+      session.commit(
+          Answer(about(const [],
+              ranking: const Ranking(LoreAttribute.speed, RankOrder.highest, word: 'fastest'),
+              candidates: [_candidate('arrow'), _candidate('gladius')])),
+          _dummyReply());
+      expect(session.lastSubject?.ref.id, 'arrow');
+    });
+
+    test('noting a place keeps it; it expires after kSubjectMemory; reset clears it', () {
+      var now = DateTime(2026, 1, 1, 12);
+      final session = LoreSession(now: () => now);
+      session.commit(Answer(about(const [aluminum])), _dummyReply());
+      session.commit(
+          const Noted(QuestionFrame(rawText: "I'm at Pyro IV", kind: QuestionKind.statesLocation), pyro4,
+              PlacePath.none),
+          _dummyReply());
+      expect(session.lastSubject?.ref, aluminum.ref);
+
+      now = now.add(kSubjectMemory + const Duration(seconds: 1));
+      expect(session.lastSubject, isNull, reason: 'much later, "then?" is not about aluminum');
+
+      session.commit(Answer(about(const [aluminum])), _dummyReply());
+      session.reset();
+      expect(session.lastSubject, isNull);
+    });
+
+    test('the trace says when the subject was carried', () {
+      final carried = LoreContext(
+        frame: const QuestionFrame(
+            rawText: "What's the best system then?",
+            kind: QuestionKind.describe,
+            entityHits: [aluminum],
+            carried: true),
+        candidates: [
+          const LoreCandidate(ref: EntityRef(kind: EntityKind.commodity, id: 'Aluminum', name: 'Aluminum')),
+        ],
+      );
+      expect(understandingOf(Answer(carried)), contains('· carried: Aluminum (from earlier)'));
+    });
+  });
 }

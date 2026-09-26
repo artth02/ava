@@ -135,17 +135,17 @@ abstract class AppL10n {
   /// **'Not injected'**
   String get commandStatusNotInjected;
 
-  /// No description provided for @commandStatusIdle.
+  /// No description provided for @commandStatusFailed.
   ///
   /// In en, this message translates to:
-  /// **'Idle'**
-  String get commandStatusIdle;
+  /// **'Not run'**
+  String get commandStatusFailed;
 
-  /// No description provided for @commandWaiting.
+  /// No description provided for @commandStatusIgnored.
   ///
   /// In en, this message translates to:
-  /// **'No command executed yet'**
-  String get commandWaiting;
+  /// **'Ignored'**
+  String get commandStatusIgnored;
 
   /// No description provided for @keyHoldTag.
   ///
@@ -159,11 +159,65 @@ abstract class AppL10n {
   /// **'not pressed'**
   String get commandNotPressed;
 
-  /// No description provided for @logPanelToggle.
+  /// No description provided for @chatTab.
   ///
   /// In en, this message translates to:
-  /// **'Logs'**
-  String get logPanelToggle;
+  /// **'Chat'**
+  String get chatTab;
+
+  /// No description provided for @chatEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask A.V.A anything, or say a command.'**
+  String get chatEmpty;
+
+  /// No description provided for @chatCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact view'**
+  String get chatCollapse;
+
+  /// No description provided for @chatExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the chat'**
+  String get chatExpand;
+
+  /// No description provided for @chatVoiceInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken'**
+  String get chatVoiceInput;
+
+  /// No description provided for @chatTypedInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed'**
+  String get chatTypedInput;
+
+  /// No description provided for @chatNeedsCallWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Lore is off, so I only take commands. Start with a call word, like \"AVA, landing gear down\".'**
+  String get chatNeedsCallWord;
+
+  /// No description provided for @chatLoreUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'I can\'t answer questions right now: lore is off or the universe data isn\'t installed. Check it in the game\'s configuration.'**
+  String get chatLoreUnavailable;
+
+  /// No description provided for @chatStillWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'I still need an answer to my question. {prompt}'**
+  String chatStillWaiting(String prompt);
+
+  /// No description provided for @chatIgnoredNoCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'No commands are turned on. Turn them on under Keybinds in the game\'s configuration.'**
+  String get chatIgnoredNoCommands;
 
   /// No description provided for @appTagline.
   ///
@@ -919,77 +973,17 @@ abstract class AppL10n {
     String chunkCount,
   );
 
-  /// No description provided for @loreModelSectionLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Generation'**
-  String get loreModelSectionLabel;
-
-  /// No description provided for @loreModelHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Phrases answers from the retrieved facts. Without this, replies use a fixed template · still grounded, just less natural.'**
-  String get loreModelHint;
-
-  /// No description provided for @loreModelFast.
-  ///
-  /// In en, this message translates to:
-  /// **'Fast · Qwen3-0.6B (default)'**
-  String get loreModelFast;
-
-  /// No description provided for @loreModelQuality.
-  ///
-  /// In en, this message translates to:
-  /// **'Quality · Qwen3-1.7B'**
-  String get loreModelQuality;
-
-  /// No description provided for @loreLlmStatusReady.
-  ///
-  /// In en, this message translates to:
-  /// **'LLM: ready'**
-  String get loreLlmStatusReady;
-
-  /// No description provided for @loreLlmStatusStarting.
-  ///
-  /// In en, this message translates to:
-  /// **'LLM: starting…'**
-  String get loreLlmStatusStarting;
-
-  /// No description provided for @loreLlmStatusIdle.
-  ///
-  /// In en, this message translates to:
-  /// **'LLM: installed'**
-  String get loreLlmStatusIdle;
-
-  /// No description provided for @loreLlmStatusFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'LLM: unavailable'**
-  String get loreLlmStatusFailed;
-
-  /// No description provided for @loreLlmStatusNotInstalled.
-  ///
-  /// In en, this message translates to:
-  /// **'LLM: not installed'**
-  String get loreLlmStatusNotInstalled;
-
-  /// No description provided for @loreReplyLanguageLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply language'**
-  String get loreReplyLanguageLabel;
-
-  /// No description provided for @loreReplyLanguageHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Lore answers only · command confirmations and speech recognition stay English. Template-mode answers stay English too.'**
-  String get loreReplyLanguageHint;
-
   /// No description provided for @loreWaitingFor.
   ///
   /// In en, this message translates to:
   /// **'Waiting for: {facet} ({options})'**
   String loreWaitingFor(String facet, String options);
+
+  /// No description provided for @loreWaitingForLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your location: name a planet, moon or station'**
+  String get loreWaitingForLocation;
 
   /// No description provided for @loreCancelAction.
   ///
@@ -1075,6 +1069,12 @@ abstract class AppL10n {
   /// **'Expired'**
   String get loreTraceOutcomeExpired;
 
+  /// No description provided for @loreTraceOutcomeNoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Noted'**
+  String get loreTraceOutcomeNoted;
+
   /// No description provided for @loreTraceSources.
   ///
   /// In en, this message translates to:
@@ -1086,6 +1086,18 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Facts used'**
   String get loreTraceUsedFacts;
+
+  /// No description provided for @loreTraceStages.
+  ///
+  /// In en, this message translates to:
+  /// **'Time by stage'**
+  String get loreTraceStages;
+
+  /// No description provided for @loreTraceStageSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'skipped'**
+  String get loreTraceStageSkipped;
 
   /// No description provided for @loreLatencyMs.
   ///

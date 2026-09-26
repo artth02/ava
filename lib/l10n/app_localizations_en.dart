@@ -30,10 +30,10 @@ class AppL10nEn extends AppL10n {
   String get commandStatusNotInjected => 'Not injected';
 
   @override
-  String get commandStatusIdle => 'Idle';
+  String get commandStatusFailed => 'Not run';
 
   @override
-  String get commandWaiting => 'No command executed yet';
+  String get commandStatusIgnored => 'Ignored';
 
   @override
   String get keyHoldTag => 'Hold';
@@ -42,7 +42,39 @@ class AppL10nEn extends AppL10n {
   String get commandNotPressed => 'not pressed';
 
   @override
-  String get logPanelToggle => 'Logs';
+  String get chatTab => 'Chat';
+
+  @override
+  String get chatEmpty => 'Ask A.V.A anything, or say a command.';
+
+  @override
+  String get chatCollapse => 'Compact view';
+
+  @override
+  String get chatExpand => 'Show the chat';
+
+  @override
+  String get chatVoiceInput => 'Spoken';
+
+  @override
+  String get chatTypedInput => 'Typed';
+
+  @override
+  String get chatNeedsCallWord =>
+      'Lore is off, so I only take commands. Start with a call word, like \"AVA, landing gear down\".';
+
+  @override
+  String get chatLoreUnavailable =>
+      'I can\'t answer questions right now: lore is off or the universe data isn\'t installed. Check it in the game\'s configuration.';
+
+  @override
+  String chatStillWaiting(String prompt) {
+    return 'I still need an answer to my question. $prompt';
+  }
+
+  @override
+  String get chatIgnoredNoCommands =>
+      'No commands are turned on. Turn them on under Keybinds in the game\'s configuration.';
 
   @override
   String get appTagline => 'Advanced Voice Assistant';
@@ -470,44 +502,13 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
-  String get loreModelSectionLabel => 'Generation';
-
-  @override
-  String get loreModelHint =>
-      'Phrases answers from the retrieved facts. Without this, replies use a fixed template · still grounded, just less natural.';
-
-  @override
-  String get loreModelFast => 'Fast · Qwen3-0.6B (default)';
-
-  @override
-  String get loreModelQuality => 'Quality · Qwen3-1.7B';
-
-  @override
-  String get loreLlmStatusReady => 'LLM: ready';
-
-  @override
-  String get loreLlmStatusStarting => 'LLM: starting…';
-
-  @override
-  String get loreLlmStatusIdle => 'LLM: installed';
-
-  @override
-  String get loreLlmStatusFailed => 'LLM: unavailable';
-
-  @override
-  String get loreLlmStatusNotInstalled => 'LLM: not installed';
-
-  @override
-  String get loreReplyLanguageLabel => 'Reply language';
-
-  @override
-  String get loreReplyLanguageHint =>
-      'Lore answers only · command confirmations and speech recognition stay English. Template-mode answers stay English too.';
-
-  @override
   String loreWaitingFor(String facet, String options) {
     return 'Waiting for: $facet ($options)';
   }
+
+  @override
+  String get loreWaitingForLocation =>
+      'Waiting for your location: name a planet, moon or station';
 
   @override
   String get loreCancelAction => 'Cancel';
@@ -552,10 +553,19 @@ class AppL10nEn extends AppL10n {
   String get loreTraceOutcomeExpired => 'Expired';
 
   @override
+  String get loreTraceOutcomeNoted => 'Noted';
+
+  @override
   String get loreTraceSources => 'Sources';
 
   @override
   String get loreTraceUsedFacts => 'Facts used';
+
+  @override
+  String get loreTraceStages => 'Time by stage';
+
+  @override
+  String get loreTraceStageSkipped => 'skipped';
 
   @override
   String loreLatencyMs(int ms) {

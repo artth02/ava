@@ -155,7 +155,7 @@ void main() {
         'resolving its parent system', () {
       final locs = strataNewLocations(
         _fixture,
-        knownNormNames: {'levski'}, // Levski already ingested from the wiki
+        knownIdByNormName: {'levski': 'starmap_levski'}, // Levski already ingested from the wiki
         systemIdByNormName: {'stanton': 'STANTON'},
       );
 
@@ -169,10 +169,62 @@ void main() {
     test('skips a location that already has a match', () {
       final locs = strataNewLocations(
         _fixture,
-        knownNormNames: {'levski', 'aaron halo'},
+        knownIdByNormName: {'levski': 'starmap_levski', 'aaron halo': 'x'},
         systemIdByNormName: {'stanton': 'STANTON'},
       );
       expect(locs, isEmpty);
+    });
+
+    // Live shape: moons point at a planet code, some planets are only in
+    // `planets` (Pyro V is no mining site), and a body can be listed both as
+    // a planet and as a site.
+    const tree = {
+      'planets': {
+        'HUR': {'name': 'Hurston', 'system': 'Stanton', 'orbit_ring': 1},
+        'CRU': {'name': 'Crusader', 'system': 'Stanton', 'orbit_ring': 2},
+        'PY5': {'name': 'Pyro V', 'system': 'Pyro', 'orbit_ring': 6},
+      },
+      'locations': {
+        'HUR': {'display_name': 'Hurston', 'system': 'Stanton', 'parent': null, 'type': 'planet'},
+        'MAG': {'display_name': 'Magda', 'system': 'Stanton', 'parent': 'HUR', 'type': 'moon'},
+        'YEL': {'display_name': 'Yela', 'system': 'Stanton', 'parent': 'CRU', 'type': 'moon'},
+        'YELB': {'display_name': 'Yela Belt', 'system': 'Stanton', 'parent': 'YEL', 'type': 'ring'},
+        'ADI': {'display_name': 'Adir', 'system': 'Pyro', 'parent': 'PY5', 'type': 'moon'},
+        'HUR-L1': {'display_name': 'HUR-L1', 'system': 'Stanton', 'parent': 'HUR', 'type': 'lagrange'},
+        'GHOST': {'display_name': 'Ghost Moon', 'system': 'Stanton', 'parent': 'NOPE', 'type': 'moon'},
+      },
+    };
+
+    test('moons hang under their planet, rings under their moon, planets under the system', () {
+      final unresolved = <String>[];
+      final locs = strataNewLocations(
+        tree,
+        knownIdByNormName: const {},
+        systemIdByNormName: {'stanton': 'STANTON', 'pyro': 'PYRO'},
+        onUnresolvedParent: unresolved.add,
+      );
+      final parent = {for (final l in locs) l.name: l.parentId};
+
+      expect(parent['Hurston'], 'STANTON');
+      expect(parent['Crusader'], 'STANTON', reason: 'a planet only listed under "planets"');
+      expect(parent['Magda'], 'strata_hur');
+      expect(parent['Yela'], 'strata_cru');
+      expect(parent['Yela Belt'], 'strata_yel');
+      expect(parent['Adir'], 'strata_py5');
+      expect(parent['HUR-L1'], 'strata_hur');
+      expect(locs.where((l) => l.name == 'Hurston'), hasLength(1), reason: 'one row per body');
+      expect(parent['Ghost Moon'], 'STANTON', reason: 'an unknown parent code falls back to the system');
+      expect(unresolved, ['GHOST -> NOPE']);
+    });
+
+    test('a parent already ingested under the same name is reused, not duplicated', () {
+      final locs = strataNewLocations(
+        tree,
+        knownIdByNormName: const {'hurston': 'wiki_hurston'},
+        systemIdByNormName: {'stanton': 'STANTON', 'pyro': 'PYRO'},
+      );
+      expect(locs.where((l) => l.name == 'Hurston'), isEmpty);
+      expect(locs.firstWhere((l) => l.name == 'Magda').parentId, 'wiki_hurston');
     });
   });
 

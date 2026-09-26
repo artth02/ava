@@ -1,0 +1,576 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/trace/command_trace.dart';
+import '../../../game/domain/entities/keybind.dart';
+import '../../../game/domain/utterance_outcome.dart';
+import '../../../game/presentation/widgets/key_labels.dart';
+import '../../../game/presentation/widgets/keybind_chip.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../providers/chat_providers.dart';
+import '../../theme/ava_theme.dart';
+import 'ask_field.dart' show pendingPromptText;
+import 'command_trace_dialog.dart';
+import 'lore_trace_dialog.dart';
+
+/// Widest a balloon grows, as a share of the chat's width.
+const _kMaxWidthFactor = 0.8;
+const _kAvatarSize = 26.0;
+const _kRadius = 14.0;
+const _kTailRadius = 4.0;
+
+/// One chat balloon: the pilot's on the right, A.V.A's on the left.
+class ChatBubble extends StatelessWidget {
+  const ChatBubble({super.key, required this.message});
+
+  final ChatMessage message;
+
+  @override
+  Widget build(BuildContext context) => switch (message) {
+        PilotMessage m => PilotBubble(message: m),
+        AvaAnswer m => AnswerBubble(message: m),
+        CommandFeedback m => CommandFeedbackBubble(message: m),
+        AvaNote m => NoteBubble(message: m),
+      };
+}
+
+String _clock(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+const _captionStyle = TextStyle(fontSize: 10.5, letterSpacing: 0.3);
+
+class PilotBubble extends StatelessWidget {
+  const PilotBubble({super.key, required this.message});
+
+  final PilotMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final spoken = message.via == ChatInput.voice;
+    return LayoutBuilder(
+      builder: (context, box) => Align(
+        alignment: Alignment.centerRight,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: box.maxWidth * _kMaxWidthFactor),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                decoration: BoxDecoration(
+                  color: Color.alphaBlend(
+                      AvaTheme.accent.withValues(alpha: 0.16), AvaTheme.surface),
+                  border: Border.all(color: AvaTheme.accent.withValues(alpha: 0.35)),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(_kRadius),
+                    topRight: Radius.circular(_kRadius),
+                    bottomLeft: Radius.circular(_kRadius),
+                    bottomRight: Radius.circular(_kTailRadius),
+                  ),
+                ),
+                child: SelectableText(message.text,
+                    style: const TextStyle(fontSize: 13, height: 1.35)),
+              ),
+              const SizedBox(height: 3),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Tooltip(
+                    message: spoken ? l10n.chatVoiceInput : l10n.chatTypedInput,
+                    child: Icon(
+                      spoken ? Icons.mic_none_rounded : Icons.keyboard_outlined,
+                      size: 12,
+                      color: AvaTheme.textDim,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(_clock(message.at),
+                      style: _captionStyle.copyWith(color: AvaTheme.textDim)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A.V.A's side of the chat: the avatar, a balloon with its tail corner at
+/// the bottom left, and a caption (time, and DETAILS when there's a trace).
+class _AvaFrame extends StatelessWidget {
+  const _AvaFrame({
+    required this.at,
+    required this.child,
+    this.accent,
+    this.onDetails,
+  });
+
+  final DateTime at;
+  final Widget child;
+
+  /// Tints the balloon's border and background (a command's status).
+  final Color? accent;
+  final VoidCallback? onDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final tint = accent;
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          const _Avatar(),
+          const SizedBox(width: 8),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxWidth: box.maxWidth * _kMaxWidthFactor - _kAvatarSize),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(_kRadius),
+                        topRight: Radius.circular(_kRadius),
+                        bottomLeft: Radius.circular(_kTailRadius),
+                        bottomRight: Radius.circular(_kRadius),
+                      ),
+                      border: Border.all(
+                        color: tint == null
+                            ? Colors.white.withValues(alpha: 0.07)
+                            : tint.withValues(alpha: 0.45),
+                      ),
+                      color: tint == null ? AvaTheme.surfaceHi : null,
+                      gradient: tint == null
+                          ? null
+                          : LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                AvaTheme.surfaceHi,
+                                Color.alphaBlend(
+                                    tint.withValues(alpha: 0.06), AvaTheme.surface),
+                              ],
+                            ),
+                      boxShadow: tint == null
+                          ? null
+                          : [
+                              BoxShadow(
+                                  color: tint.withValues(alpha: 0.10),
+                                  blurRadius: 14),
+                            ],
+                    ),
+                    child: child,
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_clock(at),
+                          style: _captionStyle.copyWith(color: AvaTheme.textDim)),
+                      if (onDetails != null) ...[
+                        Text('  ·  ',
+                            style:
+                                _captionStyle.copyWith(color: AvaTheme.textDim)),
+                        InkWell(
+                          mouseCursor: AvaTheme.clickable,
+                          onTap: onDetails,
+                          child: Text(l10n.logsDetails.toUpperCase(),
+                              style: _captionStyle.copyWith(
+                                  color: AvaTheme.accent, letterSpacing: 1)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A.V.A's mark beside its balloons: the wordmark's "A" in a small ring.
+class _Avatar extends StatelessWidget {
+  const _Avatar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: _kAvatarSize,
+      height: _kAvatarSize,
+      // Lines the ring up with the balloon, above its caption.
+      margin: const EdgeInsets.only(bottom: 18),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AvaTheme.accent.withValues(alpha: 0.10),
+        border: Border.all(color: AvaTheme.accent.withValues(alpha: 0.6)),
+      ),
+      child: Text('A',
+          style: TextStyle(
+              fontFamily: AvaTheme.logoFontFamily,
+              fontSize: 12,
+              color: AvaTheme.accent)),
+    );
+  }
+}
+
+/// A lore (or help) reply, asks and offers included.
+class AnswerBubble extends StatelessWidget {
+  const AnswerBubble({super.key, required this.message});
+
+  final AvaAnswer message;
+
+  @override
+  Widget build(BuildContext context) {
+    return _AvaFrame(
+      at: message.at,
+      onDetails: () =>
+          showLoreTraceDialog(context, message.question, message.reply),
+      child: SelectableText(message.reply.answer,
+          style: const TextStyle(fontSize: 13, height: 1.4)),
+    );
+  }
+}
+
+/// A.V.A explaining why nothing happened.
+class NoteBubble extends StatelessWidget {
+  const NoteBubble({super.key, required this.message});
+
+  final AvaNote message;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final text = switch (message) {
+      NeedsCallWordNote() => l10n.chatNeedsCallWord,
+      LoreUnavailableNote() => l10n.chatLoreUnavailable,
+      StillWaitingNote(:final pending) =>
+        l10n.chatStillWaiting(pendingPromptText(l10n, pending) ?? ''),
+    };
+    return _AvaFrame(
+      at: message.at,
+      child: Text(text.trim(),
+          style: TextStyle(
+              fontSize: 12.5,
+              height: 1.4,
+              fontStyle: FontStyle.italic,
+              color: AvaTheme.textDim)),
+    );
+  }
+}
+
+/// Pipeline stages shown on the timeline: abbreviation → trace step label.
+const _stages = <(String, String)>[
+  ('S', 'Speech-to-text'),
+  ('I', 'Intent Engine'),
+  ('K', 'Keybind Resolver'),
+  ('J', 'Win32 Injection'),
+  ('R', 'Spoken reply'),
+];
+
+/// Worst status first: a chain repeats stage labels once per clause, and a
+/// failure or skip anywhere should surface on that stage's dot.
+const _severity = [
+  TraceStepStatus.error,
+  TraceStepStatus.skipped,
+  TraceStepStatus.disabled,
+  TraceStepStatus.ok,
+];
+
+Color _statusColor(TraceStepStatus? s) => switch (s) {
+      TraceStepStatus.ok => AvaTheme.ok,
+      TraceStepStatus.skipped => AvaTheme.warn,
+      TraceStepStatus.disabled => Colors.white38,
+      TraceStepStatus.error => AvaTheme.danger,
+      null => Colors.white24,
+    };
+
+/// One command attempt: its status (green when injected, yellow when
+/// withheld, red when it didn't run, grey when nothing could take it), what
+/// ran, the key(s) it pressed, a compact S·I·K·J·R stage timeline and
+/// DETAILS opening the full trace.
+class CommandFeedbackBubble extends StatelessWidget {
+  const CommandFeedbackBubble({super.key, required this.message});
+
+  final CommandFeedback message;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final m = message;
+    final (Color color, IconData icon, String status) = switch (m.status) {
+      CommandFeedbackStatus.executed =>
+        (AvaTheme.ok, Icons.check_rounded, l10n.commandStatusExecuted),
+      CommandFeedbackStatus.notInjected => (
+          AvaTheme.warn,
+          Icons.priority_high_rounded,
+          l10n.commandStatusNotInjected,
+        ),
+      CommandFeedbackStatus.failed =>
+        (AvaTheme.danger, Icons.close_rounded, l10n.commandStatusFailed),
+      CommandFeedbackStatus.ignored =>
+        (AvaTheme.textDim, Icons.block_rounded, l10n.commandStatusIgnored),
+    };
+    final ran = m.status == CommandFeedbackStatus.executed ||
+        m.status == CommandFeedbackStatus.notInjected;
+    final label = switch (m.ignored) {
+      IgnoreReason.noCommandsEnabled => l10n.chatIgnoredNoCommands,
+      _ => m.label,
+    };
+
+    return _AvaFrame(
+      at: m.at,
+      accent: color,
+      onDetails: () => showCommandTraceDialog(context, m.trace),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _StatusPill(color: color, icon: icon, label: status),
+          const SizedBox(height: 8),
+          Text(label,
+              style: TextStyle(
+                fontSize: ran ? 14 : 13,
+                height: 1.35,
+                fontWeight: ran ? FontWeight.w600 : FontWeight.w400,
+              )),
+          if (m.keys.any((k) => k.isBound)) ...[
+            const SizedBox(height: 12),
+            _KeyDisplay(keys: m.keys, color: color),
+          ],
+          if (m.notPressed.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l10n.commandNotPressed.toUpperCase(),
+                    style: TextStyle(
+                        color: AvaTheme.textDim, fontSize: 10, letterSpacing: 1)),
+                for (final key in m.notPressed) KeybindChip(bind: key, muted: true),
+              ],
+            ),
+          ],
+          const SizedBox(height: 12),
+          _Timeline(trace: m.trace),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill(
+      {required this.color, required this.icon, required this.label});
+
+  final Color color;
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: color.withValues(alpha: 0.14),
+            border: Border.all(color: color, width: 1.5),
+          ),
+          child: Icon(icon, color: color, size: 12),
+        ),
+        const SizedBox(width: 6),
+        Text(label.toUpperCase(),
+            style: TextStyle(
+                color: color,
+                fontSize: 10.5,
+                letterSpacing: 1.2,
+                fontWeight: FontWeight.w700)),
+      ],
+    );
+  }
+}
+
+/// The chords a command pressed (or would have), as keycaps: a single chord is
+/// shown large; several (a macro or a chain) shrink and wrap, capped at
+/// [_maxChords] with a "+N" for the rest.
+class _KeyDisplay extends StatelessWidget {
+  const _KeyDisplay({required this.keys, required this.color});
+
+  final List<Keybind> keys;
+  final Color color;
+
+  static const _maxChords = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final bound = keys.where((k) => k.isBound).toList();
+    final shown = bound.take(_maxChords).toList();
+    final big = shown.length == 1;
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        for (final k in shown) _Chord(bind: k, big: big, color: color),
+        if (bound.length > shown.length)
+          Text('+${bound.length - shown.length}',
+              style: TextStyle(color: AvaTheme.textDim, fontSize: 13)),
+      ],
+    );
+  }
+}
+
+/// One chord ("Left Alt + N") as a row of keycaps joined by "+", followed by a
+/// "HOLD" tag for press-and-hold bindings.
+class _Chord extends StatelessWidget {
+  const _Chord({required this.bind, required this.big, required this.color});
+
+  final Keybind bind;
+  final bool big;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = keyLabels(bind);
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < labels.length; i++) ...[
+          if (i > 0)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: big ? 6 : 4),
+              child: Text('+',
+                  style: TextStyle(
+                      color: AvaTheme.textDim, fontSize: big ? 16 : 12)),
+            ),
+          _KeyCap(label: labels[i], big: big, color: color),
+        ],
+        if (keybindIsHold(bind))
+          Padding(
+            padding: EdgeInsets.only(left: big ? 10 : 6),
+            child: Text(AppL10n.of(context).keyHoldTag.toUpperCase(),
+                style: TextStyle(
+                    color: AvaTheme.textDim,
+                    fontSize: big ? 11 : 10,
+                    letterSpacing: 1.5)),
+          ),
+      ],
+    );
+  }
+}
+
+class _KeyCap extends StatelessWidget {
+  const _KeyCap({required this.label, required this.big, required this.color});
+
+  final String label;
+  final bool big;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(minWidth: big ? 42 : 30),
+      padding:
+          EdgeInsets.symmetric(horizontal: big ? 14 : 8, vertical: big ? 6 : 4),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(big ? 9 : 7),
+        border: Border.all(color: color.withValues(alpha: 0.55)),
+        // A solid offset shadow reads as the keycap's thickness.
+        boxShadow: [
+          BoxShadow(
+              color: color.withValues(alpha: 0.35),
+              offset: Offset(0, big ? 3 : 2)),
+        ],
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: big ? 20 : 13,
+          fontWeight: FontWeight.w700,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+class _Timeline extends StatelessWidget {
+  const _Timeline({required this.trace});
+
+  final CommandTrace trace;
+
+  TraceStep? _worst(String label) {
+    final steps = trace.steps.where((s) => s.label == label).toList();
+    for (final status in _severity) {
+      for (final s in steps) {
+        if (s.status == status) return s;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final children = <Widget>[];
+    for (var i = 0; i < _stages.length; i++) {
+      final (abbr, label) = _stages[i];
+      if (i > 0) {
+        children.add(Container(
+            width: 12, height: 1.5, color: Colors.white.withValues(alpha: 0.14)));
+      }
+      children.add(_StageDot(abbr: abbr, label: label, step: _worst(label)));
+    }
+    return Row(mainAxisSize: MainAxisSize.min, children: children);
+  }
+}
+
+class _StageDot extends StatelessWidget {
+  const _StageDot({required this.abbr, required this.label, required this.step});
+
+  final String abbr;
+  final String label;
+  final TraceStep? step;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _statusColor(step?.status);
+    final detail = step?.detail ?? '';
+    return Tooltip(
+      message: detail.isEmpty ? label : '$label\n$detail',
+      child: Container(
+        width: 20,
+        height: 20,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color.withValues(alpha: 0.16),
+          border: Border.all(color: color, width: 1.5),
+        ),
+        child: Text(abbr,
+            style: TextStyle(
+                color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+      ),
+    );
+  }
+}

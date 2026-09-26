@@ -14,9 +14,11 @@ import 'dart:math';
 
 import '../../../core/text/natural_join.dart';
 import '../../../core/text/normalize.dart';
+import '../../../core/trace/command_trace.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../../domain/lore/lore_reply.dart';
 import '../../domain/lore/lore_session.dart';
+import '../../domain/lore/proximity.dart';
 import 'entity_index.dart' show isGroupId;
 
 /// Opening phrases, one bank per [LoreDecision] shape. A [_SeededPicker]
@@ -106,10 +108,53 @@ const _kItemTypeNames = {
 
 /// How many mine sites / shop listings / ships a place answer names before
 /// summarising the rest as "plus N more".
-const _kMaxPlaces = 5;
+const _kMaxPlaces = kMaxPlacesNamed;
 
 /// Terminals quoted per price side — spoken, three places is plenty.
-const _kMaxListed = 3;
+const _kMaxListed = kMaxTerminalsNamed;
+
+/// Places a "closest to …" answer names.
+const _kMaxNearest = 3;
+
+/// An answer that is itself a yes or a no ("No, Tungsten is also mined …").
+final _yesNo = RegExp(r'^(?:Yes|No),');
+
+/// The closing offer after an answer that summarised its places.
+String offerText(OfferActivity activity) => switch (activity) {
+      OfferActivity.mine =>
+        "Heading out to mine it? Tell me where you are and I'll point you to the closest spots.",
+      OfferActivity.collect =>
+        "Heading out to collect it? Tell me where you are and I'll point you to the closest spots.",
+      OfferActivity.buy || OfferActivity.sell || OfferActivity.rent =>
+        "Tell me where you are and I'll find the closest terminal.",
+    };
+
+/// "Where are you?" for a "closest" question with no known location.
+const kAskLocationText = 'Where are you? Name a planet, moon or station.';
+
+/// "Lorville on Hurston", "Everus Harbor near Hurston", "Hurston in
+/// Stanton" — a place and its parent, read aloud.
+String placeWithParent(PlacePath path) {
+  final place = path.place;
+  if (place == null) return '';
+  if (path.nodes.length < 2) return place.name;
+  final parent = path.nodes[1];
+  if (parent.kind == 'system' || path.nodes.length == 2) {
+    return '${place.name} in ${parent.name}';
+  }
+  const surface = {'landingzone', 'outpost', 'city', 'hathor', 'cave'};
+  return '${place.name} ${surface.contains(place.kind) ? 'on' : 'near'} ${parent.name}';
+}
+
+/// Mine-site kinds grouped the way an overview names them, in the order it
+/// names them.
+const _siteKindGroups = <(Set<String>, String)>[
+  ({'asteroid_belt', 'asteroid_cluster', 'cluster', 'ring'}, 'in asteroid fields'),
+  ({'lagrange', 'lagrange_field'}, 'at Lagrange points'),
+  ({'hathor', 'cave'}, 'in caves'),
+  ({'outpost'}, 'around outposts'),
+  ({'station', 'landingzone'}, 'at stations'),
+];
 
 String _article(String word) =>
     word.isNotEmpty && 'AEIOU'.contains(word[0].toUpperCase()) ? 'an' : 'a';
@@ -187,15 +232,30 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     final LoreOutcome outcome;
     var used = const <String>[];
     var hedged = false;
+    String? followUp;
     switch (decision) {
-      case Answer(:final context):
+      case Answer(:final context, :final offer):
         final body = _answerBody(context);
         // A "found it" opener right before an admission that it didn't find
         // that detail reads as self-contradictory — skip it when hedging.
-        answer = body.hedged || !withOpeners ? body.text : '${_answer.next()} ${body.text}';
+        // A yes/no answer opens on its own "Yes,"/"No," ("Sure thing. No, …"
+        // reads backwards).
+        final text = body.hedged || !withOpeners || _yesNo.hasMatch(body.text)
+            ? body.text
+            : '${_answer.next()} ${body.text}';
+        followUp = offer == null ? null : offerText(offer);
+        answer = followUp == null ? text : '$text $followUp';
         used = body.used;
         hedged = body.hedged;
         outcome = LoreOutcome.answered;
+      case AskLocation():
+        answer = kAskLocationText;
+        outcome = LoreOutcome.asked;
+      case Noted(:final path, :final location):
+        final where = path.isEmpty ? location.name : placeWithParent(path);
+        answer = "Got it, you're ${path.place?.kind == 'system' ? 'in' : 'at'} $where.";
+        used = [where];
+        outcome = LoreOutcome.noted;
       case Ask(:final facet, :final options):
         answer = '${_ask.next()} ${_askBody(facet, options)}';
         used = options;
@@ -220,6 +280,10 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       latency: sw.elapsed,
       understood: understandingOf(decision),
       hedged: hedged,
+      followUp: followUp,
+      stages: [
+        TraceStep(label: 'Draft', status: TraceStepStatus.ok, durationMs: sw.elapsedMilliseconds),
+      ],
     );
   }
 
@@ -249,6 +313,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     switch (r.attribute) {
       case LoreAttribute.location:
         if (subject == null || ctx.mineSites.isEmpty) return null;
+        if (r.level == PlaceLevel.system) return _systemsToMine(ctx.mineSites, subject, r, used);
         final shown = [for (final m in ctx.mineSites.take(kMaxRanked)) _minePlace(m, used)];
         final heading = r.order == RankOrder.highest ? 'Best places' : 'Lowest-yield places';
         return (
@@ -266,17 +331,27 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
             used: used,
           );
         }
-        final shown = [
-          for (final l in ctx.listings.take(kMaxRanked))
-            '${_shopPlace(l, used)} (${_aUec(l.priceOn(side)!)})',
-        ];
+        final bySystem = r.level == PlaceLevel.system;
+        final shown = bySystem
+            ? [
+                // Listings come best price first, one per place: a system's
+                // first is its best.
+                for (final (system, best) in _firstPerSystem(ctx.listings, (l) => l.path).take(kMaxRanked))
+                  _used(used,
+                      '$system (${_aUec(best.priceOn(side)!)} at ${best.path.place?.name ?? best.shopName})'),
+              ]
+            : [
+                for (final l in ctx.listings.take(kMaxRanked))
+                  '${_shopPlace(l, used)} (${_aUec(l.priceOn(side)!)})',
+              ];
+        final places = bySystem ? 'systems' : 'places';
         final heading = switch ((side, r.order)) {
-          (PriceSide.buy, RankOrder.lowest) => 'Cheapest places to buy',
-          (PriceSide.buy, RankOrder.highest) => 'Priciest places to buy',
-          (PriceSide.sell, RankOrder.highest) => 'Best places to sell',
-          (PriceSide.sell, RankOrder.lowest) => 'Worst places to sell',
-          (PriceSide.rent, RankOrder.lowest) => 'Cheapest places to rent',
-          (PriceSide.rent, RankOrder.highest) => 'Priciest places to rent',
+          (PriceSide.buy, RankOrder.lowest) => 'Cheapest $places to buy',
+          (PriceSide.buy, RankOrder.highest) => 'Priciest $places to buy',
+          (PriceSide.sell, RankOrder.highest) => 'Best $places to sell',
+          (PriceSide.sell, RankOrder.lowest) => 'Worst $places to sell',
+          (PriceSide.rent, RankOrder.lowest) => 'Cheapest $places to rent',
+          (PriceSide.rent, RankOrder.highest) => 'Priciest $places to rent',
         };
         return (text: '$heading ${subject.ref.name}: ${naturalJoin(shown)}.', hedged: false, used: used);
       default:
@@ -301,24 +376,211 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     }
   }
 
+  /// "Best systems to mine Aluminum: Stanton (up to ~44% at Hurston, 11
+  /// sites), Nyx (~21% at Keeger Belt) and Pyro (~15% at Terminus Belt)." —
+  /// each system by its best site (the sites come in ranking order, so a
+  /// system's first is its best), ties broken by how many sites it has.
+  _Body _systemsToMine(List<MineSite> sites, LoreCandidate subject, Ranking r, List<String> used) {
+    final lowest = r.order == RankOrder.lowest;
+    final count = <String, int>{};
+    for (final m in sites) {
+      if (m.path.system case final s?) count[s.name] = (count[s.name] ?? 0) + 1;
+    }
+    final systems = _firstPerSystem(sites, (m) => m.path).toList();
+    final yieldOrder = [for (final (_, m) in systems) m.relativeYield ?? -1];
+    final order = [for (var i = 0; i < systems.length; i++) i]..sort((a, b) {
+        final byYield = lowest
+            ? yieldOrder[a].compareTo(yieldOrder[b])
+            : yieldOrder[b].compareTo(yieldOrder[a]);
+        return byYield != 0 ? byYield : count[systems[b].$1]!.compareTo(count[systems[a].$1]!);
+      });
+    String describe((String, MineSite) entry) {
+      final (system, top) = entry;
+      final n = count[system]!;
+      final where = top.path.place?.name ?? top.note;
+      final pct = top.relativeYield;
+      final value = pct == null
+          ? 'at $where'
+          : '${n > 1 ? (lowest ? 'down to ' : 'up to ') : ''}~${pct.toStringAsFixed(0)}% at $where';
+      return n > 1 ? '$system ($value, $n sites)' : '$system ($value)';
+    }
+
+    final shown = [for (final i in order.take(kMaxRanked)) _used(used, describe(systems[i]))];
+    final heading = lowest ? 'Lowest-yield systems' : 'Best systems';
+    return (text: '$heading to mine ${subject.ref.name}: ${naturalJoin(shown)}.', hedged: false, used: used);
+  }
+
+  /// The first of [items] in each star system, in order, with the system's
+  /// name; items with no known system are left out.
+  Iterable<(String, T)> _firstPerSystem<T>(List<T> items, PlacePath Function(T) pathOf) sync* {
+    final seen = <String>{};
+    for (final item in items) {
+      final system = pathOf(item).system;
+      if (system != null && seen.add(system.id)) yield (system.name, item);
+    }
+  }
+
+  String _used(List<String> used, String fact) {
+    used.add(fact);
+    return fact;
+  }
+
   /// "Bloom in Pyro (~35%)" — the site, its system, and its yield share.
   String _minePlace(MineSite m, List<String> used) {
-    final chain = m.locationChain;
+    final chain = m.path.names;
     final place = chain.isEmpty
         ? m.note
         : chain.length > 1
             ? '${chain.first} in ${chain.last}'
             : chain.first;
     used.add(place);
+    return _withYield(place, m);
+  }
+
+  String _withYield(String place, MineSite m) {
     final pct = m.relativeYield;
     return pct == null ? place : '$place (~${pct.toStringAsFixed(0)}%)';
+  }
+
+  /// A place named relative to the pilot: itself when it's where they are,
+  /// "Magda near Hurston" / "HUR-L2 Faithful Dream Station near Hurston" in
+  /// the same system (its planet or moon, not the L-point in between),
+  /// "Adir in Pyro" beyond it. Null for a place with no path.
+  String? _placeFrom(PlacePath path, Nearness tier) {
+    final nodes = path.nodes;
+    if (nodes.isEmpty) return null;
+    if (tier == Nearness.elsewhere) {
+      return nodes.length > 1 ? '${nodes.first.name} in ${nodes.last.name}' : nodes.first.name;
+    }
+    if (tier == Nearness.here) return nodes.first.name;
+    final body = nodes.skip(1).where((n) => n.kind == 'planet' || n.kind == 'moon').firstOrNull ??
+        (nodes.length > 2 ? nodes[1] : null);
+    return body == null ? nodes.first.name : '${nodes.first.name} near ${body.name}';
+  }
+
+  String _siteFrom(MineSite m, Nearness tier, List<String> used) {
+    final place = _placeFrom(m.path, tier) ?? m.note;
+    used.add(place);
+    return _withYield(place, m);
+  }
+
+  /// [items] (already in their own best-first order) closest to [origin]
+  /// first, [_kMaxNearest] of them, as sentences: "Closest to Lorville: A
+  /// and B. Elsewhere in Stanton: C." — or "Nothing near Lorville. In
+  /// Stanton: …". Beyond the pilot's system there's no distance to go on, so
+  /// nothing there is ever "closest"; the other systems get a sentence each
+  /// ("In Pyro: A and B. In Stanton: C.") and each is named before any gets
+  /// a second place, so a tie can't hide a whole system (found live:
+  /// tungsten from Nyx listed three Pyro sites at ~29% and left out
+  /// Stanton's, also ~29%). They fill whatever the pilot's own system
+  /// leaves (found live: aluminium from Pyro IV named only Terminus Belt,
+  /// ~15%, not Hurston, ~44%). [lead] words the first sentence's opening
+  /// ("Closest to Lorville" + ", you can buy it at " for terminals, + ": "
+  /// for mine sites).
+  List<String> _nearestFirst<T>(
+    List<T> items,
+    PlacePath origin,
+    PlacePath Function(T) pathOf,
+    String Function(T item, Nearness tier) label, {
+    required String Function(String opening) lead,
+  }) {
+    final ranked = [
+      for (final item in byNearness(items, origin, pathOf)) (item: item, tier: nearness(origin, pathOf(item))),
+    ];
+    final here = origin.place!.name;
+    final system = origin.system!.name;
+    String join(Iterable<({T item, Nearness tier})> rs) =>
+        naturalJoin([for (final r in rs) label(r.item, r.tier)]);
+    // Only places whose system is known: a terminal with no location has
+    // no system to be named under.
+    final others = [
+      for (final r in ranked)
+        if (r.tier == Nearness.elsewhere && pathOf(r.item).system != null) r.item,
+    ];
+    List<String> otherSystems(int slots, {bool leads = false}) =>
+        _perSystem(others, slots, pathOf, (item) => label(item, Nearness.sameSystem),
+            lead: leads ? lead : null);
+    List<String> noneInSystem() {
+      final elsewhere = otherSystems(_kMaxNearest, leads: true);
+      return elsewhere.isEmpty
+          ? ['None in $system. ${lead('Elsewhere')}${join(ranked.take(_kMaxNearest))}.']
+          : ['None in $system.', ...elsewhere];
+    }
+
+    // The pilot named only the system: nothing in it is nearer than the
+    // rest, so it's "In Stanton: …", never "Nothing near Stanton. In
+    // Stanton: …" (found live).
+    if (origin.place!.id == origin.system!.id) {
+      final inSystem = ranked.where((r) => r.tier == Nearness.sameSystem).take(_kMaxNearest).toList();
+      if (inSystem.isEmpty) return noneInSystem();
+      return ['${lead('In $system')}${join(inSystem)}.', ...otherSystems(_kMaxNearest - inSystem.length)];
+    }
+    final close = ranked.where((r) => r.tier.index <= Nearness.nearby.index).take(_kMaxNearest).toList();
+    final inSystem =
+        ranked.where((r) => r.tier == Nearness.sameSystem).take(_kMaxNearest - close.length).toList();
+    final slots = _kMaxNearest - close.length - inSystem.length;
+    if (close.isNotEmpty) {
+      return [
+        '${lead('Closest to $here')}${join(close)}.',
+        if (inSystem.isNotEmpty) 'Elsewhere in $system: ${join(inSystem)}.',
+        ...otherSystems(slots),
+      ];
+    }
+    if (inSystem.isNotEmpty) {
+      return ['Nothing near $here. ${lead('In $system')}${join(inSystem)}.', ...otherSystems(slots)];
+    }
+    return noneInSystem();
+  }
+
+  /// [items] (best first, every one with a known system), [slots] of them
+  /// as one sentence per system: "In Pyro: A and B. In Stanton: C." Each
+  /// system's best is picked before any system's second, so no system that
+  /// has one is left out while slots last; systems come in the order of
+  /// their best. [lead], when given, words the first sentence's opening.
+  List<String> _perSystem<T>(
+    List<T> items,
+    int slots,
+    PlacePath Function(T) pathOf,
+    String Function(T item) label, {
+    String Function(String opening)? lead,
+  }) {
+    if (slots <= 0 || items.isEmpty) return const [];
+    final bySystem = <String, List<T>>{};
+    final names = <String, String>{};
+    for (final item in _oneEachFirst(items, slots, (i) => pathOf(i).system!.id)) {
+      final s = pathOf(item).system!;
+      names[s.id] = s.name;
+      (bySystem[s.id] ??= []).add(item);
+    }
+    final sentences = <String>[];
+    for (final MapEntry(key: id, value: shown) in bySystem.entries) {
+      final opening = 'In ${names[id]}';
+      final head = sentences.isEmpty && lead != null ? lead(opening) : '$opening: ';
+      sentences.add('$head${naturalJoin([for (final i in shown) label(i)])}.');
+    }
+    return sentences;
+  }
+
+  /// [items] (best first) cut to [slots]: the best of each system first,
+  /// then the next best of any, kept in their original order. Systems
+  /// appear in the order of their best.
+  List<T> _oneEachFirst<T>(List<T> items, int slots, String Function(T) systemOf) {
+    final seen = <String>{};
+    final picked = <int>{
+      for (var i = 0; i < items.length; i++)
+        if (seen.add(systemOf(items[i]))) i,
+    }.take(slots).toSet();
+    for (var i = 0; i < items.length && picked.length < slots; i++) {
+      picked.add(i);
+    }
+    return [for (final i in picked.toList()..sort()) items[i]];
   }
 
   /// "Stanton Gateway in Nyx" — where the terminal is, which reads better
   /// than its raw terminal name ("Admin - Stanton Gateway (Nyx)"); the name
   /// only when the terminal has no location.
   String _shopPlace(ShopListing l, List<String> used) {
-    final chain = l.locationChain;
+    final chain = l.path.names;
     final place = chain.isEmpty
         ? l.shopName
         : chain.length > 1
@@ -394,8 +656,14 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   String? _whereLine(LoreContext ctx, LoreCandidate c, List<String> used,
       {required bool includeShops}) {
     if (ctx.mineSites.isNotEmpty) {
+      if (ctx.frame.onlyIn case final place?) return _onlyInLine(ctx.mineSites, place, c, used);
+      if (ctx.origin case final origin? when !origin.isEmpty) {
+        return _nearestSites(ctx.mineSites, origin, used);
+      }
+      if (ctx.mineSites.length > _kMaxPlaces) return _siteOverview(ctx.mineSites, c, used);
       final shown = [for (final m in ctx.mineSites.take(_kMaxPlaces)) _minePlace(m, used)];
-      return '${c.ref.name} can be mined at ${_withMore(shown, ctx.mineSites.length)}.';
+      return '${c.ref.name} can be ${_methodVerb(ctx.mineSites)} at '
+          '${_withMore(shown, ctx.mineSites.length)}.';
     }
     final parts = <String>[
       if (includeShops) ..._priceLines(ctx, used),
@@ -405,6 +673,101 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     ];
     return parts.isEmpty ? null : parts.join(' ');
   }
+
+  /// "Can I only mine it in Pyro?": yes when every site is inside [place];
+  /// otherwise "No, … also …" with the sites outside it (each system named
+  /// before a second place from any), then the ones inside. Found live:
+  /// "This means I can only mine it in pyro?" answered "I don't have
+  /// location data for Pyro".
+  String _onlyInLine(List<MineSite> sites, EntityRef place, LoreCandidate c, List<String> used) {
+    final verb = _methodVerb(sites);
+    final within = [for (final m in sites) if (m.path.ids.contains(place.id)) m];
+    final outside = [for (final m in sites) if (!m.path.ids.contains(place.id)) m];
+    final shownWithin = [
+      for (final m in within.take(_kMaxNearest)) _siteFrom(m, Nearness.sameSystem, used),
+    ];
+    if (outside.isEmpty) {
+      return 'Yes, ${c.ref.name} is only $verb in ${place.name}: '
+          '${_withMore(shownWithin, within.length)}.';
+    }
+    final shownOutside = [
+      for (final m in _oneEachFirst(outside, _kMaxNearest, (m) => m.path.system?.id ?? ''))
+        _siteFrom(m, Nearness.elsewhere, used),
+    ];
+    final also = _withMore(shownOutside, outside.length);
+    if (within.isEmpty) return "No, ${c.ref.name} isn't $verb in ${place.name}. It's $verb at $also.";
+    return 'No, ${c.ref.name} is also $verb at $also. '
+        'In ${place.name}: ${_withMore(shownWithin, within.length)}.';
+  }
+
+  /// "Closest to Lorville: Magda near Hurston (~35%). Elsewhere in Stanton:
+  /// Lyria near ArcCorp (~35%) and Calliope near MicroTech (~33%)." —
+  /// [_kMaxNearest] places, closest tier first, richest first within one.
+  /// Beyond the pilot's system there's no distance to go on, so those are
+  /// only "elsewhere".
+  String _nearestSites(List<MineSite> sites, PlacePath origin, List<String> used) =>
+      _nearestFirst(sites, origin, (m) => m.path, (m, tier) => _siteFrom(m, tier, used),
+          lead: (opening) => '$opening: ').join(' ');
+
+  /// "Iron is mined by ship in Pyro, Stanton and Nyx, on moons and planets,
+  /// in asteroid fields and at Lagrange points. Richest: Adir in Pyro
+  /// (~44%)." — what a long site list has in common, instead of its first
+  /// five names. Systems by site count, then name.
+  String _siteOverview(List<MineSite> sites, LoreCandidate c, List<String> used) {
+    final bySystem = <String, int>{};
+    for (final m in sites) {
+      final system = m.path.system?.name;
+      if (system != null) bySystem[system] = (bySystem[system] ?? 0) + 1;
+    }
+    final systems = bySystem.keys.toList()
+      ..sort((a, b) {
+        final byCount = bySystem[b]!.compareTo(bySystem[a]!);
+        return byCount != 0 ? byCount : a.compareTo(b);
+      });
+    used.addAll(systems);
+
+    final kinds = {for (final m in sites) m.path.place?.kind ?? ''};
+    final bodies = [
+      if (kinds.contains('moon')) 'moons',
+      if (kinds.contains('planet')) 'planets',
+    ];
+    final types = [
+      if (bodies.isNotEmpty) 'on ${naturalJoin(bodies)}',
+      for (final (group, phrase) in _siteKindGroups)
+        if (kinds.any(group.contains)) phrase,
+    ];
+    final where = [
+      if (systems.isNotEmpty) 'in ${naturalJoin(systems)}',
+      if (types.isNotEmpty) naturalJoin(types),
+    ].join(', ');
+
+    final richest = sites.where((m) => m.relativeYield != null).fold<MineSite?>(
+        null, (best, m) => best == null || m.relativeYield! > best.relativeYield! ? m : best);
+    final lead = '${_subject(c)} is ${_methodVerb(sites)}${where.isEmpty ? '' : ' $where'}.';
+    return richest == null ? lead : '$lead Richest: ${_minePlace(richest, used)}.';
+  }
+
+  /// "mined by ship", "mined by ship or hand", "harvested", "found" — from
+  /// the sites' own methods.
+  String _methodVerb(List<MineSite> sites) {
+    final methods = {for (final m in sites) ?m.method};
+    const labels = {SiteMethod.ship: 'ship', SiteMethod.roc: 'ROC', SiteMethod.hand: 'hand'};
+    final mining = [
+      for (final m in SiteMethod.values)
+        if (methods.contains(m) && labels[m] != null) labels[m]!,
+    ];
+    final parts = [
+      if (mining.isNotEmpty) 'mined by ${_orJoin(mining)}',
+      if (methods.contains(SiteMethod.harvest)) 'harvested',
+      if (methods.contains(SiteMethod.remains)) 'found',
+    ];
+    // No method on record (a hand-built context): sites are mine sites.
+    return parts.isEmpty ? 'mined' : _orJoin(parts);
+  }
+
+  String _orJoin(List<String> parts) => parts.length <= 1
+      ? parts.join()
+      : '${parts.sublist(0, parts.length - 1).join(', ')} or ${parts.last}';
 
   /// Of [missing], only what's worth admitting: an alternative that was
   /// answered ("radar" -> the rock's scanner signal) isn't missing, and a
@@ -788,6 +1151,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   /// buys from the pilot.
   List<String> _priceLines(LoreContext ctx, List<String> used) {
     final asked = ctx.frame.priceSide ?? PriceSide.buy;
+    final origin = ctx.origin;
     final lines = <String>[];
     for (final side in [asked, ...PriceSide.values.where((s) => s != asked)]) {
       final priced = [
@@ -799,9 +1163,22 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       final places = <String>{};
       final perPlace = [
         for (final l in priced)
-          if (places.add(l.locationChain.firstOrNull ?? l.shopName)) l,
+          if (places.add(l.path.place?.id ?? l.shopName)) l,
       ];
       if (perPlace.isEmpty) continue;
+      // With a reference place, the asked side is closest first (best price
+      // within a tier) and names where the pilot is.
+      if (origin != null && !origin.isEmpty && lines.isEmpty) {
+        String label(ShopListing l, Nearness tier) {
+          final place = _placeFrom(l.path, tier) ?? l.shopName;
+          used.add(place);
+          return '$place (${_aUec(l.priceOn(side)!)})';
+        }
+
+        lines.add(_nearestFirst(perPlace, origin, (l) => l.path, label,
+            lead: (opening) => '$opening, you can ${side.name} it at ').join(' '));
+        continue;
+      }
       final shown = [
         for (final l in perPlace.take(_kMaxListed))
           '${_shopPlace(l, used)} (${_aUec(l.priceOn(side)!)})',
@@ -816,8 +1193,9 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     final ctx = switch (decision) {
       Answer(:final context) => context,
       Ask(:final context) => context,
+      AskLocation(:final context) => context,
       Teach(:final context) => context,
-      NotFound() => null,
+      NotFound() || Noted() => null,
     };
     if (ctx == null) return const [];
     final licenses = ctx.passages.map((p) => p.license).toSet();

@@ -143,17 +143,28 @@ Future<void> main(List<String> args) async {
     draft.attributes.addAll(miningAttributes);
     final matchedOres = miningAttributes.map((a) => a.entityId).toSet().length;
 
-    final knownLocationNormNames = draft.locations.map((l) => l.nameNorm).toSet();
+    final knownLocationIds = <String, String>{};
+    for (final l in draft.locations) {
+      knownLocationIds.putIfAbsent(l.nameNorm, () => l.id);
+    }
     final systemIdByNormName = {
       for (final l in draft.locations)
         if (l.kind == 'system') l.nameNorm: l.id,
     };
+    final unresolvedParents = <String>[];
     final newLocations = strataNewLocations(
       miningData,
-      knownNormNames: knownLocationNormNames,
+      knownIdByNormName: knownLocationIds,
       systemIdByNormName: systemIdByNormName,
+      onUnresolvedParent: unresolvedParents.add,
     );
     draft.locations.addAll(newLocations);
+    final underBody = newLocations
+        .where((l) => l.parentId != null && !systemIdByNormName.containsValue(l.parentId))
+        .length;
+    _log('  location tree: ${newLocations.where((l) => l.kind == 'planet').length} planets, '
+        '$underBody places under a planet or moon'
+        '${unresolvedParents.isEmpty ? '' : ', parent codes unresolved (system used): ${unresolvedParents.join(', ')}'}');
 
     final locationIdByNormName = {for (final l in draft.locations) l.nameNorm: l.id};
     final skippedMiningRefs = <String>{};

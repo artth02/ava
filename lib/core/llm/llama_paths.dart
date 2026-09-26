@@ -78,9 +78,13 @@ Future<String?> resolveLlamaModel(String fileName, {List<String>? dirs}) async {
 Future<List<String>> _modelDirs() async =>
     <String>[p.join((await getApplicationSupportDirectory()).path, 'models')];
 
-/// Threads for `llama-server`: half the cores (2..12) — leaves room for
-/// whisper/sherpa and the game itself running alongside it.
-int llamaThreads() => (Platform.numberOfProcessors ~/ 2).clamp(2, 12);
+/// Threads for `llama-server`: half the cores, at most 4 — leaves room for
+/// whisper/sherpa and the game itself running alongside it. Measured with
+/// `tool/lore/eval_lore.dart` on a 24-thread i9-12900K (Qwen3-0.6B): 4
+/// threads polish a lore answer in ~5% more time than 12 (faster prompt,
+/// ~14% slower generation) for a third of the busy cores; past the
+/// performance cores, extra threads only burn CPU.
+int llamaThreads() => (Platform.numberOfProcessors ~/ 2).clamp(2, 4);
 
 String? _findFile(String dir, String name, {int depth = 2}) {
   final d = Directory(dir);

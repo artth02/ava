@@ -15,6 +15,27 @@ void main() {
       expect(r, isA<SessionRoute>());
     });
 
+    test('the pilot saying where they are goes to lore ahead of commands', () {
+      final r = routeUtterance(
+        sessionPending: false,
+        loreEnabled: true,
+        questionShaped: false,
+        commandsEnabled: true,
+        isLocationStatement: true,
+      );
+      expect(r, isA<LoreRoute>());
+      // Lore off: nothing to remember it with — commands as usual.
+      expect(
+          routeUtterance(
+            sessionPending: false,
+            loreEnabled: false,
+            questionShaped: false,
+            commandsEnabled: true,
+            isLocationStatement: true,
+          ),
+          isA<CommandRoute>());
+    });
+
     test('lore on plus a question goes to lore, regardless of commands', () {
       for (final commandsEnabled in [true, false]) {
         final r = routeUtterance(

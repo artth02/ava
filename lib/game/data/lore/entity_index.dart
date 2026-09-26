@@ -71,8 +71,16 @@ const _genericNouns = {
   'item', 'items', 'ore', 'ores', 'place', 'places',
 };
 
+/// Conversation around a place question ("closest", "I'm at", "yes") — never
+/// part of a name, and a reply to "where are you?" is full of them.
+const _conversational = {
+  'closest', 'nearest', 'near', 'nearby', 'around', 'close', 'here', 'now',
+  'currently', 'im', 'am', 'we', 're', 'yes', 'yeah', 'yep', 'no', 'nope',
+  'spot', 'spots', 'orbiting', 'parked', 'docked', 'landed',
+};
+
 /// A window can't start or end on one of these, nor be one alone.
-const _notAnEdge = {..._stopwords, ..._genericNouns};
+const _notAnEdge = {..._stopwords, ..._genericNouns, ..._conversational};
 
 /// Question vocabulary: a fuzzy window made only of these ("range", "top
 /// speed", "rate of fire") is the question talking, not a misheard name.

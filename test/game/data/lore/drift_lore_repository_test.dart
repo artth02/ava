@@ -212,7 +212,7 @@ void main() {
     expect(ctx.listings, hasLength(1));
     expect(ctx.listings.single.shopName, "Dumper's Depot");
     expect(ctx.listings.single.priceBuy, 1500);
-    expect(ctx.listings.single.locationChain, ['Levski', 'Stanton']);
+    expect(ctx.listings.single.path.names, ['Levski', 'Stanton']);
     expect(ctx.stockOnShips, contains('Gladius'));
   });
 
@@ -261,7 +261,7 @@ void main() {
     expect(ctx.candidates.single.ref.kind, EntityKind.commodity);
     expect(ctx.mineSites, hasLength(1));
     expect(ctx.mineSites.single.note, contains('Unstable'));
-    expect(ctx.mineSites.single.locationChain, ['Levski', 'Stanton']);
+    expect(ctx.mineSites.single.path.names, ['Levski', 'Stanton']);
   });
 
   test('a commodity candidate carries scanner signal/instability/resistance '

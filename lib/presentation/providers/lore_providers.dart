@@ -12,12 +12,13 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/llm/chat_completion_client.dart';
 import '../../core/llm/llama_paths.dart';
 import '../../core/llm/llama_server_manager.dart';
-import '../../core/logging/console_log.dart';
 import '../../core/setup/dependency.dart';
 import '../../core/setup/dependency_probe.dart';
+import '../../domain/reply_language.dart';
 import '../../game/data/db/database.dart';
 import '../../game/data/db/universe_db_locator.dart';
 import '../../game/data/lore/drift_lore_repository.dart';
+import '../../game/data/lore/lazy_llm_synthesizer.dart';
 import '../../game/data/lore/llm_lore_polisher.dart';
 import '../../game/data/lore/template_lore_synthesizer.dart';
 import '../../game/domain/lore/lore_entities.dart';
@@ -93,22 +94,12 @@ class LoreSessionStateNotifier extends Notifier<LoreSessionState> {
   void sync(LoreSessionState s) => state = s;
 }
 
-/// Lore-answer reply language (persisted, BCP-47). Command confirmations and
-/// STT stay English regardless — see [ConfirmationSpeaker] and
-/// `kSpeechLanguageTag` — this is the lore-answer seam only
-/// (`docs/lore-rag-plan.md` §7); TTS doesn't speak lore replies yet.
-final replyLanguageProvider =
-    NotifierProvider<ReplyLanguagePref, String>(ReplyLanguagePref.new);
-
-class ReplyLanguagePref extends Notifier<String> {
-  @override
-  String build() => ref.watch(settingsStoreProvider).replyLanguage;
-
-  Future<void> set(String tag) async {
-    await ref.read(settingsStoreProvider).setReplyLanguage(tag);
-    state = tag;
-  }
-}
+/// Lore-answer reply language (BCP-47): English only for now (decided
+/// 2026-09-26), so no answer ever needs the LLM. The Voice settings picker
+/// is gone and a previously saved choice (`SettingsStore.replyLanguage`) is
+/// not read. The engine still translates ([LazyLlmSynthesizer]), so bringing
+/// languages back is this provider plus the picker.
+final replyLanguageProvider = Provider<String>((ref) => kDefaultReplyLanguageTag);
 
 /// Which `LoreModel` tier `LlmLorePolisher` runs on (persisted). `fast` by
 /// default so lore works without a 1 GB+ download up front.
@@ -156,69 +147,11 @@ final llamaServerManagerProvider = Provider<LlamaServerManager>((ref) {
   return manager;
 });
 
-enum LlmStatus { notInstalled, idle, starting, ready, failed }
-
-/// A snapshot, not a live stream — [LlamaServerManager] mutates its own
-/// `status` without notifying Riverpod (same limitation as [LoreSession]), so
-/// this reflects the truth as of whenever it was last read/rebuilt, not the
-/// instant the server actually finishes loading. Good enough for a status
-/// line; a live version is UI polish, not core to lore answering.
-final llmStatusProvider = FutureProvider<LlmStatus>((ref) async {
-  if (!ref.watch(loreEnabledProvider)) return LlmStatus.notInstalled;
-  final installed = await ref.watch(llmFilesInstalledProvider.future);
-  if (!installed) return LlmStatus.notInstalled;
-  final manager = ref.watch(llamaServerManagerProvider);
-  return switch (manager.status) {
-    // Installed, just never asked a question yet — the lazy-start design
-    // (see _LazyLlmSynthesizer below). Distinct from notInstalled above.
-    LlamaServerStatus.stopped => LlmStatus.idle,
-    LlamaServerStatus.starting => LlmStatus.starting,
-    LlamaServerStatus.ready => LlmStatus.ready,
-    LlamaServerStatus.unavailable => LlmStatus.failed,
-  };
-});
-
-/// Polishes through the LLM once its server is ready; otherwise answers from
-/// [template] immediately (never blocks a question on a cold start) and, if
-/// nothing is already starting, kicks off [LlamaServerManager.ensureRunning]
-/// in the background so the *next* question can be polished.
-class _LazyLlmSynthesizer implements LoreAnswerSynthesizer {
-  _LazyLlmSynthesizer({
-    required this.manager,
-    required this.template,
-    required this.llmFactory,
-    this.log,
-  });
-
-  final LlamaServerManager manager;
-  final LoreAnswerSynthesizer template;
-  final LoreAnswerSynthesizer Function() llmFactory;
-  final ConsoleLog? log;
-  LoreAnswerSynthesizer? _llm;
-
-  @override
-  Future<LoreReply> synthesize(
-    LoreDecision decision, {
-    required String languageTag,
-    int? turnSeed,
-    List<LoreTurn> history = const [],
-  }) {
-    if (!manager.isReady) {
-      if (manager.status != LlamaServerStatus.starting) {
-        log?.info('Lore LLM warming up — answering unpolished for now');
-        unawaited(manager.ensureRunning());
-      }
-      return template.synthesize(decision,
-          languageTag: languageTag, turnSeed: turnSeed, history: history);
-    }
-    return (_llm ??= llmFactory())
-        .synthesize(decision, languageTag: languageTag, turnSeed: turnSeed, history: history);
-  }
-}
-
-/// Stage 5 (build the response) always runs as the template; with the LLM
-/// tier installed, stage 6 (humanize) rewords its draft once the server is
-/// warm (`LlmLorePolisher`). Lore off or no LLM files: template only.
+/// Stage 5 (build the response) always runs as the template. With the LLM
+/// tier installed, an English reply is still that draft and never starts
+/// the server; any other reply language is the draft translated by the LLM
+/// once its server is warm ([LazyLlmSynthesizer]). Lore off or no LLM
+/// files: template only.
 final loreSynthesizerProvider = FutureProvider<LoreAnswerSynthesizer>((ref) async {
   final template = TemplateLoreSynthesizer();
   if (!ref.watch(loreEnabledProvider)) return template;
@@ -227,9 +160,9 @@ final loreSynthesizerProvider = FutureProvider<LoreAnswerSynthesizer>((ref) asyn
 
   final manager = ref.watch(llamaServerManagerProvider);
   final log = ref.watch(consoleLogProvider);
-  return _LazyLlmSynthesizer(
+  return LazyLlmSynthesizer(
     manager: manager,
-    template: template,
+    draft: TemplateLoreSynthesizer(withOpeners: false),
     log: log,
     llmFactory: () => LlmLorePolisher(
       llm: ChatCompletionClient(endpoint: manager.chatCompletionsUri),

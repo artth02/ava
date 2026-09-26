@@ -123,7 +123,7 @@ class LlamaServerManager {
       '-np', '1',
       '--no-webui',
     ];
-    log?.info('Spawning llama-server on :$port (${_basename(modelPath)})');
+    log?.info('Spawning llama-server on :$port (${_basename(modelPath)}, $threads threads)');
     try {
       _process = await _starter(binary, args);
     } catch (e) {

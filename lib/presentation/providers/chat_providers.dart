@@ -1,0 +1,146 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
+
+import '../../core/trace/command_trace.dart';
+import '../../game/domain/entities/keybind.dart';
+import '../../game/domain/lore/lore_reply.dart';
+import '../../game/domain/lore/lore_session.dart';
+import '../../game/domain/utterance_outcome.dart';
+
+/// Two identical utterances this close together are one utterance heard
+/// twice (the streaming path emits an early *and* an endpoint transcript):
+/// `CommandRunner` doesn't run the repeat, and the chat doesn't show it.
+const kUtteranceRepeatWindow = Duration(milliseconds: 1500);
+
+/// Most messages the chat keeps; older ones scroll away for good.
+const kChatMaxMessages = 200;
+
+enum ChatInput { voice, typed }
+
+/// One balloon in the main page's chat: what the pilot said or typed, and
+/// everything A.V.A answered: lore replies, command feedback, notes.
+sealed class ChatMessage {
+  ChatMessage({DateTime? at}) : at = at ?? DateTime.now();
+
+  final DateTime at;
+}
+
+class PilotMessage extends ChatMessage {
+  PilotMessage(this.text, {required this.via, super.at});
+
+  final String text;
+  final ChatInput via;
+}
+
+/// A lore (or help) turn's reply, asks and offers included. [question] is
+/// what the trace dialog shows above it.
+class AvaAnswer extends ChatMessage {
+  AvaAnswer({required this.question, required this.reply, super.at});
+
+  final String question;
+  final LoreReply reply;
+}
+
+enum CommandFeedbackStatus {
+  /// A keystroke was injected.
+  executed,
+
+  /// Recognised and resolved, but injection was withheld (game not
+  /// running/focused).
+  notInjected,
+
+  /// Parsed as a command attempt that didn't run: not understood, under
+  /// confidence, disabled, unbound.
+  failed,
+
+  /// Addressed, but nothing could handle it ([CommandFeedback.ignored] says
+  /// why).
+  ignored,
+}
+
+/// What a command attempt did: the feedback the old last-command card showed,
+/// one balloon per attempt.
+class CommandFeedback extends ChatMessage {
+  CommandFeedback({
+    required this.status,
+    required this.label,
+    required this.trace,
+    this.keys = const [],
+    this.notPressed = const [],
+    this.ignored,
+    super.at,
+  }) : assert((status == CommandFeedbackStatus.ignored) == (ignored != null),
+            'an ignored attempt, and only one, carries its reason');
+
+  final CommandFeedbackStatus status;
+
+  /// English label(s) of what ran (a chain's clauses joined with " · "), or
+  /// the outcome message of an attempt that didn't.
+  final String label;
+  final CommandTrace trace;
+
+  /// The chords sent (or withheld), in press order.
+  final List<Keybind> keys;
+
+  /// The chords a recognised command would have pressed but didn't.
+  final List<Keybind> notPressed;
+
+  final IgnoreReason? ignored;
+}
+
+/// A.V.A explaining a silence: why nothing ran, or that a pending question is
+/// still waiting for its answer.
+sealed class AvaNote extends ChatMessage {
+  AvaNote({super.at});
+}
+
+/// Typed text with no call word while lore is off: nothing can take it.
+class NeedsCallWordNote extends AvaNote {
+  NeedsCallWordNote({super.at});
+}
+
+/// A question with lore off, or no universe data installed to answer from.
+class LoreUnavailableNote extends AvaNote {
+  LoreUnavailableNote({super.at});
+}
+
+/// The pilot's message didn't answer the pending ask ([pending]).
+class StillWaitingNote extends AvaNote {
+  StillWaitingNote(this.pending, {super.at});
+
+  final LoreSessionState pending;
+}
+
+final chatLogProvider =
+    NotifierProvider<ChatLog, List<ChatMessage>>(ChatLog.new);
+
+class ChatLog extends Notifier<List<ChatMessage>> {
+  @override
+  List<ChatMessage> build() => const [];
+
+  void add(ChatMessage message) {
+    if (message is PilotMessage && _repeats(message)) return;
+    final next = [...state, message];
+    state = next.length > kChatMaxMessages
+        ? next.sublist(next.length - kChatMaxMessages)
+        : next;
+  }
+
+  /// The same words as the last thing the pilot said, just now.
+  bool _repeats(PilotMessage message) {
+    for (final m in state.reversed) {
+      if (m is PilotMessage) {
+        return m.text == message.text &&
+            message.at.difference(m.at) < kUtteranceRepeatWindow;
+      }
+    }
+    return false;
+  }
+}
+
+enum ConversationTab { chat, log }
+
+/// Which of the main page's two views fills the conversation area; starts on
+/// the chat every launch.
+final conversationTabProvider =
+    StateProvider<ConversationTab>((_) => ConversationTab.chat);

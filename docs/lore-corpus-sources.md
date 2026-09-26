@@ -80,6 +80,17 @@ produces (asteroid belts, Lagrange points, clusters — the wiki only rows
 systems, not sites inside them) get a new `Locations` row,
 `strataNewLocations`, id-prefixed `strata_` to avoid colliding with a wiki id.
 
+**The location tree.** "Closest spots" answers compare places by their
+parents (`lib/game/domain/lore/proximity.dart`: same place, same planet, same
+system, elsewhere — the sources carry no coordinates, so there are no
+distances). `strataNewLocations` therefore also adds the planets in Strata's
+`planets` table that host a site without being one (ArcCorp, Crusader, Pyro
+V, Nyx I-III), and parents every new row on its Strata `parent` code: Magda →
+Hurston, Adir → Pyro V, Yela Belt → Yela, HUR-L1 → Hurston. A code naming
+nothing falls back to the system and is named in the log ("parent codes
+unresolved"). Before this, every moon hung straight off its system and "near
+Hurston" meant nothing.
+
 **Deliberately not ingested**: Strata's `equipment` (mining lasers/heads/
 modules — no existing `Items`/`ItemKind` slot fits "mining laser", and it's a
 different Q&A shape) and `refineries` (yield comparison is a planning/economy
@@ -87,7 +98,7 @@ feature, not a "what's the X of Y" lookup). Pick these up only if a real
 question demonstrates a real gap, same discipline as everything else in this
 file.
 
-## Data model (schema v5, corpus v3)
+## Data model (schema v5, corpus v4)
 
 `lib/game/data/db/database.dart`. Identity and facet columns stay on the
 entity tables (they filter and disambiguate); **every stat lives in one typed
@@ -143,15 +154,20 @@ quantum range is meters, confirmed by the same page showing 98,749,177,090 as
 location with the same normalized name (a system, a Strata site); otherwise it
 becomes a new `starmap_<slug>` row (`kind: station` for man-made places) under
 its named parent, else its star system. Price answers can then say where a
-terminal is.
+terminal is. The API names a Lagrange station's parent as its system
+("HUR-L1 Green Glade Station" → Stanton); when the named parent is a system
+and the name opens with a known L-point ("HUR-L1 "), that L-point is the
+parent instead, so the station sits under Hurston like the rest of its
+neighbourhood.
 
 **Integrity check** (`corpus_integrity.dart`, run by stage 1 before writing):
 every `→` above is verified. Policy: a stock-loadout row naming an item that
 was never ingested (an unreleased/debug stub the item parser filters, such as
 `QDRV_WETK_S04_Idris_TEMP`) is dropped and counted in the log; **any other**
 dangling reference, the same measure twice for one entity, the same terminal
-listing one entity twice, or a listing whose id names no table (or more than
-one) throws and the build fails. A broken corpus never ships.
+listing one entity twice, a listing whose id names no table (or more than
+one), or a loop in the location tree throws and the build fails. A broken
+corpus never ships.
 
 **Versions.** `UniverseDatabase.kSchemaVersion` is written into SQLite's
 `user_version`; the app reads it from the file header before opening
@@ -230,7 +246,7 @@ dart run tool/lore/audit_corpus.dart [path/to/normalized.json]
 The standing answer to "A.V.A said it doesn't know, is the data really
 missing?". Pure Dart, reads the stage-1 output, builds the real
 `EntityIndex`, never fails. Run it after every refresh and compare with the
-last run. It prints four sections:
+last run. It prints five sections:
 
 - **Coverage**: per stat and entity kind, how many entities an answer would
   have a value for, decided by `LoreAttribute.format` (the call answers make).
@@ -255,6 +271,12 @@ last run. It prints four sections:
   no terminal sells or rents (found by the real-corpus run).
 - **Listings**: items, ships and commodities with a shop listing; ores with
   mining stats but no mine site, and ores with no mining data at all.
+- **Location tree**: per location kind, how many hang directly under a star
+  system (a moon or station there can only ever be "somewhere in Stanton" to
+  a "closest spots" answer), the moons/stations/cities that should nest under
+  a body but don't, and places with sites or terminals whose own name doesn't
+  resolve to them (the pilot can't say "I'm at X"). Two stations sharing a
+  name ("Stanton Gateway" in Nyx and in Pyro) are a tie by design.
 
 What the first audit found (2026-09-25, all fixed): names over four words
 never matched (the index tried windows of at most four); the trailing-pair

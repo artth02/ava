@@ -58,10 +58,13 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 - ✅ Linked voice commands: "request take off, turn on lights and turn on quantum", plus
   macros like "get ready to take off". Run in order with a short human-like pause between
   keys, a failed clause is skipped, and one combined spoken reply
-- ✅ Last-command card: green when injected, yellow when withheld, an S·I·K·J·R pipeline
-  timeline, a Details trace, and the key(s) pressed shown as keycaps
-- ✅ Logs: per-command trace, the keys a recognised-but-disabled command *would* have
-  pressed, and a Logs switch that hides the history and the command field
+- ✅ Chat with A.V.A: your messages (typed or spoken) and every reply as chat balloons:
+  answers, follow-up questions, and command feedback (green when injected, yellow when
+  withheld, an S·I·K·J·R pipeline timeline, a Details trace, the key(s) pressed shown
+  as keycaps)
+- ✅ Logs tab beside the chat: per-command trace and the keys a recognised-but-disabled
+  command *would* have pressed; a compact view keeps just the voice bars and the latest
+  exchange
 - ✅ Game detection badge in the sidebar, and a focus guard that still recognises
   Star Citizen when EAC hides its process details
 - ✅ Per-game Configuration modal (keybinds) and a card-based Settings modal, both with a

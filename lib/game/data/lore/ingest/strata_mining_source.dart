@@ -13,6 +13,7 @@
 library;
 
 import '../../../../core/text/normalize.dart';
+import '../../../domain/lore/lore_entities.dart' show SiteMethod;
 import 'draft_rows.dart';
 
 String? _text(dynamic v) => (v is String && v.isNotEmpty) ? v : null;
@@ -26,6 +27,18 @@ final _yieldInNote = RegExp(r'~(\d+(?:\.\d+)?)% relative yield');
 double? parseRelativeYield(String note) {
   final m = _yieldInNote.firstMatch(note);
   return m == null ? null : double.parse(m.group(1)!);
+}
+
+/// The method label a site's note opens with ([strataMineableSites]'s
+/// `methodLabels`), read back; null for a note that names none.
+SiteMethod? parseSiteMethod(String note) {
+  final n = note.toLowerCase();
+  if (n.startsWith('ship mining')) return SiteMethod.ship;
+  if (n.startsWith('vehicle (roc) mining')) return SiteMethod.roc;
+  if (n.startsWith('hand mining')) return SiteMethod.hand;
+  if (n.startsWith('harvest')) return SiteMethod.harvest;
+  if (n.startsWith('remains')) return SiteMethod.remains;
+  return null;
 }
 
 num? _num(dynamic v) => v is num ? v : null;
@@ -132,32 +145,78 @@ List<AttributeDraft> strataCommodityAttributes(
 /// Strata's own free-text `type` (`asteroid_belt`, `lagrange`, `cluster`,
 /// ...) — [Locations.kind] is already a free-text column, so this needs no
 /// schema change, just wider values than the doc comment's original list.
+///
+/// Also adds Strata's `planets` a mining site hangs under but that aren't
+/// sites themselves (ArcCorp, Crusader, Pyro V…), and parents every new
+/// location on its Strata `parent` code (Magda → Hurston, Adir → Pyro V,
+/// Yela Belt → Yela), falling back to the system when there's none — the tree
+/// "closest spots" answers walk. A parent code that names nothing is reported
+/// through [onUnresolvedParent] and the system is used instead.
 List<LocationDraft> strataNewLocations(
   Map<String, dynamic> miningData, {
-  required Set<String> knownNormNames,
+  required Map<String, String> knownIdByNormName,
   required Map<String, String> systemIdByNormName,
+  void Function(String tag)? onUnresolvedParent,
 }) {
   final locations = (miningData['locations'] as Map?)?.cast<String, dynamic>() ?? const {};
-  final out = <LocationDraft>[];
-  final seen = <String>{};
-  for (final entry in locations.entries) {
-    final meta = entry.value;
-    if (meta is! Map) continue;
-    final displayName = _text(meta['display_name'] as String?);
-    if (displayName == null) continue;
-    final norm = normalizeName(displayName);
-    if (knownNormNames.contains(norm) || !seen.add(norm)) continue;
+  final planets = (miningData['planets'] as Map?)?.cast<String, dynamic>() ?? const {};
 
-    final system = _text(meta['system'] as String?);
-    out.add(LocationDraft(
-      id: 'strata_${entry.key.toLowerCase()}',
+  // Pass 1: every Strata code (planet or site) -> the id its row has, new or
+  // already ingested under the same name.
+  final idByCode = <String, String>{};
+  final pending = <({String code, String name, String norm, String kind, String? system, String? parent})>[];
+  final newIdByNorm = <String, String>{};
+  void consider(String code, Map<dynamic, dynamic> meta, String nameKey, String defaultKind) {
+    final displayName = _text(meta[nameKey] as String?);
+    if (displayName == null) return;
+    final norm = normalizeName(displayName);
+    // Already ingested, or the same body under a second code ("HUR" is both
+    // a planet and a mining site): one row, every code points at it.
+    final existing = knownIdByNormName[norm] ?? newIdByNorm[norm];
+    if (existing != null) {
+      idByCode[code] = existing;
+      return;
+    }
+    final id = 'strata_${code.toLowerCase()}';
+    idByCode[code] = newIdByNorm[norm] = id;
+    pending.add((
+      code: code,
       name: displayName,
-      nameNorm: norm,
-      kind: _text(meta['type'] as String?) ?? 'location',
-      parentId: system != null ? systemIdByNormName[normalizeName(system)] : null,
+      norm: norm,
+      kind: _text(meta['type'] as String?) ?? defaultKind,
+      system: _text(meta['system'] as String?),
+      parent: _text(meta['parent'] as String?),
     ));
   }
-  return out;
+
+  for (final e in planets.entries) {
+    if (e.value is Map) consider(e.key, e.value as Map, 'name', 'planet');
+  }
+  for (final e in locations.entries) {
+    if (e.value is Map) consider(e.key, e.value as Map, 'display_name', 'location');
+  }
+
+  // Pass 2: parents, now that every code has an id.
+  return [
+    for (final p in pending)
+      LocationDraft(
+        id: 'strata_${p.code.toLowerCase()}',
+        name: p.name,
+        nameNorm: p.norm,
+        kind: p.kind,
+        parentId: _parentOf(p.code, p.parent, p.system, idByCode, systemIdByNormName,
+            onUnresolvedParent),
+      ),
+  ];
+}
+
+String? _parentOf(String code, String? parentCode, String? system, Map<String, String> idByCode,
+    Map<String, String> systemIdByNormName, void Function(String tag)? onUnresolved) {
+  final systemId = system == null ? null : systemIdByNormName[normalizeName(system)];
+  if (parentCode == null) return systemId;
+  final parentId = idByCode[parentCode];
+  if (parentId == null) onUnresolved?.call('$code -> $parentCode');
+  return parentId ?? systemId;
 }
 
 /// `location_ores` → one [MineableSiteDraft] per (ore, location, mining

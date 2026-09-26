@@ -145,6 +145,14 @@ void main() {
               role: '', description: '', hardpointSummary: ''),
           'ships.manufacturerId');
     });
+
+    test('a parent loop in the location tree', () {
+      expectFails((d) {
+        d.locations
+          ..add(const LocationDraft(id: 'a', name: 'A', nameNorm: 'a', kind: 'moon', parentId: 'b'))
+          ..add(const LocationDraft(id: 'b', name: 'B', nameNorm: 'b', kind: 'planet', parentId: 'a'));
+      }, 'cycle through');
+    });
   });
 
   group('listings price an item, a commodity or a ship', () {

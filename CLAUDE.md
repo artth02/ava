@@ -22,12 +22,13 @@ dart run tool/lore/fetch_sources.dart [--out tool/lore/out]   # lore corpus stag
 flutter run -d windows --release -t tool/lore/build_universe_db.dart   # lore corpus stage 2 alone: embeds normalized.json -> <app-support>/universe/universe.sqlite (needs the embedding model already installed)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`)
 dart run tool/lore/audit_corpus.dart   # where the corpus is missing data or can't be understood: stat coverage per kind, spoken names that don't resolve, alias groups, listings (reads normalized.json; run after every refresh)
-flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus through the FULL pipeline with the installed LLM tier: question -> draft -> polished (or which guard kept the draft); `--dart-define=AVA_LORE_MODEL=quality` for the 1.7B tier. Overwrites build/windows Release ava.exe, like build_universe_db
+flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus (follow-up turns too) through the FULL pipeline with the installed LLM tier: question -> draft -> polished (or which guard kept the draft), time by stage per turn and the mean per stage; `AVA_LORE_MODEL=quality` for the 1.7B tier, `AVA_LLAMA_THREADS=N` to compare llama-server thread counts, `AVA_LORE_MODEL_FILE=<abs .gguf>` to try any model, `AVA_LORE_LANG=<tag>` for another reply language (each read from the environment, else `--dart-define`, so one `flutter build windows --release -t tool/lore/eval_lore.dart` runs any number of comparisons from the project root). Writes reports/eval_lore.txt and reports/eval_lore.json (changed / identical / rejected polishes, polish ms, token rates, every turn). Runs its own llama-server on :8179 (a running app keeps :8178). Overwrites build/windows Release ava.exe, like build_universe_db
 
 # Performance guard rails — run before/after any STT / parser / pipeline change
 powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
 flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, intent accuracy, UI stall (options: file header)
-powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app
+$env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
+powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app and its whisper-server/llama-server children
 # accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
 flutter run -d windows --dart-define=AVA_FRAME_STATS=true   # prints frames/second; an idle window must read 0 fps
 
@@ -321,34 +322,118 @@ and only drops to `runLore()` when the text isn't addressed — so "AVA, ..."
 still runs the full command/lore pipeline, a bare question goes straight to
 lore when it's on, and dev command-grammar testing still works unprefixed
 commands aside. Every lore turn logs via `ConsoleLog.loreReply` (its own
-`LogKind`, not `commandRun`) — `CommandTraceDialog`'s fixed mic-to-injection
+`LogKind`, not `commandRun`) and is an `AvaAnswer` balloon in the chat (see
+"Main page chat" below) — `CommandTraceDialog`'s fixed mic-to-injection
 diagram doesn't fit lore's shape (retrieve → decide → synthesize), so its
 DETAILS link opens `LoreTraceDialog` instead: mode (LLM/template), outcome,
 latency, and — for the LLM path — the exact `usedFacts` lines the
 groundedness check verified, straight off the `LoreReply` already returned.
 
-**UI is split across three places, not one dedicated screen.** The on/off
-toggle + corpus status live in the per-game Configuration dialog
-(`lib/game/presentation/screens/lore_config_view.dart` — it's Star-Citizen-
-specific, not app-level); the LLM tier and reply-language pickers live in
-Voice settings (`voice_settings_view.dart`'s `_LoreModelCard`/
-`_LoreReplyLanguageCard`, shown only while lore is on) next to the Spoken
-Reply card, since both concern how A.V.A talks back; the ask field and every
-reply live on the main page (`ask_field.dart`, replies logged into
-`ConsoleLogView` via `console.transcript`).
+**Conversation context: answer broadly, then narrow.** A place answer with
+more places than it names (mine sites > `kMaxPlacesNamed`, terminals >
+`kMaxTerminalsNamed`) gives an overview ("Iron is mined by ship in Pyro,
+Stanton and Nyx, on moons and planets…") and `Answer.offer` closes it with a
+fixed follow-up ("Tell me where you are and I'll point you to the closest
+spots"; `LoreReply.followUp`, never polished). The session then sits in
+`AwaitingLocation(optional: true)`; "closest"/"nearest" with no known place
+is `AskLocation` (`optional: false`). A named place answers it
+(`LocationGiven`, answered from the context already retrieved: only the
+reference place changes), and the answer is ordered by `nearness`
+(`lib/game/domain/lore/proximity.dart`: here / nearby / same system /
+elsewhere, from the location tree; there are no coordinates, so never a
+distance, and nothing outside the pilot's system is ever called "closest"; when
+the pilot's system has fewer places than an answer names, the best of the
+other systems fill the rest, one sentence per system, each system named before
+any gets a second place so a tie can't hide one: "In Stanton: Hurston (~44%).
+In Nyx: Keeger Belt (~21%)").
+`LoreSession.pilotLocation` remembers where the pilot said they are ("I'm at
+Lorville" is `QuestionKind.statesLocation` → `Noted`) for the app session
+until replaced, and every answer it reorders names it ("Closest to Lorville:
+…"). Of several places named, the one the others contain is meant ("I am on
+Stanton, close to Crusader" → Crusader: `mostSpecificPlaceFirst`, applied by
+`AskLore` before the parser and session take "the first place"). A pilot who
+names only a system gets "In Stanton: …", never "Nothing near Stanton".
+**Routing rule:** `LoreSession.claims` decides whether a pending
+clarification takes an utterance. A slot ask or required location ask takes
+anything; an optional offer only takes a place, a yes/no or a cancel, and any
+other utterance drops it and routes normally, so "landing gear down" after an
+offer still runs the command.
 
-**Generation is a tiered, optional download**, exactly the
+**Follow-ups keep the subject.** `LoreSession.lastSubject` is the last
+answer's subject (the entity it named, or a ranking's top entry), kept for
+`kSubjectMemory` (10 min). A question that names nothing but reads as a
+follow-up (`QuestionFrame.followsUp`: every word only frames the question,
+and it points back, like "its" or "then", or asks something) is re-parsed
+with that subject (`QuestionParser.parse(carriedSubject:)`, frame marked
+`carried`; the trace shows "carried: Aluminum (from earlier)"). "What's the
+best system then?" after an aluminium answer ranks aluminium by system; "what's
+the fastest ship then?" doesn't carry anything ("ship" scopes it). A pronoun
+standing in for the subject ("it", "its", "them") carries it whatever else is
+said, and a place named alongside becomes the reference. **"Only in X?"**
+(`QuestionFrame.onlyIn`) is a yes/no: "No, Tungsten is also mined by ship at
+L-Point Field (Type F) in Stanton (~29%). In Pyro: …" or "Yes, … only … in
+Pyro: …". **System
+rankings:** a superlative with "system(s)" is a place ranking at
+`PlaceLevel.system`: mine sites (or, with a trading verb, terminals) grouped
+by star system, each by its best site ("Best systems to mine Aluminum:
+Stanton (up to ~44% at Hurston, 11 sites), Nyx (~21% at Keeger Belt) and
+Pyro (~15% at Terminus Belt)").
+
+**UI lives in two places, not one dedicated screen.** The on/off toggle +
+corpus status live in the per-game Configuration dialog
+(`lib/game/presentation/screens/lore_config_view.dart` — it's Star-Citizen-
+specific, not app-level); the ask field and every reply live on the main
+page's chat (below).
+
+**Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
+(`chat_view.dart`): CHAT | LOGS tabs over `ChatView` or the unchanged
+`ConsoleLogView`, with `AskField` under both. The chat is `chatLogProvider`
+(`lib/presentation/providers/chat_providers.dart`, session memory, newest
+200): `PilotMessage` (typed text shows the moment it's sent; spoken text only
+once its call word matched, so background speech never enters the chat),
+`AvaAnswer` (every lore/help reply, asks and offers included), `CommandFeedback`
+(one per command attempt: executed, withheld, failed or ignored, with keycaps,
+the S·I·K·J·R timeline and DETAILS; it replaced the old last-command card) and
+`AvaNote` (a silence explained: no call word with lore off, no corpus, a
+pending ask still unanswered). `CommandRunner` feeds it next to each console
+call. The same words twice within `kUtteranceRepeatWindow` are one balloon,
+the window the runner's dedupe uses. The collapse button gives the compact
+view (`logPanelVisibleProvider` false, stored key unchanged): the big voice
+bars and `LastExchange` (what the pilot last said, and A.V.A's balloons since).
+
+**Lore replies are English only for now** (decided 2026-09-26):
+`replyLanguageProvider` is fixed to `en-US`, and the Voice settings cards
+for the LLM tier and the reply language were removed, so no answer ever
+starts `llama-server`. The engine below is kept, dormant and tested: to
+bring languages back, restore those two cards (git history, 1.45.3) and let
+`replyLanguageProvider` read `SettingsStore.replyLanguage` again.
+
+**Generation is a tiered, optional download** (dormant while replies are
+English only, see above), exactly the
 `InstallLeading`/`InstallProgressRow` pattern already used for STT/TTS models:
 `LoreModel.fast` (Qwen3-0.6B-Q4_K_M, default) or `.quality` (Qwen3-1.7B-Q4_K_M),
 same family so the prompt builder never branches on tier, just context size.
+Smaller models were measured and rejected (2026-09-26, `eval_lore`, 4
+threads, 37 polish calls; Qwen3-0.6B-Q4_K_M: 2.33 CPU-s per polish, 9
+rejected): Gemma 3 270M (Q8_0 empty, Q4_0 rambles to the token cap: 37/37
+rejected, and its sliding-window attention defeats `cache_prompt`, so every
+call re-reads ~330 prompt tokens), SmolLM2-360M (29/37 rejected, English
+only), Qwen3-0.6B-Q4_0 (2.31 CPU-s: no faster). Below 0.6B the rewording
+falls apart before the CPU drops.
 `LlamaServerManager` (mirrors `WhisperServerManager`) spawns `llama-server`
 lazily — only when a question actually needs it — and is hooked into
 `main.dart`'s `_killEngines`. **The LLM only rewords, it never answers.** The
 lore path is: hear → question → understand (`QuestionParser` + `EntityIndex`)
 → find data (`DriftLoreRepository`) → build the response
 (`LoreSession.decide` + `TemplateLoreSynthesizer`, a correct, concise draft:
-grouped loadouts, grouped thousands) → humanize (`LlmLorePolisher`) → reply.
-The polisher sends only QUESTION + DRAFT (`LorePromptBuilder`, system prompt
+grouped loadouts, grouped thousands) → translate, for a non-English reply
+language only (`LlmLorePolisher`) → reply. **An English reply is the draft,
+with no LLM** (`LazyLlmSynthesizer`, `lib/game/data/lore/`): an English
+question never starts `llama-server`. Rewording English was measured not to
+pay for its CPU (2026-09-26, `eval_lore`: of 37 rewordings 9 rejected, 13
+identical to the draft, 3 only spelled out units, ~2.3 CPU-seconds each).
+`eval_lore` still drives the polisher directly, English included, to measure
+it. The polisher sends only QUESTION + DRAFT (`LorePromptBuilder`, system prompt
 byte-identical per language so `cache_prompt` hits) and asks for plain text —
 **no JSON-schema grammar**: llama-server rejects a grammar-constrained request
 to Qwen3 with thinking disabled (HTTP 400, "empty grammar stack after
@@ -357,13 +442,28 @@ passes `polishRejection`: no number the draft lacks, every number of the
 draft's first sentence kept *with its count* (a three-way tie stays a tie),
 no capitalized name the draft/question never used, no echoed question, no
 em dash, at most 1.5x the draft (1.8x for a non-English reply language).
-Hedges, asks, teaches and not-founds are never polished. Any failure → the
+Hedges, asks, teaches, not-founds and answers ordered around the pilot's
+place ("Closest to … Elsewhere in …": the tiers are the meaning, and the
+0.6B model flattened them into "iron is near Stanton") are never polished.
+Any failure → the
 draft is the reply (`LoreReplyMode.template`); a kept polish is
 `LoreReplyMode.polished` with `LoreReply.draft` shown under it in the trace.
-`loreSynthesizerProvider` never blocks a question on a cold server start:
-not-yet-ready answers from the template for that turn while the server warms
-up for the next one. `tool/lore/eval_lore.dart` runs the question corpus
+`LazyLlmSynthesizer` never blocks a question on a cold server start: a
+non-English question while the server isn't ready gets the English draft for
+that turn while the server warms up for the next one. `tool/lore/eval_lore.dart` runs the question corpus
 through all of it with the installed model (see Commands).
+
+**Every lore turn is timed by stage.** `LoreReply.stages` (`TraceStep`s from
+`lib/core/trace/command_trace.dart`) records resolve names, understand,
+candidates, embed question, vector search, places, decide, draft and polish
+(with llama-server's own token timings, and a skipped or rejected polish
+too); `latency` is the whole turn. The trace dialog shows it as "Time by
+stage" and every turn logs a one-line summary. `CommandRunner` resolves an
+utterance's names once (routing needs them) and hands the hits and that
+timing to `AskLore`. Measured (i9-12900K, Qwen3-0.6B): everything but the
+polish is under ~15 ms a turn; the polish is ~0.6 s of llama-server, which
+is why `llamaThreads()` is capped at 4 (12 threads kept ~12 cores busy for
+~5% less time).
 
 **Nothing here calls the network at runtime.** `api.star-citizen.wiki` is a
 corpus-*builder* dependency (`tool/lore/fetch_sources.dart`), never touched by

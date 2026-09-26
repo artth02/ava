@@ -247,30 +247,312 @@ void main() {
         'size 2 is 160 kg and size 3 is 200 kg.'));
   });
 
-  test('a location question lists the richest mine sites first, capped, with '
-      'the rest summarised', () async {
-    final synth = TemplateLoreSynthesizer(random: Random(1));
+  group('where is it: mine sites', () {
     const iron = LoreCandidate(
       ref: EntityRef(kind: EntityKind.commodity, id: 'Iron', name: 'Iron'),
       facts: {'name': 'Iron', 'kind': 'mineral'},
     );
+    PlacePath path(List<(String, String)> nodes) =>
+        PlacePath([for (final (name, kind) in nodes) PlaceNode(id: name, name: name, kind: kind)]);
+    const stanton = ('Stanton', 'system');
+    const pyro = ('Pyro', 'system');
+    const hurston = ('Hurston', 'planet');
+    MineSite site(List<(String, String)> nodes, double pct) => MineSite(
+        path: path(nodes), note: 'Ship mining, ~$pct% relative yield.', relativeYield: pct,
+        method: SiteMethod.ship);
+    // Live iron, trimmed: moons under their planet, fields under the system.
     final sites = [
-      for (var i = 0; i < 7; i++)
-        MineSite(locationChain: ['Site $i', 'Pyro'], note: '', relativeYield: 40.0 - i),
+      site([('Adir', 'moon'), ('Pyro V', 'planet'), pyro], 43.5),
+      site([('Bloom', 'planet'), pyro], 35.0),
+      site([('Magda', 'moon'), hurston, stanton], 34.8),
+      site([('Lyria', 'moon'), ('ArcCorp', 'planet'), stanton], 34.8),
+      site([('Calliope', 'moon'), ('MicroTech', 'planet'), stanton], 32.7),
+      site([('Aaron Halo', 'asteroid_belt'), stanton], 10.3),
+      site([('L-Point Field (Type B)', 'lagrange_field'), stanton], 17.9),
     ];
-    final frame = QuestionFrame(
+    const frame = QuestionFrame(
       rawText: 'where is iron located',
       kind: QuestionKind.describe,
-      attributes: const {LoreAttribute.location},
+      attributes: {LoreAttribute.location},
     );
-    final reply = await synth.synthesize(
-        Answer(LoreContext(frame: frame, candidates: const [iron], mineSites: sites)),
-        languageTag: 'en-US');
+    Future<LoreReply> answer(List<MineSite> at, {PlacePath? origin, OfferActivity? offer}) =>
+        TemplateLoreSynthesizer(random: Random(1), withOpeners: false).synthesize(
+            Answer(LoreContext(frame: frame, candidates: const [iron], mineSites: at, origin: origin),
+                offer: offer),
+            languageTag: 'en-US');
 
-    expect(reply.answer, contains('Iron can be mined at Site 0 in Pyro (~40%), '
-        'Site 1 in Pyro (~39%)'));
-    expect(reply.answer, contains('plus 2 more.'));
-    expect(reply.answer, isNot(contains("I don't have")));
+    test('a short list names every site, richest first, with the method', () async {
+      final reply = await answer(sites.take(2).toList());
+      expect(reply.answer, 'Iron can be mined by ship at Adir in Pyro (~44%) and Bloom in Pyro (~35%).');
+    });
+
+    test('a long list becomes an overview: systems by count, kinds of place, the richest',
+        () async {
+      final reply = await answer(sites);
+      expect(
+          reply.answer,
+          'Iron is mined by ship in Stanton and Pyro, on moons and planets, in asteroid '
+          'fields and at Lagrange points. Richest: Adir in Pyro (~44%).');
+    });
+
+    test('the offer closes the answer and is kept apart for the polisher', () async {
+      final reply = await answer(sites, offer: OfferActivity.mine);
+      const offer = "Heading out to mine it? Tell me where you are and I'll point you to the closest spots.";
+      expect(reply.answer, endsWith(' $offer'));
+      expect(reply.followUp, offer);
+    });
+
+    test('with a reference place: closest tier first, then the rest of the system', () async {
+      final lorville = path([('Lorville', 'landingzone'), hurston, stanton]);
+      final reply = await answer(sites, origin: lorville);
+      expect(
+          reply.answer,
+          'Closest to Lorville: Magda near Hurston (~35%). Elsewhere in Stanton: '
+          'Lyria near ArcCorp (~35%) and Calliope near MicroTech (~33%).');
+    });
+
+    test('nothing near the pilot, but some in their system', () async {
+      final tressler = path([('Port Olisar', 'station'), ('Crusader', 'planet'), stanton]);
+      final reply = await answer(sites, origin: tressler);
+      expect(reply.answer, startsWith('Nothing near Port Olisar. In Stanton: Magda near Hurston (~35%)'));
+    });
+
+    test('none in the pilot\'s system: the rest are only "elsewhere", never "closest"',
+        () async {
+      final levski = path([('Levski', 'station'), ('Nyx', 'system')]);
+      final reply = await answer(sites, origin: levski);
+      expect(reply.answer,
+          'None in Nyx. In Pyro: Adir near Pyro V (~44%) and Bloom (~35%). In Stanton: Magda near Hurston (~35%).');
+    });
+
+    test('the pilot named only a system: "In Stanton", never "Nothing near Stanton" '
+        '(found live: "I am on stanton" answered "Nothing near Stanton. In Stanton: …")', () async {
+      final reply = await answer(sites, origin: path([stanton]));
+      expect(reply.answer,
+          'In Stanton: Magda near Hurston (~35%), Lyria near ArcCorp (~35%) and Calliope near MicroTech (~33%).');
+      expect(reply.answer, isNot(contains('Nothing near')));
+
+      final inNyx = await answer(sites, origin: path([('Nyx', 'system')]));
+      expect(inNyx.answer,
+          'None in Nyx. In Pyro: Adir near Pyro V (~44%) and Bloom (~35%). In Stanton: Magda near Hurston (~35%).');
+    });
+
+    test('the pilot\'s system has fewer spots than an answer names: the best of the other '
+        'systems fill the rest (found live: aluminium from Pyro IV named only Terminus Belt, '
+        '~15%, and left out Hurston, ~44%)', () async {
+      const aluminum = LoreCandidate(ref: EntityRef(kind: EntityKind.commodity, id: 'Aluminum', name: 'Aluminum'));
+      final reply = await TemplateLoreSynthesizer(random: Random(1), withOpeners: false).synthesize(
+          Answer(LoreContext(
+            frame: frame,
+            candidates: const [aluminum],
+            mineSites: [
+              site([('Hurston', 'planet'), stanton], 44.0),
+              site([('Magda', 'moon'), hurston, stanton], 34.8),
+              site([('Keeger Belt', 'asteroid_belt'), ('Nyx', 'system')], 20.8),
+              site([('Terminus Belt', 'ring'), ('Terminus', 'planet'), pyro], 14.9),
+            ],
+            origin: path([('Pyro IV', 'planet'), pyro]),
+          )),
+          languageTag: 'en-US');
+      expect(
+          reply.answer,
+          'Nothing near Pyro IV. In Pyro: Terminus Belt near Terminus (~15%). '
+          'In Stanton: Hurston (~44%). In Nyx: Keeger Belt (~21%).');
+    });
+
+    group('tungsten: three Pyro sites and one in Stanton, all ~29%', () {
+      const tungsten = LoreCandidate(ref: EntityRef(kind: EntityKind.commodity, id: 'Tungsten', name: 'Tungsten'));
+      const pyroV = ('Pyro V', 'planet');
+      final tie = [
+        site([('Adir', 'moon'), pyroV, pyro], 28.5),
+        site([('Fairo', 'moon'), pyroV, pyro], 28.5),
+        site([('Pyro Inner Belt (Type 2)', 'asteroid_cluster'), pyro], 28.5),
+        site([('L-Point Field (Type F)', 'lagrange_field'), stanton], 28.5),
+      ];
+      Future<String> reply({PlacePath? origin, EntityRef? onlyIn, List<MineSite>? at}) async =>
+          (await TemplateLoreSynthesizer(random: Random(1), withOpeners: true).synthesize(
+                  Answer(LoreContext(
+                    frame: QuestionFrame(
+                        rawText: 'x',
+                        kind: QuestionKind.whereToMine,
+                        attributes: const {LoreAttribute.location},
+                        onlyIn: onlyIn),
+                    candidates: const [tungsten],
+                    mineSites: at ?? tie,
+                    origin: origin,
+                  )),
+                  languageTag: 'en-US'))
+              .answer;
+      const pyroRef = EntityRef(kind: EntityKind.location, id: 'Pyro', name: 'Pyro');
+
+      test('from Nyx, every system that has it is named, however the tie falls (found live: '
+          'three Pyro sites filled the answer and Stanton\'s was left out)', () async {
+        final withOpeners = await reply(origin: path([('Nyx', 'system')]));
+        expect(withOpeners, endsWith('None in Nyx. In Pyro: Adir near Pyro V (~29%) and Fairo near Pyro V (~29%). '
+            'In Stanton: L-Point Field (Type F) (~29%).'));
+      });
+
+      test('"only in Pyro?" — no, with the sites outside first, and no opener before a no',
+          () async {
+        expect(
+            await reply(onlyIn: pyroRef),
+            'No, Tungsten is also mined by ship at L-Point Field (Type F) in Stanton (~29%). '
+            'In Pyro: Adir near Pyro V (~29%), Fairo near Pyro V (~29%) and Pyro Inner Belt (Type 2) (~29%).');
+      });
+
+      test('"only in Pyro?" — yes when every site is there', () async {
+        expect(await reply(onlyIn: pyroRef, at: tie.take(3).toList()),
+            'Yes, Tungsten is only mined by ship in Pyro: Adir near Pyro V (~29%), '
+            'Fairo near Pyro V (~29%) and Pyro Inner Belt (Type 2) (~29%).');
+      });
+
+      test('"only in Nyx?" — no, and none there at all', () async {
+        expect(await reply(onlyIn: const EntityRef(kind: EntityKind.location, id: 'Nyx', name: 'Nyx')),
+            "No, Tungsten isn't mined by ship in Nyx. It's mined by ship at Adir in Pyro (~29%), "
+            'Fairo in Pyro (~29%), L-Point Field (Type F) in Stanton (~29%), plus 1 more.');
+      });
+    });
+
+    test('ranked by system: each system by its best site, with how many it has', () async {
+      final richestFirst = [...sites, site([('Keeger Belt', 'asteroid_belt'), ('Nyx', 'system')], 20.8)]
+        ..sort((a, b) => b.relativeYield!.compareTo(a.relativeYield!));
+      Future<LoreReply> ranked(RankOrder order) =>
+          TemplateLoreSynthesizer(random: Random(1), withOpeners: false).synthesize(
+              Answer(LoreContext(
+                frame: QuestionFrame(
+                  rawText: "What's the best system then?",
+                  kind: QuestionKind.describe,
+                  attributes: const {LoreAttribute.location},
+                  ranking: Ranking(LoreAttribute.location, order,
+                      word: order == RankOrder.highest ? 'best' : 'worst', level: PlaceLevel.system),
+                ),
+                candidates: const [iron],
+                // The repository's order: richest first, reversed for "worst".
+                mineSites: order == RankOrder.highest ? richestFirst : richestFirst.reversed.toList(),
+              )),
+              languageTag: 'en-US');
+
+      expect((await ranked(RankOrder.highest)).answer,
+          'Best systems to mine Iron: Pyro (up to ~44% at Adir, 2 sites), '
+          'Stanton (up to ~35% at Magda, 5 sites) and Nyx (~21% at Keeger Belt).');
+      expect((await ranked(RankOrder.lowest)).answer,
+          'Lowest-yield systems to mine Iron: Stanton (down to ~10% at Aaron Halo, 5 sites), '
+          'Nyx (~21% at Keeger Belt) and Pyro (down to ~35% at Bloom, 2 sites).');
+    });
+
+    test('a planet with a site on a moon\'s ring: that ring is the closest', () async {
+      final crusader = path([('Crusader', 'planet'), stanton]);
+      final withYela = [
+        ...sites,
+        site([('Yela Belt', 'ring'), ('Yela', 'moon'), ('Crusader', 'planet'), stanton], 20.5),
+      ];
+      final reply = await answer(withYela, origin: crusader);
+      expect(
+          reply.answer,
+          'Closest to Crusader: Yela Belt near Yela (~21%). Elsewhere in Stanton: '
+          'Magda near Hurston (~35%) and Lyria near ArcCorp (~35%).');
+    });
+  });
+
+  test('terminals near the pilot: tiered, named by their planet, price kept', () async {
+    PlacePath path(List<(String, String)> nodes) =>
+        PlacePath([for (final (name, kind) in nodes) PlaceNode(id: name, name: name, kind: kind)]);
+    const stanton = ('Stanton', 'system');
+    final listings = [
+      ShopListing(
+          shopName: 'Cubby Blast - New Babbage',
+          path: path([('New Babbage', 'landingzone'), ('MicroTech', 'planet'), stanton]),
+          priceBuy: 36308),
+      ShopListing(
+          shopName: 'Admin - HUR-L2',
+          path: path([('HUR-L2 Faithful Dream Station', 'station'), ('HUR-L2', 'lagrange'), ('Hurston', 'planet'), stanton]),
+          priceBuy: 42715),
+      ShopListing(shopName: "Teach's", path: path([('Levski', 'station'), ('Nyx', 'system')]), priceBuy: 42715),
+    ];
+    const frame = QuestionFrame(
+        rawText: 'where can I buy it', kind: QuestionKind.howToGet, attributes: {LoreAttribute.price});
+    const panther = LoreCandidate(ref: EntityRef(kind: EntityKind.item, id: 'p', name: 'Panther Repeater'));
+    final reply = await TemplateLoreSynthesizer(random: Random(1), withOpeners: false).synthesize(
+        Answer(LoreContext(
+            frame: frame,
+            candidates: const [panther],
+            listings: listings,
+            origin: path([('Lorville', 'landingzone'), ('Hurston', 'planet'), stanton]))),
+        languageTag: 'en-US');
+    expect(
+        reply.answer,
+        'Closest to Lorville, you can buy it at HUR-L2 Faithful Dream Station near Hurston (42,715 aUEC). '
+        'Elsewhere in Stanton: New Babbage near MicroTech (36,308 aUEC). '
+        'In Nyx: Levski (42,715 aUEC).');
+
+    // Best system to sell it: the listings come best price first, one per
+    // place; each system shows its best terminal.
+    final sell = await TemplateLoreSynthesizer(random: Random(1), withOpeners: false).synthesize(
+        Answer(LoreContext(
+          frame: const QuestionFrame(
+            rawText: 'Which system is best to sell it?',
+            kind: QuestionKind.describe,
+            attributes: {LoreAttribute.price},
+            ranking: Ranking(LoreAttribute.price, RankOrder.highest,
+                word: 'best', side: PriceSide.sell, level: PlaceLevel.system),
+          ),
+          candidates: const [panther],
+          listings: [
+            ShopListing(shopName: 'A', path: path([('Levski', 'station'), ('Nyx', 'system')]), priceSell: 900),
+            ShopListing(
+                shopName: 'B',
+                path: path([('New Babbage', 'landingzone'), ('MicroTech', 'planet'), stanton]),
+                priceSell: 800),
+            ShopListing(
+                shopName: 'C',
+                path: path([('Lorville', 'landingzone'), ('Hurston', 'planet'), stanton]),
+                priceSell: 700),
+          ],
+        )),
+        languageTag: 'en-US');
+    expect(sell.answer,
+        'Best systems to sell Panther Repeater: Nyx (900 aUEC at Levski) and Stanton (800 aUEC at New Babbage).');
+
+    final inStanton = await TemplateLoreSynthesizer(random: Random(1), withOpeners: false).synthesize(
+        Answer(LoreContext(
+            frame: frame, candidates: const [panther], listings: listings, origin: path([stanton]))),
+        languageTag: 'en-US');
+    expect(
+        inStanton.answer,
+        'In Stanton, you can buy it at New Babbage near MicroTech (36,308 aUEC) and '
+        'HUR-L2 Faithful Dream Station near Hurston (42,715 aUEC). In Nyx: Levski (42,715 aUEC).');
+  });
+
+  test('"where are you?" and a noted location', () async {
+    final synth = TemplateLoreSynthesizer(random: Random(1));
+    const frame = QuestionFrame(rawText: 'closest place to mine iron', kind: QuestionKind.whereToMine);
+    final ask = await synth.synthesize(const AskLocation(LoreContext(frame: frame)), languageTag: 'en-US');
+    expect(ask.answer, 'Where are you? Name a planet, moon or station.');
+    expect(ask.outcome, LoreOutcome.asked);
+
+    const lorville = EntityRef(kind: EntityKind.location, id: 'starmap_lorville', name: 'Lorville');
+    final noted = await synth.synthesize(
+        const Noted(
+          QuestionFrame(rawText: "I'm at Lorville", kind: QuestionKind.statesLocation),
+          lorville,
+          PlacePath([
+            PlaceNode(id: 'starmap_lorville', name: 'Lorville', kind: 'landingzone'),
+            PlaceNode(id: 'strata_hur', name: 'Hurston', kind: 'planet'),
+            PlaceNode(id: 'STANTON', name: 'Stanton', kind: 'system'),
+          ]),
+        ),
+        languageTag: 'en-US');
+    expect(noted.answer, "Got it, you're at Lorville on Hurston.");
+    expect(noted.outcome, LoreOutcome.noted);
+  });
+
+  test('placeWithParent: on a surface, near an orbit, in a system', () {
+    PlaceNode n(String name, String kind) => PlaceNode(id: name, name: name, kind: kind);
+    expect(placeWithParent(PlacePath([n('Lorville', 'landingzone'), n('Hurston', 'planet'), n('Stanton', 'system')])),
+        'Lorville on Hurston');
+    expect(placeWithParent(PlacePath([n('Everus Harbor', 'station'), n('Hurston', 'planet'), n('Stanton', 'system')])),
+        'Everus Harbor near Hurston');
+    expect(placeWithParent(PlacePath([n('Hurston', 'planet'), n('Stanton', 'system')])), 'Hurston in Stanton');
   });
 
   test('does not hedge when the leftover word is just a fact key the '
@@ -498,7 +780,7 @@ void main() {
           (f) => LoreContext(frame: f, candidates: const [agricium], listings: const [
                 ShopListing(
                     shopName: 'Admin - Stanton Gateway (Nyx)',
-                    locationChain: ['Stanton Gateway', 'Nyx'],
+                    path: PlacePath.named(['Stanton Gateway', 'Nyx']),
                     priceSell: 10000),
               ]));
       expect(sell, endsWith('Best places to sell Agricium: Stanton Gateway in Nyx (10,000 aUEC).'));
@@ -506,7 +788,7 @@ void main() {
       final mine = await answer(
           const Ranking(LoreAttribute.location, RankOrder.highest, word: 'best'),
           (f) => LoreContext(frame: f, candidates: const [agricium], mineSites: const [
-                MineSite(locationChain: ['Bloom', 'Pyro'], note: '', relativeYield: 35),
+                MineSite(path: PlacePath.named(['Bloom', 'Pyro']), note: '', relativeYield: 35),
               ]));
       expect(mine, endsWith('Best places to mine Agricium: Bloom in Pyro (~35%).'));
     });
@@ -593,19 +875,19 @@ void main() {
     const listings = [
       ShopListing(
           shopName: "Teach's Ship Shop - Levski",
-          locationChain: ['Levski', 'Delamar', 'Nyx'],
+          path: PlacePath.named(['Levski', 'Delamar', 'Nyx']),
           priceBuy: 1358280),
       ShopListing(
           shopName: 'New Deal - Teasa Spaceport - Lorville',
-          locationChain: ['Lorville', 'Hurston', 'Stanton'],
+          path: PlacePath.named(['Lorville', 'Hurston', 'Stanton']),
           priceBuy: 1290370),
       ShopListing(
           shopName: "Teach's Rentals - Levski",
-          locationChain: ['Levski', 'Delamar', 'Nyx'],
+          path: PlacePath.named(['Levski', 'Delamar', 'Nyx']),
           priceRent: 27166),
       ShopListing(
           shopName: 'Traveler Rentals - Area 18',
-          locationChain: ['Area18', 'ArcCorp', 'Stanton'],
+          path: PlacePath.named(['Area18', 'ArcCorp', 'Stanton']),
           priceRent: 27166),
     ];
     Future<String> ask(String q, PriceSide side,
@@ -638,10 +920,10 @@ void main() {
       const quantainium = LoreCandidate(
           ref: EntityRef(kind: EntityKind.commodity, id: 'Quantanium', name: 'Quantainium'));
       final answer = await ask('How much is Quantainium?', PriceSide.buy, subject: quantainium, at: const [
-        ShopListing(shopName: 'Admin - Levski', locationChain: ['Levski', 'Nyx'], priceSell: 140000),
-        ShopListing(shopName: 'Admin - Ruin Station', locationChain: ['Ruin Station', 'Pyro'], priceSell: 130000),
-        ShopListing(shopName: 'Fallow Field', locationChain: ['Fallow Field', 'Pyro'], priceSell: 170000),
-        ShopListing(shopName: 'Canard View', locationChain: ['Canard View', 'Pyro'], priceSell: 170000),
+        ShopListing(shopName: 'Admin - Levski', path: PlacePath.named(['Levski', 'Nyx']), priceSell: 140000),
+        ShopListing(shopName: 'Admin - Ruin Station', path: PlacePath.named(['Ruin Station', 'Pyro']), priceSell: 130000),
+        ShopListing(shopName: 'Fallow Field', path: PlacePath.named(['Fallow Field', 'Pyro']), priceSell: 170000),
+        ShopListing(shopName: 'Canard View', path: PlacePath.named(['Canard View', 'Pyro']), priceSell: 170000),
       ]);
       expect(answer,
           'You can sell it at Fallow Field in Pyro (170,000 aUEC), Canard View in Pyro (170,000 aUEC), '

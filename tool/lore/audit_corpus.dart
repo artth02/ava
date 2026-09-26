@@ -81,6 +81,51 @@ void main(List<String> args) {
   _resolution(index, entities);
   _aliases(index, entities);
   _listings(rows('shopInventory'), rows('mineableSites'), rows('attributes'), entities);
+  _locationTree(rows('locations'), rows('mineableSites'), rows('shops'), index);
+}
+
+/// "Closest spots" answers walk each place's parents: a moon or station
+/// parented straight to its system can only ever be "somewhere in Stanton".
+void _locationTree(List<Map<String, dynamic>> locations, List<Map<String, dynamic>> sites,
+    List<Map<String, dynamic>> shops, EntityIndex index) {
+  _out('\n== Location tree (what "closest spots" answers can compare)');
+  final byId = {for (final l in locations) l['id'] as String: l};
+  bool isSystem(String? id) => id != null && byId[id]?['kind'] == 'system';
+  final byKind = <String, List<Map<String, dynamic>>>{};
+  for (final l in locations) {
+    (byKind[l['kind'] as String] ??= []).add(l);
+  }
+  for (final kind in (byKind.keys.toList()..sort())) {
+    if (kind == 'system') continue;
+    final all = byKind[kind]!;
+    final flat = all.where((l) => isSystem(l['parentId'] as String?)).toList();
+    final orphans = all.where((l) => l['parentId'] == null).toList();
+    _out('   ${kind.padRight(18)} ${all.length.toString().padLeft(4)}   under the system only: '
+        '${flat.length}${orphans.isEmpty ? '' : ', no parent: ${orphans.length}'}');
+  }
+  // Moons and stations should hang under a body; list the ones that don't.
+  final shouldNest = [
+    for (final l in locations)
+      if ((l['kind'] == 'moon' || l['kind'] == 'station' || l['kind'] == 'landingzone') &&
+          isSystem(l['parentId'] as String?))
+        l['name'] as String,
+  ]..sort();
+  if (shouldNest.isNotEmpty) {
+    _out('   moons/stations/cities under a system, not a body (${shouldNest.length}): '
+        '${shouldNest.take(_examples * 2).join(', ')}${shouldNest.length > _examples * 2 ? ', …' : ''}');
+  }
+  final placeIds = {
+    for (final s in sites) s['locationId'] as String,
+    for (final s in shops) ?s['locationId'] as String?,
+  };
+  final unspoken = [
+    for (final id in placeIds)
+      if (byId[id] case final l?)
+        if (!index.resolve(l['nameNorm'] as String).any((h) => h.ref.kind == EntityKind.location && h.ref.id == id))
+          l['name'] as String,
+  ]..sort();
+  _out('   places with sites or terminals whose name does not resolve to them: ${unspoken.length}'
+      '${unspoken.isEmpty ? '' : ' (${unspoken.take(_examples).join(', ')}${unspoken.length > _examples ? ', …' : ''})'}');
 }
 
 void _coverage(List<Map<String, dynamic>> attributes, Map<String, int> totals) {
