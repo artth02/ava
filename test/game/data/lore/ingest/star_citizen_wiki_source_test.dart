@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart';
 import 'package:ava/game/data/lore/ingest/star_citizen_wiki_source.dart';
 import 'package:ava/game/domain/lore/lore_attribute.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 Map<Measure, MeasureValue> _measures(List<AttributeDraft> attributes) =>
     {for (final a in attributes) a.measure: a.value};
@@ -175,6 +178,7 @@ void main() {
       List<AttributeDraft> attributes,
       List<ShopDraft> shops,
       List<ShopInventoryDraft> inventory,
+      ImageDraft? image,
     }) parsed;
 
     setUpAll(() {
@@ -303,7 +307,7 @@ void main() {
   });
 
   group('parseCommodity', () {
-    late ({dynamic commodity, dynamic shops, dynamic inventory}) parsed;
+    late ({dynamic commodity, dynamic shops, dynamic inventory, ImageDraft? image}) parsed;
 
     setUpAll(() {
       parsed = parseCommodity(_fixture('agricium_commodity.json'));
@@ -440,11 +444,194 @@ void main() {
       expect(chunk.title, 'Claw Salamanders');
       expect(chunk.body, contains('Nyx system'));
       expect(chunk.body, isNot(contains('](')));
-      expect(chunk.license, 'CC-BY-SA-4.0');
+      expect(chunk.license, kLicenseCigText);
     });
 
     test('a "pending review" stub is skipped', () {
       expect(parseGalactapediaEntry(entries[1]), isNull);
+    });
+  });
+
+  group('images', () {
+    // The live `images` shape (api.star-citizen.wiki, checked 2026-09-26).
+    Map<String, dynamic> image(String file, {String scheme = 'https'}) => {
+          'source': 'starcitizen.tools',
+          'original_url': '$scheme://media.starcitizen.tools/a/ac/$file?5r4r2',
+          'thumbnail_url':
+              '$scheme://media.starcitizen.tools/thumb/a/ac/$file/600px-$file.webp?5r4r2',
+          'original_width': 2800,
+          'original_height': 1575,
+          'thumbnail_width': 600,
+          'thumbnail_height': 338,
+        };
+
+    test('an item keeps its first picture: link, thumbnail, size and host', () {
+      final parsed = parseItem({
+        ..._fixture('panther_repeater_item.json'),
+        'images': [image('Panther.png'), image('Second.png')],
+      }, kind: 'weaponGun')!;
+
+      final i = parsed.image!;
+      expect(i.entityKind, EntityKind.item);
+      expect(i.entityId, parsed.item.id);
+      expect(i.url, 'https://media.starcitizen.tools/a/ac/Panther.png?5r4r2');
+      expect(i.thumbnailUrl, contains('600px-Panther.png.webp'));
+      expect((i.width, i.height), (2800, 1575));
+      expect(i.source, 'starcitizen.tools');
+    });
+
+    test('a ship and a commodity keep theirs too', () {
+      final ship = parseVehicle(
+          {..._fixture('gladius_vehicle.json'), 'images': [image('Gladius.jpg')]});
+      expect(ship.image!.entityKind, EntityKind.ship);
+      expect(ship.image!.entityId, ship.ship.id);
+
+      final commodity = parseCommodity(
+          {..._fixture('agricium_commodity.json'), 'images': [image('Agricium.jpg')]});
+      expect(commodity.image!.entityKind, EntityKind.commodity);
+      expect(commodity.image!.entityId, 'Agricium');
+    });
+
+    test('no images, an empty list, or only non-https links: no picture', () {
+      final base = _fixture('panther_repeater_item.json');
+      expect(parseItem(base, kind: 'weaponGun')!.image, isNull);
+      expect(parseItem({...base, 'images': []}, kind: 'weaponGun')!.image, isNull);
+      expect(
+          parseItem({...base, 'images': [image('x.png', scheme: 'http')]}, kind: 'weaponGun')!
+              .image,
+          isNull);
+      // A bad first entry doesn't hide a good second one.
+      expect(
+          parseItem({
+            ...base,
+            'images': [image('x.png', scheme: 'http'), image('y.png')],
+          }, kind: 'weaponGun')!
+              .image!
+              .url,
+          contains('y.png'));
+    });
+
+    test('ImageDraft refuses a link that is not absolute https', () {
+      ImageDraft draft(String url, {String? thumbnail}) => ImageDraft(
+          entityKind: EntityKind.item, entityId: 'x', url: url,
+          thumbnailUrl: thumbnail, source: 'starcitizen.tools');
+      expect(() => draft('http://media.starcitizen.tools/a.png'), throwsArgumentError);
+      expect(() => draft('/a/ac/a.png'), throwsArgumentError);
+      expect(() => draft('https://media.starcitizen.tools/a.png', thumbnail: 'thumb.webp'),
+          throwsArgumentError);
+      expect(draft('https://media.starcitizen.tools/a.png').url, startsWith('https://'));
+    });
+  });
+
+  group('blueprints', () {
+    test('a blueprint row: what it makes, craft time, start availability, ingredients', () {
+      final parsed = parseBlueprint(_fixture('killshot_blueprint.json'));
+      final b = parsed.blueprint;
+      expect(b.id, 'e3097998-28ef-48ad-a220-2ddaa1a85ce3');
+      expect(b.name, 'Killshot Rifle');
+      expect(b.nameNorm, 'killshot rifle');
+      expect(b.outputClass, 'none_rifle_multi_01');
+      expect(b.outputType, 'FPS Weapon');
+      expect(b.grade, '1');
+      expect(b.craftSeconds, 150);
+      expect(b.defaultAvailable, isFalse);
+      expect(b.outputItemId, isNull); // joined later
+      final iron = parsed.ingredients.firstWhere((i) => i.name == 'Iron');
+      expect((iron.kind, iron.quantityScu, iron.quantity), ('resource', 0.06, null));
+      expect(parsed.ingredients.every((i) => i.blueprintId == b.id), isTrue);
+    });
+
+    test('a row with no output name is named by its key', () {
+      final json = {..._fixture('killshot_blueprint.json'), 'output_name': null};
+      expect(parseBlueprint(json).blueprint.name, 'BP_CRAFT_none_rifle_multi_01');
+    });
+
+    test('an ingredient is SCU of a resource or a count of an item, never both', () {
+      expect(
+          () => BlueprintIngredientDraft(
+              blueprintId: 'b', name: 'Iron', kind: 'resource', quantity: 1, quantityScu: 0.1),
+          throwsArgumentError);
+      expect(() => BlueprintIngredientDraft(blueprintId: 'b', name: 'Iron', kind: 'resource'),
+          throwsArgumentError);
+    });
+
+    test('a mission detail: the mission and a drop per blueprint of each reward pool', () {
+      final parsed = parseMissionDrops(_fixture('challenging_contract_mission.json'));
+      expect(parsed.mission.title, 'A Challenging Contract');
+      expect(parsed.mission.giver, 'Vaughn');
+      expect(parsed.mission.illegal, isTrue);
+      expect(parsed.drops, hasLength(12));
+      // Named by the blueprint's own uuid (the link's tail), not the item's.
+      final killshot =
+          parsed.drops.singleWhere((d) => d.blueprintId == 'e3097998-28ef-48ad-a220-2ddaa1a85ce3');
+      expect(killshot.missionId, parsed.mission.id);
+      expect(killshot.dropChance, 1.0);
+      expect(killshot.poolSize, 12);
+      expect(killshot.poolId, '67a07f1a-ca8c-400d-984a-6088ecd3b482');
+    });
+
+    test('a blueprint points at the item it makes, by class name, any case', () {
+      final draft = CorpusDraft(
+        items: const [
+          ItemDraft(
+            id: 'AMRS_LaserCannon_S1', name: 'Omnisky III Cannon', nameNorm: 'omnisky iii cannon',
+            family: 'AMRS:WeaponGun:LaserCannon', kind: 'weaponGun', type: 'WeaponGun',
+            description: 'A cannon.',
+          ),
+        ],
+        blueprints: const [
+          BlueprintDraft(
+              id: 'b1', name: 'Omnisky III Cannon', nameNorm: 'omnisky iii cannon',
+              outputClass: 'amrs_lasercannon_s1', outputType: 'Weapon Gun', defaultAvailable: false),
+          BlueprintDraft(
+              id: 'b2', name: 'Killshot Rifle', nameNorm: 'killshot rifle',
+              outputClass: 'none_rifle_multi_01', outputType: 'FPS Weapon', defaultAvailable: false),
+        ],
+      );
+      final join = joinBlueprintOutputs(draft);
+      expect((join.joined, join.standAlone), (1, 1));
+      expect(draft.blueprints.map((b) => b.outputItemId), ['AMRS_LaserCannon_S1', null]);
+    });
+  });
+
+  group('client', () {
+    test('a busy API (503, 429) is retried, then answers', () async {
+      var calls = 0;
+      final client = StarCitizenWikiClient(
+        client: MockClient((_) async {
+          calls++;
+          return calls < 3
+              ? http.Response('busy', calls == 1 ? 503 : 429)
+              : http.Response(jsonEncode({'data': {'uuid': 'm1'}}), 200);
+        }),
+        retryDelays: const [Duration.zero, Duration.zero, Duration.zero],
+      );
+      expect((await client.fetchMissionDetail('m1'))['uuid'], 'm1');
+      expect(calls, 3);
+    });
+
+    test('still busy after every retry, or any other error: the build fails loud', () async {
+      var calls = 0;
+      final busy = StarCitizenWikiClient(
+        client: MockClient((_) async {
+          calls++;
+          return http.Response('busy', 503);
+        }),
+        retryDelays: const [Duration.zero, Duration.zero],
+      );
+      await expectLater(busy.fetchMissionDetail('m1'), throwsA(isA<HttpException>()));
+      expect(calls, 3);
+
+      calls = 0;
+      final missing = StarCitizenWikiClient(
+        client: MockClient((_) async {
+          calls++;
+          return http.Response('no', 404);
+        }),
+        retryDelays: const [Duration.zero],
+      );
+      await expectLater(missing.fetchMissionDetail('m1'), throwsA(isA<HttpException>()));
+      expect(calls, 1); // not retried
     });
   });
 }

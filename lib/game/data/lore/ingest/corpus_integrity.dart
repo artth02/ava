@@ -7,6 +7,9 @@
 ///   **dropped and counted** — the item parser filters unreleased/debug stubs
 ///   (`QDRV_WETK_S04_Idris_TEMP`), and a ship's loadout legitimately still
 ///   names them;
+/// - a blueprint drop naming a blueprint the blueprint list doesn't have is
+///   **dropped and counted** the same way: a mission's reward pool can
+///   outlive, or run ahead of, the published blueprint list;
 /// - **anything else** dangling throws [StateError] listing the offenders.
 library;
 
@@ -14,12 +17,22 @@ import 'draft_rows.dart';
 
 /// What [enforceCorpusIntegrity] repaired.
 class CorpusIntegrityReport {
-  const CorpusIntegrityReport({required this.droppedLoadouts, required this.stubItemIds});
+  const CorpusIntegrityReport({
+    required this.droppedLoadouts,
+    required this.stubItemIds,
+    this.droppedDrops = 0,
+    this.unknownBlueprintIds = const {},
+  });
 
   final int droppedLoadouts;
 
   /// Distinct never-ingested item ids the dropped rows named.
   final Set<String> stubItemIds;
+
+  final int droppedDrops;
+
+  /// Distinct blueprint ids the dropped drop rows named.
+  final Set<String> unknownBlueprintIds;
 }
 
 /// Validates every reference in [draft] (and the built [chunks]), dropping
@@ -33,6 +46,7 @@ CorpusIntegrityReport enforceCorpusIntegrity(CorpusDraft draft,
     EntityKind.ship: {for (final s in draft.ships) s.id},
     EntityKind.commodity: {for (final c in draft.commodities) c.id},
     EntityKind.location: {for (final l in draft.locations) l.id},
+    EntityKind.blueprint: {for (final b in draft.blueprints) b.id},
   };
   final shops = {for (final s in draft.shops) s.id};
   final problems = <String>[];
@@ -115,6 +129,14 @@ CorpusIntegrityReport enforceCorpusIntegrity(CorpusDraft draft,
     }
   }
 
+  final seenImages = <(EntityKind, String)>{};
+  for (final i in draft.images) {
+    check('images', i.entityKind.name, i.entityId, ids[i.entityKind]!);
+    if (!seenImages.add((i.entityKind, i.entityId))) {
+      problems.add('images: a second image for ${i.entityKind.name} ${i.entityId}');
+    }
+  }
+
   for (final c in [...draft.chunks, ...chunks]) {
     final ref = c.entityRef;
     if (ref == null) continue;
@@ -126,11 +148,55 @@ CorpusIntegrityReport enforceCorpusIntegrity(CorpusDraft draft,
     }
   }
 
+  // Blueprints: one row per id and mission, ingredients and drops pointing
+  // at them, one drop per (blueprint, mission, pool).
+  final missions = <String>{};
+  for (final m in draft.missions) {
+    if (!missions.add(m.id)) problems.add('missions: ${m.id} twice');
+  }
+  final blueprintIds = ids[EntityKind.blueprint]!;
+  if (blueprintIds.length != draft.blueprints.length) {
+    problems.add('blueprints: ${draft.blueprints.length - blueprintIds.length} duplicate id(s)');
+  }
+  for (final b in draft.blueprints) {
+    check('blueprints.outputItemId', b.id, b.outputItemId, ids[EntityKind.item]!);
+  }
+  final seenIngredients = <(String, String)>{};
+  for (final i in draft.blueprintIngredients) {
+    check('blueprintIngredients.blueprintId', i.name, i.blueprintId, blueprintIds);
+    if (!seenIngredients.add((i.blueprintId, i.name))) {
+      problems.add('blueprintIngredients: ${i.name} twice in blueprint ${i.blueprintId}');
+    }
+  }
+  final unknownBlueprintIds = <String>{};
+  final keptDrops = <BlueprintDropDraft>[];
+  final seenDrops = <(String, String, String)>{};
+  for (final d in draft.blueprintDrops) {
+    check('blueprintDrops.missionId', d.blueprintId, d.missionId, missions);
+    if (!blueprintIds.contains(d.blueprintId)) {
+      unknownBlueprintIds.add(d.blueprintId);
+      continue;
+    }
+    if (!seenDrops.add((d.blueprintId, d.missionId, d.poolId))) {
+      problems.add('blueprintDrops: ${d.blueprintId} twice in pool ${d.poolId} of ${d.missionId}');
+    }
+    keptDrops.add(d);
+  }
+  final droppedDrops = draft.blueprintDrops.length - keptDrops.length;
+  draft.blueprintDrops
+    ..clear()
+    ..addAll(keptDrops);
+
   if (problems.isNotEmpty) {
     const shown = 20;
     throw StateError('Corpus integrity: ${problems.length} dangling or duplicate '
         'reference(s):\n  ${problems.take(shown).join('\n  ')}'
         '${problems.length > shown ? '\n  … ${problems.length - shown} more' : ''}');
   }
-  return CorpusIntegrityReport(droppedLoadouts: dropped, stubItemIds: stubItemIds);
+  return CorpusIntegrityReport(
+    droppedLoadouts: dropped,
+    stubItemIds: stubItemIds,
+    droppedDrops: droppedDrops,
+    unknownBlueprintIds: unknownBlueprintIds,
+  );
 }

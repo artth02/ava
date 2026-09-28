@@ -193,6 +193,10 @@ const int kMaxComparisonGroups = 6;
 /// nothing is about ("What's the best system then?").
 const Duration kSubjectMemory = Duration(minutes: 10);
 
+/// How long after a lore turn the pilot can reply or follow up without the
+/// call word ("I'm in Nyx", "where can I find it?").
+const Duration kUnaddressedWindow = Duration(minutes: 2);
+
 /// True when [frame] asks for a specific fact and that fact's values across
 /// [LoreContext.candidates] collapse to a short list ("mass of a laser
 /// repeater" -> six sizes, six weights) — answering all of them beats making
@@ -342,6 +346,10 @@ class LoreSession {
   EntityRef? get pilotLocation => _pilotLocation;
   List<LoreTurn> get history => List.unmodifiable(_history);
 
+  /// The last turn was at most [window] ago: a conversation is going on.
+  bool talkedWithin(Duration window) =>
+      _history.isNotEmpty && _now().difference(_history.last.at) <= window;
+
   void rememberLocation(EntityRef location) {
     if (location.kind != EntityKind.location) {
       throw ArgumentError.value(location, 'location', 'not a location');
@@ -376,6 +384,20 @@ class LoreSession {
           isCancelWord(utterance) ||
           _declinePattern.hasMatch(utterance) ||
           _affirmPattern.hasMatch(utterance),
+      _ => false,
+    };
+  }
+
+  /// [claims] for speech with no call word, which may be meant for someone
+  /// else: a pending ask only takes what actually answers it (one of a slot
+  /// ask's options, a place for a "where are you?"), never chatter, and a
+  /// spoken yes/no/cancel needs the call word.
+  bool claimsUnaddressed(String utterance, List<EntityHit> hits) {
+    final s = _expireIfNeeded();
+    return switch (s) {
+      AwaitingSlot(:final facet, :final options) =>
+        _matchOption(utterance, facet, options) != null,
+      AwaitingLocation() => hits.any((h) => h.ref.kind == EntityKind.location),
       _ => false,
     };
   }

@@ -137,6 +137,98 @@ class Commodities extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// A crafting blueprint: what it makes ([outputItemId] when that item is in
+/// the corpus), how long crafting takes, and whether a pilot starts with it.
+@DataClassName('BlueprintRow')
+class Blueprints extends Table {
+  TextColumn get id => text()();
+
+  /// What it makes ("Killshot Rifle").
+  TextColumn get name => text()();
+  TextColumn get nameNorm => text()();
+  TextColumn get outputItemId => text().nullable()();
+
+  /// The made item's type, as the API labels it ("Weapon Gun").
+  TextColumn get outputType => text()();
+  TextColumn get grade => text().nullable()();
+  IntColumn get craftSeconds => integer().nullable()();
+  BoolColumn get defaultAvailable => boolean()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// What crafting a blueprint takes: SCU of a resource, or a count of an
+/// item (exactly one).
+@DataClassName('BlueprintIngredientRow')
+class BlueprintIngredients extends Table {
+  TextColumn get blueprintId => text()();
+  TextColumn get name => text()();
+
+  /// `resource|item`.
+  TextColumn get kind => text()();
+  IntColumn get quantity => integer().nullable()();
+  RealColumn get quantityScu => real().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {blueprintId, name};
+
+  @override
+  List<String> get customConstraints =>
+      const ['CHECK ((quantity IS NULL) <> (quantity_scu IS NULL))'];
+}
+
+/// A mission that can award blueprints.
+@DataClassName('MissionRow')
+class Missions extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  TextColumn get giver => text().nullable()();
+  BoolColumn get illegal => boolean()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// A blueprint in one of a mission's reward pools: the pool's [dropChance]
+/// (0-1) is shared by its [poolSize] blueprints.
+@TableIndex(name: 'idx_blueprint_drops_blueprint', columns: {#blueprintId})
+@DataClassName('BlueprintDropRow')
+class BlueprintDrops extends Table {
+  TextColumn get blueprintId => text()();
+  TextColumn get missionId => text()();
+  TextColumn get poolId => text()();
+  RealColumn get dropChance => real()();
+  IntColumn get poolSize => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {blueprintId, missionId, poolId};
+}
+
+/// Where an entity's picture lives, one per entity: links only (the corpus
+/// never holds image bytes, and the running app never fetches them yet).
+/// Credit: `CorpusMetaTable` key `imageAttribution`.
+@DataClassName('EntityImage')
+class EntityImages extends Table {
+  /// [EntityKind.name] — `item|ship|commodity`.
+  TextColumn get entityKind => text()();
+  TextColumn get entityId => text()();
+
+  /// The full-size picture (https).
+  TextColumn get url => text()();
+
+  /// A smaller rendition of it (https), when the source has one.
+  TextColumn get thumbnailUrl => text().nullable()();
+  IntColumn get width => integer().nullable()();
+  IntColumn get height => integer().nullable()();
+
+  /// Who hosts it ("starcitizen.tools").
+  TextColumn get source => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {entityKind, entityId};
+}
+
 /// Every numeric/text stat of every entity, one row per (entity, [Measure]) —
 /// the one place stats live, so every source writes the same shape and a
 /// ranking ("fastest light fighter") is a plain indexed sort. Exactly one of
@@ -184,7 +276,8 @@ class LoreChunks extends Table {
   TextColumn get body => text()();
   TextColumn get sourceRef => text()();
 
-  /// `game-data|CC-BY-SA-4.0`.
+  /// What the text is (`kLicenseGameData`: our lines from game data;
+  /// `kLicenseCigText`: Cloud Imperium's own words, reused as fan content).
   TextColumn get license => text()();
 
   /// 384 × float32, little-endian.
@@ -304,6 +397,11 @@ class ChunkVectorRow {
   ShopInventory,
   Commodities,
   EntityAttributes,
+  EntityImages,
+  Blueprints,
+  BlueprintIngredients,
+  Missions,
+  BlueprintDrops,
   MineableSites,
   LoreChunks,
   CorpusMetaTable,
@@ -316,7 +414,7 @@ class UniverseDatabase extends _$UniverseDatabase {
   /// Written into SQLite's `user_version` by Drift on create; the locator
   /// reads it back from the file header (`corpusSchemaVersion`) to tell an
   /// old corpus apart before ever opening it.
-  static const int kSchemaVersion = 5;
+  static const int kSchemaVersion = 7;
 
   @override
   int get schemaVersion => kSchemaVersion;
@@ -371,6 +469,11 @@ class UniverseDatabase extends _$UniverseDatabase {
     await count('SELECT item_id AS id, COUNT(*) AS n FROM shop_inventory GROUP BY item_id');
     await count('SELECT item_id AS id, COUNT(*) AS n FROM ship_loadouts GROUP BY item_id');
     await count('SELECT entity_id AS id, COUNT(*) AS n FROM entity_attributes GROUP BY entity_id');
+    await count('SELECT blueprint_id AS id, COUNT(*) AS n FROM blueprint_drops GROUP BY blueprint_id');
+    // A blueprint for an item the corpus has is reached through that item;
+    // only the rest are names of their own ("Killshot Rifle").
+    final standAlone =
+        await (select(blueprints)..where((t) => t.outputItemId.isNull())).get();
 
     EntityName named(String id, String name, String nameNorm, String kind, {String? family}) =>
         EntityName(
@@ -380,6 +483,7 @@ class UniverseDatabase extends _$UniverseDatabase {
       for (final r in shipRows) named(r.id, r.name, r.nameNorm, 'ship'),
       for (final r in commodityRows) named(r.id, r.name, r.nameNorm, 'commodity'),
       for (final r in locationRows) named(r.id, r.name, r.nameNorm, 'location'),
+      for (final r in standAlone) named(r.id, r.name, r.nameNorm, 'blueprint'),
     ];
   }
 
@@ -428,6 +532,44 @@ class UniverseDatabase extends _$UniverseDatabase {
 
   Future<List<Item>> itemsByIds(Iterable<String> ids) =>
       (select(items)..where((t) => t.id.isIn(ids))).get();
+
+  Future<List<BlueprintRow>> blueprintsByIds(Iterable<String> ids) =>
+      (select(blueprints)..where((t) => t.id.isIn(ids))).get();
+
+  /// The blueprints that make any of [itemIds].
+  Future<List<BlueprintRow>> blueprintsMaking(Iterable<String> itemIds) =>
+      (select(blueprints)..where((t) => t.outputItemId.isIn(itemIds))).get();
+
+  /// Every blueprint making something by one of [nameNorms] — two
+  /// blueprints can share an output name ("Serac").
+  Future<List<BlueprintRow>> blueprintsNamed(Iterable<String> nameNorms) =>
+      (select(blueprints)..where((t) => t.nameNorm.isIn(nameNorms))).get();
+
+  Future<List<BlueprintIngredientRow>> ingredientsOf(Iterable<String> blueprintIds) =>
+      (select(blueprintIngredients)..where((t) => t.blueprintId.isIn(blueprintIds))).get();
+
+  /// Each drop of [blueprintIds] with its mission, best chance first.
+  Future<List<({BlueprintDropRow drop, MissionRow mission})>> dropsOf(
+      Iterable<String> blueprintIds) async {
+    final query = select(blueprintDrops).join([
+      innerJoin(missions, missions.id.equalsExp(blueprintDrops.missionId)),
+    ])
+      ..where(blueprintDrops.blueprintId.isIn(blueprintIds))
+      ..orderBy([OrderingTerm.desc(blueprintDrops.dropChance), OrderingTerm.asc(missions.title)]);
+    return [
+      for (final row in await query.get())
+        (drop: row.readTable(blueprintDrops), mission: row.readTable(missions)),
+    ];
+  }
+
+  /// How many blueprints there are, and how many a pilot starts with.
+  Future<({int total, int defaultCount})> blueprintCounts() async {
+    final row = await customSelect(
+            'SELECT COUNT(*) AS total, COALESCE(SUM(default_available), 0) AS defaults '
+            'FROM blueprints')
+        .getSingle();
+    return (total: row.read<int>('total'), defaultCount: row.read<int>('defaults'));
+  }
 
   /// Every maker's items of one type/line — [typeKey] is a family minus its
   /// manufacturer (`WeaponGun:LaserRepeater`). The LIKE narrows in SQL; the

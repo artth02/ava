@@ -62,6 +62,31 @@ Route routeUtterance({
   return const IgnoredRoute(IgnoreReason.noCommandsEnabled);
 }
 
+/// Routing for speech with no call word, which may be meant for someone
+/// else: only lore ever answers it, never a command or help. First match
+/// wins:
+///  - in a conversation ([inConversation]: a lore turn just happened), what
+///    answers the pending ask ([sessionTakes], `LoreSession.claimsUnaddressed`);
+///  - a question naming something in the game data ([namesGameData]);
+///  - in a conversation, where the pilot is ("I'm in Nyx") or a question
+///    that follows up the last answer ("where can I find it?").
+/// Null: ignored, as before.
+Route? routeUnaddressed({
+  required bool questionShaped,
+  required bool namesGameData,
+  required bool inConversation,
+  required bool sessionTakes,
+  required bool locationStatement,
+  required bool followsUp,
+}) {
+  if (inConversation && sessionTakes) return const SessionRoute();
+  if (questionShaped && namesGameData) return const LoreRoute();
+  if (inConversation && (locationStatement || (questionShaped && followsUp))) {
+    return const LoreRoute();
+  }
+  return null;
+}
+
 /// Second-chance routing, after a [CommandRoute] attempt came back
 /// unrecognised — a misheard question ("what's my ship's cargo") can look
 /// like a failed command before it's given a chance at lore.

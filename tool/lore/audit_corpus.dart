@@ -27,9 +27,15 @@ import 'package:ava/game/data/lore/entity_index.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 
 const _defaultPath = 'tool/lore/out/normalized.json';
-const _kinds = ['item', 'ship', 'commodity', 'location'];
+const _kinds = ['item', 'ship', 'commodity', 'location', 'blueprint'];
 const _examples = 8;
-const _plural = {'item': 'items', 'ship': 'ships', 'commodity': 'commodities', 'location': 'locations'};
+const _plural = {
+  'item': 'items',
+  'ship': 'ships',
+  'commodity': 'commodities',
+  'location': 'locations',
+  'blueprint': 'blueprints with a name of their own',
+};
 
 void _out(String line) => stdout.writeln(line);
 
@@ -70,6 +76,9 @@ void main(List<String> args) {
       ('locations', 'location'),
     ])
       for (final r in rows(key)) named(r, kind),
+    // A blueprint for an item we have is reached through that item.
+    for (final r in rows('blueprints'))
+      if (r['outputItemId'] == null) named(r, 'blueprint'),
   ];
   final totals = {for (final k in _kinds) k: entities.where((e) => e.kind == k).length};
   _out('Corpus: $path (corpus v${corpus['corpusVersion']}, game ${corpus['gameVersion']}, '
@@ -82,6 +91,9 @@ void main(List<String> args) {
   _aliases(index, entities);
   _listings(rows('shopInventory'), rows('mineableSites'), rows('attributes'), entities);
   _locationTree(rows('locations'), rows('mineableSites'), rows('shops'), index);
+  _images(rows('images'), entities);
+  _blueprints(rows('blueprints'), rows('blueprintIngredients'), rows('blueprintDrops'),
+      rows('missions'));
 }
 
 /// "Closest spots" answers walk each place's parents: a moon or station
@@ -267,4 +279,49 @@ void _listings(List<Map<String, dynamic>> inventory, List<Map<String, dynamic>> 
   ]..sort();
   _out('   ores (have an "(Ore)"/"(Raw)" form) with no mining data at all: ${unmined.length}'
       '${unmined.isEmpty ? '' : ' (${unmined.join(', ')})'}');
+}
+
+/// Which entities have a picture link (`EntityImages`): coverage per kind,
+/// and the most-referenced ones without one.
+void _images(List<Map<String, dynamic>> images, List<EntityName> entities) {
+  _out('\n== Images (links only, never fetched by the app)');
+  final linked = {for (final i in images) '${i['entityKind']}:${i['entityId']}'};
+  for (final kind in const ['ship', 'item', 'commodity']) {
+    final all = entities.where((e) => e.kind == kind).toList();
+    final missing = all.where((e) => !linked.contains('$kind:${e.id}')).toList()
+      ..sort((a, b) => b.weight.compareTo(a.weight));
+    final pct = all.isEmpty ? 0 : (100 * (all.length - missing.length) / all.length).round();
+    _out('   ${_plural[kind]!.padRight(12)} ${all.length - missing.length}/${all.length} ($pct%)'
+        '${missing.isEmpty ? '' : '   without, most referenced: '
+            '${missing.take(5).map((e) => e.name).join(', ')}'}');
+  }
+}
+
+/// Blueprint coverage: how many craft an item we know (and answer through
+/// it), how many a pilot starts with, and how many nothing is known to
+/// award — those answers can only say "isn't known to drop".
+void _blueprints(List<Map<String, dynamic>> blueprints, List<Map<String, dynamic>> ingredients,
+    List<Map<String, dynamic>> drops, List<Map<String, dynamic>> missions) {
+  _out('\n== Blueprints');
+  final joined = blueprints.where((b) => b['outputItemId'] != null).length;
+  final byDefault = {for (final b in blueprints) if (b['defaultAvailable'] == true) b['id']};
+  final dropsPer = <String, int>{};
+  for (final d in drops) {
+    dropsPer.update(d['blueprintId'] as String, (n) => n + 1, ifAbsent: () => 1);
+  }
+  final unawarded = [
+    for (final b in blueprints)
+      if (!byDefault.contains(b['id']) && !dropsPer.containsKey(b['id'])) b['name'] as String,
+  ];
+  final withIngredients = {for (final i in ingredients) i['blueprintId']}.length;
+  final counts = dropsPer.values.toList()..sort();
+  _out('   ${blueprints.length} blueprints: $joined craft an item we know, '
+      '${blueprints.length - joined} have a name of their own; ${byDefault.length} from the start');
+  _out('   ${missions.length} missions award ${dropsPer.length} of them '
+      '(${drops.length} drops; per blueprint median '
+      '${counts.isEmpty ? 0 : counts[counts.length ~/ 2]}, max ${counts.isEmpty ? 0 : counts.last})');
+  _out('   $withIngredients list ingredients');
+  _out('   ${unawarded.length} neither start with a pilot nor drop from a known mission'
+      '${unawarded.isEmpty ? '' : ': ${unawarded.take(_examples).join(', ')}'
+          '${unawarded.length > _examples ? ', …' : ''}'}');
 }

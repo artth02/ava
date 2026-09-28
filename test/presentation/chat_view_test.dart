@@ -11,6 +11,7 @@ import 'package:ava/presentation/screens/tactical/chat_view.dart';
 import 'package:ava/presentation/screens/tactical/command_trace_dialog.dart';
 import 'package:ava/presentation/screens/tactical/lore_trace_dialog.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,6 +135,42 @@ void main() {
       await tester.tap(find.text('DETAILS'));
       await tester.pumpAndSettle();
       expect(find.byType(CommandTraceDialog), findsOneWidget);
+    });
+
+    testWidgets('hovering a stage dot shows what that stage did, in the balloon',
+        (tester) async {
+      final trace = (TraceRecorder()
+            ..add('Keybind Resolver', TraceStepStatus.ok, detail: 'Left Alt + N'))
+          .finish('Executed');
+      await tester.pumpWidget(_bubble(_command(trace: trace)));
+      final dot = tester.getCenter(find.text('K'));
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(dot);
+      await tester.pump();
+
+      expect(find.text('Keybind Resolver: Left Alt + N'), findsOneWidget);
+      expect(tester.getCenter(find.text('K')), dot); // the dots don't move
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(find.textContaining('Keybind Resolver'), findsNothing);
+    });
+
+    // Tooltips inside the scrolling chat make Windows' accessibility bridge
+    // reject semantics updates (flutter/flutter#182444).
+    testWidgets('no balloon uses a Tooltip', (tester) async {
+      await tester.pumpWidget(_host([
+        PilotMessage('ship, gear down', via: ChatInput.voice),
+        _command(keys: const [
+          Keybind(action: 'v_toggle_landing_system', rawInput: 'N', scancodes: [0x31]),
+        ]),
+        AvaAnswer(question: 'q', reply: _reply('a')),
+        NeedsCallWordNote(),
+      ]));
+      expect(find.byType(Tooltip), findsNothing);
     });
 
     testWidgets('a withheld injection is a yellow warning, not success',

@@ -96,8 +96,17 @@ the utterance to open with a ship name / nickname, the generic word ("ship"), or
 assistant name ("A.V.A" · "computer" · "AI" · …, the `assistant` list in the
 JSON) — accent-insensitive, small edit-distance — from `ShipLexicon`
 (`assets/game/data/sc_ships.json`). Lead-in fillers ("hey", "ok") are skipped; a
-filler that is itself a call ("ava") still counts. No call word ⇒ ignored,
-nothing runs. Each `IntentCatalog` action also has an on/off switch
+filler that is itself a call ("ava") still counts. No call word ⇒ no command,
+ever. **Spoken game questions are the one exception** (lore on; typed text
+never needs a call word anyway): `CommandRunner._answerUnaddressed` →
+`routeUnaddressed` (`utterance_router.dart`) answers a question that names
+something in the game data ("where can I mine iron?"), and, within
+`kUnaddressedWindow` (2 min) of a lore turn, where the pilot is ("I'm in
+Nyx"), a follow-up ("where can I find it?") or what answers the pending ask
+(`LoreSession.claimsUnaddressed`: a slot option or a place only, never a
+spoken yes/no/cancel). Anything else without a call word is ignored and
+never enters the chat; chatter that isn't question-shaped outside a
+conversation doesn't even resolve names. Each `IntentCatalog` action also has an on/off switch
 (`enabledCommandsProvider`, persisted, **default off**, Commands tab);
 `ExecuteVoiceCommand` rejects a disabled action with
 `CommandOutcome.commandDisabled` before injecting.
@@ -243,7 +252,15 @@ location mentions (exact → fuzzy → phonetic → family-alias, the same recip
 `ShipLexicon.isCall` uses); `ChunkVectors` is the brute-force cosine "vector
 search" — a plain loop over an in-memory `Float32List` matrix loaded once at
 warm-up from `LoreChunks.embedding`, no ANN index, because a few thousand
-chunks doesn't need one. `DriftLoreRepository.retrieve()` turns a
+chunks doesn't need one. When nothing in a question resolves, a passage is
+the whole answer, so it must name what was asked: `passageAnswers`
+(`passage_relevance.dart`) keeps it only when half its title's words (and two
+of them, for a title of two or more) are in
+the question. Similarity alone once answered "what are my blueprints?" with the
+Code Blue Apparel article ("blueprints" tokenizes as "blue" + "print"), and no
+score separates real hits from lookalikes (measured 2026-09-27: named 0.63-0.74,
+lookalikes up to 0.50, described-not-named 0.43-0.56 and often the wrong
+article). `DriftLoreRepository.retrieve()` turns a
 `QuestionFrame` into a `LoreContext` (candidates, missing facets, passages,
 listings, mine sites) purely from `UniverseDatabase` queries — this is where
 "what's true" gets decided; nothing downstream (template or LLM) is trusted to
@@ -289,6 +306,22 @@ and fuzzy ones only over leftover words whose window doesn't start or end
 on filler or a generic noun ("ship" once fuzzy-matched the Shiv) or is only
 stat vocabulary ("range" once matched the Ranger); its widest window is the
 longest indexed name, not a fixed four.
+
+**Blueprints** (1,606, `Blueprints`/`BlueprintIngredients`/`Missions`/
+`BlueprintDrops`; sources and gaps in `docs/lore-corpus-sources.md`).
+`LoreAttribute.blueprint` ("blueprint", "crafting", "to craft", "recipe";
+never a bare "craft", which can mean a ship) asks about them. A blueprint for
+an item we have is reached through the item (`outputItemId`); only the rest
+are names of their own (`EntityKind.blueprint`). `retrieve()` fetches the
+blueprints of every item or blueprint candidate into `LoreContext.blueprints`
+(missions best chance first, ingredients), and a blueprint question naming
+none gets `blueprintOverview`. The answer: "The Killshot Rifle blueprint can
+drop from 3 missions: A Challenging Contract (Vaughn, illegal), … Crafting
+takes 2 minutes 30 seconds and needs 0.06 SCU of Iron and …". A mission's
+reward pool shares one drop chance across its blueprints, so answers say "can
+drop from" and show the pool's chance, never a derived per-blueprint odds.
+"What are my blueprints?" says A.V.A doesn't know which the pilot owns yet
+(Phase E) and gives the counts.
 
 **Spoken names and groups.** Full names are exact keys; aliases are kept
 apart: an item's trailing word pair and code-free name, a ship's code-free
@@ -397,7 +430,12 @@ the S·I·K·J·R timeline and DETAILS; it replaced the old last-command card) a
 `AvaNote` (a silence explained: no call word with lore off, no corpus, a
 pending ask still unanswered). `CommandRunner` feeds it next to each console
 call. The same words twice within `kUtteranceRepeatWindow` are one balloon,
-the window the runner's dedupe uses. The collapse button gives the compact
+the window the runner's dedupe uses. **No `Tooltip` inside a balloon** (or
+any list item): on Windows a tooltip in a scrolling list makes the
+accessibility bridge reject semantics updates ("Failed to update ui::AXTree …
+will not be in the tree", flutter/flutter#182444; measured 420 in 12 s of
+hovering), so hover detail is drawn in place (the S·I·K·J·R dots show their
+stage beside them); `chat_view_test` guards it. The collapse button gives the compact
 view (`logPanelVisibleProvider` false, stored key unchanged): the big voice
 bars and `LastExchange` (what the pilot last said, and A.V.A's balloons since).
 
@@ -470,7 +508,15 @@ corpus-*builder* dependency (`tool/lore/fetch_sources.dart`), never touched by
 the shipped app — see `docs/lore-corpus-sources.md`. The placed
 `universe.sqlite` at `<app-support>/universe/` (`universe_db_locator.dart`) is
 the only thing the running app reads; missing is not an error, just "corpus
-not installed." **The Windows installer bundles a seed copy**: `tool/release.sh
+not installed." Pictures are the same: `EntityImages` stores each ship's,
+item's and commodity's image **link** (starcitizen.tools, credit
+`kImageAttribution`), never the bytes, and nothing fetches them yet (see
+"Images" in `docs/lore-corpus-sources.md`). **Credits:** the API states no
+data license (nothing here is CC BY-SA); the game data and text are Cloud
+Imperium's, used as non-commercial fan content. A reply's `sources` credit
+what it used (`corpus_manifest.dart`: game data, Galactapedia, in-game text,
+UEX prices, Strata), and `LoreChunks.license` says whether a chunk is our line
+(`game-data`) or Cloud Imperium's words (`cig-text`). **The Windows installer bundles a seed copy**: `tool/release.sh
 windows` copies whatever a maintainer built with
 `tool/lore/refresh_corpus.ps1` into the Release folder as a loose file next to
 `ava.exe`, and `placeCorpus` (`universe_db_locator.dart`, via

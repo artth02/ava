@@ -20,6 +20,7 @@ import 'package:ava/core/ml/text_embedder.dart';
 import 'package:ava/game/data/db/database.dart';
 import 'package:ava/game/data/db/universe_db_locator.dart';
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
+import 'package:ava/game/data/lore/ingest/draft_rows.dart' show ImageDraft;
 import 'package:ava/game/domain/lore/lore_entities.dart' show EntityKind;
 import 'package:ava/game/domain/lore/measure.dart';
 import 'package:drift/drift.dart';
@@ -93,6 +94,29 @@ class _BuilderAppState extends State<_BuilderApp> {
 /// One `attributes[]` entry, validated on the way in: the kind and measure
 /// must be known names and exactly one of number/text set (throws
 /// otherwise) — stage 1's contract, re-checked rather than trusted.
+/// One `images` entry, checked the way the ingest checked it (https only)
+/// so a hand-edited normalized.json can't slip a bad link in.
+EntityImagesCompanion _imageRow(Map<String, dynamic> i) {
+  final image = ImageDraft(
+    entityKind: EntityKind.values.byName(i['entityKind'] as String),
+    entityId: i['entityId'] as String,
+    url: i['url'] as String,
+    thumbnailUrl: i['thumbnailUrl'] as String?,
+    width: i['width'] as int?,
+    height: i['height'] as int?,
+    source: i['source'] as String,
+  );
+  return EntityImagesCompanion.insert(
+    entityKind: image.entityKind.name,
+    entityId: image.entityId,
+    url: image.url,
+    thumbnailUrl: Value(image.thumbnailUrl),
+    width: Value(image.width),
+    height: Value(image.height),
+    source: image.source,
+  );
+}
+
 EntityAttributesCompanion _attributeRow(Map<String, dynamic> a) {
   final kind = EntityKind.values.byName(a['entityKind'] as String);
   final measure = Measure.values.byName(a['measure'] as String);
@@ -286,6 +310,52 @@ Future<void> _build(void Function(String) log) async {
         ],
       );
       batch.insertAll(
+        db.entityImages,
+        [for (final i in listOf('images')) _imageRow(i)],
+      );
+      batch.insertAll(db.blueprints, [
+        for (final b in listOf('blueprints'))
+          BlueprintsCompanion.insert(
+            id: b['id'] as String,
+            name: b['name'] as String,
+            nameNorm: b['nameNorm'] as String,
+            outputItemId: Value(b['outputItemId'] as String?),
+            outputType: b['outputType'] as String,
+            grade: Value(b['grade'] as String?),
+            craftSeconds: Value(b['craftSeconds'] as int?),
+            defaultAvailable: b['defaultAvailable'] as bool,
+          ),
+      ]);
+      batch.insertAll(db.blueprintIngredients, [
+        for (final i in listOf('blueprintIngredients'))
+          BlueprintIngredientsCompanion.insert(
+            blueprintId: i['blueprintId'] as String,
+            name: i['name'] as String,
+            kind: i['kind'] as String,
+            quantity: Value(i['quantity'] as int?),
+            quantityScu: Value((i['quantityScu'] as num?)?.toDouble()),
+          ),
+      ]);
+      batch.insertAll(db.missions, [
+        for (final m in listOf('missions'))
+          MissionsCompanion.insert(
+            id: m['id'] as String,
+            title: m['title'] as String,
+            giver: Value(m['giver'] as String?),
+            illegal: m['illegal'] as bool,
+          ),
+      ]);
+      batch.insertAll(db.blueprintDrops, [
+        for (final d in listOf('blueprintDrops'))
+          BlueprintDropsCompanion.insert(
+            blueprintId: d['blueprintId'] as String,
+            missionId: d['missionId'] as String,
+            poolId: d['poolId'] as String,
+            dropChance: (d['dropChance'] as num).toDouble(),
+            poolSize: d['poolSize'] as int,
+          ),
+      ]);
+      batch.insertAll(
         db.mineableSites,
         [
           for (final m in listOf('mineableSites'))
@@ -327,6 +397,8 @@ Future<void> _build(void Function(String) log) async {
               key: 'attribution', value: kScWikiAttribution),
           CorpusMetaTableCompanion.insert(
               key: 'attributionMining', value: kStrataAttribution),
+          CorpusMetaTableCompanion.insert(
+              key: 'imageAttribution', value: kImageAttribution),
           CorpusMetaTableCompanion.insert(key: 'byteOrder', value: 'LE'),
           CorpusMetaTableCompanion.insert(
               key: 'embeddingDimensions', value: '${TextEmbedder.dimensions}'),
@@ -343,6 +415,8 @@ Future<void> _build(void Function(String) log) async {
     log('wrote $dbPath (${chunks.length} chunks, '
         '${listOf('items').length} items, ${listOf('ships').length} ships, '
         '${listOf('attributes').length} attributes, '
+        '${listOf('images').length} image links, '
+        '${listOf('blueprints').length} blueprints, ${listOf('blueprintDrops').length} blueprint drops, '
         '${listOf('commodities').length} commodities)');
   } finally {
     await embedder.dispose();

@@ -612,6 +612,9 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     // regardless of lore.
     final address = await _parseAddress(transcript);
     if (!address.addressed) {
+      if (via == ChatInput.voice && await _answerUnaddressed(transcript, console)) {
+        return false;
+      }
       const reason = 'no call word';
       console.transcript('Ignored — no call word: "$transcript"');
       for (final stage in _preResolverStages) {
@@ -729,6 +732,51 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
         state = AsyncData(Ignored(reason));
         return false;
     }
+  }
+
+  /// Speech with no call word that A.V.A still answers (`routeUnaddressed`):
+  /// a game question, or a reply or follow-up while a lore conversation is
+  /// going on. Commands never run without the call word. True when lore took
+  /// it; false leaves it ignored.
+  Future<bool> _answerUnaddressed(String text, ConsoleLog console) async {
+    if (!ref.read(loreEnabledProvider)) return false;
+    final session = ref.read(loreSessionProvider);
+    final questionShaped = isQuestionShaped(text);
+    final inConversation = session.talkedWithin(kUnaddressedWindow);
+    // Chatter and noise stop here, before any name lookup.
+    if (!questionShaped && !inConversation) return false;
+    final repo = await ref.read(loreRepositoryProvider.future);
+    if (repo == null) return false;
+
+    final loreTrace = TraceRecorder();
+    final hits = loreTrace.stepSync<List<EntityHit>>(
+        'Resolve names', () => repo.resolveEntities(text),
+        detail: describeHits);
+    final route = routeUnaddressed(
+      questionShaped: questionShaped,
+      namesGameData: hits.isNotEmpty,
+      inConversation: inConversation,
+      sessionTakes: session.claimsUnaddressed(text, hits),
+      locationStatement: isLocationStatement(text, hits),
+      followsUp: session.lastSubject != null &&
+          const QuestionParser().parse(text, entityHits: hits).followsUp,
+    );
+    if (route == null) return false;
+
+    console.transcript('No call word, but a game question: "$text"');
+    _chat(PilotMessage(text, via: ChatInput.voice));
+    final lore = (hits: hits, trace: loreTrace);
+    if (route is SessionRoute) {
+      await _continueLoreSession(text, console, lore);
+    } else {
+      // A new question replaces whatever was still waiting for an answer.
+      if (session.isPending) {
+        session.cancel();
+        syncLoreUi(ref, session);
+      }
+      await _askLoreAndReport(text, null, console, lore);
+    }
+    return true;
   }
 
   Future<bool> _runCommand(

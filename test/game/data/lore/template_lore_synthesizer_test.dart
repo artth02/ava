@@ -975,4 +975,147 @@ void main() {
         .synthesize(Answer(LoreContext(frame: frame, candidates: const [ore])), languageTag: 'en-US');
     expect(reply.answer, 'Quantainium is legendary.');
   });
+
+  group('blueprints', () {
+    final synth = TemplateLoreSynthesizer(random: Random(1), withOpeners: false);
+    const killshot = LoreCandidate(
+      ref: EntityRef(kind: EntityKind.blueprint, id: 'bp-kill', name: 'Killshot Rifle'),
+      facts: {'type': 'FPS Weapon'},
+    );
+    const asked = QuestionFrame(
+      rawText: 'where do i get the killshot rifle blueprint',
+      kind: QuestionKind.describe,
+      attributes: {LoreAttribute.blueprint},
+    );
+    BlueprintDrop drop(String title, double chance, {bool illegal = false}) => BlueprintDrop(
+        missionTitle: title, giver: 'Vaughn', illegal: illegal, dropChance: chance, poolSize: 3);
+    BlueprintInfo info({
+      List<BlueprintDrop> drops = const [],
+      bool byDefault = false,
+      int? seconds = 150,
+      String name = 'Killshot Rifle',
+      String? grade,
+    }) =>
+        BlueprintInfo(
+          id: 'bp-$name-$grade',
+          name: name,
+          outputType: 'FPS Weapon',
+          grade: grade,
+          craftSeconds: seconds,
+          defaultAvailable: byDefault,
+          ingredients: const [
+            BlueprintIngredient(name: 'Iron', quantityScu: 0.06),
+            BlueprintIngredient(name: 'Hadanite', quantity: 7),
+          ],
+          drops: drops,
+        );
+    Future<String> say(LoreContext ctx) async =>
+        (await synth.synthesize(Answer(ctx), languageTag: 'en-US')).answer;
+
+    test('where it drops, best chance first, and what crafting takes', () async {
+      final text = await say(LoreContext(frame: asked, candidates: const [killshot], blueprints: [
+        info(drops: [drop('A Challenging Contract', 1, illegal: true), drop('Clear the Outpost', 0.4)]),
+      ]));
+      expect(
+          text,
+          'The Killshot Rifle blueprint can drop from 2 missions: A Challenging Contract '
+          '(Vaughn, illegal) and Clear the Outpost (Vaughn, 40% chance). Crafting takes '
+          '2 minutes 30 seconds and needs 0.06 SCU of Iron and 7 Hadanite.');
+    });
+
+    test('one mission is named alone; past five, "plus N more"', () async {
+      final one = await say(LoreContext(
+          frame: asked, candidates: const [killshot], blueprints: [info(drops: [drop('Solo', 1)])]));
+      expect(one, startsWith('The Killshot Rifle blueprint can drop from Solo (Vaughn).'));
+
+      final many = await say(LoreContext(frame: asked, candidates: const [killshot], blueprints: [
+        info(drops: [for (var i = 1; i <= 7; i++) drop('Mission $i', 1)]),
+      ]));
+      expect(many, contains('7 missions: '));
+      expect(many, contains('plus 2 more'));
+    });
+
+    test('a starting blueprint says so; one with no drops says that', () async {
+      expect(
+          await say(LoreContext(
+              frame: asked, candidates: const [killshot], blueprints: [info(byDefault: true)])),
+          startsWith('The Killshot Rifle blueprint is available from the start.'));
+      expect(
+          await say(LoreContext(frame: asked, candidates: const [killshot], blueprints: [info()])),
+          startsWith("The Killshot Rifle blueprint isn't known to drop from any mission."));
+    });
+
+    test('two blueprints sharing a name say what each makes', () async {
+      final text = await say(LoreContext(frame: asked, candidates: const [killshot], blueprints: [
+        info(name: 'Serac', grade: '1'),
+        info(name: 'Serac', grade: '2'),
+      ]));
+      expect(text, contains('The Serac (FPS Weapon, grade 1) blueprint'));
+      expect(text, contains('The Serac (FPS Weapon, grade 2) blueprint'));
+    });
+
+    test('an item with no blueprint is told so, honestly', () async {
+      final reply = await synth.synthesize(
+          Answer(LoreContext(
+              frame: const QuestionFrame(
+                  rawText: 'how do i craft the panther repeater',
+                  kind: QuestionKind.describe,
+                  attributes: {LoreAttribute.blueprint}),
+              candidates: [_item()])),
+          languageTag: 'en-US');
+      expect(reply.answer, "I don't have a blueprint for the Panther Repeater.");
+      expect(reply.hedged, isTrue);
+    });
+
+    test('naming none: the counts, and "my" gets an honest first line', () async {
+      LoreContext overview(String q) => LoreContext(
+            frame: QuestionFrame(rawText: q, kind: QuestionKind.describe,
+                attributes: const {LoreAttribute.blueprint}),
+            blueprintOverview: const BlueprintOverview(total: 1606, defaultCount: 8),
+          );
+      expect(
+          await say(overview('What are my blueprints?')),
+          "I don't know which blueprints you own yet. There are 1,606 blueprints, 8 of them "
+          "available from the start. Name one and I'll tell you where it drops and what it "
+          'takes to craft.');
+      expect(await say(overview('How many blueprints are there?')),
+          startsWith('There are 1,606 blueprints'));
+    });
+  });
+
+  group('credits', () {
+    final synth = TemplateLoreSynthesizer(random: Random(1));
+    LorePassage passage(String sourceRef, String license) => LorePassage(
+        chunkId: 1, title: 'Vanduul', body: 'The Vanduul are…', sourceRef: sourceRef,
+        license: license, score: 0.7, kind: 'prose');
+    Future<List<String>> credits(LoreContext ctx) async =>
+        (await synth.synthesize(Answer(ctx), languageTag: 'en-US')).sources;
+    const who = QuestionFrame(rawText: 'who are the vanduul', kind: QuestionKind.describe);
+
+    test('a quoted Galactapedia article credits the Galactapedia, not a license code', () async {
+      expect(await credits(LoreContext(frame: who, passages: [passage('galactapedia:abc', 'cig-text')])),
+          ['Galactapedia, © Cloud Imperium Games']);
+      expect(await credits(LoreContext(frame: who, passages: [passage('wiki', 'cig-text')])),
+          ['In-game text, © Cloud Imperium Games']);
+    });
+
+    test('a structured answer credits the game data, and what a place answer used', () async {
+      expect(await credits(LoreContext(frame: _frame(), candidates: [_item()])),
+          ['Star Citizen game data via api.star-citizen.wiki']);
+      const where = QuestionFrame(
+          rawText: 'where can i buy the panther repeater',
+          kind: QuestionKind.howToGet,
+          attributes: {LoreAttribute.price});
+      final listed = await credits(LoreContext(
+        frame: where,
+        candidates: [_item()],
+        listings: [
+          ShopListing(shopName: 'Dumper\'s Depot', path: PlacePath.named(const ['Area18', 'ArcCorp']),
+              priceBuy: 100),
+        ],
+      ));
+      expect(listed, contains(startsWith('Terminal prices: UEX')));
+      expect(listed, isNot(contains(startsWith('Strata'))));
+    });
+  });
 }

@@ -126,6 +126,73 @@ void main() {
           'duplicate speedMax');
     });
 
+    ImageDraft picture(EntityKind kind, String id) => ImageDraft(
+        entityKind: kind,
+        entityId: id,
+        url: 'https://media.starcitizen.tools/a/ac/$id.png',
+        source: 'starcitizen.tools');
+
+    test("an image of an entity that doesn't exist", () {
+      expectFails(
+          (d) => d.images.add(picture(EntityKind.item, 'AEGS_Gladius')), // a ship id
+          'images: item -> AEGS_Gladius');
+    });
+
+    test('a second image for one entity', () {
+      expectFails(
+          (d) => d.images
+            ..add(picture(EntityKind.ship, 'AEGS_Gladius'))
+            ..add(picture(EntityKind.ship, 'AEGS_Gladius')),
+          'a second image for ship AEGS_Gladius');
+    });
+
+    CorpusDraft withBlueprint(CorpusDraft d) => d
+      ..blueprints.add(const BlueprintDraft(
+          id: 'bp1', name: 'Killshot Rifle', nameNorm: 'killshot rifle',
+          outputClass: 'none_rifle_multi_01', outputType: 'FPS Weapon', defaultAvailable: false))
+      ..missions.add(const MissionDraft(id: 'm1', title: 'A Challenging Contract', illegal: true));
+
+    test('a drop in an unknown mission, an ingredient of an unknown blueprint', () {
+      expectFails(
+          (d) => withBlueprint(d).blueprintDrops.add(BlueprintDropDraft(
+              blueprintId: 'bp1', missionId: 'NOPE', poolId: 'p', dropChance: 1, poolSize: 1)),
+          'blueprintDrops.missionId');
+      expectFails(
+          (d) => withBlueprint(d).blueprintIngredients.add(BlueprintIngredientDraft(
+              blueprintId: 'NOPE', name: 'Iron', kind: 'resource', quantityScu: 0.1)),
+          'blueprintIngredients.blueprintId');
+    });
+
+    test('the same blueprint twice in one pool, or a blueprint making an unknown item', () {
+      final drop = BlueprintDropDraft(
+          blueprintId: 'bp1', missionId: 'm1', poolId: 'p', dropChance: 1, poolSize: 2);
+      expectFails((d) => withBlueprint(d).blueprintDrops.addAll([drop, drop]), 'twice in pool');
+      expectFails(
+          (d) => withBlueprint(d).blueprints[0] = d.blueprints[0].withOutputItem('NOPE'),
+          'blueprints.outputItemId');
+    });
+
+    test('a drop naming a blueprint the list lacks is dropped and counted', () {
+      final draft = withBlueprint(_valid())
+        ..blueprintDrops.addAll([
+          BlueprintDropDraft(
+              blueprintId: 'bp1', missionId: 'm1', poolId: 'p', dropChance: 1, poolSize: 2),
+          BlueprintDropDraft(
+              blueprintId: 'GONE', missionId: 'm1', poolId: 'p', dropChance: 1, poolSize: 2),
+        ]);
+      final report = enforceCorpusIntegrity(draft);
+      expect(report.droppedDrops, 1);
+      expect(report.unknownBlueprintIds, {'GONE'});
+      expect(draft.blueprintDrops.map((d) => d.blueprintId), ['bp1']);
+    });
+
+    test('one image per entity passes', () {
+      final draft = _valid()
+        ..images.add(picture(EntityKind.ship, 'AEGS_Gladius'))
+        ..images.add(picture(EntityKind.item, 'KLWE_LaserRepeater_S3'));
+      expect(() => enforceCorpusIntegrity(draft), returnsNormally);
+    });
+
     test('a location parent, a mine site, an inventory row and a manufacturer', () {
       expectFails(
           (d) => d.locations.add(const LocationDraft(

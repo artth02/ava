@@ -1,4 +1,5 @@
 import 'package:ava/game/data/lore/ingest/chunk_builder.dart';
+import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -157,7 +158,7 @@ void main() {
         title: 'Claw Salamanders',
         body: 'An outlaw faction.',
         sourceRef: 'galactapedia:1',
-        license: 'CC-BY-SA-4.0',
+        license: kLicenseCigText,
       ),
     ]);
     expect(buildChunks(draft).single.title, 'Claw Salamanders');

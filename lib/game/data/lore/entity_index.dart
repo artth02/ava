@@ -50,6 +50,8 @@ const _kindPriority = {
   EntityKind.ship: 1,
   EntityKind.commodity: 2,
   EntityKind.location: 3,
+  // A blueprint only has a name of its own when no item has it.
+  EntityKind.blueprint: 4,
 };
 
 const _stopwords = {
@@ -469,6 +471,7 @@ class EntityIndex {
         'ship' => EntityKind.ship,
         'commodity' => EntityKind.commodity,
         'location' => EntityKind.location,
+        'blueprint' => EntityKind.blueprint,
         _ => throw StateError('Unknown entity kind "$kind"'),
       };
 

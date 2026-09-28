@@ -549,4 +549,45 @@ Future<void> _seedFixture(UniverseDatabase db) async {
           note: 'Ship mining, ~${pct.toStringAsFixed(1)}% relative yield.',
         ));
   }
+
+  // Blueprints, as the real corpus has them: one for a ship gun we know
+  // (reached through the item), one for FPS gear we don't (a name of its own).
+  await db.into(db.manufacturers).insert(ManufacturersCompanion.insert(id: 'AMRS', name: 'Amon & Reese'));
+  await db.into(db.items).insert(ItemsCompanion.insert(
+        id: 'AMRS_LaserCannon_S1',
+        name: 'Omnisky III Cannon',
+        nameNorm: 'omnisky iii cannon',
+        family: 'AMRS:WeaponGun:LaserCannon',
+        kind: ItemKind.weaponGun.name,
+        type: 'WeaponGun',
+        manufacturerId: const Value('AMRS'),
+        size: const Value(1),
+        description: 'A laser cannon.',
+      ));
+  for (final (id, name, item, type) in [
+    ('bp-omnisky', 'Omnisky III Cannon', 'AMRS_LaserCannon_S1', 'Weapon Gun'),
+    ('bp-killshot', 'Killshot Rifle', null, 'FPS Weapon'),
+  ]) {
+    await db.into(db.blueprints).insert(BlueprintsCompanion.insert(
+          id: id,
+          name: name,
+          nameNorm: name.toLowerCase(),
+          outputItemId: Value(item),
+          outputType: type,
+          craftSeconds: const Value(540),
+          defaultAvailable: false,
+        ));
+  }
+  for (final (name, count, scu) in [('Agricium', null, 0.36), ('Hadanite', 7, null)]) {
+    await db.into(db.blueprintIngredients).insert(BlueprintIngredientsCompanion.insert(
+        blueprintId: 'bp-omnisky',
+        name: name,
+        kind: scu == null ? 'item' : 'resource',
+        quantity: Value(count),
+        quantityScu: Value(scu)));
+  }
+  await db.into(db.missions).insert(MissionsCompanion.insert(
+      id: 'm-challenge', title: 'A Challenging Contract', giver: const Value('Vaughn'), illegal: true));
+  await db.into(db.blueprintDrops).insert(BlueprintDropsCompanion.insert(
+      blueprintId: 'bp-killshot', missionId: 'm-challenge', poolId: 'p1', dropChance: 1, poolSize: 12));
 }

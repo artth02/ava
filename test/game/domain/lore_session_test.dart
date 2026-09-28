@@ -347,6 +347,43 @@ void main() {
       expect(session.claims('landing gear down', const []), isTrue);
     });
 
+    test('with no call word, an offer or a required ask only takes a place', () {
+      for (final nearest in [false, true]) {
+        final session = LoreSession();
+        final ctx = where(nearest ? 2 : kMaxPlacesNamed + 1, nearest: nearest);
+        session.commit(session.decide(ctx.frame, ctx), _dummyReply());
+        expect(session.isPending, isTrue);
+        expect(session.claimsUnaddressed("I'm at Lorville", const [lorvilleHit]), isTrue);
+        for (final chatter in ['yes', 'no thanks', 'cancel', 'landing gear down']) {
+          expect(session.claimsUnaddressed(chatter, const []), isFalse, reason: chatter);
+        }
+      }
+    });
+
+    test('with no call word, a slot ask only takes one of its options', () {
+      final session = LoreSession();
+      final frame = _frame();
+      session.commit(session.decide(frame, _ambiguousCtx(frame)), _dummyReply());
+      expect(session.state, isA<AwaitingSlot>());
+      expect(session.claimsUnaddressed('size three', const []), isTrue);
+      expect(session.claimsUnaddressed('three', const []), isTrue);
+      expect(session.claimsUnaddressed("ok let's go", const []), isFalse);
+      expect(session.claimsUnaddressed('cancel', const []), isFalse);
+      expect(LoreSession().claimsUnaddressed('size three', const []), isFalse); // idle
+    });
+
+    test('talkedWithin: a turn just now counts, an old one does not', () {
+      var now = DateTime(2026, 9, 26, 12);
+      final session = LoreSession(now: () => now);
+      expect(session.talkedWithin(kUnaddressedWindow), isFalse); // nothing said yet
+      final ctx = where(kMaxPlacesNamed);
+      session.commit(session.decide(ctx.frame, ctx), _dummyReply());
+      now = now.add(kUnaddressedWindow);
+      expect(session.talkedWithin(kUnaddressedWindow), isTrue);
+      now = now.add(const Duration(seconds: 1));
+      expect(session.talkedWithin(kUnaddressedWindow), isFalse);
+    });
+
     test('accept: a place answers, no declines, yes re-asks, noise drops an offer', () {
       const parser = QuestionParser();
       LoreSession offered() {

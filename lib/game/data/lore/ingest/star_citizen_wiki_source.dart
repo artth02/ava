@@ -250,6 +250,7 @@ final _lagrangePrefix = RegExp(r'^([A-Z]{2,4}\d?-L\d)\s');
   List<AttributeDraft> attributes,
   List<ShopDraft> shops,
   List<ShopInventoryDraft> inventory,
+  ImageDraft? image,
 })? parseItem(Map<String, dynamic> json,
     {required String kind}) {
   final description = _localized(json['description']) ?? '';
@@ -321,7 +322,13 @@ final _lagrangePrefix = RegExp(r'^([A-Z]{2,4}\d?-L\d)\s');
     ?number(Measure.emissionEmMax, _at(json, 'emission.em_max')),
   ];
   final prices = _parseUexPrices(json, id);
-  return (item: item, attributes: attributes, shops: prices.shops, inventory: prices.inventory);
+  return (
+    item: item,
+    attributes: attributes,
+    shops: prices.shops,
+    inventory: prices.inventory,
+    image: _image(EntityKind.item, id, json['images']),
+  );
 }
 
 /// A port can itself have child ports (a gimbal mount's own `ports` list
@@ -369,6 +376,7 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
   List<AttributeDraft> attributes,
   List<ShopDraft> shops,
   List<ShopInventoryDraft> inventory,
+  ImageDraft? image,
 }) parseVehicle(Map<String, dynamic> json) {
   final name = json['name'] as String? ?? json['class_name'] as String? ?? 'Unknown';
   final id = _text(json['class_name'] as String?) ?? json['uuid'] as String;
@@ -460,13 +468,18 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
     attributes: attributes,
     shops: prices.shops,
     inventory: prices.inventory,
+    image: _image(EntityKind.ship, id, json['images']),
   );
 }
 
 /// One `GET /api/commodities` row → a commodity plus whatever
-/// `uex_prices.purchase[]` terminals sell/buy it.
-({CommodityDraft commodity, List<ShopDraft> shops, List<ShopInventoryDraft> inventory})
-    parseCommodity(Map<String, dynamic> json) {
+/// `uex_prices.purchase[]` terminals sell/buy it, and its picture.
+({
+  CommodityDraft commodity,
+  List<ShopDraft> shops,
+  List<ShopInventoryDraft> inventory,
+  ImageDraft? image,
+}) parseCommodity(Map<String, dynamic> json) {
   final name = json['name'] as String? ?? json['key'] as String? ?? 'Unknown';
   final id = _text(json['key'] as String?) ?? json['uuid'] as String;
   final prices = _parseUexPrices(json, id);
@@ -477,7 +490,34 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
     kind: (json['is_mineable'] == true) ? 'mineral' : 'trade',
     description: _localized(json['description']),
   );
-  return (commodity: commodity, shops: prices.shops, inventory: prices.inventory);
+  return (
+    commodity: commodity,
+    shops: prices.shops,
+    inventory: prices.inventory,
+    image: _image(EntityKind.commodity, id, json['images']),
+  );
+}
+
+/// A row's picture: the first of its `images` with an https `original_url`
+/// (`source`, `original_url`, `thumbnail_url`, `original_width/height`),
+/// or null when it has none. Only the link is kept.
+ImageDraft? _image(EntityKind kind, String id, Object? images) {
+  if (images is! List) return null;
+  for (final entry in images.whereType<Map>()) {
+    final url = _text(entry['original_url']);
+    if (url == null || !isHttpsUrl(url)) continue;
+    final thumbnail = _text(entry['thumbnail_url']);
+    return ImageDraft(
+      entityKind: kind,
+      entityId: id,
+      url: url,
+      thumbnailUrl: thumbnail != null && isHttpsUrl(thumbnail) ? thumbnail : null,
+      width: _num(entry['original_width'])?.toInt(),
+      height: _num(entry['original_height'])?.toInt(),
+      source: _text(entry['source']) ?? Uri.parse(url).host,
+    );
+  }
+  return null;
 }
 
 /// One `GET /api/starsystems` row → a [Locations] `kind='system'` row. Its
@@ -497,6 +537,88 @@ LocationDraft parseStarSystem(Map<String, dynamic> json) {
 
 const String _kGalactapediaPlaceholder = 'Pending review by the Ark research team';
 
+/// One `GET /api/blueprints` row → the blueprint (what it makes, craft
+/// time, whether a pilot starts with it) and its ingredients. The output
+/// item is joined later, by class name, against the items ingested.
+({BlueprintDraft blueprint, List<BlueprintIngredientDraft> ingredients}) parseBlueprint(
+    Map<String, dynamic> json) {
+  final id = json['uuid'] as String;
+  final output = json['output'] is Map ? (json['output'] as Map) : const {};
+  // Three rows have no output name; their key still says what they make.
+  final name = _text(json['output_name']) ?? _text(json['key']) ?? id;
+  final blueprint = BlueprintDraft(
+    id: id,
+    name: name,
+    nameNorm: normalizeName(name),
+    outputClass: (_text(json['output_class']) ?? '').toLowerCase(),
+    outputType: _text(output['type_label']) ?? _text(output['type']) ?? 'Unknown',
+    grade: _text(output['grade']),
+    craftSeconds: _num(json['craft_time_seconds'])?.toInt(),
+    defaultAvailable: json['is_available_by_default'] == true,
+  );
+  final ingredients = [
+    for (final i in ((json['ingredients'] as List?) ?? const []).whereType<Map>())
+      if (_text(i['name']) case final ingredient?)
+        BlueprintIngredientDraft(
+          blueprintId: id,
+          name: ingredient,
+          kind: _text(i['kind']) ?? 'resource',
+          quantity: _num(i['quantity'])?.toInt(),
+          quantityScu: _num(i['quantity_scu'])?.toDouble(),
+        ),
+  ];
+  return (blueprint: blueprint, ingredients: ingredients);
+}
+
+/// Points each blueprint at the ingested item it makes: its output class is
+/// an item id, compared without case ("amrs_lasercannon_s1" is
+/// `AMRS_LaserCannon_S1`). The rest (FPS gear, until every item is
+/// ingested) stand alone.
+({int joined, int standAlone}) joinBlueprintOutputs(CorpusDraft draft) {
+  final itemByClass = {for (final i in draft.items) i.id.toLowerCase(): i.id};
+  var joined = 0;
+  for (var k = 0; k < draft.blueprints.length; k++) {
+    final itemId = itemByClass[draft.blueprints[k].outputClass];
+    if (itemId != null) joined++;
+    draft.blueprints[k] = draft.blueprints[k].withOutputItem(itemId);
+  }
+  return (joined: joined, standAlone: draft.blueprints.length - joined);
+}
+
+/// One `GET /api/missions/{uuid}` detail → the mission and a drop row for
+/// every blueprint in each of its reward pools (`blueprints[]`: one
+/// `drop_chance` per pool). A blueprint is named by its own uuid, the tail
+/// of `blueprint_link`; the entry's `uuid` is the item it makes.
+({MissionDraft mission, List<BlueprintDropDraft> drops}) parseMissionDrops(
+    Map<String, dynamic> json) {
+  final id = json['uuid'] as String;
+  final mission = MissionDraft(
+    id: id,
+    title: _text(json['title']) ?? id,
+    giver: _text(json['mission_giver']),
+    illegal: json['illegal'] == true,
+  );
+  final drops = <BlueprintDropDraft>[];
+  for (final pool in ((json['blueprints'] as List?) ?? const []).whereType<Map>()) {
+    final chance = _num(pool['drop_chance'])?.toDouble();
+    final poolId = _text(pool['pool_uuid']);
+    final items = ((pool['items'] as List?) ?? const []).whereType<Map>().toList();
+    if (chance == null || poolId == null || items.isEmpty) continue;
+    for (final item in items) {
+      final link = _text(item['blueprint_link']);
+      if (link == null) continue;
+      drops.add(BlueprintDropDraft(
+        blueprintId: Uri.parse(link).pathSegments.last,
+        missionId: id,
+        poolId: poolId,
+        dropChance: chance,
+        poolSize: items.length,
+      ));
+    }
+  }
+  return (mission: mission, drops: drops);
+}
+
 /// One `GET /api/galactapedia` row → a `kind='prose'` chunk (no structured
 /// entity behind it), or null for a stub article with nothing useful yet.
 ChunkDraft? parseGalactapediaEntry(Map<String, dynamic> json) {
@@ -510,7 +632,7 @@ ChunkDraft? parseGalactapediaEntry(Map<String, dynamic> json) {
     title: title,
     body: _stripMarkdownLinks(body),
     sourceRef: id == null ? 'galactapedia' : 'galactapedia:$id',
-    license: 'CC-BY-SA-4.0',
+    license: kLicenseCigText,
   );
 }
 
@@ -521,8 +643,12 @@ String _stripMarkdownLinks(String s) =>
 /// Thin JSON:API pagination client. Every call here is build-time only —
 /// `tool/lore/fetch_sources.dart` is the only caller.
 class StarCitizenWikiClient {
-  StarCitizenWikiClient({http.Client? client, Uri? base, this.pacing = const Duration(milliseconds: 150)})
-      : _client = client ?? http.Client(),
+  StarCitizenWikiClient({
+    http.Client? client,
+    Uri? base,
+    this.pacing = const Duration(milliseconds: 150),
+    this.retryDelays = const [Duration(seconds: 2), Duration(seconds: 4), Duration(seconds: 8)],
+  })  : _client = client ?? http.Client(),
         _base = base ?? Uri.parse(kScWikiApiBase);
 
   final http.Client _client;
@@ -531,6 +657,32 @@ class StarCitizenWikiClient {
   /// Delay between successive pages of the same listing — a courtesy to a
   /// free community API, not a documented hard limit for list/detail calls.
   final Duration pacing;
+
+  /// How long to wait before each retry of a request the API turned away
+  /// as busy (429, 503); once they run out, the build fails loud.
+  final List<Duration> retryDelays;
+
+  static const _kBusy = {429, 503};
+
+  /// GET [uri] as JSON, retrying a busy answer [retryDelays] times.
+  Future<Map<String, dynamic>> _getJson(Uri uri) async {
+    for (var attempt = 0;; attempt++) {
+      final res = await _client.get(uri, headers: {
+        'Accept': 'application/json',
+        'User-Agent': kScWikiUserAgent,
+      });
+      if (res.statusCode == 200) return jsonDecode(res.body) as Map<String, dynamic>;
+      if (!_kBusy.contains(res.statusCode) || attempt >= retryDelays.length) {
+        throw HttpException('${res.statusCode} fetching $uri'
+            '${attempt > 0 ? ' (after $attempt retries)' : ''}');
+      }
+      await Future<void>.delayed(retryDelays[attempt]);
+    }
+  }
+
+  Future<Map<String, dynamic>> _getData(String path, {Map<String, String>? query}) async =>
+      (await _getJson(_base.replace(path: '${_base.path}/$path', queryParameters: query)))['data']
+          as Map<String, dynamic>;
 
   Future<List<Map<String, dynamic>>> _fetchAllPages(
     String path, {
@@ -547,14 +699,7 @@ class StarCitizenWikiClient {
           'page[number]': '$page',
         },
       );
-      final res = await _client.get(uri, headers: {
-        'Accept': 'application/json',
-        'User-Agent': kScWikiUserAgent,
-      });
-      if (res.statusCode != 200) {
-        throw HttpException('${res.statusCode} fetching $uri');
-      }
-      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      final body = await _getJson(uri);
       final data = (body['data'] as List).cast<Map<String, dynamic>>();
       results.addAll(data);
       final lastPage = (body['meta'] as Map?)?['last_page'];
@@ -579,15 +724,7 @@ class StarCitizenWikiClient {
   /// The single-resource endpoint — full `ports`, gun included. One call per
   /// ship (297 total); [pacing] applies the same courtesy delay as paginated
   /// list calls.
-  Future<Map<String, dynamic>> fetchVehicleDetail(String slug) async {
-    final uri = _base.replace(path: '${_base.path}/vehicles/$slug');
-    final res = await _client
-        .get(uri, headers: {'Accept': 'application/json', 'User-Agent': kScWikiUserAgent});
-    if (res.statusCode != 200) {
-      throw HttpException('${res.statusCode} fetching $uri');
-    }
-    return (jsonDecode(res.body) as Map<String, dynamic>)['data'] as Map<String, dynamic>;
-  }
+  Future<Map<String, dynamic>> fetchVehicleDetail(String slug) => _getData('vehicles/$slug');
 
   Future<List<Map<String, dynamic>>> fetchCommodities() =>
       _fetchAllPages('commodities');
@@ -595,24 +732,27 @@ class StarCitizenWikiClient {
   /// `uex_prices` (terminal buy/sell listings) is only populated on the
   /// single-resource endpoint, verified live: the list endpoint returns
   /// `uex_prices: null` for every row even with `?include=locations`.
-  Future<Map<String, dynamic>> fetchCommodityPrices(String id) async {
-    final uri = _base.replace(
-      path: '${_base.path}/commodities/$id',
-      queryParameters: const {'include': 'locations'},
-    );
-    final res = await _client
-        .get(uri, headers: {'Accept': 'application/json', 'User-Agent': kScWikiUserAgent});
-    if (res.statusCode != 200) {
-      throw HttpException('${res.statusCode} fetching $uri');
-    }
-    return (jsonDecode(res.body) as Map<String, dynamic>)['data'] as Map<String, dynamic>;
-  }
+  Future<Map<String, dynamic>> fetchCommodityPrices(String id) =>
+      _getData('commodities/$id', query: const {'include': 'locations'});
 
   Future<List<Map<String, dynamic>>> fetchStarSystems() =>
       _fetchAllPages('starsystems');
 
   Future<List<Map<String, dynamic>>> fetchGalactapedia() =>
       _fetchAllPages('galactapedia');
+
+  /// Every crafting blueprint (1,606 on 2026-09-27): what it makes, its
+  /// ingredients, craft time and whether a pilot starts with it.
+  Future<List<Map<String, dynamic>>> fetchBlueprints() => _fetchAllPages('blueprints');
+
+  /// The missions that can award a blueprint (786 on 2026-09-27). The list
+  /// names the blueprints but not the odds; [fetchMissionDetail] has those.
+  Future<List<Map<String, dynamic>>> fetchBlueprintMissions() =>
+      _fetchAllPages('missions', query: const {'filter[has_blueprints]': 'true'});
+
+  /// One mission, with its blueprint reward pools (`blueprints[]`: one
+  /// `drop_chance` per pool, and the pool's blueprints).
+  Future<Map<String, dynamic>> fetchMissionDetail(String id) => _getData('missions/$id');
 
   void close() => _client.close();
 }

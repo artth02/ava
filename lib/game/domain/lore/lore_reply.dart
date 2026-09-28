@@ -88,7 +88,8 @@ class LoreReply {
   /// Fact values the reply drew on, as the builder used them.
   final List<String> usedFacts;
 
-  /// Attribution lines ("game data 4.10.0", "starcitizen.tools, CC BY-SA 4.0").
+  /// Credits for what the reply used ("Galactapedia, © Cloud Imperium
+  /// Games", "Star Citizen game data via api.star-citizen.wiki").
   final List<String> sources;
 
   final String languageTag;

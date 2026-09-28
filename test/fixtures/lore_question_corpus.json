@@ -362,6 +362,20 @@
       "about": ["quantum range"],
       "contains": ["Ships with the longest quantum range: ", " Gm)"],
       "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What are my blueprints?",
+      "contains": ["I don't know which blueprints you own yet.", " blueprints, ", "Name one"],
+      "notContains": ["Code Blue", "I don't have anything"]
+    },
+    {
+      "ask": "Where do I get the Killshot Rifle blueprint?",
+      "contains": ["The Killshot Rifle blueprint can drop from", "A Challenging Contract (Vaughn, illegal"]
+    },
+    {
+      "ask": "How do I craft the Omnisky III Cannon?",
+      "contains": ["The Omnisky III Cannon blueprint", "SCU of Agricium"],
+      "notContains": ["I don't have a blueprint"]
     }
   ]
 }

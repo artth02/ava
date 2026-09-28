@@ -19,6 +19,13 @@ const _kRadius = 14.0;
 const _kTailRadius = 4.0;
 
 /// One chat balloon: the pilot's on the right, A.V.A's on the left.
+///
+/// No [Tooltip] anywhere in a balloon: on Windows, tooltips inside a
+/// scrolling list make the engine's accessibility bridge reject semantics
+/// updates ("Failed to update ui::AXTree … will not be in the tree",
+/// flutter/flutter#182444), hundreds per session, and a rejected update
+/// freezes the tree for screen readers. Hover detail is drawn in the balloon
+/// instead (see [_Timeline]).
 class ChatBubble extends StatelessWidget {
   const ChatBubble({super.key, required this.message});
 
@@ -76,13 +83,12 @@ class PilotBubble extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Tooltip(
-                    message: spoken ? l10n.chatVoiceInput : l10n.chatTypedInput,
-                    child: Icon(
-                      spoken ? Icons.mic_none_rounded : Icons.keyboard_outlined,
-                      size: 12,
-                      color: AvaTheme.textDim,
-                    ),
+                  Icon(
+                    spoken ? Icons.mic_none_rounded : Icons.keyboard_outlined,
+                    size: 12,
+                    color: AvaTheme.textDim,
+                    semanticLabel:
+                        spoken ? l10n.chatVoiceInput : l10n.chatTypedInput,
                   ),
                   const SizedBox(width: 4),
                   Text(_clock(message.at),
@@ -515,13 +521,24 @@ class _KeyCap extends StatelessWidget {
   }
 }
 
-class _Timeline extends StatelessWidget {
+/// The S·I·K·J·R dots. Hovering one shows that stage and what it did beside
+/// the dots, inside the balloon: to their right, so the dots never move (in
+/// the bottom-anchored chat, a taller balloon would shift them under the
+/// pointer).
+class _Timeline extends StatefulWidget {
   const _Timeline({required this.trace});
 
   final CommandTrace trace;
 
+  @override
+  State<_Timeline> createState() => _TimelineState();
+}
+
+class _TimelineState extends State<_Timeline> {
+  int? _hovered;
+
   TraceStep? _worst(String label) {
-    final steps = trace.steps.where((s) => s.label == label).toList();
+    final steps = widget.trace.steps.where((s) => s.label == label).toList();
     for (final status in _severity) {
       for (final s in steps) {
         if (s.status == status) return s;
@@ -530,47 +547,70 @@ class _Timeline extends StatelessWidget {
     return null;
   }
 
+  static String _describe(String label, TraceStep? step) {
+    final detail = step?.detail ?? '';
+    return detail.isEmpty ? label : '$label: $detail';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final children = <Widget>[];
-    for (var i = 0; i < _stages.length; i++) {
-      final (abbr, label) = _stages[i];
-      if (i > 0) {
-        children.add(Container(
-            width: 12, height: 1.5, color: Colors.white.withValues(alpha: 0.14)));
-      }
-      children.add(_StageDot(abbr: abbr, label: label, step: _worst(label)));
-    }
-    return Row(mainAxisSize: MainAxisSize.min, children: children);
+    final steps = [for (final (abbr, label) in _stages) (abbr, label, _worst(label))];
+    final hovered = _hovered;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < steps.length; i++) ...[
+          if (i > 0)
+            Container(
+                width: 12, height: 1.5, color: Colors.white.withValues(alpha: 0.14)),
+          MouseRegion(
+            onEnter: (_) => setState(() => _hovered = i),
+            onExit: (_) => setState(() {
+              if (_hovered == i) _hovered = null;
+            }),
+            child: Semantics(
+              label: _describe(steps[i].$2, steps[i].$3),
+              excludeSemantics: true,
+              child: _StageDot(abbr: steps[i].$1, step: steps[i].$3),
+            ),
+          ),
+        ],
+        if (hovered != null) ...[
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              _describe(steps[hovered].$2, steps[hovered].$3),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: AvaTheme.textDim, fontSize: 11),
+            ),
+          ),
+        ],
+      ],
+    );
   }
 }
 
 class _StageDot extends StatelessWidget {
-  const _StageDot({required this.abbr, required this.label, required this.step});
+  const _StageDot({required this.abbr, required this.step});
 
   final String abbr;
-  final String label;
   final TraceStep? step;
 
   @override
   Widget build(BuildContext context) {
     final color = _statusColor(step?.status);
-    final detail = step?.detail ?? '';
-    return Tooltip(
-      message: detail.isEmpty ? label : '$label\n$detail',
-      child: Container(
-        width: 20,
-        height: 20,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color.withValues(alpha: 0.16),
-          border: Border.all(color: color, width: 1.5),
-        ),
-        child: Text(abbr,
-            style: TextStyle(
-                color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+    return Container(
+      width: 20,
+      height: 20,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: 0.16),
+        border: Border.all(color: color, width: 1.5),
       ),
+      child: Text(abbr,
+          style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)),
     );
   }
 }

@@ -188,4 +188,57 @@ void main() {
       );
     });
   });
+
+  group('routeUnaddressed (no call word)', () {
+    Route? route({
+      bool questionShaped = false,
+      bool namesGameData = false,
+      bool inConversation = false,
+      bool sessionTakes = false,
+      bool locationStatement = false,
+      bool followsUp = false,
+    }) =>
+        routeUnaddressed(
+          questionShaped: questionShaped,
+          namesGameData: namesGameData,
+          inConversation: inConversation,
+          sessionTakes: sessionTakes,
+          locationStatement: locationStatement,
+          followsUp: followsUp,
+        );
+
+    test('a question naming game data is answered', () {
+      expect(route(questionShaped: true, namesGameData: true), isA<LoreRoute>());
+    });
+
+    test('chatter is ignored: no question, or a question about nothing in the game', () {
+      expect(route(), isNull);
+      expect(route(namesGameData: true), isNull); // "I love the Gladius"
+      expect(route(questionShaped: true), isNull); // "what are you doing tonight?"
+      expect(route(questionShaped: true, followsUp: true), isNull); // no conversation
+      expect(route(locationStatement: true), isNull);
+      expect(route(sessionTakes: true), isNull);
+    });
+
+    test('in a conversation: the answer to a pending ask, where the pilot is, a follow-up', () {
+      expect(route(inConversation: true, sessionTakes: true), isA<SessionRoute>());
+      expect(route(inConversation: true, locationStatement: true), isA<LoreRoute>());
+      expect(route(inConversation: true, questionShaped: true, followsUp: true),
+          isA<LoreRoute>());
+      expect(route(inConversation: true, followsUp: true), isNull); // not a question
+      expect(route(inConversation: true), isNull);
+    });
+
+    test('never a command or help, whatever it says', () {
+      for (final q in [false, true]) {
+        for (final g in [false, true]) {
+          for (final c in [false, true]) {
+            final r = route(questionShaped: q, namesGameData: g, inConversation: c,
+                sessionTakes: c, locationStatement: c, followsUp: c);
+            expect(r, anyOf(isNull, isA<LoreRoute>(), isA<SessionRoute>()));
+          }
+        }
+      }
+    });
+  });
 }

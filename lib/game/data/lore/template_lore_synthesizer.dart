@@ -20,6 +20,7 @@ import '../../domain/lore/lore_reply.dart';
 import '../../domain/lore/lore_session.dart';
 import '../../domain/lore/proximity.dart';
 import 'entity_index.dart' show isGroupId;
+import 'ingest/corpus_manifest.dart';
 
 /// Opening phrases, one bank per [LoreDecision] shape. A [_SeededPicker]
 /// cycles each bank so six consecutive replies of the same shape don't sound
@@ -288,6 +289,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   }
 
   _Body _answerBody(LoreContext ctx) {
+    if (_blueprintAnswer(ctx) case final body?) return body;
     if (ctx.frame.ranking case final ranking?) {
       if (_ranked(ctx, ranking) case final body?) return body;
     }
@@ -299,6 +301,133 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       return _comparison(ctx, asked);
     }
     return _general(ctx);
+  }
+
+  // ---- blueprints: "where do I get the Killshot Rifle blueprint?" --------
+
+  static final _ownWords = RegExp(r"\b(?:my|mine|i have|i own|i ve got|i got)\b");
+
+  /// A question about blueprints, or naming one ("tell me about the
+  /// Killshot Rifle", when the blueprint is all we have of it): where each
+  /// can drop and what crafting it takes. Named nothing: how many there
+  /// are, and an invite to name one. Null for any other question.
+  _Body? _blueprintAnswer(LoreContext ctx) {
+    final asked = ctx.frame.askedAbout.contains(LoreAttribute.blueprint);
+    if (!asked && !ctx.candidates.any((c) => c.ref.kind == EntityKind.blueprint)) return null;
+    final used = <String>[];
+    if (ctx.candidates.isEmpty) {
+      final o = ctx.blueprintOverview;
+      if (o == null) return null;
+      // Which blueprints the pilot owns isn't something A.V.A knows (yet).
+      final own = _ownWords.hasMatch(normalizeName(ctx.frame.rawText));
+      used.addAll(['${o.total}', '${o.defaultCount}']);
+      return (
+        text: "${own ? "I don't know which blueprints you own yet. " : ''}"
+            'There are ${formatMeasureNumber(o.total.toDouble())} blueprints, '
+            '${o.defaultCount} of them available from the start. '
+            "Name one and I'll tell you where it drops and what it takes to craft.",
+        hedged: own,
+        used: used,
+      );
+    }
+    if (ctx.blueprints.isEmpty) {
+      return (
+        text: "I don't have a blueprint for ${_objectName(ctx.candidates.first)}.",
+        hedged: true,
+        used: used,
+      );
+    }
+    final shown = ctx.blueprints.take(kMaxBlueprintsNamed).toList();
+    final names = shown.map((b) => b.name).toList();
+    final sentences = [
+      for (final b in shown)
+        _blueprintSentence(b,
+            qualify: names.where((n) => n == b.name).length > 1, used: used),
+      if (ctx.blueprints.length > shown.length)
+        '${ctx.blueprints.length - shown.length} more blueprints make '
+            '${ctx.candidates.length > 1 ? 'these' : 'it'} too.',
+    ];
+    return (text: sentences.join(' '), hedged: false, used: used);
+  }
+
+  /// "The Killshot Rifle blueprint can drop from 3 missions: A Challenging
+  /// Contract (Vaughn, illegal), …. Crafting takes 2 minutes 30 seconds and
+  /// needs 0.36 SCU of Iron and 7 Hadanite." [qualify] adds what it makes
+  /// when two blueprints share a name.
+  String _blueprintSentence(BlueprintInfo b,
+      {required bool qualify, required List<String> used}) {
+    final what = [b.outputType, if (b.grade != null) 'grade ${b.grade}'].join(', ');
+    final head = 'The ${b.name}${qualify ? ' ($what)' : ''} blueprint';
+    used.add(b.name);
+    final String where;
+    if (b.defaultAvailable) {
+      where = '$head is available from the start.';
+    } else if (b.drops.isEmpty) {
+      where = "$head isn't known to drop from any mission.";
+    } else {
+      where = '$head can drop from ${_missions(b.drops, used)}.';
+    }
+    final craft = _crafting(b, used);
+    return craft == null ? where : '$where $craft';
+  }
+
+  /// The missions a blueprint drops from, best chance first, one entry per
+  /// distinct mission: "A Challenging Contract (Vaughn, illegal)", with the
+  /// reward pool's chance when it isn't certain.
+  String _missions(List<BlueprintDrop> drops, List<String> used) {
+    final best = <String, BlueprintDrop>{};
+    for (final d in drops) {
+      final key = '${d.missionTitle}|${d.giver}|${d.illegal}';
+      final seen = best[key];
+      if (seen == null || d.dropChance > seen.dropChance) best[key] = d;
+    }
+    final ordered = best.values.toList()
+      ..sort((a, b) {
+        final byChance = b.dropChance.compareTo(a.dropChance);
+        return byChance != 0 ? byChance : a.missionTitle.compareTo(b.missionTitle);
+      });
+    String label(BlueprintDrop d) {
+      final pct = (d.dropChance * 100).round();
+      final notes = [
+        ?d.giver,
+        if (d.illegal) 'illegal',
+        if (d.dropChance < 1) pct < 1 ? 'under 1% chance' : '$pct% chance',
+      ];
+      used.add(d.missionTitle);
+      return notes.isEmpty ? d.missionTitle : '${d.missionTitle} (${notes.join(', ')})';
+    }
+
+    final shown = [for (final d in ordered.take(kMaxMissionsNamed)) label(d)];
+    return ordered.length == 1
+        ? shown.single
+        : '${ordered.length} missions: ${_withMore(shown, ordered.length)}';
+  }
+
+  /// "Crafting takes 9 minutes and needs 0.36 SCU of Agricium and 7
+  /// Hadanite", or null when the blueprint lists neither.
+  String? _crafting(BlueprintInfo b, List<String> used) {
+    final time = b.craftSeconds == null ? null : _duration(b.craftSeconds!);
+    final needs = [
+      for (final i in b.ingredients)
+        i.quantityScu != null
+            ? '${formatMeasureNumber((i.quantityScu! * 1000).round() / 1000)} SCU of ${i.name}'
+            : '${i.quantity} ${i.name}',
+    ];
+    used.addAll(needs);
+    if (time == null && needs.isEmpty) return null;
+    if (needs.isEmpty) return 'Crafting takes $time.';
+    return 'Crafting ${time == null ? '' : 'takes $time and '}needs ${naturalJoin(needs)}.';
+  }
+
+  /// "45 seconds", "9 minutes", "2 minutes 30 seconds", "1 hour 5 minutes".
+  static String _duration(int seconds) {
+    String unit(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
+    final h = seconds ~/ 3600, m = seconds % 3600 ~/ 60, s = seconds % 60;
+    return [
+      if (h > 0) unit(h, 'hour'),
+      if (m > 0) unit(m, 'minute'),
+      if (s > 0 || seconds == 0) unit(s, 'second'),
+    ].join(' ');
   }
 
   // ---- ranked: "fastest light fighter", "best place to mine iron" --------
@@ -989,12 +1118,14 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   String _subject(LoreCandidate c) => switch (c.ref.kind) {
         EntityKind.item || EntityKind.ship => 'The ${c.ref.name}',
         EntityKind.commodity || EntityKind.location => c.ref.name,
+        EntityKind.blueprint => 'The ${c.ref.name} blueprint',
       };
 
   /// Mid-sentence name: "the CF-337 Panther Repeater", "Iron".
   String _objectName(LoreCandidate c) => switch (c.ref.kind) {
         EntityKind.item || EntityKind.ship => 'the ${c.ref.name}',
         EntityKind.commodity || EntityKind.location => c.ref.name,
+        EntityKind.blueprint => 'the ${c.ref.name} blueprint',
       };
 
   /// One short "what is it" line after a hedged focused answer — skips what
@@ -1022,6 +1153,9 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       case EntityKind.location:
         final kind = f['kind']?.replaceAll('_', ' ');
         return kind == null ? null : "It's ${_article(kind)} $kind.";
+      case EntityKind.blueprint:
+        final type = f['type'];
+        return type == null ? null : "It's a blueprint for ${_article(type)} ${type.toLowerCase()}.";
     }
   }
 
@@ -1053,7 +1187,17 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         EntityKind.ship => _shipLine(c),
         EntityKind.commodity => _commodityLine(c),
         EntityKind.location => _locationLine(c),
+        EntityKind.blueprint => _blueprintLine(c),
       };
+
+  /// A blueprint named alongside something else: what it makes. Its drops
+  /// and ingredients are [_blueprintAnswer]'s.
+  String _blueprintLine(LoreCandidate c) {
+    final type = c.facts['type'];
+    return type == null
+        ? '${_subject(c)} is a crafting blueprint.'
+        : '${_subject(c)} crafts ${_article(type)} ${type.toLowerCase()}.';
+  }
 
   String _itemLine(LoreCandidate c) {
     final f = c.facts;
@@ -1189,6 +1333,9 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     return lines;
   }
 
+  /// Who to credit for what this reply used: the one passage it quoted, or
+  /// the game data plus, for a place answer, where its sites (Strata) and
+  /// terminal prices (UEX) came from.
   List<String> _sources(LoreDecision decision) {
     final ctx = switch (decision) {
       Answer(:final context) => context,
@@ -1198,7 +1345,26 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       NotFound() || Noted() => null,
     };
     if (ctx == null) return const [];
-    final licenses = ctx.passages.map((p) => p.license).toSet();
-    return licenses.isEmpty ? const ['game-data'] : licenses.toList();
+    // Nothing structured matched: the answer is the top passage alone.
+    if (ctx.candidates.isEmpty && ctx.passages.isNotEmpty) {
+      return [passageCredit(ctx.passages.first)];
+    }
+    final ranked = ctx.frame.ranking?.attribute;
+    final places = ctx.frame.asksAboutPlaces ||
+        ranked == LoreAttribute.location ||
+        ranked == LoreAttribute.price;
+    return [
+      kGameDataCredit,
+      if (places && ctx.mineSites.isNotEmpty) kStrataAttribution,
+      if (places && ctx.listings.isNotEmpty) kUexCredit,
+    ];
   }
 }
+
+/// The credit for text quoted from [p]: a Galactapedia article, an in-game
+/// description, or A.V.A's own line built from game data.
+String passageCredit(LorePassage p) => p.sourceRef.startsWith('galactapedia')
+    ? kGalactapediaCredit
+    : p.license == kLicenseCigText || p.sourceRef == 'wiki'
+        ? kGameTextCredit
+        : kGameDataCredit;

@@ -7,6 +7,7 @@ import '../../../core/ml/text_embedder.dart';
 import '../../../core/text/natural_join.dart';
 import '../../../core/text/normalize.dart';
 import '../../../core/trace/command_trace.dart';
+import '../../domain/lore/passage_relevance.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../db/database.dart';
 import 'chunk_vectors.dart';
@@ -199,7 +200,8 @@ class DriftLoreRepository implements LoreRepository {
     final missing = _missingFacets(frame, candidates);
     final passages = await _retrievePassages(frame, candidates, trace);
     return _timed(trace, 'Places', () => _withPlaces(frame, candidates, missing, passages, ranking),
-        detail: (ctx) => '${ctx.mineSites.length} sites, ${ctx.listings.length} listings');
+        detail: (ctx) => '${ctx.mineSites.length} sites, ${ctx.listings.length} listings, '
+            '${ctx.blueprints.length} blueprints');
   }
 
   /// [body] as a [trace] step when there's a trace to record into.
@@ -256,6 +258,19 @@ class DriftLoreRepository implements LoreRepository {
       mineSites = mineSites.reversed.toList();
     }
 
+    // Blueprints, broadly too: those that make an item candidate, and a
+    // blueprint named on its own (with any other sharing its name).
+    final blueprints = await _blueprintsFor(
+      itemIds: itemIds,
+      names: [
+        for (final c in candidates)
+          if (c.ref.kind == EntityKind.blueprint) normalizeName(c.ref.name),
+      ],
+    );
+    final counts = candidates.isEmpty && frame.askedAbout.contains(LoreAttribute.blueprint)
+        ? await _db.blueprintCounts()
+        : null;
+
     final near = frame.near;
     return LoreContext(
       frame: frame,
@@ -265,9 +280,71 @@ class DriftLoreRepository implements LoreRepository {
       listings: listings,
       mineSites: mineSites,
       stockOnShips: stockOnShips,
+      blueprints: blueprints,
+      blueprintOverview: counts == null
+          ? null
+          : BlueprintOverview(total: counts.total, defaultCount: counts.defaultCount),
       origin: near == null ? null : _pathFor(near.id),
     );
   }
+
+  /// Each blueprint making one of [itemIds] or named one of [names], with its
+  /// ingredients and the missions that can award it (best chance first).
+  Future<List<BlueprintInfo>> _blueprintsFor({
+    required List<String> itemIds,
+    required List<String> names,
+  }) async {
+    if (itemIds.isEmpty && names.isEmpty) return const [];
+    final rows = {
+      for (final b in [
+        if (itemIds.isNotEmpty) ...await _db.blueprintsMaking(itemIds),
+        if (names.isNotEmpty) ...await _db.blueprintsNamed(names),
+      ])
+        b.id: b,
+    };
+    if (rows.isEmpty) return const [];
+    final ingredients = <String, List<BlueprintIngredient>>{};
+    for (final i in await _db.ingredientsOf(rows.keys)) {
+      (ingredients[i.blueprintId] ??= []).add(BlueprintIngredient(
+          name: i.name, quantity: i.quantity, quantityScu: i.quantityScu));
+    }
+    final drops = <String, List<BlueprintDrop>>{};
+    for (final (:drop, :mission) in await _db.dropsOf(rows.keys)) {
+      (drops[drop.blueprintId] ??= []).add(BlueprintDrop(
+        missionTitle: mission.title,
+        giver: mission.giver,
+        illegal: mission.illegal,
+        dropChance: drop.dropChance,
+        poolSize: drop.poolSize,
+      ));
+    }
+    return [
+      for (final b in rows.values)
+        BlueprintInfo(
+          id: b.id,
+          name: b.name,
+          outputType: b.outputType,
+          grade: b.grade,
+          outputItemId: b.outputItemId,
+          craftSeconds: b.craftSeconds,
+          defaultAvailable: b.defaultAvailable,
+          ingredients: ingredients[b.id] ?? const [],
+          drops: drops[b.id] ?? const [],
+        ),
+    ];
+  }
+
+  Future<List<LoreCandidate>> _blueprintCandidates(List<BlueprintRow> rows) async => [
+        for (final b in rows)
+          LoreCandidate(
+            ref: EntityRef(kind: EntityKind.blueprint, id: b.id, name: b.name),
+            facts: {
+              'name': b.name,
+              'type': b.outputType,
+              if (b.grade != null) LoreAttribute.grade.factKey: b.grade!,
+            },
+          ),
+      ];
 
   // ---- rankings ---------------------------------------------------------
 
@@ -449,6 +526,8 @@ class DriftLoreRepository implements LoreRepository {
       case EntityKind.location:
         final locations = await _db.locationsByIds([topHit.ref.id]);
         return _locationCandidates(locations);
+      case EntityKind.blueprint:
+        return _blueprintCandidates(await _db.blueprintsByIds([topHit.ref.id]));
     }
   }
 
@@ -676,9 +755,14 @@ class DriftLoreRepository implements LoreRepository {
 
     final chunks = await _db.chunksByIds(hits.map((h) => h.id));
     final byId = {for (final c in chunks) c.id: c};
+    // Nothing named resolved: a passage is the whole answer, so it must be
+    // about what was asked, not merely close to it ("what are my
+    // blueprints?" once got the Code Blue Apparel article).
+    final standsAlone = candidates.isEmpty && frame.kind != QuestionKind.identifyShip;
     return [
       for (final h in hits)
-        if (byId[h.id] case final chunk?)
+        if (byId[h.id] case final chunk?
+            when !standsAlone || passageAnswers(title: chunk.title, question: frame.rawText))
           LorePassage(
             chunkId: chunk.id,
             title: chunk.title,

@@ -8,9 +8,10 @@
 library;
 
 import '../../../domain/lore/lore_attribute.dart';
+import 'corpus_manifest.dart';
 import 'draft_rows.dart';
 
-const String _kGameDataLicense = 'game-data';
+
 
 String _joinFacts(Iterable<String?> facts) =>
     facts.whereType<String>().where((s) => s.isNotEmpty).join(' ');
@@ -69,8 +70,8 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
       entityRef: item.id,
       title: item.name,
       body: body,
-      sourceRef: _kGameDataLicense,
-      license: _kGameDataLicense,
+      sourceRef: kLicenseGameData,
+      license: kLicenseGameData,
     ));
   }
 
@@ -103,8 +104,8 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
       entityRef: ship.id,
       title: ship.name,
       body: body,
-      sourceRef: _kGameDataLicense,
-      license: _kGameDataLicense,
+      sourceRef: kLicenseGameData,
+      license: kLicenseGameData,
     ));
   }
 
@@ -131,8 +132,8 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
       entityRef: commodity.id,
       title: commodity.name,
       body: body,
-      sourceRef: commodity.description != null ? 'wiki' : _kGameDataLicense,
-      license: commodity.description != null ? 'CC-BY-SA-4.0' : _kGameDataLicense,
+      sourceRef: commodity.description != null ? 'wiki' : kLicenseGameData,
+      license: commodity.description != null ? kLicenseCigText : kLicenseGameData,
     ));
   }
 
@@ -144,7 +145,7 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
       title: location.name,
       body: '${location.name}. ${location.kind}.\n${location.description}',
       sourceRef: 'wiki',
-      license: 'CC-BY-SA-4.0',
+      license: kLicenseCigText,
     ));
   }
 

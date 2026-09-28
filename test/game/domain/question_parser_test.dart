@@ -100,6 +100,18 @@ void main() {
           matchedText: matched,
         );
 
+    test('blueprint questions ask about blueprints; a "craft" that means a ship does not',
+        () {
+      expect(about('What are my blueprints?'), contains(LoreAttribute.blueprint));
+      expect(about('How do I craft the Killshot Rifle?', hits: [hit('killshot rifle')]),
+          contains(LoreAttribute.blueprint));
+      expect(about('Where do I get the Killshot Rifle blueprint?', hits: [hit('killshot rifle')]),
+          contains(LoreAttribute.blueprint));
+      expect(about("what's the recipe for it"), contains(LoreAttribute.blueprint));
+      expect(about('which craft is fastest?'), isNot(contains(LoreAttribute.blueprint)));
+      expect(about('is that craft any good?'), isNot(contains(LoreAttribute.blueprint)));
+    });
+
     test('every real question from live testing maps to its attribute', () {
       expect(about("What's the mass of the Panther Repeater?"), {LoreAttribute.mass});
       expect(about('how heavy is it'), {LoreAttribute.mass});

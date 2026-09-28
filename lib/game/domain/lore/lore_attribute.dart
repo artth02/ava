@@ -108,6 +108,13 @@ enum LoreAttribute {
     'weapons', 'hardpoints', 'hardpoint', 'fitted',
   ]),
 
+  /// Not a candidate fact — answered from [LoreContext.blueprints]. Never a
+  /// bare "craft": "which craft is fastest" means a ship.
+  blueprint(null, 'blueprint', [
+    'blueprint', 'blueprints', 'crafting', 'crafted', 'to craft', 'i craft', 'craft it',
+    'recipe', 'recipes',
+  ]),
+
   /// Not a candidate fact — answered from [LoreContext.mineSites]/listings.
   location(null, 'location', [
     'where', 'located', 'location', 'found', 'find', 'mine', 'mined', 'mining', 'spawn',

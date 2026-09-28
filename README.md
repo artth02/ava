@@ -62,6 +62,9 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   answers, follow-up questions, and command feedback (green when injected, yellow when
   withheld, an S·I·K·J·R pipeline timeline, a Details trace, the key(s) pressed shown
   as keycaps)
+- ✅ Ask out loud without the call word: a spoken question about something in the game
+  ("where can I mine iron?") is answered, and for two minutes after, so are replies and
+  follow-ups ("I'm in Nyx", "where can I find it?"). Commands always need the call word
 - ✅ Logs tab beside the chat: per-command trace and the keys a recognised-but-disabled
   command *would* have pressed; a compact view keeps just the voice bars and the latest
   exchange

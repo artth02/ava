@@ -210,6 +210,161 @@ class AttributeDraft {
   final MeasureValue value;
 }
 
+/// Where an entity's picture lives: a link only, never the image itself,
+/// and never fetched by the running app.
+class ImageDraft {
+  ImageDraft({
+    required this.entityKind,
+    required this.entityId,
+    required this.url,
+    this.thumbnailUrl,
+    this.width,
+    this.height,
+    required this.source,
+  }) {
+    for (final (field, link) in [('url', url), ('thumbnailUrl', thumbnailUrl)]) {
+      if (link != null && !isHttpsUrl(link)) {
+        throw ArgumentError.value(link, field,
+            'not an absolute https link, for $entityKind $entityId');
+      }
+    }
+  }
+
+  final EntityKind entityKind;
+  final String entityId;
+
+  /// The full-size picture.
+  final String url;
+
+  /// A smaller rendition of it, when the source has one.
+  final String? thumbnailUrl;
+
+  /// [url]'s size in pixels, when the source reports it.
+  final int? width;
+  final int? height;
+
+  /// Who hosts it ("starcitizen.tools"), for the credit line.
+  final String source;
+}
+
+/// A crafting blueprint: what it makes, how long crafting takes, and
+/// whether a pilot has it from the start.
+class BlueprintDraft {
+  const BlueprintDraft({
+    required this.id,
+    required this.name,
+    required this.nameNorm,
+    required this.outputClass,
+    required this.outputType,
+    this.grade,
+    this.craftSeconds,
+    required this.defaultAvailable,
+    this.outputItemId,
+  });
+
+  final String id;
+
+  /// What it makes ("Killshot Rifle").
+  final String name;
+  final String nameNorm;
+
+  /// The made item's class name, lower case ("amrs_lasercannon_s1"): how
+  /// [outputItemId] is found among the ingested items.
+  final String outputClass;
+
+  /// The made item's type, as the API labels it ("Weapon Gun").
+  final String outputType;
+  final String? grade;
+  final int? craftSeconds;
+  final bool defaultAvailable;
+
+  /// The ingested item it makes, when we have that item.
+  final String? outputItemId;
+
+  BlueprintDraft withOutputItem(String? itemId) => BlueprintDraft(
+        id: id,
+        name: name,
+        nameNorm: nameNorm,
+        outputClass: outputClass,
+        outputType: outputType,
+        grade: grade,
+        craftSeconds: craftSeconds,
+        defaultAvailable: defaultAvailable,
+        outputItemId: itemId,
+      );
+}
+
+/// One thing crafting a blueprint takes: SCU of a resource, or a count of
+/// an item.
+class BlueprintIngredientDraft {
+  BlueprintIngredientDraft({
+    required this.blueprintId,
+    required this.name,
+    required this.kind,
+    this.quantity,
+    this.quantityScu,
+  }) {
+    if ((quantity == null) == (quantityScu == null)) {
+      throw ArgumentError('$name for blueprint $blueprintId needs exactly one of '
+          'a count or SCU (got $quantity, $quantityScu)');
+    }
+  }
+
+  final String blueprintId;
+  final String name;
+
+  /// `resource` (measured in SCU) or `item` (counted).
+  final String kind;
+  final int? quantity;
+  final double? quantityScu;
+}
+
+/// A mission that can award blueprints.
+class MissionDraft {
+  const MissionDraft({
+    required this.id,
+    required this.title,
+    this.giver,
+    required this.illegal,
+  });
+
+  final String id;
+  final String title;
+  final String? giver;
+  final bool illegal;
+}
+
+/// A blueprint in one of a mission's reward pools. The pool has one drop
+/// chance for its [poolSize] blueprints; how the pick within a pool works
+/// is not stated, so no per-blueprint odds are derived from it.
+class BlueprintDropDraft {
+  BlueprintDropDraft({
+    required this.blueprintId,
+    required this.missionId,
+    required this.poolId,
+    required this.dropChance,
+    required this.poolSize,
+  }) {
+    if (dropChance < 0 || dropChance > 1 || poolSize < 1) {
+      throw ArgumentError('pool $poolId of mission $missionId: chance $dropChance, '
+          'size $poolSize');
+    }
+  }
+
+  final String blueprintId;
+  final String missionId;
+  final String poolId;
+
+  /// 0-1.
+  final double dropChance;
+  final int poolSize;
+}
+
+bool isHttpsUrl(String link) {
+  final uri = Uri.tryParse(link);
+  return uri != null && uri.isScheme('https') && uri.host.isNotEmpty;
+}
+
 class MineableSiteDraft {
   const MineableSiteDraft({
     required this.commodityId,
@@ -239,7 +394,8 @@ class ChunkDraft {
   final String body;
   final String sourceRef;
 
-  /// `game-data|CC-BY-SA-4.0`.
+  /// What the text is (`kLicenseGameData`: our lines from game data;
+  /// `kLicenseCigText`: Cloud Imperium's own words, reused as fan content).
   final String license;
 }
 
@@ -256,6 +412,11 @@ class CorpusDraft {
     List<ShopInventoryDraft>? shopInventory,
     List<CommodityDraft>? commodities,
     List<AttributeDraft>? attributes,
+    List<ImageDraft>? images,
+    List<BlueprintDraft>? blueprints,
+    List<BlueprintIngredientDraft>? blueprintIngredients,
+    List<MissionDraft>? missions,
+    List<BlueprintDropDraft>? blueprintDrops,
     List<MineableSiteDraft>? mineableSites,
     List<ChunkDraft>? chunks,
   })  : // Always its own growable copies — the integrity check and shop
@@ -269,6 +430,11 @@ class CorpusDraft {
         shopInventory = [...?shopInventory],
         commodities = [...?commodities],
         attributes = [...?attributes],
+        images = [...?images],
+        blueprints = [...?blueprints],
+        blueprintIngredients = [...?blueprintIngredients],
+        missions = [...?missions],
+        blueprintDrops = [...?blueprintDrops],
         mineableSites = [...?mineableSites],
         chunks = [...?chunks];
 
@@ -281,6 +447,11 @@ class CorpusDraft {
   final List<ShopInventoryDraft> shopInventory;
   final List<CommodityDraft> commodities;
   final List<AttributeDraft> attributes;
+  final List<ImageDraft> images;
+  final List<BlueprintDraft> blueprints;
+  final List<BlueprintIngredientDraft> blueprintIngredients;
+  final List<MissionDraft> missions;
+  final List<BlueprintDropDraft> blueprintDrops;
   final List<MineableSiteDraft> mineableSites;
   final List<ChunkDraft> chunks;
 
@@ -294,6 +465,11 @@ class CorpusDraft {
     shopInventory.addAll(other.shopInventory);
     commodities.addAll(other.commodities);
     attributes.addAll(other.attributes);
+    images.addAll(other.images);
+    blueprints.addAll(other.blueprints);
+    blueprintIngredients.addAll(other.blueprintIngredients);
+    missions.addAll(other.missions);
+    blueprintDrops.addAll(other.blueprintDrops);
     mineableSites.addAll(other.mineableSites);
     chunks.addAll(other.chunks);
   }

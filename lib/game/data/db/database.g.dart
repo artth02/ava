@@ -3375,6 +3375,2083 @@ class EntityAttributesCompanion extends UpdateCompanion<EntityAttribute> {
   }
 }
 
+class $EntityImagesTable extends EntityImages
+    with TableInfo<$EntityImagesTable, EntityImage> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EntityImagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _entityKindMeta = const VerificationMeta(
+    'entityKind',
+  );
+  @override
+  late final GeneratedColumn<String> entityKind = GeneratedColumn<String>(
+    'entity_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _urlMeta = const VerificationMeta('url');
+  @override
+  late final GeneratedColumn<String> url = GeneratedColumn<String>(
+    'url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _thumbnailUrlMeta = const VerificationMeta(
+    'thumbnailUrl',
+  );
+  @override
+  late final GeneratedColumn<String> thumbnailUrl = GeneratedColumn<String>(
+    'thumbnail_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _widthMeta = const VerificationMeta('width');
+  @override
+  late final GeneratedColumn<int> width = GeneratedColumn<int>(
+    'width',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _heightMeta = const VerificationMeta('height');
+  @override
+  late final GeneratedColumn<int> height = GeneratedColumn<int>(
+    'height',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    entityKind,
+    entityId,
+    url,
+    thumbnailUrl,
+    width,
+    height,
+    source,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'entity_images';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EntityImage> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('entity_kind')) {
+      context.handle(
+        _entityKindMeta,
+        entityKind.isAcceptableOrUnknown(data['entity_kind']!, _entityKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityKindMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('url')) {
+      context.handle(
+        _urlMeta,
+        url.isAcceptableOrUnknown(data['url']!, _urlMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_urlMeta);
+    }
+    if (data.containsKey('thumbnail_url')) {
+      context.handle(
+        _thumbnailUrlMeta,
+        thumbnailUrl.isAcceptableOrUnknown(
+          data['thumbnail_url']!,
+          _thumbnailUrlMeta,
+        ),
+      );
+    }
+    if (data.containsKey('width')) {
+      context.handle(
+        _widthMeta,
+        width.isAcceptableOrUnknown(data['width']!, _widthMeta),
+      );
+    }
+    if (data.containsKey('height')) {
+      context.handle(
+        _heightMeta,
+        height.isAcceptableOrUnknown(data['height']!, _heightMeta),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entityKind, entityId};
+  @override
+  EntityImage map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EntityImage(
+      entityKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_kind'],
+      )!,
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      url: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}url'],
+      )!,
+      thumbnailUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}thumbnail_url'],
+      ),
+      width: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}width'],
+      ),
+      height: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}height'],
+      ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+    );
+  }
+
+  @override
+  $EntityImagesTable createAlias(String alias) {
+    return $EntityImagesTable(attachedDatabase, alias);
+  }
+}
+
+class EntityImage extends DataClass implements Insertable<EntityImage> {
+  /// [EntityKind.name] — `item|ship|commodity`.
+  final String entityKind;
+  final String entityId;
+
+  /// The full-size picture (https).
+  final String url;
+
+  /// A smaller rendition of it (https), when the source has one.
+  final String? thumbnailUrl;
+  final int? width;
+  final int? height;
+
+  /// Who hosts it ("starcitizen.tools").
+  final String source;
+  const EntityImage({
+    required this.entityKind,
+    required this.entityId,
+    required this.url,
+    this.thumbnailUrl,
+    this.width,
+    this.height,
+    required this.source,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['entity_kind'] = Variable<String>(entityKind);
+    map['entity_id'] = Variable<String>(entityId);
+    map['url'] = Variable<String>(url);
+    if (!nullToAbsent || thumbnailUrl != null) {
+      map['thumbnail_url'] = Variable<String>(thumbnailUrl);
+    }
+    if (!nullToAbsent || width != null) {
+      map['width'] = Variable<int>(width);
+    }
+    if (!nullToAbsent || height != null) {
+      map['height'] = Variable<int>(height);
+    }
+    map['source'] = Variable<String>(source);
+    return map;
+  }
+
+  EntityImagesCompanion toCompanion(bool nullToAbsent) {
+    return EntityImagesCompanion(
+      entityKind: Value(entityKind),
+      entityId: Value(entityId),
+      url: Value(url),
+      thumbnailUrl: thumbnailUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(thumbnailUrl),
+      width: width == null && nullToAbsent
+          ? const Value.absent()
+          : Value(width),
+      height: height == null && nullToAbsent
+          ? const Value.absent()
+          : Value(height),
+      source: Value(source),
+    );
+  }
+
+  factory EntityImage.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EntityImage(
+      entityKind: serializer.fromJson<String>(json['entityKind']),
+      entityId: serializer.fromJson<String>(json['entityId']),
+      url: serializer.fromJson<String>(json['url']),
+      thumbnailUrl: serializer.fromJson<String?>(json['thumbnailUrl']),
+      width: serializer.fromJson<int?>(json['width']),
+      height: serializer.fromJson<int?>(json['height']),
+      source: serializer.fromJson<String>(json['source']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'entityKind': serializer.toJson<String>(entityKind),
+      'entityId': serializer.toJson<String>(entityId),
+      'url': serializer.toJson<String>(url),
+      'thumbnailUrl': serializer.toJson<String?>(thumbnailUrl),
+      'width': serializer.toJson<int?>(width),
+      'height': serializer.toJson<int?>(height),
+      'source': serializer.toJson<String>(source),
+    };
+  }
+
+  EntityImage copyWith({
+    String? entityKind,
+    String? entityId,
+    String? url,
+    Value<String?> thumbnailUrl = const Value.absent(),
+    Value<int?> width = const Value.absent(),
+    Value<int?> height = const Value.absent(),
+    String? source,
+  }) => EntityImage(
+    entityKind: entityKind ?? this.entityKind,
+    entityId: entityId ?? this.entityId,
+    url: url ?? this.url,
+    thumbnailUrl: thumbnailUrl.present ? thumbnailUrl.value : this.thumbnailUrl,
+    width: width.present ? width.value : this.width,
+    height: height.present ? height.value : this.height,
+    source: source ?? this.source,
+  );
+  EntityImage copyWithCompanion(EntityImagesCompanion data) {
+    return EntityImage(
+      entityKind: data.entityKind.present
+          ? data.entityKind.value
+          : this.entityKind,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      url: data.url.present ? data.url.value : this.url,
+      thumbnailUrl: data.thumbnailUrl.present
+          ? data.thumbnailUrl.value
+          : this.thumbnailUrl,
+      width: data.width.present ? data.width.value : this.width,
+      height: data.height.present ? data.height.value : this.height,
+      source: data.source.present ? data.source.value : this.source,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EntityImage(')
+          ..write('entityKind: $entityKind, ')
+          ..write('entityId: $entityId, ')
+          ..write('url: $url, ')
+          ..write('thumbnailUrl: $thumbnailUrl, ')
+          ..write('width: $width, ')
+          ..write('height: $height, ')
+          ..write('source: $source')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    entityKind,
+    entityId,
+    url,
+    thumbnailUrl,
+    width,
+    height,
+    source,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EntityImage &&
+          other.entityKind == this.entityKind &&
+          other.entityId == this.entityId &&
+          other.url == this.url &&
+          other.thumbnailUrl == this.thumbnailUrl &&
+          other.width == this.width &&
+          other.height == this.height &&
+          other.source == this.source);
+}
+
+class EntityImagesCompanion extends UpdateCompanion<EntityImage> {
+  final Value<String> entityKind;
+  final Value<String> entityId;
+  final Value<String> url;
+  final Value<String?> thumbnailUrl;
+  final Value<int?> width;
+  final Value<int?> height;
+  final Value<String> source;
+  final Value<int> rowid;
+  const EntityImagesCompanion({
+    this.entityKind = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.url = const Value.absent(),
+    this.thumbnailUrl = const Value.absent(),
+    this.width = const Value.absent(),
+    this.height = const Value.absent(),
+    this.source = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EntityImagesCompanion.insert({
+    required String entityKind,
+    required String entityId,
+    required String url,
+    this.thumbnailUrl = const Value.absent(),
+    this.width = const Value.absent(),
+    this.height = const Value.absent(),
+    required String source,
+    this.rowid = const Value.absent(),
+  }) : entityKind = Value(entityKind),
+       entityId = Value(entityId),
+       url = Value(url),
+       source = Value(source);
+  static Insertable<EntityImage> custom({
+    Expression<String>? entityKind,
+    Expression<String>? entityId,
+    Expression<String>? url,
+    Expression<String>? thumbnailUrl,
+    Expression<int>? width,
+    Expression<int>? height,
+    Expression<String>? source,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (entityKind != null) 'entity_kind': entityKind,
+      if (entityId != null) 'entity_id': entityId,
+      if (url != null) 'url': url,
+      if (thumbnailUrl != null) 'thumbnail_url': thumbnailUrl,
+      if (width != null) 'width': width,
+      if (height != null) 'height': height,
+      if (source != null) 'source': source,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EntityImagesCompanion copyWith({
+    Value<String>? entityKind,
+    Value<String>? entityId,
+    Value<String>? url,
+    Value<String?>? thumbnailUrl,
+    Value<int?>? width,
+    Value<int?>? height,
+    Value<String>? source,
+    Value<int>? rowid,
+  }) {
+    return EntityImagesCompanion(
+      entityKind: entityKind ?? this.entityKind,
+      entityId: entityId ?? this.entityId,
+      url: url ?? this.url,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      source: source ?? this.source,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (entityKind.present) {
+      map['entity_kind'] = Variable<String>(entityKind.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (url.present) {
+      map['url'] = Variable<String>(url.value);
+    }
+    if (thumbnailUrl.present) {
+      map['thumbnail_url'] = Variable<String>(thumbnailUrl.value);
+    }
+    if (width.present) {
+      map['width'] = Variable<int>(width.value);
+    }
+    if (height.present) {
+      map['height'] = Variable<int>(height.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EntityImagesCompanion(')
+          ..write('entityKind: $entityKind, ')
+          ..write('entityId: $entityId, ')
+          ..write('url: $url, ')
+          ..write('thumbnailUrl: $thumbnailUrl, ')
+          ..write('width: $width, ')
+          ..write('height: $height, ')
+          ..write('source: $source, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BlueprintsTable extends Blueprints
+    with TableInfo<$BlueprintsTable, BlueprintRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BlueprintsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameNormMeta = const VerificationMeta(
+    'nameNorm',
+  );
+  @override
+  late final GeneratedColumn<String> nameNorm = GeneratedColumn<String>(
+    'name_norm',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _outputItemIdMeta = const VerificationMeta(
+    'outputItemId',
+  );
+  @override
+  late final GeneratedColumn<String> outputItemId = GeneratedColumn<String>(
+    'output_item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _outputTypeMeta = const VerificationMeta(
+    'outputType',
+  );
+  @override
+  late final GeneratedColumn<String> outputType = GeneratedColumn<String>(
+    'output_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _gradeMeta = const VerificationMeta('grade');
+  @override
+  late final GeneratedColumn<String> grade = GeneratedColumn<String>(
+    'grade',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _craftSecondsMeta = const VerificationMeta(
+    'craftSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> craftSeconds = GeneratedColumn<int>(
+    'craft_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _defaultAvailableMeta = const VerificationMeta(
+    'defaultAvailable',
+  );
+  @override
+  late final GeneratedColumn<bool> defaultAvailable = GeneratedColumn<bool>(
+    'default_available',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("default_available" IN (0, 1))',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    nameNorm,
+    outputItemId,
+    outputType,
+    grade,
+    craftSeconds,
+    defaultAvailable,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'blueprints';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BlueprintRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('name_norm')) {
+      context.handle(
+        _nameNormMeta,
+        nameNorm.isAcceptableOrUnknown(data['name_norm']!, _nameNormMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameNormMeta);
+    }
+    if (data.containsKey('output_item_id')) {
+      context.handle(
+        _outputItemIdMeta,
+        outputItemId.isAcceptableOrUnknown(
+          data['output_item_id']!,
+          _outputItemIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('output_type')) {
+      context.handle(
+        _outputTypeMeta,
+        outputType.isAcceptableOrUnknown(data['output_type']!, _outputTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_outputTypeMeta);
+    }
+    if (data.containsKey('grade')) {
+      context.handle(
+        _gradeMeta,
+        grade.isAcceptableOrUnknown(data['grade']!, _gradeMeta),
+      );
+    }
+    if (data.containsKey('craft_seconds')) {
+      context.handle(
+        _craftSecondsMeta,
+        craftSeconds.isAcceptableOrUnknown(
+          data['craft_seconds']!,
+          _craftSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('default_available')) {
+      context.handle(
+        _defaultAvailableMeta,
+        defaultAvailable.isAcceptableOrUnknown(
+          data['default_available']!,
+          _defaultAvailableMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_defaultAvailableMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BlueprintRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BlueprintRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      nameNorm: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name_norm'],
+      )!,
+      outputItemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}output_item_id'],
+      ),
+      outputType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}output_type'],
+      )!,
+      grade: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}grade'],
+      ),
+      craftSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}craft_seconds'],
+      ),
+      defaultAvailable: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}default_available'],
+      )!,
+    );
+  }
+
+  @override
+  $BlueprintsTable createAlias(String alias) {
+    return $BlueprintsTable(attachedDatabase, alias);
+  }
+}
+
+class BlueprintRow extends DataClass implements Insertable<BlueprintRow> {
+  final String id;
+
+  /// What it makes ("Killshot Rifle").
+  final String name;
+  final String nameNorm;
+  final String? outputItemId;
+
+  /// The made item's type, as the API labels it ("Weapon Gun").
+  final String outputType;
+  final String? grade;
+  final int? craftSeconds;
+  final bool defaultAvailable;
+  const BlueprintRow({
+    required this.id,
+    required this.name,
+    required this.nameNorm,
+    this.outputItemId,
+    required this.outputType,
+    this.grade,
+    this.craftSeconds,
+    required this.defaultAvailable,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['name_norm'] = Variable<String>(nameNorm);
+    if (!nullToAbsent || outputItemId != null) {
+      map['output_item_id'] = Variable<String>(outputItemId);
+    }
+    map['output_type'] = Variable<String>(outputType);
+    if (!nullToAbsent || grade != null) {
+      map['grade'] = Variable<String>(grade);
+    }
+    if (!nullToAbsent || craftSeconds != null) {
+      map['craft_seconds'] = Variable<int>(craftSeconds);
+    }
+    map['default_available'] = Variable<bool>(defaultAvailable);
+    return map;
+  }
+
+  BlueprintsCompanion toCompanion(bool nullToAbsent) {
+    return BlueprintsCompanion(
+      id: Value(id),
+      name: Value(name),
+      nameNorm: Value(nameNorm),
+      outputItemId: outputItemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(outputItemId),
+      outputType: Value(outputType),
+      grade: grade == null && nullToAbsent
+          ? const Value.absent()
+          : Value(grade),
+      craftSeconds: craftSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(craftSeconds),
+      defaultAvailable: Value(defaultAvailable),
+    );
+  }
+
+  factory BlueprintRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BlueprintRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      nameNorm: serializer.fromJson<String>(json['nameNorm']),
+      outputItemId: serializer.fromJson<String?>(json['outputItemId']),
+      outputType: serializer.fromJson<String>(json['outputType']),
+      grade: serializer.fromJson<String?>(json['grade']),
+      craftSeconds: serializer.fromJson<int?>(json['craftSeconds']),
+      defaultAvailable: serializer.fromJson<bool>(json['defaultAvailable']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'nameNorm': serializer.toJson<String>(nameNorm),
+      'outputItemId': serializer.toJson<String?>(outputItemId),
+      'outputType': serializer.toJson<String>(outputType),
+      'grade': serializer.toJson<String?>(grade),
+      'craftSeconds': serializer.toJson<int?>(craftSeconds),
+      'defaultAvailable': serializer.toJson<bool>(defaultAvailable),
+    };
+  }
+
+  BlueprintRow copyWith({
+    String? id,
+    String? name,
+    String? nameNorm,
+    Value<String?> outputItemId = const Value.absent(),
+    String? outputType,
+    Value<String?> grade = const Value.absent(),
+    Value<int?> craftSeconds = const Value.absent(),
+    bool? defaultAvailable,
+  }) => BlueprintRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    nameNorm: nameNorm ?? this.nameNorm,
+    outputItemId: outputItemId.present ? outputItemId.value : this.outputItemId,
+    outputType: outputType ?? this.outputType,
+    grade: grade.present ? grade.value : this.grade,
+    craftSeconds: craftSeconds.present ? craftSeconds.value : this.craftSeconds,
+    defaultAvailable: defaultAvailable ?? this.defaultAvailable,
+  );
+  BlueprintRow copyWithCompanion(BlueprintsCompanion data) {
+    return BlueprintRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      nameNorm: data.nameNorm.present ? data.nameNorm.value : this.nameNorm,
+      outputItemId: data.outputItemId.present
+          ? data.outputItemId.value
+          : this.outputItemId,
+      outputType: data.outputType.present
+          ? data.outputType.value
+          : this.outputType,
+      grade: data.grade.present ? data.grade.value : this.grade,
+      craftSeconds: data.craftSeconds.present
+          ? data.craftSeconds.value
+          : this.craftSeconds,
+      defaultAvailable: data.defaultAvailable.present
+          ? data.defaultAvailable.value
+          : this.defaultAvailable,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlueprintRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('nameNorm: $nameNorm, ')
+          ..write('outputItemId: $outputItemId, ')
+          ..write('outputType: $outputType, ')
+          ..write('grade: $grade, ')
+          ..write('craftSeconds: $craftSeconds, ')
+          ..write('defaultAvailable: $defaultAvailable')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    nameNorm,
+    outputItemId,
+    outputType,
+    grade,
+    craftSeconds,
+    defaultAvailable,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BlueprintRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.nameNorm == this.nameNorm &&
+          other.outputItemId == this.outputItemId &&
+          other.outputType == this.outputType &&
+          other.grade == this.grade &&
+          other.craftSeconds == this.craftSeconds &&
+          other.defaultAvailable == this.defaultAvailable);
+}
+
+class BlueprintsCompanion extends UpdateCompanion<BlueprintRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> nameNorm;
+  final Value<String?> outputItemId;
+  final Value<String> outputType;
+  final Value<String?> grade;
+  final Value<int?> craftSeconds;
+  final Value<bool> defaultAvailable;
+  final Value<int> rowid;
+  const BlueprintsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.nameNorm = const Value.absent(),
+    this.outputItemId = const Value.absent(),
+    this.outputType = const Value.absent(),
+    this.grade = const Value.absent(),
+    this.craftSeconds = const Value.absent(),
+    this.defaultAvailable = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BlueprintsCompanion.insert({
+    required String id,
+    required String name,
+    required String nameNorm,
+    this.outputItemId = const Value.absent(),
+    required String outputType,
+    this.grade = const Value.absent(),
+    this.craftSeconds = const Value.absent(),
+    required bool defaultAvailable,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       nameNorm = Value(nameNorm),
+       outputType = Value(outputType),
+       defaultAvailable = Value(defaultAvailable);
+  static Insertable<BlueprintRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? nameNorm,
+    Expression<String>? outputItemId,
+    Expression<String>? outputType,
+    Expression<String>? grade,
+    Expression<int>? craftSeconds,
+    Expression<bool>? defaultAvailable,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (nameNorm != null) 'name_norm': nameNorm,
+      if (outputItemId != null) 'output_item_id': outputItemId,
+      if (outputType != null) 'output_type': outputType,
+      if (grade != null) 'grade': grade,
+      if (craftSeconds != null) 'craft_seconds': craftSeconds,
+      if (defaultAvailable != null) 'default_available': defaultAvailable,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BlueprintsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? nameNorm,
+    Value<String?>? outputItemId,
+    Value<String>? outputType,
+    Value<String?>? grade,
+    Value<int?>? craftSeconds,
+    Value<bool>? defaultAvailable,
+    Value<int>? rowid,
+  }) {
+    return BlueprintsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      nameNorm: nameNorm ?? this.nameNorm,
+      outputItemId: outputItemId ?? this.outputItemId,
+      outputType: outputType ?? this.outputType,
+      grade: grade ?? this.grade,
+      craftSeconds: craftSeconds ?? this.craftSeconds,
+      defaultAvailable: defaultAvailable ?? this.defaultAvailable,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (nameNorm.present) {
+      map['name_norm'] = Variable<String>(nameNorm.value);
+    }
+    if (outputItemId.present) {
+      map['output_item_id'] = Variable<String>(outputItemId.value);
+    }
+    if (outputType.present) {
+      map['output_type'] = Variable<String>(outputType.value);
+    }
+    if (grade.present) {
+      map['grade'] = Variable<String>(grade.value);
+    }
+    if (craftSeconds.present) {
+      map['craft_seconds'] = Variable<int>(craftSeconds.value);
+    }
+    if (defaultAvailable.present) {
+      map['default_available'] = Variable<bool>(defaultAvailable.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlueprintsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('nameNorm: $nameNorm, ')
+          ..write('outputItemId: $outputItemId, ')
+          ..write('outputType: $outputType, ')
+          ..write('grade: $grade, ')
+          ..write('craftSeconds: $craftSeconds, ')
+          ..write('defaultAvailable: $defaultAvailable, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BlueprintIngredientsTable extends BlueprintIngredients
+    with TableInfo<$BlueprintIngredientsTable, BlueprintIngredientRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BlueprintIngredientsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _blueprintIdMeta = const VerificationMeta(
+    'blueprintId',
+  );
+  @override
+  late final GeneratedColumn<String> blueprintId = GeneratedColumn<String>(
+    'blueprint_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _quantityMeta = const VerificationMeta(
+    'quantity',
+  );
+  @override
+  late final GeneratedColumn<int> quantity = GeneratedColumn<int>(
+    'quantity',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _quantityScuMeta = const VerificationMeta(
+    'quantityScu',
+  );
+  @override
+  late final GeneratedColumn<double> quantityScu = GeneratedColumn<double>(
+    'quantity_scu',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    blueprintId,
+    name,
+    kind,
+    quantity,
+    quantityScu,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'blueprint_ingredients';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BlueprintIngredientRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('blueprint_id')) {
+      context.handle(
+        _blueprintIdMeta,
+        blueprintId.isAcceptableOrUnknown(
+          data['blueprint_id']!,
+          _blueprintIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_blueprintIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('quantity')) {
+      context.handle(
+        _quantityMeta,
+        quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
+      );
+    }
+    if (data.containsKey('quantity_scu')) {
+      context.handle(
+        _quantityScuMeta,
+        quantityScu.isAcceptableOrUnknown(
+          data['quantity_scu']!,
+          _quantityScuMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {blueprintId, name};
+  @override
+  BlueprintIngredientRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BlueprintIngredientRow(
+      blueprintId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}blueprint_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      quantity: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quantity'],
+      ),
+      quantityScu: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}quantity_scu'],
+      ),
+    );
+  }
+
+  @override
+  $BlueprintIngredientsTable createAlias(String alias) {
+    return $BlueprintIngredientsTable(attachedDatabase, alias);
+  }
+}
+
+class BlueprintIngredientRow extends DataClass
+    implements Insertable<BlueprintIngredientRow> {
+  final String blueprintId;
+  final String name;
+
+  /// `resource|item`.
+  final String kind;
+  final int? quantity;
+  final double? quantityScu;
+  const BlueprintIngredientRow({
+    required this.blueprintId,
+    required this.name,
+    required this.kind,
+    this.quantity,
+    this.quantityScu,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['blueprint_id'] = Variable<String>(blueprintId);
+    map['name'] = Variable<String>(name);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || quantity != null) {
+      map['quantity'] = Variable<int>(quantity);
+    }
+    if (!nullToAbsent || quantityScu != null) {
+      map['quantity_scu'] = Variable<double>(quantityScu);
+    }
+    return map;
+  }
+
+  BlueprintIngredientsCompanion toCompanion(bool nullToAbsent) {
+    return BlueprintIngredientsCompanion(
+      blueprintId: Value(blueprintId),
+      name: Value(name),
+      kind: Value(kind),
+      quantity: quantity == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quantity),
+      quantityScu: quantityScu == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quantityScu),
+    );
+  }
+
+  factory BlueprintIngredientRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BlueprintIngredientRow(
+      blueprintId: serializer.fromJson<String>(json['blueprintId']),
+      name: serializer.fromJson<String>(json['name']),
+      kind: serializer.fromJson<String>(json['kind']),
+      quantity: serializer.fromJson<int?>(json['quantity']),
+      quantityScu: serializer.fromJson<double?>(json['quantityScu']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'blueprintId': serializer.toJson<String>(blueprintId),
+      'name': serializer.toJson<String>(name),
+      'kind': serializer.toJson<String>(kind),
+      'quantity': serializer.toJson<int?>(quantity),
+      'quantityScu': serializer.toJson<double?>(quantityScu),
+    };
+  }
+
+  BlueprintIngredientRow copyWith({
+    String? blueprintId,
+    String? name,
+    String? kind,
+    Value<int?> quantity = const Value.absent(),
+    Value<double?> quantityScu = const Value.absent(),
+  }) => BlueprintIngredientRow(
+    blueprintId: blueprintId ?? this.blueprintId,
+    name: name ?? this.name,
+    kind: kind ?? this.kind,
+    quantity: quantity.present ? quantity.value : this.quantity,
+    quantityScu: quantityScu.present ? quantityScu.value : this.quantityScu,
+  );
+  BlueprintIngredientRow copyWithCompanion(BlueprintIngredientsCompanion data) {
+    return BlueprintIngredientRow(
+      blueprintId: data.blueprintId.present
+          ? data.blueprintId.value
+          : this.blueprintId,
+      name: data.name.present ? data.name.value : this.name,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      quantity: data.quantity.present ? data.quantity.value : this.quantity,
+      quantityScu: data.quantityScu.present
+          ? data.quantityScu.value
+          : this.quantityScu,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlueprintIngredientRow(')
+          ..write('blueprintId: $blueprintId, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('quantity: $quantity, ')
+          ..write('quantityScu: $quantityScu')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(blueprintId, name, kind, quantity, quantityScu);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BlueprintIngredientRow &&
+          other.blueprintId == this.blueprintId &&
+          other.name == this.name &&
+          other.kind == this.kind &&
+          other.quantity == this.quantity &&
+          other.quantityScu == this.quantityScu);
+}
+
+class BlueprintIngredientsCompanion
+    extends UpdateCompanion<BlueprintIngredientRow> {
+  final Value<String> blueprintId;
+  final Value<String> name;
+  final Value<String> kind;
+  final Value<int?> quantity;
+  final Value<double?> quantityScu;
+  final Value<int> rowid;
+  const BlueprintIngredientsCompanion({
+    this.blueprintId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.quantity = const Value.absent(),
+    this.quantityScu = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BlueprintIngredientsCompanion.insert({
+    required String blueprintId,
+    required String name,
+    required String kind,
+    this.quantity = const Value.absent(),
+    this.quantityScu = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : blueprintId = Value(blueprintId),
+       name = Value(name),
+       kind = Value(kind);
+  static Insertable<BlueprintIngredientRow> custom({
+    Expression<String>? blueprintId,
+    Expression<String>? name,
+    Expression<String>? kind,
+    Expression<int>? quantity,
+    Expression<double>? quantityScu,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (blueprintId != null) 'blueprint_id': blueprintId,
+      if (name != null) 'name': name,
+      if (kind != null) 'kind': kind,
+      if (quantity != null) 'quantity': quantity,
+      if (quantityScu != null) 'quantity_scu': quantityScu,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BlueprintIngredientsCompanion copyWith({
+    Value<String>? blueprintId,
+    Value<String>? name,
+    Value<String>? kind,
+    Value<int?>? quantity,
+    Value<double?>? quantityScu,
+    Value<int>? rowid,
+  }) {
+    return BlueprintIngredientsCompanion(
+      blueprintId: blueprintId ?? this.blueprintId,
+      name: name ?? this.name,
+      kind: kind ?? this.kind,
+      quantity: quantity ?? this.quantity,
+      quantityScu: quantityScu ?? this.quantityScu,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (blueprintId.present) {
+      map['blueprint_id'] = Variable<String>(blueprintId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (quantity.present) {
+      map['quantity'] = Variable<int>(quantity.value);
+    }
+    if (quantityScu.present) {
+      map['quantity_scu'] = Variable<double>(quantityScu.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlueprintIngredientsCompanion(')
+          ..write('blueprintId: $blueprintId, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('quantity: $quantity, ')
+          ..write('quantityScu: $quantityScu, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MissionsTable extends Missions
+    with TableInfo<$MissionsTable, MissionRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MissionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _giverMeta = const VerificationMeta('giver');
+  @override
+  late final GeneratedColumn<String> giver = GeneratedColumn<String>(
+    'giver',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _illegalMeta = const VerificationMeta(
+    'illegal',
+  );
+  @override
+  late final GeneratedColumn<bool> illegal = GeneratedColumn<bool>(
+    'illegal',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("illegal" IN (0, 1))',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, title, giver, illegal];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'missions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MissionRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('giver')) {
+      context.handle(
+        _giverMeta,
+        giver.isAcceptableOrUnknown(data['giver']!, _giverMeta),
+      );
+    }
+    if (data.containsKey('illegal')) {
+      context.handle(
+        _illegalMeta,
+        illegal.isAcceptableOrUnknown(data['illegal']!, _illegalMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_illegalMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MissionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MissionRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      giver: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}giver'],
+      ),
+      illegal: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}illegal'],
+      )!,
+    );
+  }
+
+  @override
+  $MissionsTable createAlias(String alias) {
+    return $MissionsTable(attachedDatabase, alias);
+  }
+}
+
+class MissionRow extends DataClass implements Insertable<MissionRow> {
+  final String id;
+  final String title;
+  final String? giver;
+  final bool illegal;
+  const MissionRow({
+    required this.id,
+    required this.title,
+    this.giver,
+    required this.illegal,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || giver != null) {
+      map['giver'] = Variable<String>(giver);
+    }
+    map['illegal'] = Variable<bool>(illegal);
+    return map;
+  }
+
+  MissionsCompanion toCompanion(bool nullToAbsent) {
+    return MissionsCompanion(
+      id: Value(id),
+      title: Value(title),
+      giver: giver == null && nullToAbsent
+          ? const Value.absent()
+          : Value(giver),
+      illegal: Value(illegal),
+    );
+  }
+
+  factory MissionRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MissionRow(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      giver: serializer.fromJson<String?>(json['giver']),
+      illegal: serializer.fromJson<bool>(json['illegal']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'giver': serializer.toJson<String?>(giver),
+      'illegal': serializer.toJson<bool>(illegal),
+    };
+  }
+
+  MissionRow copyWith({
+    String? id,
+    String? title,
+    Value<String?> giver = const Value.absent(),
+    bool? illegal,
+  }) => MissionRow(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    giver: giver.present ? giver.value : this.giver,
+    illegal: illegal ?? this.illegal,
+  );
+  MissionRow copyWithCompanion(MissionsCompanion data) {
+    return MissionRow(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      giver: data.giver.present ? data.giver.value : this.giver,
+      illegal: data.illegal.present ? data.illegal.value : this.illegal,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MissionRow(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('giver: $giver, ')
+          ..write('illegal: $illegal')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, title, giver, illegal);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MissionRow &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.giver == this.giver &&
+          other.illegal == this.illegal);
+}
+
+class MissionsCompanion extends UpdateCompanion<MissionRow> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String?> giver;
+  final Value<bool> illegal;
+  final Value<int> rowid;
+  const MissionsCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.giver = const Value.absent(),
+    this.illegal = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MissionsCompanion.insert({
+    required String id,
+    required String title,
+    this.giver = const Value.absent(),
+    required bool illegal,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       illegal = Value(illegal);
+  static Insertable<MissionRow> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? giver,
+    Expression<bool>? illegal,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (giver != null) 'giver': giver,
+      if (illegal != null) 'illegal': illegal,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MissionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<String?>? giver,
+    Value<bool>? illegal,
+    Value<int>? rowid,
+  }) {
+    return MissionsCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      giver: giver ?? this.giver,
+      illegal: illegal ?? this.illegal,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (giver.present) {
+      map['giver'] = Variable<String>(giver.value);
+    }
+    if (illegal.present) {
+      map['illegal'] = Variable<bool>(illegal.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MissionsCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('giver: $giver, ')
+          ..write('illegal: $illegal, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BlueprintDropsTable extends BlueprintDrops
+    with TableInfo<$BlueprintDropsTable, BlueprintDropRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BlueprintDropsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _blueprintIdMeta = const VerificationMeta(
+    'blueprintId',
+  );
+  @override
+  late final GeneratedColumn<String> blueprintId = GeneratedColumn<String>(
+    'blueprint_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _missionIdMeta = const VerificationMeta(
+    'missionId',
+  );
+  @override
+  late final GeneratedColumn<String> missionId = GeneratedColumn<String>(
+    'mission_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _poolIdMeta = const VerificationMeta('poolId');
+  @override
+  late final GeneratedColumn<String> poolId = GeneratedColumn<String>(
+    'pool_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dropChanceMeta = const VerificationMeta(
+    'dropChance',
+  );
+  @override
+  late final GeneratedColumn<double> dropChance = GeneratedColumn<double>(
+    'drop_chance',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _poolSizeMeta = const VerificationMeta(
+    'poolSize',
+  );
+  @override
+  late final GeneratedColumn<int> poolSize = GeneratedColumn<int>(
+    'pool_size',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    blueprintId,
+    missionId,
+    poolId,
+    dropChance,
+    poolSize,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'blueprint_drops';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BlueprintDropRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('blueprint_id')) {
+      context.handle(
+        _blueprintIdMeta,
+        blueprintId.isAcceptableOrUnknown(
+          data['blueprint_id']!,
+          _blueprintIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_blueprintIdMeta);
+    }
+    if (data.containsKey('mission_id')) {
+      context.handle(
+        _missionIdMeta,
+        missionId.isAcceptableOrUnknown(data['mission_id']!, _missionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_missionIdMeta);
+    }
+    if (data.containsKey('pool_id')) {
+      context.handle(
+        _poolIdMeta,
+        poolId.isAcceptableOrUnknown(data['pool_id']!, _poolIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_poolIdMeta);
+    }
+    if (data.containsKey('drop_chance')) {
+      context.handle(
+        _dropChanceMeta,
+        dropChance.isAcceptableOrUnknown(data['drop_chance']!, _dropChanceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dropChanceMeta);
+    }
+    if (data.containsKey('pool_size')) {
+      context.handle(
+        _poolSizeMeta,
+        poolSize.isAcceptableOrUnknown(data['pool_size']!, _poolSizeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_poolSizeMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {blueprintId, missionId, poolId};
+  @override
+  BlueprintDropRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BlueprintDropRow(
+      blueprintId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}blueprint_id'],
+      )!,
+      missionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mission_id'],
+      )!,
+      poolId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pool_id'],
+      )!,
+      dropChance: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}drop_chance'],
+      )!,
+      poolSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}pool_size'],
+      )!,
+    );
+  }
+
+  @override
+  $BlueprintDropsTable createAlias(String alias) {
+    return $BlueprintDropsTable(attachedDatabase, alias);
+  }
+}
+
+class BlueprintDropRow extends DataClass
+    implements Insertable<BlueprintDropRow> {
+  final String blueprintId;
+  final String missionId;
+  final String poolId;
+  final double dropChance;
+  final int poolSize;
+  const BlueprintDropRow({
+    required this.blueprintId,
+    required this.missionId,
+    required this.poolId,
+    required this.dropChance,
+    required this.poolSize,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['blueprint_id'] = Variable<String>(blueprintId);
+    map['mission_id'] = Variable<String>(missionId);
+    map['pool_id'] = Variable<String>(poolId);
+    map['drop_chance'] = Variable<double>(dropChance);
+    map['pool_size'] = Variable<int>(poolSize);
+    return map;
+  }
+
+  BlueprintDropsCompanion toCompanion(bool nullToAbsent) {
+    return BlueprintDropsCompanion(
+      blueprintId: Value(blueprintId),
+      missionId: Value(missionId),
+      poolId: Value(poolId),
+      dropChance: Value(dropChance),
+      poolSize: Value(poolSize),
+    );
+  }
+
+  factory BlueprintDropRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BlueprintDropRow(
+      blueprintId: serializer.fromJson<String>(json['blueprintId']),
+      missionId: serializer.fromJson<String>(json['missionId']),
+      poolId: serializer.fromJson<String>(json['poolId']),
+      dropChance: serializer.fromJson<double>(json['dropChance']),
+      poolSize: serializer.fromJson<int>(json['poolSize']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'blueprintId': serializer.toJson<String>(blueprintId),
+      'missionId': serializer.toJson<String>(missionId),
+      'poolId': serializer.toJson<String>(poolId),
+      'dropChance': serializer.toJson<double>(dropChance),
+      'poolSize': serializer.toJson<int>(poolSize),
+    };
+  }
+
+  BlueprintDropRow copyWith({
+    String? blueprintId,
+    String? missionId,
+    String? poolId,
+    double? dropChance,
+    int? poolSize,
+  }) => BlueprintDropRow(
+    blueprintId: blueprintId ?? this.blueprintId,
+    missionId: missionId ?? this.missionId,
+    poolId: poolId ?? this.poolId,
+    dropChance: dropChance ?? this.dropChance,
+    poolSize: poolSize ?? this.poolSize,
+  );
+  BlueprintDropRow copyWithCompanion(BlueprintDropsCompanion data) {
+    return BlueprintDropRow(
+      blueprintId: data.blueprintId.present
+          ? data.blueprintId.value
+          : this.blueprintId,
+      missionId: data.missionId.present ? data.missionId.value : this.missionId,
+      poolId: data.poolId.present ? data.poolId.value : this.poolId,
+      dropChance: data.dropChance.present
+          ? data.dropChance.value
+          : this.dropChance,
+      poolSize: data.poolSize.present ? data.poolSize.value : this.poolSize,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlueprintDropRow(')
+          ..write('blueprintId: $blueprintId, ')
+          ..write('missionId: $missionId, ')
+          ..write('poolId: $poolId, ')
+          ..write('dropChance: $dropChance, ')
+          ..write('poolSize: $poolSize')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(blueprintId, missionId, poolId, dropChance, poolSize);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BlueprintDropRow &&
+          other.blueprintId == this.blueprintId &&
+          other.missionId == this.missionId &&
+          other.poolId == this.poolId &&
+          other.dropChance == this.dropChance &&
+          other.poolSize == this.poolSize);
+}
+
+class BlueprintDropsCompanion extends UpdateCompanion<BlueprintDropRow> {
+  final Value<String> blueprintId;
+  final Value<String> missionId;
+  final Value<String> poolId;
+  final Value<double> dropChance;
+  final Value<int> poolSize;
+  final Value<int> rowid;
+  const BlueprintDropsCompanion({
+    this.blueprintId = const Value.absent(),
+    this.missionId = const Value.absent(),
+    this.poolId = const Value.absent(),
+    this.dropChance = const Value.absent(),
+    this.poolSize = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BlueprintDropsCompanion.insert({
+    required String blueprintId,
+    required String missionId,
+    required String poolId,
+    required double dropChance,
+    required int poolSize,
+    this.rowid = const Value.absent(),
+  }) : blueprintId = Value(blueprintId),
+       missionId = Value(missionId),
+       poolId = Value(poolId),
+       dropChance = Value(dropChance),
+       poolSize = Value(poolSize);
+  static Insertable<BlueprintDropRow> custom({
+    Expression<String>? blueprintId,
+    Expression<String>? missionId,
+    Expression<String>? poolId,
+    Expression<double>? dropChance,
+    Expression<int>? poolSize,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (blueprintId != null) 'blueprint_id': blueprintId,
+      if (missionId != null) 'mission_id': missionId,
+      if (poolId != null) 'pool_id': poolId,
+      if (dropChance != null) 'drop_chance': dropChance,
+      if (poolSize != null) 'pool_size': poolSize,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BlueprintDropsCompanion copyWith({
+    Value<String>? blueprintId,
+    Value<String>? missionId,
+    Value<String>? poolId,
+    Value<double>? dropChance,
+    Value<int>? poolSize,
+    Value<int>? rowid,
+  }) {
+    return BlueprintDropsCompanion(
+      blueprintId: blueprintId ?? this.blueprintId,
+      missionId: missionId ?? this.missionId,
+      poolId: poolId ?? this.poolId,
+      dropChance: dropChance ?? this.dropChance,
+      poolSize: poolSize ?? this.poolSize,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (blueprintId.present) {
+      map['blueprint_id'] = Variable<String>(blueprintId.value);
+    }
+    if (missionId.present) {
+      map['mission_id'] = Variable<String>(missionId.value);
+    }
+    if (poolId.present) {
+      map['pool_id'] = Variable<String>(poolId.value);
+    }
+    if (dropChance.present) {
+      map['drop_chance'] = Variable<double>(dropChance.value);
+    }
+    if (poolSize.present) {
+      map['pool_size'] = Variable<int>(poolSize.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlueprintDropsCompanion(')
+          ..write('blueprintId: $blueprintId, ')
+          ..write('missionId: $missionId, ')
+          ..write('poolId: $poolId, ')
+          ..write('dropChance: $dropChance, ')
+          ..write('poolSize: $poolSize, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $MineableSitesTable extends MineableSites
     with TableInfo<$MineableSitesTable, MineableSite> {
   @override
@@ -3879,7 +5956,8 @@ class LoreChunk extends DataClass implements Insertable<LoreChunk> {
   final String body;
   final String sourceRef;
 
-  /// `game-data|CC-BY-SA-4.0`.
+  /// What the text is (`kLicenseGameData`: our lines from game data;
+  /// `kLicenseCigText`: Cloud Imperium's own words, reused as fan content).
   final String license;
 
   /// 384 × float32, little-endian.
@@ -4374,6 +6452,12 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
   late final $EntityAttributesTable entityAttributes = $EntityAttributesTable(
     this,
   );
+  late final $EntityImagesTable entityImages = $EntityImagesTable(this);
+  late final $BlueprintsTable blueprints = $BlueprintsTable(this);
+  late final $BlueprintIngredientsTable blueprintIngredients =
+      $BlueprintIngredientsTable(this);
+  late final $MissionsTable missions = $MissionsTable(this);
+  late final $BlueprintDropsTable blueprintDrops = $BlueprintDropsTable(this);
   late final $MineableSitesTable mineableSites = $MineableSitesTable(this);
   late final $LoreChunksTable loreChunks = $LoreChunksTable(this);
   late final $CorpusMetaTableTable corpusMetaTable = $CorpusMetaTableTable(
@@ -4407,6 +6491,10 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     'idx_entity_attributes_rank',
     'CREATE INDEX idx_entity_attributes_rank ON entity_attributes (measure, entity_kind, num_value)',
   );
+  late final Index idxBlueprintDropsBlueprint = Index(
+    'idx_blueprint_drops_blueprint',
+    'CREATE INDEX idx_blueprint_drops_blueprint ON blueprint_drops (blueprint_id)',
+  );
   late final Index idxLoreChunksEntityRef = Index(
     'idx_lore_chunks_entity_ref',
     'CREATE INDEX idx_lore_chunks_entity_ref ON lore_chunks (entity_ref)',
@@ -4425,6 +6513,11 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     shopInventory,
     commodities,
     entityAttributes,
+    entityImages,
+    blueprints,
+    blueprintIngredients,
+    missions,
+    blueprintDrops,
     mineableSites,
     loreChunks,
     corpusMetaTable,
@@ -4435,6 +6528,7 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     idxShopInventoryItem,
     idxCommoditiesNameNorm,
     idxEntityAttributesRank,
+    idxBlueprintDropsBlueprint,
     idxLoreChunksEntityRef,
   ];
 }
@@ -6375,6 +8469,1178 @@ typedef $$EntityAttributesTableProcessedTableManager =
       EntityAttribute,
       PrefetchHooks Function()
     >;
+typedef $$EntityImagesTableCreateCompanionBuilder =
+    EntityImagesCompanion Function({
+      required String entityKind,
+      required String entityId,
+      required String url,
+      Value<String?> thumbnailUrl,
+      Value<int?> width,
+      Value<int?> height,
+      required String source,
+      Value<int> rowid,
+    });
+typedef $$EntityImagesTableUpdateCompanionBuilder =
+    EntityImagesCompanion Function({
+      Value<String> entityKind,
+      Value<String> entityId,
+      Value<String> url,
+      Value<String?> thumbnailUrl,
+      Value<int?> width,
+      Value<int?> height,
+      Value<String> source,
+      Value<int> rowid,
+    });
+
+class $$EntityImagesTableFilterComposer
+    extends Composer<_$UniverseDatabase, $EntityImagesTable> {
+  $$EntityImagesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get entityKind => $composableBuilder(
+    column: $table.entityKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get thumbnailUrl => $composableBuilder(
+    column: $table.thumbnailUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get width => $composableBuilder(
+    column: $table.width,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get height => $composableBuilder(
+    column: $table.height,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$EntityImagesTableOrderingComposer
+    extends Composer<_$UniverseDatabase, $EntityImagesTable> {
+  $$EntityImagesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get entityKind => $composableBuilder(
+    column: $table.entityKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get thumbnailUrl => $composableBuilder(
+    column: $table.thumbnailUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get width => $composableBuilder(
+    column: $table.width,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get height => $composableBuilder(
+    column: $table.height,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$EntityImagesTableAnnotationComposer
+    extends Composer<_$UniverseDatabase, $EntityImagesTable> {
+  $$EntityImagesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get entityKind => $composableBuilder(
+    column: $table.entityKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get url =>
+      $composableBuilder(column: $table.url, builder: (column) => column);
+
+  GeneratedColumn<String> get thumbnailUrl => $composableBuilder(
+    column: $table.thumbnailUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get width =>
+      $composableBuilder(column: $table.width, builder: (column) => column);
+
+  GeneratedColumn<int> get height =>
+      $composableBuilder(column: $table.height, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+}
+
+class $$EntityImagesTableTableManager
+    extends
+        RootTableManager<
+          _$UniverseDatabase,
+          $EntityImagesTable,
+          EntityImage,
+          $$EntityImagesTableFilterComposer,
+          $$EntityImagesTableOrderingComposer,
+          $$EntityImagesTableAnnotationComposer,
+          $$EntityImagesTableCreateCompanionBuilder,
+          $$EntityImagesTableUpdateCompanionBuilder,
+          (
+            EntityImage,
+            BaseReferences<_$UniverseDatabase, $EntityImagesTable, EntityImage>,
+          ),
+          EntityImage,
+          PrefetchHooks Function()
+        > {
+  $$EntityImagesTableTableManager(
+    _$UniverseDatabase db,
+    $EntityImagesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EntityImagesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EntityImagesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EntityImagesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> entityKind = const Value.absent(),
+                Value<String> entityId = const Value.absent(),
+                Value<String> url = const Value.absent(),
+                Value<String?> thumbnailUrl = const Value.absent(),
+                Value<int?> width = const Value.absent(),
+                Value<int?> height = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EntityImagesCompanion(
+                entityKind: entityKind,
+                entityId: entityId,
+                url: url,
+                thumbnailUrl: thumbnailUrl,
+                width: width,
+                height: height,
+                source: source,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String entityKind,
+                required String entityId,
+                required String url,
+                Value<String?> thumbnailUrl = const Value.absent(),
+                Value<int?> width = const Value.absent(),
+                Value<int?> height = const Value.absent(),
+                required String source,
+                Value<int> rowid = const Value.absent(),
+              }) => EntityImagesCompanion.insert(
+                entityKind: entityKind,
+                entityId: entityId,
+                url: url,
+                thumbnailUrl: thumbnailUrl,
+                width: width,
+                height: height,
+                source: source,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EntityImagesTable, EntityImage>(table),
+                  BaseReferences<
+                    _$UniverseDatabase,
+                    $EntityImagesTable,
+                    EntityImage
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$EntityImagesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UniverseDatabase,
+      $EntityImagesTable,
+      EntityImage,
+      $$EntityImagesTableFilterComposer,
+      $$EntityImagesTableOrderingComposer,
+      $$EntityImagesTableAnnotationComposer,
+      $$EntityImagesTableCreateCompanionBuilder,
+      $$EntityImagesTableUpdateCompanionBuilder,
+      (
+        EntityImage,
+        BaseReferences<_$UniverseDatabase, $EntityImagesTable, EntityImage>,
+      ),
+      EntityImage,
+      PrefetchHooks Function()
+    >;
+typedef $$BlueprintsTableCreateCompanionBuilder =
+    BlueprintsCompanion Function({
+      required String id,
+      required String name,
+      required String nameNorm,
+      Value<String?> outputItemId,
+      required String outputType,
+      Value<String?> grade,
+      Value<int?> craftSeconds,
+      required bool defaultAvailable,
+      Value<int> rowid,
+    });
+typedef $$BlueprintsTableUpdateCompanionBuilder =
+    BlueprintsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> nameNorm,
+      Value<String?> outputItemId,
+      Value<String> outputType,
+      Value<String?> grade,
+      Value<int?> craftSeconds,
+      Value<bool> defaultAvailable,
+      Value<int> rowid,
+    });
+
+class $$BlueprintsTableFilterComposer
+    extends Composer<_$UniverseDatabase, $BlueprintsTable> {
+  $$BlueprintsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nameNorm => $composableBuilder(
+    column: $table.nameNorm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outputItemId => $composableBuilder(
+    column: $table.outputItemId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outputType => $composableBuilder(
+    column: $table.outputType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get grade => $composableBuilder(
+    column: $table.grade,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get craftSeconds => $composableBuilder(
+    column: $table.craftSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get defaultAvailable => $composableBuilder(
+    column: $table.defaultAvailable,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BlueprintsTableOrderingComposer
+    extends Composer<_$UniverseDatabase, $BlueprintsTable> {
+  $$BlueprintsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nameNorm => $composableBuilder(
+    column: $table.nameNorm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outputItemId => $composableBuilder(
+    column: $table.outputItemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outputType => $composableBuilder(
+    column: $table.outputType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get grade => $composableBuilder(
+    column: $table.grade,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get craftSeconds => $composableBuilder(
+    column: $table.craftSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get defaultAvailable => $composableBuilder(
+    column: $table.defaultAvailable,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BlueprintsTableAnnotationComposer
+    extends Composer<_$UniverseDatabase, $BlueprintsTable> {
+  $$BlueprintsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get nameNorm =>
+      $composableBuilder(column: $table.nameNorm, builder: (column) => column);
+
+  GeneratedColumn<String> get outputItemId => $composableBuilder(
+    column: $table.outputItemId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get outputType => $composableBuilder(
+    column: $table.outputType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get grade =>
+      $composableBuilder(column: $table.grade, builder: (column) => column);
+
+  GeneratedColumn<int> get craftSeconds => $composableBuilder(
+    column: $table.craftSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get defaultAvailable => $composableBuilder(
+    column: $table.defaultAvailable,
+    builder: (column) => column,
+  );
+}
+
+class $$BlueprintsTableTableManager
+    extends
+        RootTableManager<
+          _$UniverseDatabase,
+          $BlueprintsTable,
+          BlueprintRow,
+          $$BlueprintsTableFilterComposer,
+          $$BlueprintsTableOrderingComposer,
+          $$BlueprintsTableAnnotationComposer,
+          $$BlueprintsTableCreateCompanionBuilder,
+          $$BlueprintsTableUpdateCompanionBuilder,
+          (
+            BlueprintRow,
+            BaseReferences<_$UniverseDatabase, $BlueprintsTable, BlueprintRow>,
+          ),
+          BlueprintRow,
+          PrefetchHooks Function()
+        > {
+  $$BlueprintsTableTableManager(_$UniverseDatabase db, $BlueprintsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BlueprintsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BlueprintsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BlueprintsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> nameNorm = const Value.absent(),
+                Value<String?> outputItemId = const Value.absent(),
+                Value<String> outputType = const Value.absent(),
+                Value<String?> grade = const Value.absent(),
+                Value<int?> craftSeconds = const Value.absent(),
+                Value<bool> defaultAvailable = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BlueprintsCompanion(
+                id: id,
+                name: name,
+                nameNorm: nameNorm,
+                outputItemId: outputItemId,
+                outputType: outputType,
+                grade: grade,
+                craftSeconds: craftSeconds,
+                defaultAvailable: defaultAvailable,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String nameNorm,
+                Value<String?> outputItemId = const Value.absent(),
+                required String outputType,
+                Value<String?> grade = const Value.absent(),
+                Value<int?> craftSeconds = const Value.absent(),
+                required bool defaultAvailable,
+                Value<int> rowid = const Value.absent(),
+              }) => BlueprintsCompanion.insert(
+                id: id,
+                name: name,
+                nameNorm: nameNorm,
+                outputItemId: outputItemId,
+                outputType: outputType,
+                grade: grade,
+                craftSeconds: craftSeconds,
+                defaultAvailable: defaultAvailable,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BlueprintsTable, BlueprintRow>(table),
+                  BaseReferences<
+                    _$UniverseDatabase,
+                    $BlueprintsTable,
+                    BlueprintRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BlueprintsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UniverseDatabase,
+      $BlueprintsTable,
+      BlueprintRow,
+      $$BlueprintsTableFilterComposer,
+      $$BlueprintsTableOrderingComposer,
+      $$BlueprintsTableAnnotationComposer,
+      $$BlueprintsTableCreateCompanionBuilder,
+      $$BlueprintsTableUpdateCompanionBuilder,
+      (
+        BlueprintRow,
+        BaseReferences<_$UniverseDatabase, $BlueprintsTable, BlueprintRow>,
+      ),
+      BlueprintRow,
+      PrefetchHooks Function()
+    >;
+typedef $$BlueprintIngredientsTableCreateCompanionBuilder =
+    BlueprintIngredientsCompanion Function({
+      required String blueprintId,
+      required String name,
+      required String kind,
+      Value<int?> quantity,
+      Value<double?> quantityScu,
+      Value<int> rowid,
+    });
+typedef $$BlueprintIngredientsTableUpdateCompanionBuilder =
+    BlueprintIngredientsCompanion Function({
+      Value<String> blueprintId,
+      Value<String> name,
+      Value<String> kind,
+      Value<int?> quantity,
+      Value<double?> quantityScu,
+      Value<int> rowid,
+    });
+
+class $$BlueprintIngredientsTableFilterComposer
+    extends Composer<_$UniverseDatabase, $BlueprintIngredientsTable> {
+  $$BlueprintIngredientsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get blueprintId => $composableBuilder(
+    column: $table.blueprintId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get quantityScu => $composableBuilder(
+    column: $table.quantityScu,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BlueprintIngredientsTableOrderingComposer
+    extends Composer<_$UniverseDatabase, $BlueprintIngredientsTable> {
+  $$BlueprintIngredientsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get blueprintId => $composableBuilder(
+    column: $table.blueprintId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get quantityScu => $composableBuilder(
+    column: $table.quantityScu,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BlueprintIngredientsTableAnnotationComposer
+    extends Composer<_$UniverseDatabase, $BlueprintIngredientsTable> {
+  $$BlueprintIngredientsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get blueprintId => $composableBuilder(
+    column: $table.blueprintId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get quantity =>
+      $composableBuilder(column: $table.quantity, builder: (column) => column);
+
+  GeneratedColumn<double> get quantityScu => $composableBuilder(
+    column: $table.quantityScu,
+    builder: (column) => column,
+  );
+}
+
+class $$BlueprintIngredientsTableTableManager
+    extends
+        RootTableManager<
+          _$UniverseDatabase,
+          $BlueprintIngredientsTable,
+          BlueprintIngredientRow,
+          $$BlueprintIngredientsTableFilterComposer,
+          $$BlueprintIngredientsTableOrderingComposer,
+          $$BlueprintIngredientsTableAnnotationComposer,
+          $$BlueprintIngredientsTableCreateCompanionBuilder,
+          $$BlueprintIngredientsTableUpdateCompanionBuilder,
+          (
+            BlueprintIngredientRow,
+            BaseReferences<
+              _$UniverseDatabase,
+              $BlueprintIngredientsTable,
+              BlueprintIngredientRow
+            >,
+          ),
+          BlueprintIngredientRow,
+          PrefetchHooks Function()
+        > {
+  $$BlueprintIngredientsTableTableManager(
+    _$UniverseDatabase db,
+    $BlueprintIngredientsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BlueprintIngredientsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BlueprintIngredientsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$BlueprintIngredientsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> blueprintId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int?> quantity = const Value.absent(),
+                Value<double?> quantityScu = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BlueprintIngredientsCompanion(
+                blueprintId: blueprintId,
+                name: name,
+                kind: kind,
+                quantity: quantity,
+                quantityScu: quantityScu,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String blueprintId,
+                required String name,
+                required String kind,
+                Value<int?> quantity = const Value.absent(),
+                Value<double?> quantityScu = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BlueprintIngredientsCompanion.insert(
+                blueprintId: blueprintId,
+                name: name,
+                kind: kind,
+                quantity: quantity,
+                quantityScu: quantityScu,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $BlueprintIngredientsTable,
+                    BlueprintIngredientRow
+                  >(table),
+                  BaseReferences<
+                    _$UniverseDatabase,
+                    $BlueprintIngredientsTable,
+                    BlueprintIngredientRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BlueprintIngredientsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UniverseDatabase,
+      $BlueprintIngredientsTable,
+      BlueprintIngredientRow,
+      $$BlueprintIngredientsTableFilterComposer,
+      $$BlueprintIngredientsTableOrderingComposer,
+      $$BlueprintIngredientsTableAnnotationComposer,
+      $$BlueprintIngredientsTableCreateCompanionBuilder,
+      $$BlueprintIngredientsTableUpdateCompanionBuilder,
+      (
+        BlueprintIngredientRow,
+        BaseReferences<
+          _$UniverseDatabase,
+          $BlueprintIngredientsTable,
+          BlueprintIngredientRow
+        >,
+      ),
+      BlueprintIngredientRow,
+      PrefetchHooks Function()
+    >;
+typedef $$MissionsTableCreateCompanionBuilder =
+    MissionsCompanion Function({
+      required String id,
+      required String title,
+      Value<String?> giver,
+      required bool illegal,
+      Value<int> rowid,
+    });
+typedef $$MissionsTableUpdateCompanionBuilder =
+    MissionsCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<String?> giver,
+      Value<bool> illegal,
+      Value<int> rowid,
+    });
+
+class $$MissionsTableFilterComposer
+    extends Composer<_$UniverseDatabase, $MissionsTable> {
+  $$MissionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get giver => $composableBuilder(
+    column: $table.giver,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get illegal => $composableBuilder(
+    column: $table.illegal,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MissionsTableOrderingComposer
+    extends Composer<_$UniverseDatabase, $MissionsTable> {
+  $$MissionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get giver => $composableBuilder(
+    column: $table.giver,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get illegal => $composableBuilder(
+    column: $table.illegal,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MissionsTableAnnotationComposer
+    extends Composer<_$UniverseDatabase, $MissionsTable> {
+  $$MissionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get giver =>
+      $composableBuilder(column: $table.giver, builder: (column) => column);
+
+  GeneratedColumn<bool> get illegal =>
+      $composableBuilder(column: $table.illegal, builder: (column) => column);
+}
+
+class $$MissionsTableTableManager
+    extends
+        RootTableManager<
+          _$UniverseDatabase,
+          $MissionsTable,
+          MissionRow,
+          $$MissionsTableFilterComposer,
+          $$MissionsTableOrderingComposer,
+          $$MissionsTableAnnotationComposer,
+          $$MissionsTableCreateCompanionBuilder,
+          $$MissionsTableUpdateCompanionBuilder,
+          (
+            MissionRow,
+            BaseReferences<_$UniverseDatabase, $MissionsTable, MissionRow>,
+          ),
+          MissionRow,
+          PrefetchHooks Function()
+        > {
+  $$MissionsTableTableManager(_$UniverseDatabase db, $MissionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MissionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MissionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MissionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> giver = const Value.absent(),
+                Value<bool> illegal = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MissionsCompanion(
+                id: id,
+                title: title,
+                giver: giver,
+                illegal: illegal,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                Value<String?> giver = const Value.absent(),
+                required bool illegal,
+                Value<int> rowid = const Value.absent(),
+              }) => MissionsCompanion.insert(
+                id: id,
+                title: title,
+                giver: giver,
+                illegal: illegal,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MissionsTable, MissionRow>(table),
+                  BaseReferences<
+                    _$UniverseDatabase,
+                    $MissionsTable,
+                    MissionRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MissionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UniverseDatabase,
+      $MissionsTable,
+      MissionRow,
+      $$MissionsTableFilterComposer,
+      $$MissionsTableOrderingComposer,
+      $$MissionsTableAnnotationComposer,
+      $$MissionsTableCreateCompanionBuilder,
+      $$MissionsTableUpdateCompanionBuilder,
+      (
+        MissionRow,
+        BaseReferences<_$UniverseDatabase, $MissionsTable, MissionRow>,
+      ),
+      MissionRow,
+      PrefetchHooks Function()
+    >;
+typedef $$BlueprintDropsTableCreateCompanionBuilder =
+    BlueprintDropsCompanion Function({
+      required String blueprintId,
+      required String missionId,
+      required String poolId,
+      required double dropChance,
+      required int poolSize,
+      Value<int> rowid,
+    });
+typedef $$BlueprintDropsTableUpdateCompanionBuilder =
+    BlueprintDropsCompanion Function({
+      Value<String> blueprintId,
+      Value<String> missionId,
+      Value<String> poolId,
+      Value<double> dropChance,
+      Value<int> poolSize,
+      Value<int> rowid,
+    });
+
+class $$BlueprintDropsTableFilterComposer
+    extends Composer<_$UniverseDatabase, $BlueprintDropsTable> {
+  $$BlueprintDropsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get blueprintId => $composableBuilder(
+    column: $table.blueprintId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get missionId => $composableBuilder(
+    column: $table.missionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get poolId => $composableBuilder(
+    column: $table.poolId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get dropChance => $composableBuilder(
+    column: $table.dropChance,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get poolSize => $composableBuilder(
+    column: $table.poolSize,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BlueprintDropsTableOrderingComposer
+    extends Composer<_$UniverseDatabase, $BlueprintDropsTable> {
+  $$BlueprintDropsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get blueprintId => $composableBuilder(
+    column: $table.blueprintId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get missionId => $composableBuilder(
+    column: $table.missionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get poolId => $composableBuilder(
+    column: $table.poolId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get dropChance => $composableBuilder(
+    column: $table.dropChance,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get poolSize => $composableBuilder(
+    column: $table.poolSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BlueprintDropsTableAnnotationComposer
+    extends Composer<_$UniverseDatabase, $BlueprintDropsTable> {
+  $$BlueprintDropsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get blueprintId => $composableBuilder(
+    column: $table.blueprintId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get missionId =>
+      $composableBuilder(column: $table.missionId, builder: (column) => column);
+
+  GeneratedColumn<String> get poolId =>
+      $composableBuilder(column: $table.poolId, builder: (column) => column);
+
+  GeneratedColumn<double> get dropChance => $composableBuilder(
+    column: $table.dropChance,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get poolSize =>
+      $composableBuilder(column: $table.poolSize, builder: (column) => column);
+}
+
+class $$BlueprintDropsTableTableManager
+    extends
+        RootTableManager<
+          _$UniverseDatabase,
+          $BlueprintDropsTable,
+          BlueprintDropRow,
+          $$BlueprintDropsTableFilterComposer,
+          $$BlueprintDropsTableOrderingComposer,
+          $$BlueprintDropsTableAnnotationComposer,
+          $$BlueprintDropsTableCreateCompanionBuilder,
+          $$BlueprintDropsTableUpdateCompanionBuilder,
+          (
+            BlueprintDropRow,
+            BaseReferences<
+              _$UniverseDatabase,
+              $BlueprintDropsTable,
+              BlueprintDropRow
+            >,
+          ),
+          BlueprintDropRow,
+          PrefetchHooks Function()
+        > {
+  $$BlueprintDropsTableTableManager(
+    _$UniverseDatabase db,
+    $BlueprintDropsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BlueprintDropsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BlueprintDropsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BlueprintDropsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> blueprintId = const Value.absent(),
+                Value<String> missionId = const Value.absent(),
+                Value<String> poolId = const Value.absent(),
+                Value<double> dropChance = const Value.absent(),
+                Value<int> poolSize = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BlueprintDropsCompanion(
+                blueprintId: blueprintId,
+                missionId: missionId,
+                poolId: poolId,
+                dropChance: dropChance,
+                poolSize: poolSize,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String blueprintId,
+                required String missionId,
+                required String poolId,
+                required double dropChance,
+                required int poolSize,
+                Value<int> rowid = const Value.absent(),
+              }) => BlueprintDropsCompanion.insert(
+                blueprintId: blueprintId,
+                missionId: missionId,
+                poolId: poolId,
+                dropChance: dropChance,
+                poolSize: poolSize,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BlueprintDropsTable, BlueprintDropRow>(table),
+                  BaseReferences<
+                    _$UniverseDatabase,
+                    $BlueprintDropsTable,
+                    BlueprintDropRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BlueprintDropsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UniverseDatabase,
+      $BlueprintDropsTable,
+      BlueprintDropRow,
+      $$BlueprintDropsTableFilterComposer,
+      $$BlueprintDropsTableOrderingComposer,
+      $$BlueprintDropsTableAnnotationComposer,
+      $$BlueprintDropsTableCreateCompanionBuilder,
+      $$BlueprintDropsTableUpdateCompanionBuilder,
+      (
+        BlueprintDropRow,
+        BaseReferences<
+          _$UniverseDatabase,
+          $BlueprintDropsTable,
+          BlueprintDropRow
+        >,
+      ),
+      BlueprintDropRow,
+      PrefetchHooks Function()
+    >;
 typedef $$MineableSitesTableCreateCompanionBuilder =
     MineableSitesCompanion Function({
       required String commodityId,
@@ -7000,6 +10266,16 @@ class $UniverseDatabaseManager {
       $$CommoditiesTableTableManager(_db, _db.commodities);
   $$EntityAttributesTableTableManager get entityAttributes =>
       $$EntityAttributesTableTableManager(_db, _db.entityAttributes);
+  $$EntityImagesTableTableManager get entityImages =>
+      $$EntityImagesTableTableManager(_db, _db.entityImages);
+  $$BlueprintsTableTableManager get blueprints =>
+      $$BlueprintsTableTableManager(_db, _db.blueprints);
+  $$BlueprintIngredientsTableTableManager get blueprintIngredients =>
+      $$BlueprintIngredientsTableTableManager(_db, _db.blueprintIngredients);
+  $$MissionsTableTableManager get missions =>
+      $$MissionsTableTableManager(_db, _db.missions);
+  $$BlueprintDropsTableTableManager get blueprintDrops =>
+      $$BlueprintDropsTableTableManager(_db, _db.blueprintDrops);
   $$MineableSitesTableTableManager get mineableSites =>
       $$MineableSitesTableTableManager(_db, _db.mineableSites);
   $$LoreChunksTableTableManager get loreChunks =>

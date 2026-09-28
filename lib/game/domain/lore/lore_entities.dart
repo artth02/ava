@@ -8,7 +8,7 @@ import 'lore_attribute.dart';
 
 export 'lore_attribute.dart';
 
-enum EntityKind { item, ship, commodity, location }
+enum EntityKind { item, ship, commodity, location, blueprint }
 
 /// A slot a multi-candidate answer can be disambiguated on.
 enum Facet { size, grade, variant, ship }
@@ -34,6 +34,11 @@ const int kMaxPlacesNamed = 5;
 
 /// Terminals quoted per price side — spoken, three places is plenty.
 const int kMaxTerminalsNamed = 3;
+
+/// Blueprints told per answer (an item family can have many), and the
+/// missions named per blueprint before "plus N more".
+const int kMaxBlueprintsNamed = 3;
+const int kMaxMissionsNamed = 5;
 
 /// One step of a [PlacePath]: a `Locations` row as the answer needs it.
 class PlaceNode {
@@ -416,6 +421,8 @@ class LoreContext {
     this.listings = const [],
     this.mineSites = const [],
     this.stockOnShips = const [],
+    this.blueprints = const [],
+    this.blueprintOverview,
     this.rankScope,
     this.origin,
   });
@@ -432,13 +439,25 @@ class LoreContext {
   final List<MineSite> mineSites;
   final List<String> stockOnShips;
 
+  /// The blueprints that make the candidates (or are the candidates).
+  final List<BlueprintInfo> blueprints;
+
+  /// How many blueprints there are, for a blueprint question that named
+  /// none.
+  final BlueprintOverview? blueprintOverview;
+
   /// What a ranked answer ranked across ("light fighter", "size 3 laser
   /// repeater", "ship") — null when the question wasn't a ranking, or ranked
   /// one entity's places (mine sites, listings).
   final String? rankScope;
 
   bool get isEmpty =>
-      candidates.isEmpty && passages.isEmpty && listings.isEmpty && mineSites.isEmpty;
+      candidates.isEmpty &&
+      passages.isEmpty &&
+      listings.isEmpty &&
+      mineSites.isEmpty &&
+      blueprints.isEmpty &&
+      blueprintOverview == null;
 
   /// The same retrieved facts answered relative to another place: [frame]
   /// names it ([QuestionFrame.near]) and [origin] is where it sits.
@@ -450,9 +469,78 @@ class LoreContext {
         listings: listings,
         mineSites: mineSites,
         stockOnShips: stockOnShips,
+        blueprints: blueprints,
+        blueprintOverview: blueprintOverview,
         rankScope: rankScope,
         origin: origin,
       );
+}
+
+/// A crafting blueprint, as an answer tells it: what it makes, whether a
+/// pilot starts with it, the missions that can award it, and what crafting
+/// takes.
+class BlueprintInfo {
+  const BlueprintInfo({
+    required this.id,
+    required this.name,
+    required this.outputType,
+    this.grade,
+    this.outputItemId,
+    this.craftSeconds,
+    required this.defaultAvailable,
+    this.ingredients = const [],
+    this.drops = const [],
+  });
+
+  final String id;
+
+  /// What it makes ("Killshot Rifle").
+  final String name;
+  final String outputType;
+  final String? grade;
+  final String? outputItemId;
+  final int? craftSeconds;
+  final bool defaultAvailable;
+  final List<BlueprintIngredient> ingredients;
+
+  /// Best chance first.
+  final List<BlueprintDrop> drops;
+}
+
+/// What crafting takes: [quantityScu] of a resource, or [quantity] of an
+/// item (exactly one is set).
+class BlueprintIngredient {
+  const BlueprintIngredient({required this.name, this.quantity, this.quantityScu});
+
+  final String name;
+  final int? quantity;
+  final double? quantityScu;
+}
+
+/// A mission whose reward pool holds the blueprint. [dropChance] (0-1) is
+/// the pool's, shared by its [poolSize] blueprints.
+class BlueprintDrop {
+  const BlueprintDrop({
+    required this.missionTitle,
+    this.giver,
+    required this.illegal,
+    required this.dropChance,
+    required this.poolSize,
+  });
+
+  final String missionTitle;
+  final String? giver;
+  final bool illegal;
+  final double dropChance;
+  final int poolSize;
+}
+
+/// How many blueprints the corpus holds, and how many a pilot starts with.
+class BlueprintOverview {
+  const BlueprintOverview({required this.total, required this.defaultCount});
+
+  final int total;
+  final int defaultCount;
 }
 
 abstract interface class LoreRepository {

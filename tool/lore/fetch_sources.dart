@@ -40,6 +40,16 @@ Future<void> main(List<String> args) async {
   final draft = CorpusDraft();
   final manufacturers = <String, String>{}; // id -> name
 
+  // A row whose images list had entries but no usable (https) link.
+  var imagesSkipped = 0;
+  void noteImage(ImageDraft? image, Object? raw) {
+    if (image != null) {
+      draft.images.add(image);
+    } else if (raw is List && raw.isNotEmpty) {
+      imagesSkipped++;
+    }
+  }
+
   void noteManufacturer(dynamic json) {
     final m = _manufacturerJson(json);
     final code = m['code'] as String?;
@@ -60,6 +70,7 @@ Future<void> main(List<String> args) async {
       final parsed = parseVehicle(v);
       draft.ships.add(parsed.ship);
       draft.shipLoadouts.addAll(parsed.loadout);
+      noteImage(parsed.image, v['images']);
       draft.attributes.addAll(parsed.attributes);
       draft.shops.addAll(parsed.shops);
       draft.shopInventory.addAll(parsed.inventory);
@@ -83,6 +94,7 @@ Future<void> main(List<String> args) async {
             continue;
           }
           draft.items.add(parsed.item);
+          noteImage(parsed.image, json['images']);
           draft.attributes.addAll(parsed.attributes);
           draft.shops.addAll(parsed.shops);
           draft.shopInventory.addAll(parsed.inventory);
@@ -104,6 +116,7 @@ Future<void> main(List<String> args) async {
       final json = {...listJson, 'uex_prices': detail['uex_prices']};
       final parsed = parseCommodity(json);
       draft.commodities.add(parsed.commodity);
+      noteImage(parsed.image, json['images']);
       draft.shops.addAll(parsed.shops);
       draft.shopInventory.addAll(parsed.inventory);
       if (i % 25 == 0) _log('  ...${i + 1}/${commodities.length}');
@@ -111,6 +124,35 @@ Future<void> main(List<String> args) async {
     }
     _log('  ${draft.commodities.length} commodities, ${draft.shopInventory.length} '
         'terminal listings across ${draft.shops.map((s) => s.id).toSet().length} shops');
+
+    int imagesOf(EntityKind kind) => draft.images.where((i) => i.entityKind == kind).length;
+    _log('images: ${imagesOf(EntityKind.item)} items, ${imagesOf(EntityKind.ship)} ships, '
+        '${imagesOf(EntityKind.commodity)} commodities '
+        '($imagesSkipped rows had images but no https link)');
+
+    _log('blueprints...');
+    for (final json in await client.fetchBlueprints()) {
+      final parsed = parseBlueprint(json);
+      draft.blueprints.add(parsed.blueprint);
+      draft.blueprintIngredients.addAll(parsed.ingredients);
+    }
+    final join = joinBlueprintOutputs(draft);
+    _log('  ${draft.blueprints.length} blueprints (${join.joined} craft an item we know, '
+        '${join.standAlone} stand alone), ${draft.blueprintIngredients.length} ingredients');
+
+    _log('blueprint missions...');
+    final missionRows = await client.fetchBlueprintMissions();
+    _log('  ${missionRows.length} missions; fetching each one\'s reward pools '
+        '(the drop chances are only on the single-mission endpoint)...');
+    for (var i = 0; i < missionRows.length; i++) {
+      final parsed = parseMissionDrops(
+          await client.fetchMissionDetail(missionRows[i]['uuid'] as String));
+      draft.missions.add(parsed.mission);
+      draft.blueprintDrops.addAll(parsed.drops);
+      if (i % 50 == 0) _log('  ...${i + 1}/${missionRows.length}');
+      await Future<void>.delayed(client.pacing);
+    }
+    _log('  ${draft.blueprintDrops.length} blueprint drops');
 
     _log('star systems...');
     final systems = await client.fetchStarSystems();
@@ -201,7 +243,9 @@ Future<void> main(List<String> args) async {
 
   final integrity = enforceCorpusIntegrity(draft, chunks: chunks);
   _log('integrity: every reference resolves; dropped ${integrity.droppedLoadouts} '
-      'stock-loadout rows naming ${integrity.stubItemIds.length} never-ingested stub items');
+      'stock-loadout rows naming ${integrity.stubItemIds.length} never-ingested stub items, '
+      '${integrity.droppedDrops} blueprint drops naming '
+      '${integrity.unknownBlueprintIds.length} blueprints the blueprint list lacks');
 
   final dir = Directory(outDir)..createSync(recursive: true);
   final out = File('${dir.path}/normalized.json');
@@ -234,6 +278,40 @@ Future<void> main(List<String> args) async {
         {
           'entityKind': a.entityKind.name, 'entityId': a.entityId,
           'measure': a.measure.name, 'number': a.value.number, 'text': a.value.text,
+        },
+    ],
+    'blueprints': [
+      for (final b in draft.blueprints)
+        {
+          'id': b.id, 'name': b.name, 'nameNorm': b.nameNorm, 'outputClass': b.outputClass,
+          'outputItemId': b.outputItemId, 'outputType': b.outputType, 'grade': b.grade,
+          'craftSeconds': b.craftSeconds, 'defaultAvailable': b.defaultAvailable,
+        },
+    ],
+    'blueprintIngredients': [
+      for (final i in draft.blueprintIngredients)
+        {
+          'blueprintId': i.blueprintId, 'name': i.name, 'kind': i.kind,
+          'quantity': i.quantity, 'quantityScu': i.quantityScu,
+        },
+    ],
+    'missions': [
+      for (final m in draft.missions)
+        {'id': m.id, 'title': m.title, 'giver': m.giver, 'illegal': m.illegal},
+    ],
+    'blueprintDrops': [
+      for (final d in draft.blueprintDrops)
+        {
+          'blueprintId': d.blueprintId, 'missionId': d.missionId, 'poolId': d.poolId,
+          'dropChance': d.dropChance, 'poolSize': d.poolSize,
+        },
+    ],
+    'images': [
+      for (final i in draft.images)
+        {
+          'entityKind': i.entityKind.name, 'entityId': i.entityId, 'url': i.url,
+          'thumbnailUrl': i.thumbnailUrl, 'width': i.width, 'height': i.height,
+          'source': i.source,
         },
     ],
     'shipLoadouts': [

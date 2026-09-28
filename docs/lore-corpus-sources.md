@@ -18,8 +18,19 @@ sherpa/embedding models. Re-running the builder is how the corpus catches up
 to a new game patch — there is no live refresh path, by design (see
 `docs/lore-rag-plan.md`'s "Corpus is a placed dependency" decision).
 
-**Terms**: non-commercial use only; credit "api.star-citizen.wiki" wherever a
-lore answer cites its source (`kScWikiAttribution` in `corpus_manifest.dart`).
+**Terms** (checked 2026-09-27): the API states **no license** for the data it
+serves. Its footer says "All content on this site not authored by its host or
+users are property of their respective owners", and its GitHub README says
+the code is MIT and the game content belongs to Cloud Imperium. So nothing
+here is CC BY-SA (an earlier build labelled Galactapedia text that way; that
+was wrong). The game data and every text we reuse (Galactapedia articles,
+in-game descriptions) are Cloud Imperium's, used non-commercially as fan
+content and credited wherever an answer cites them. `LoreChunks.license`
+records which: `game-data` (A.V.A's own lines built from game data) or
+`cig-text` (Cloud Imperium's own words). A reply's Sources name what it used
+(`corpus_manifest.dart`): `kGameDataCredit`, `kGalactapediaCredit`,
+`kGameTextCredit`, `kUexCredit` for terminal prices (the API's `uex_prices`
+come from UEX), `kStrataAttribution` for mine sites.
 `docs/lore-rag-plan.md`'s original data-sources decision named
 `scunpacked-data` + scraping `starcitizen.tools` directly; that was replaced
 during increment 2 once this API turned out to cover the same ground (plus
@@ -38,6 +49,9 @@ full comparison.
 | `GET /api/commodities/{slug}?include=locations` (detail) | `uex_prices.purchase[]` — real per-terminal prices, dated | One call per commodity (206 total). The API reports `0` for the direction a terminal doesn't do (buy-only vs. sell-only) — converted to `null` on our side, never both null. Each terminal also carries `starmap_location {name, slug, type_name, parent_name, star_system_name}` — its uuid is a starmap id no other source uses, so the shop is joined to `Locations` by name (`resolveShopLocations`, see "Data model" below). |
 | `GET /api/starsystems` | Official, multilingual system prose | Used directly from the list — no per-system detail call needed. |
 | `GET /api/galactapedia` | CIG's in-universe encyclopedia, multilingual, `translations` inline in the list | Filter out `"Pending review by the Ark research team..."` stub articles and anything under 30 characters — not every article has been written yet. |
+| `GET /api/blueprints` | Every crafting blueprint (1,606): `output_name`, `output_class`, `output.type_label`/`grade`, `craft_time_seconds`, `is_available_by_default`, `ingredients[{name, kind resource\|item, quantity_scu\|quantity}]` | Three rows have no `output_name` (named by `key`); 14 output names are shared by two blueprints. The list row has the ingredients; the detail has quality modifiers instead (not ingested). |
+| `GET /api/missions?filter[has_blueprints]=true` | The missions that can award a blueprint (786) | The list names the blueprints but not the odds. |
+| `GET /api/missions/{uuid}` (detail) | `blueprints[{drop_chance, pool_uuid, items[{name, blueprint_link}]}]`: reward pools, one drop chance per pool | One call per mission (786). A pool shares one chance across its N blueprints and the pick within it isn't stated, so answers say "can drop from" and show the pool's chance, never a per-blueprint odds. An entry's `uuid` is the **item** it makes; the blueprint is the tail of `blueprint_link`. `star_systems` is empty, so missions have no location. |
 
 **Not sourced from anywhere yet** (schema has the tables; nothing writes to
 them): FPS armor/weapon items (`Char_Armor_*`, `WeaponPersonal` — ship-focused
@@ -98,7 +112,7 @@ feature, not a "what's the X of Y" lookup). Pick these up only if a real
 question demonstrates a real gap, same discipline as everything else in this
 file.
 
-## Data model (schema v5, corpus v4)
+## Data model (schema v7, corpus v6)
 
 `lib/game/data/db/database.dart`. Identity and facet columns stay on the
 entity tables (they filter and disambiguate); **every stat lives in one typed
@@ -122,6 +136,14 @@ Shops             id PK · name · locationId → Locations
 ShopInventory     (shopId → Shops, itemId → Items|Commodities|Ships) PK
                   · priceBuy · priceSell · priceRent (ships)
 MineableSites     (commodityId → Commodities, locationId → Locations) PK · note
+EntityImages      (entityKind, entityId → its entity) PK · url · thumbnailUrl? · width? · height?
+                  · source (links only, see "Images")
+Blueprints        id PK · name · nameNorm · outputItemId? → Items · outputType · grade?
+                  · craftSeconds? · defaultAvailable
+BlueprintIngredients (blueprintId → Blueprints, name) PK · kind · quantity? · quantityScu?
+Missions          id PK · title · giver? · illegal
+BlueprintDrops    (blueprintId → Blueprints, missionId → Missions, poolId) PK · dropChance
+                  · poolSize
 LoreChunks        id PK · kind · entityRef → its entity · title · body · sourceRef · license
                   · embedding (384 × float32 LE)
 CorpusMeta        key PK · value
@@ -159,6 +181,32 @@ terminal is. The API names a Lagrange station's parent as its system
 and the name opens with a known L-point ("HUR-L1 "), that L-point is the
 parent instead, so the station sits under Hurston like the rest of its
 neighbourhood.
+
+**Blueprints.** A blueprint names the item it makes by class name
+(`output_class`); `joinBlueprintOutputs` points it at the ingested item with
+that id (case-insensitive), so "Omnisky III Cannon" stays one entity (the
+item) and its blueprint is reached through it. The rest (FPS gear, until
+every item is ingested) stand alone: `UniverseDatabase.allEntityNames` gives
+them a name of their own (`EntityKind.blueprint`, lowest priority). The
+integrity check fails on a drop in an unknown mission, an ingredient of an
+unknown blueprint, or a blueprint twice in one pool; a drop naming a blueprint
+the blueprint list lacks is **dropped and counted**, like a stub loadout.
+**Not ingested** (yet): quality modifiers, dismantle returns, mission
+locations (the API has none), which blueprints the pilot owns (Phase E).
+
+**Images.** Every ship (vehicle detail), item (list page) and commodity (list
+page) row carries `images: [{source, original_url, thumbnail_url, original_width,
+original_height, …}]`; the first entry with an https `original_url` becomes one
+`EntityImages` row (`ImageDraft` refuses anything but an absolute https link;
+a row whose images had none is counted in the stage 1 log). **Only the links
+are stored, never the pictures, and the running app never fetches them**: how
+a screen shows them (thumbnails bundled into the corpus, or an opt-in fetch
+with a disk cache) is decided when one needs them (the Hangar screen). The
+pictures are hosted by starcitizen.tools and are Cloud Imperium game art:
+credit `kImageAttribution` (`CorpusMeta` key `imageAttribution`) wherever one is
+shown, and only as CIG's fan-content terms allow. Coverage sampled on
+2026-09-26: ships 43/50, items 52/100, commodities 24/50; the audit prints the
+real figures.
 
 **Integrity check** (`corpus_integrity.dart`, run by stage 1 before writing):
 every `→` above is verified. Policy: a stock-loadout row naming an item that
@@ -224,7 +272,10 @@ galactapedia articles) + one Strata `mining_data.json` ≈ 550 requests, a
 courtesy 150 ms pace between each → about 8 minutes end to end. The vehicle
 and commodity detail calls are the bulk of it and the reason a refresh isn't
 instant; if `api.star-citizen.wiki` ever exposes guns/prices on the list
-endpoints this collapses to a handful of paginated calls.
+endpoints this collapses to a handful of paginated calls. **Blueprints add
+~800 more** (9 blueprint pages, 4 mission pages, 786 mission details for the
+drop chances), roughly doubling the run. A busy answer (429/503) is retried
+three times (2 s, 4 s, 8 s) before the build fails.
 
 **Last real run's numbers** (2026-09-25, corpus v3 / schema v5): 299 ships /
 6189 loadout rows (44 stub rows dropped by the integrity check, naming 9

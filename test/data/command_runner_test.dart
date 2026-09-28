@@ -30,6 +30,7 @@ Future<ProviderContainer> _boot(
   ConsoleLog log, {
   bool gameFocused = true,
   UniverseDatabase? loreDb,
+  LoreSession? session,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final store = await SettingsStore.open();
@@ -61,6 +62,7 @@ Future<ProviderContainer> _boot(
       // The LLM path probes disk through path_provider too; none of these
       // tests exercise it, so keep lore in template mode.
       llmFilesInstalledProvider.overrideWith((ref) async => false),
+      if (session != null) loreSessionProvider.overrideWithValue(session),
     ],
   );
   await c.read(runtimeProvider.future);
@@ -254,6 +256,102 @@ void main() {
       final chat = c.read(chatLogProvider);
       expect(chat.first, isA<PilotMessage>());
       expect(chat.last, isA<NeedsCallWordNote>());
+    });
+
+    group('spoken with no call word', () {
+      test('a game question is answered, and shows in the chat', () async {
+        final injector = FakeInputInjector();
+        final log = ConsoleLog();
+        final c = await _boot(injector, log, loreDb: await _seedLoreDb());
+        addTearDown(c.dispose);
+        await enableAllCommands(c);
+
+        final fired = await say(c, 'where is iron located?');
+
+        expect(fired, isFalse);
+        expect(injector.events, isEmpty);
+        final chat = c.read(chatLogProvider);
+        expect((chat.first as PilotMessage).via, ChatInput.voice);
+        expect((chat.last as AvaAnswer).reply.answer, contains('Iron'));
+        expect(log.history.map((e) => e.message).join('\n'),
+            contains('No call word, but a game question'));
+      });
+
+      test('a command, chatter, or a question about nothing in the game is ignored',
+          () async {
+        final injector = FakeInputInjector();
+        final c = await _boot(injector, ConsoleLog(), loreDb: await _seedLoreDb());
+        addTearDown(c.dispose);
+        await enableAllCommands(c);
+
+        await say(c, 'raise the landing gear');
+        await say(c, 'what are you doing tonight?');
+        expect(c.read(chatLogProvider), isEmpty);
+
+        // Even mid-conversation, a command needs the call word.
+        await say(c, 'where is iron located?');
+        final before = c.read(chatLogProvider).length;
+        await say(c, 'toggle the lights');
+        expect(c.read(chatLogProvider), hasLength(before));
+        expect(injector.events, isEmpty);
+      });
+
+      test('in a conversation, where the pilot is and a follow-up need no call word',
+          () async {
+        final c = await _boot(FakeInputInjector(), ConsoleLog(), loreDb: await _seedLoreDb());
+        addTearDown(c.dispose);
+
+        await say(c, 'where is iron located?');
+        await say(c, "I'm at Lorville");
+        final located = c.read(chatLogProvider).last as AvaAnswer;
+        expect(located.reply.answer, contains('Closest to Lorville: Magda near Hurston'));
+
+        await say(c, 'where can I find it?');
+        final followUp = c.read(chatLogProvider).last as AvaAnswer;
+        expect(followUp.question, 'where can I find it?');
+        expect(followUp.reply.understood, contains('carried: Iron'));
+      });
+
+      test('a follow-up after the conversation went quiet is ignored', () async {
+        var now = DateTime(2026, 9, 26, 12);
+        final c = await _boot(FakeInputInjector(), ConsoleLog(),
+            loreDb: await _seedLoreDb(), session: LoreSession(now: () => now));
+        addTearDown(c.dispose);
+
+        await say(c, 'where is iron located?');
+        final before = c.read(chatLogProvider).length;
+        now = now.add(kUnaddressedWindow + const Duration(seconds: 1));
+        await say(c, 'where can I find it?');
+
+        expect(c.read(chatLogProvider), hasLength(before));
+      });
+
+      test('a pending "which size?" takes a size, never chatter', () async {
+        final c = await _boot(FakeInputInjector(), ConsoleLog(), loreDb: await _seedLoreDb());
+        addTearDown(c.dispose);
+        final session = c.read(loreSessionProvider);
+
+        await say(c, 'where do i buy a laser repeater?');
+        expect(session.state, isA<AwaitingSlot>());
+
+        await say(c, "ok let's go");
+        expect(session.state, isA<AwaitingSlot>());
+        expect(c.read(chatLogProvider).last, isA<AvaAnswer>()); // no new balloon
+
+        await say(c, 'size three');
+        final answer = c.read(chatLogProvider).last as AvaAnswer;
+        expect(answer.reply.answer, contains('Repeater S3'));
+      });
+
+      test('lore off: nothing is answered without the call word', () async {
+        final c = await _boot(FakeInputInjector(), ConsoleLog(), loreDb: await _seedLoreDb());
+        addTearDown(c.dispose);
+        await c.read(loreEnabledProvider.notifier).set(false);
+
+        await say(c, 'where is iron located?');
+
+        expect(c.read(chatLogProvider), isEmpty);
+      });
     });
 
     test('a question with no universe data installed: a note', () async {
