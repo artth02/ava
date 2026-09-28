@@ -398,6 +398,7 @@ class MineSite {
     required this.note,
     this.relativeYield,
     this.method,
+    this.alsoBy = const {},
   });
 
   /// The site and its parents ("Magda", "Hurston", "Stanton").
@@ -406,6 +407,13 @@ class MineSite {
 
   /// How it's got there; null when the source didn't say.
   final SiteMethod? method;
+
+  /// Other ways it's got at the same place (a belt mined by ship and by
+  /// ROC is one place, listed once).
+  final Set<SiteMethod> alsoBy;
+
+  /// [method] and [alsoBy].
+  Set<SiteMethod> get methods => {?method, ...alsoBy};
 
   /// Percent share of this ore among the site's rocks, when the source gives
   /// one — the answer lists the richest sites first.

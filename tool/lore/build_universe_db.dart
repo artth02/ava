@@ -21,7 +21,7 @@ import 'package:ava/game/data/db/database.dart';
 import 'package:ava/game/data/db/universe_db_locator.dart';
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart' show ImageDraft;
-import 'package:ava/game/domain/lore/lore_entities.dart' show EntityKind;
+import 'package:ava/game/domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 import 'package:ava/game/domain/lore/measure.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -390,10 +390,11 @@ Future<void> _build(void Function(String) log) async {
             MineableSitesCompanion.insert(
               commodityId: m['commodityId'] as String,
               locationId: m['locationId'] as String,
+              method: SiteMethod.values.byName(m['method'] as String).name,
+              yieldPercent: Value((m['yieldPercent'] as num?)?.toDouble()),
               note: m['note'] as String,
             ),
         ],
-        mode: InsertMode.insertOrReplace,
       );
       batch.insertAll(
         db.loreChunks,

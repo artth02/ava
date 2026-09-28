@@ -286,6 +286,18 @@ void main() {
       expect(reply.answer, 'Iron can be mined by ship at Adir in Pyro (~44%) and Bloom in Pyro (~35%).');
     });
 
+    test('a place got more than one way names every way ("by ship or ROC")', () async {
+      final reply = await answer([
+        MineSite(
+            path: path([('Aberdeen', 'moon'), hurston, stanton]),
+            note: '',
+            relativeYield: 20,
+            method: SiteMethod.ship,
+            alsoBy: const {SiteMethod.roc}),
+      ]);
+      expect(reply.answer, contains('mined by ship or ROC'));
+    });
+
     test('a long list becomes an overview: systems by count, kinds of place, the richest',
         () async {
       final reply = await answer(sites);

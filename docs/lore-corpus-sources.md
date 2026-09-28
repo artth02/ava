@@ -46,7 +46,7 @@ full comparison.
 | `GET /api/vehicles/{slug}` (detail) | Full ship, `ports[]` complete including the gun; `uex_prices.purchase[]`/`rental[]` (where it's sold and rented, with prices); flight and ops stats (`speed.boost_forward`, `agility`, `fuel`, `quantum`, `armor`, `insurance`, `mass_total`) | One call per ship (297 total). This is *why* the builder is slow now — see budget below. A terminal can appear in both `purchase[]` and `rental[]`: one listing row, both prices. |
 | `GET /api/items` | **Every item** (12,361 rows, ~100 `type`s on 2026-09-28), paginated, **with `uex_prices`** (where each item is sold) and each type's own blocks (`shield`, `power_plant`, `cooler`, `quantum_drive.standard_jump`, `missile`, `vehicle_weapon`, `personal_weapon`, `emission`, `resource_network`, `distortion`, `durability`, `temperature_resistance`, `ports`, `is_base_variant`) | `type`/`sub_type` don't distinguish weapon *lines* (a Klaus & Werner laser repeater and someone else's ballistic cannon both report `sub_type: "Gun"`). Use `vehicle_weapon.type` ("Laser Repeater", or `personal_weapon.type`: "Sniper Rifle") for the family grouping instead. `itemKindOf` (`corpus_manifest.dart`) maps each `type` to an `ItemKind`; a type it doesn't know is stored as `other` and named in the log. `Cargo` (commodity crates) is skipped. Unlike commodities, item prices *are* on the list rows — no per-item detail call. An item port names what it holds by uuid (`equipped_item_uuid`), not class name. |
 | `GET /api/commodities` (list) | Commodity roster | **`uex_prices` is always `null` on the list response**, even with `?include=locations`. Real terminal buy/sell data only appears on the single-resource endpoint. |
-| `GET /api/commodities/{slug}?include=locations` (detail) | `uex_prices.purchase[]` — real per-terminal prices, dated | One call per commodity (206 total). The API reports `0` for the direction a terminal doesn't do (buy-only vs. sell-only) — converted to `null` on our side, never both null. Each terminal also carries `starmap_location {name, slug, type_name, parent_name, star_system_name}` — its uuid is a starmap id no other source uses, so the shop is joined to `Locations` by name (`resolveShopLocations`, see "Data model" below). |
+| `GET /api/commodities/{slug}?include=locations` (detail) | `uex_prices.purchase[]` — real per-terminal prices, dated; `kind` (harvestable / remains / mineable); `locations[]` — where it's got: each place's `name`, `type`, `parent_name`, `system`, and `resources[].group_name` (how) | One call per commodity (206 total). The API reports `0` for the direction a terminal doesn't do (buy-only vs. sell-only) — converted to `null` on our side, never both null. Each terminal also carries `starmap_location {name, slug, type_name, parent_name, star_system_name}` — its uuid is a starmap id no other source uses, so the shop is joined to `Locations` by name (`resolveShopLocations`, see "Data model" below). |
 | `GET /api/starsystems` | Official, multilingual system prose | Used directly from the list — no per-system detail call needed. |
 | `GET /api/galactapedia` | CIG's in-universe encyclopedia, multilingual, `translations` inline in the list | Filter out `"Pending review by the Ark research team..."` stub articles and anything under 30 characters — not every article has been written yet. |
 | `GET /api/blueprints` | Every crafting blueprint (1,606): `output_name`, `output_class`, `output.type_label`/`grade`, `craft_time_seconds`, `is_available_by_default`, `ingredients[{name, kind resource\|item, quantity_scu\|quantity}]` | Three rows have no `output_name` (named by `key`); 14 output names are shared by two blueprints. The list row has the ingredients; the detail has quality modifiers instead (not ingested). |
@@ -126,7 +126,7 @@ feature, not a "what's the X of Y" lookup). Pick these up only if a real
 question demonstrates a real gap, same discipline as everything else in this
 file.
 
-## Data model (schema v8, corpus v7)
+## Data model (schema v9, corpus v8)
 
 `lib/game/data/db/database.dart`. Identity and facet columns stay on the
 entity tables (they filter and disambiguate); **every stat lives in one typed
@@ -141,7 +141,7 @@ Items             id PK · name · nameNorm · family · kind · type · subType
                   · manufacturerId → Manufacturers · description · listed · baseVariant
 Ships             id PK · name · nameNorm · manufacturerId → Manufacturers · role · career
                   · sizeClass · description · hardpointSummary
-Commodities       id PK · name · nameNorm · kind (mineral|trade)
+Commodities       id PK · name · nameNorm · kind (mineral|harvestable|remains|trade)
 Locations         id PK · name · nameNorm · kind (free text) · parentId → Locations
 EntityAttributes  (entityKind, entityId, measure) PK · numValue REAL? · textValue TEXT?
                   CHECK exactly one value · index (measure, entityKind, numValue)
@@ -152,7 +152,8 @@ PortTypes         (ownerKind, ownerId, path → Ports, type, subType ('' = any))
 Shops             id PK · name · locationId → Locations
 ShopInventory     (shopId → Shops, itemId → Items|Commodities|Ships) PK
                   · priceBuy · priceSell · priceRent (ships)
-MineableSites     (commodityId → Commodities, locationId → Locations) PK · note
+MineableSites     (commodityId → Commodities, locationId → Locations, method) PK
+                  · yieldPercent? (Strata's relative yield) · note
 EntityImages      (entityKind, entityId → its entity) PK · url · thumbnailUrl? · width? · height?
                   · source (links only, see "Images")
 Blueprints        id PK · name · nameNorm · outputItemId? → Items · outputType · grade?
@@ -192,6 +193,23 @@ the API nor the wiki's own ship pages state their unit (starcitizen.tools
 shows the Hornet Mk II's "Hydrogen fuel 3.8", "Quantum fuel 0.9"); the
 quantum range is meters, confirmed by the same page showing 98,749,177,090 as
 "98.7 Gm".
+
+**Found-at: hand, ROC, plants, remains.** A commodity detail's `locations[]`
+says where it's got and how, by each resource's `group_name`
+(`parseFoundAt`): `Harvestables` and `Plants` are harvested, `Remains` are
+found (in caves and outposts), `FPS_Mineables` are mined by hand and
+`GroundVehicle_Mineables` by ROC. `SpaceShip_Mineables` is left to Strata,
+which has yields for it; a group the table doesn't know is named in the log
+and skipped. `resolveFoundAt` places each one the way shop places are placed
+(below: a known place by name, else a new one under its named parent or its
+system; the API's "Pyro System" is the system Pyro) and adds a
+`MineableSites` row, unless Strata already has that commodity at that place
+by that method: Strata's row has a yield, and the wiki's
+`relative_probability` is a spawn weight, never shown as one. On 2026-09-28:
+268 entries (147 hand for Janalite, Aphorite, Hadanite and Dolivine; 54 ROC;
+36 harvest; 31 remains), 139 new sites, 129 Strata already had. **Known gap:**
+creature drops (Kopion Horn, Valakkar Fang) have no `locations[]` in any
+source, so their answers say there's no location data.
 
 **Shop locations.** A terminal's `starmap_location` reuses an already-ingested
 location with the same normalized name (a system, a Strata site); otherwise it

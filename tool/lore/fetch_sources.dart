@@ -41,6 +41,10 @@ Future<void> main(List<String> args) async {
   final client =
       StarCitizenWikiClient(cacheDir: cacheDir == null ? null : Directory(cacheDir));
   final draft = CorpusDraft();
+  // The wiki's hand, ROC, plant and remains places, placed once every
+  // location source (systems, Strata) is in.
+  final foundAt = <FoundAtDraft>[];
+  final unknownGroups = <String, int>{};
   final manufacturers = <String, String>{}; // id -> name
 
   // A row whose images list had entries but no usable (https) link.
@@ -139,9 +143,15 @@ Future<void> main(List<String> args) async {
       final listJson = commodities[i];
       final slug = listJson['slug'] as String? ?? listJson['uuid'] as String;
       final detail = await client.fetchCommodityPrices(slug);
-      final json = {...listJson, 'uex_prices': detail['uex_prices']};
+      final json = {
+        ...listJson,
+        'uex_prices': detail['uex_prices'],
+        'kind': detail['kind'] ?? listJson['kind'],
+      };
       final parsed = parseCommodity(json);
       draft.commodities.add(parsed.commodity);
+      foundAt.addAll(parseFoundAt(detail, parsed.commodity.id,
+          onUnknownGroup: (g) => unknownGroups[g] = (unknownGroups[g] ?? 0) + 1));
       noteImage(parsed.image, json['images']);
       draft.shops.addAll(parsed.shops);
       draft.shopInventory.addAll(parsed.inventory);
@@ -265,6 +275,16 @@ Future<void> main(List<String> args) async {
   // place Strata already knows reuses that row.
   final placed = resolveShopLocations(draft);
   _log('shop locations: ${placed.added} new, ${placed.unplaced} shops without a place');
+  // After Strata, so a place Strata knows is reused and its yield row wins.
+  final found = resolveFoundAt(draft, foundAt);
+  final byMethod = <SiteMethod, int>{};
+  for (final f in foundAt) {
+    byMethod[f.method] = (byMethod[f.method] ?? 0) + 1;
+  }
+  _log('found-at (wiki): ${foundAt.length} entries '
+      '(${byMethod.entries.map((e) => '${e.key.name} ${e.value}').join(', ')}): ${found.added} sites added, '
+      '${found.strataHad} Strata already had, ${found.places} new places'
+      '${unknownGroups.isEmpty ? '' : '; groups with no method, skipped: ${unknownGroups.entries.map((e) => '${e.key} ${e.value}').join(', ')}'}');
 
   final chunks = buildChunks(draft);
   _log('${chunks.length} chunks built total');
@@ -387,7 +407,10 @@ Future<void> main(List<String> args) async {
     ],
     'mineableSites': [
       for (final m in draft.mineableSites)
-        {'commodityId': m.commodityId, 'locationId': m.locationId, 'note': m.note},
+        {
+          'commodityId': m.commodityId, 'locationId': m.locationId, 'method': m.method.name,
+          'yieldPercent': m.yieldPercent, 'note': m.note,
+        },
     ],
     'chunks': [
       for (final c in chunks)

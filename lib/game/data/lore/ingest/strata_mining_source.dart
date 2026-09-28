@@ -13,33 +13,9 @@
 library;
 
 import '../../../../core/text/normalize.dart';
-import '../../../domain/lore/lore_entities.dart' show SiteMethod;
 import 'draft_rows.dart';
 
 String? _text(dynamic v) => (v is String && v.isNotEmpty) ? v : null;
-
-final _yieldInNote = RegExp(r'~(\d+(?:\.\d+)?)% relative yield');
-
-/// Reads back the percentage [strataMineableSites] writes into a site's note
-/// (`"Ship mining, ~32.7% relative yield."`) — the note format is the
-/// contract, kept next to the writer so the two change together. Null for a
-/// note from any other source.
-double? parseRelativeYield(String note) {
-  final m = _yieldInNote.firstMatch(note);
-  return m == null ? null : double.parse(m.group(1)!);
-}
-
-/// The method label a site's note opens with ([strataMineableSites]'s
-/// `methodLabels`), read back; null for a note that names none.
-SiteMethod? parseSiteMethod(String note) {
-  final n = note.toLowerCase();
-  if (n.startsWith('ship mining')) return SiteMethod.ship;
-  if (n.startsWith('vehicle (roc) mining')) return SiteMethod.roc;
-  if (n.startsWith('hand mining')) return SiteMethod.hand;
-  if (n.startsWith('harvest')) return SiteMethod.harvest;
-  if (n.startsWith('remains')) return SiteMethod.remains;
-  return null;
-}
 
 num? _num(dynamic v) => v is num ? v : null;
 
@@ -240,13 +216,14 @@ List<MineableSiteDraft> strataMineableSites(
   final locations = (miningData['locations'] as Map?)?.cast<String, dynamic>() ?? const {};
   final locationOres = (miningData['location_ores'] as Map?)?.cast<String, dynamic>() ?? const {};
 
-  const methodLabels = {
-    'ship': 'Ship mining',
-    'vehicle': 'Vehicle (ROC) mining',
-    'fps': 'Hand mining',
+  const methods = {
+    'ship': (SiteMethod.ship, 'Ship mining'),
+    'vehicle': (SiteMethod.roc, 'Vehicle (ROC) mining'),
+    'fps': (SiteMethod.hand, 'Hand mining'),
   };
 
   final out = <MineableSiteDraft>[];
+  final seen = <(String, String, SiteMethod)>{};
   for (final entry in locationOres.entries) {
     final locMeta = locations[entry.key];
     final displayName =
@@ -262,7 +239,12 @@ List<MineableSiteDraft> strataMineableSites(
     for (final methodEntry in oresByMethod.entries) {
       final oreList = methodEntry.value;
       if (oreList is! List) continue;
-      final methodLabel = methodLabels[methodEntry.key] ?? '${methodEntry.key} mining';
+      final known = methods[methodEntry.key];
+      if (known == null) {
+        onSkip?.call('method:${methodEntry.key}');
+        continue;
+      }
+      final (method, methodLabel) = known;
       for (final oreRaw in oreList) {
         if (oreRaw is! Map) continue;
         final oreKey = _text(oreRaw['ore'] as String?);
@@ -273,13 +255,17 @@ List<MineableSiteDraft> strataMineableSites(
           onSkip?.call('commodity:$oreKey');
           continue;
         }
-        final prob = _num(oreRaw['relative_probability']);
+        // One ore listed twice at one place for one method: the first entry.
+        if (!seen.add((commodityId, locationId, method))) continue;
+        final prob = _num(oreRaw['relative_probability'])?.toDouble();
         final note = prob != null
             ? '$methodLabel, ~${prob.toStringAsFixed(1)}% relative yield.'
             : '$methodLabel.';
         out.add(MineableSiteDraft(
           commodityId: commodityId,
           locationId: locationId,
+          method: method,
+          yieldPercent: prob,
           note: note,
         ));
       }

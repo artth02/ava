@@ -235,9 +235,13 @@ CorpusIntegrityReport enforceCorpusIntegrity(CorpusDraft draft,
   for (final s in draft.shops) {
     check('shops.locationId', s.id, s.locationId, ids[EntityKind.location]!);
   }
+  final seenSites = <(String, String, SiteMethod)>{};
   for (final m in draft.mineableSites) {
     check('mineableSites.commodityId', m.locationId, m.commodityId, ids[EntityKind.commodity]!);
     check('mineableSites.locationId', m.commodityId, m.locationId, ids[EntityKind.location]!);
+    if (!seenSites.add((m.commodityId, m.locationId, m.method))) {
+      problems.add('mineableSites: ${m.commodityId} at ${m.locationId} by ${m.method.name} twice');
+    }
   }
   for (final l in draft.locations) {
     check('locations.parentId', l.id, l.parentId, ids[EntityKind.location]!);

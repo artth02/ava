@@ -242,6 +242,8 @@ void main() {
       expect(sites.single.commodityId, 'iron');
       expect(sites.single.locationId, 'strata_aaron_halo');
       expect(sites.single.note, 'Ship mining, ~20.8% relative yield.');
+      expect(sites.single.method, SiteMethod.ship);
+      expect(sites.single.yieldPercent, 20.75); // the note rounds it
     });
 
     test('skips an unresolvable ore and an unresolvable location, both counted', () {

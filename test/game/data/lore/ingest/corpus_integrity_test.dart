@@ -49,7 +49,8 @@ CorpusDraft _valid() => CorpusDraft(
             value: MeasureValue.number(1193)),
       ],
       mineableSites: const [
-        MineableSiteDraft(commodityId: 'Agricium', locationId: 'NYX', note: 'Ship mining.'),
+        MineableSiteDraft(
+            commodityId: 'Agricium', locationId: 'NYX', method: SiteMethod.ship, note: 'Ship mining.'),
       ],
     );
 
@@ -202,8 +203,12 @@ void main() {
           'locations.parentId');
       expectFails(
           (d) => d.mineableSites.add(const MineableSiteDraft(
-              commodityId: 'Agricium', locationId: 'GONE', note: '')),
+              commodityId: 'Agricium', locationId: 'GONE', method: SiteMethod.ship, note: '')),
           'mineableSites.locationId');
+      expectFails(
+          (d) => d.mineableSites.add(const MineableSiteDraft(
+              commodityId: 'Agricium', locationId: 'NYX', method: SiteMethod.ship, note: '')),
+          'mineableSites: Agricium at NYX by ship twice');
       expectFails(
           (d) => d.shopInventory.add(const ShopInventoryDraft(
               shopId: 'terminal-778', itemId: 'GONE', priceBuy: 1)),

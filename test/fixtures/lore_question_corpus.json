@@ -370,6 +370,30 @@
       "notContains": ["I don't have"]
     },
     {
+      "ask": "Where can I find Pitambu?",
+      "about": ["location"],
+      "contains": ["Pitambu can be harvested at", "Hurston"],
+      "notContains": ["I don't have", "mined"]
+    },
+    {
+      "ask": "Where can I mine Hadanite?",
+      "about": ["location"],
+      "contains": ["Hadanite", "mined by hand"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "Where do I find Ranta Dung?",
+      "about": ["location"],
+      "contains": ["Ranta Dung is found", "in Pyro", "Heading out to collect it?"],
+      "notContains": ["I don't have", "mined"]
+    },
+    {
+      "ask": "Where can I find Kopion Horn?",
+      "about": ["location"],
+      "contains": ["sell it at"],
+      "notContains": ["mined", "harvested", "found in"]
+    },
+    {
       "ask": "What are my blueprints?",
       "contains": ["I don't know which blueprints you own yet.", " blueprints, ", "Name one"],
       "notContains": ["Code Blue", "I don't have anything"]

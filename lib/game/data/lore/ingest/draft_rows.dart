@@ -4,10 +4,10 @@
 /// a database.
 library;
 
-import '../../../domain/lore/lore_entities.dart' show EntityKind;
+import '../../../domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 import '../../../domain/lore/measure.dart';
 
-export '../../../domain/lore/lore_entities.dart' show EntityKind;
+export '../../../domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 export '../../../domain/lore/measure.dart';
 
 class ManufacturerDraft {
@@ -243,7 +243,7 @@ class CommodityDraft {
   final String name;
   final String nameNorm;
 
-  /// `mineral|gas|harvestable|trade`.
+  /// `mineral|gas|harvestable|remains|trade`.
   final String kind;
   final String? description;
 }
@@ -443,12 +443,28 @@ class MineableSiteDraft {
   const MineableSiteDraft({
     required this.commodityId,
     required this.locationId,
+    required this.method,
+    this.yieldPercent,
     required this.note,
   });
 
   final String commodityId;
   final String locationId;
+  final SiteMethod method;
+
+  /// Strata's relative yield, percent; null from a source with none.
+  final double? yieldPercent;
   final String note;
+}
+
+/// A place the wiki's commodity detail says a commodity is got, and how,
+/// before the place has a `Locations` id (`resolveFoundAt`).
+class FoundAtDraft {
+  const FoundAtDraft({required this.commodityId, required this.method, required this.place});
+
+  final String commodityId;
+  final SiteMethod method;
+  final StarmapPlace place;
 }
 
 class ChunkDraft {

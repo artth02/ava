@@ -484,13 +484,15 @@ Future<void> _seedFixture(UniverseDatabase db) async {
     await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
           commodityId: 'Iron',
           locationId: id,
+          method: 'ship',
+          yieldPercent: Value(pct.toDouble()),
           note: 'Ship mining, ~${pct.toStringAsFixed(1)}% relative yield.',
         ));
   }
   await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
         commodityId: 'Quantanium',
         locationId: 'strata_blo',
-        note: 'Ship mining, ~4.2% relative yield.',
+        method: 'ship', yieldPercent: const Value(4.2), note: 'Ship mining, ~4.2% relative yield.',
       ));
   // Aluminum as the live data has it: most of it in Stanton, one site in
   // each of Pyro and Nyx — "What's the best system then?" ranks them.
@@ -514,6 +516,8 @@ Future<void> _seedFixture(UniverseDatabase db) async {
     await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
           commodityId: 'Aluminum',
           locationId: id,
+          method: 'ship',
+          yieldPercent: Value(pct.toDouble()),
           note: 'Ship mining, ~${pct.toStringAsFixed(1)}% relative yield.',
         ));
   }
@@ -534,7 +538,7 @@ Future<void> _seedFixture(UniverseDatabase db) async {
   }
   for (final id in ['strata_adir', 'strata_fairo', 'strata_pyro_inner_2', 'strata_lag_type_f']) {
     await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
-          commodityId: 'Tungsten', locationId: id, note: 'Ship mining, ~28.5% relative yield.'));
+          commodityId: 'Tungsten', locationId: id, method: 'ship', yieldPercent: const Value(28.5), note: 'Ship mining, ~28.5% relative yield.'));
   }
 
   // More iron than an answer names (live yields): the overview and the
@@ -550,6 +554,8 @@ Future<void> _seedFixture(UniverseDatabase db) async {
     await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
           commodityId: 'Iron',
           locationId: id,
+          method: 'ship',
+          yieldPercent: Value(pct.toDouble()),
           note: 'Ship mining, ~${pct.toStringAsFixed(1)}% relative yield.',
         ));
   }
@@ -594,4 +600,43 @@ Future<void> _seedFixture(UniverseDatabase db) async {
       id: 'm-challenge', title: 'A Challenging Contract', giver: const Value('Vaughn'), illegal: true));
   await db.into(db.blueprintDrops).insert(BlueprintDropsCompanion.insert(
       blueprintId: 'bp-killshot', missionId: 'm-challenge', poolId: 'p1', dropChance: 1, poolSize: 12));
+
+  // Found-at data as the wiki's commodity detail has it (live 4.10): a plant,
+  // an ore mined by hand, remains in caves, and a creature drop with no place.
+  for (final (id, name, kind, parent) in [
+    ('strata_abe', 'Aberdeen', 'moon', 'strata_hur'),
+    ('strata_ign', 'Ignis', 'moon', 'PYRO'),
+    ('strata_fue', 'Fuego', 'moon', 'PYRO'),
+  ]) {
+    await db.into(db.locations).insert(LocationsCompanion.insert(
+        id: id, name: name, nameNorm: normalizeName(name), kind: kind, parentId: Value(parent)));
+  }
+  for (final (id, name, kind) in [
+    ('Pitambu', 'Pitambu', 'harvestable'),
+    ('Hadanite', 'Hadanite', 'mineral'),
+    ('RantaDung', 'Ranta Dung', 'remains'),
+    ('KopionHorn', 'Kopion Horn', 'trade'),
+  ]) {
+    await db.into(db.commodities).insert(CommoditiesCompanion.insert(
+        id: id, name: name, nameNorm: normalizeName(name), kind: kind));
+  }
+  Future<void> site(String commodity, String location, String method, String note) =>
+      db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
+          commodityId: commodity, locationId: location, method: method, note: note));
+  await site('Pitambu', 'strata_hur', 'harvest', 'Harvested.');
+  await site('Pitambu', 'strata_mic', 'harvest', 'Harvested.');
+  await site('Hadanite', 'strata_abe', 'hand', 'Hand mining.');
+  // Kopion Horn has no place in any source, only terminals that buy it.
+  await db.into(db.shopInventory).insert(ShopInventoryCompanion.insert(
+      shopId: 'terminal-790', itemId: 'KopionHorn', priceSell: const Value(44000)));
+  for (var k = 1; k <= 7; k++) {
+    final id = 'starmap_cave_$k';
+    await db.into(db.locations).insert(LocationsCompanion.insert(
+        id: id,
+        name: 'Cave Outpost $k',
+        nameNorm: 'cave outpost $k',
+        kind: 'outpost',
+        parentId: Value(k.isOdd ? 'strata_ign' : 'strata_fue')));
+    await site('RantaDung', id, 'remains', 'Found as remains.');
+  }
 }

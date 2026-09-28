@@ -112,41 +112,95 @@ StarmapPlace? _starmapPlace(dynamic v) {
 /// "HUR-L1" in "HUR-L1 Green Glade Station".
 final _lagrangePrefix = RegExp(r'^([A-Z]{2,4}\d?-L\d)\s');
 
-/// Gives every shop a real `Locations` id: a terminal's starmap place reuses
-/// an already-ingested location of the same normalized name (a system, or a
-/// Strata site), else becomes a new one (`starmap_<slug>`, `kind: station`
-/// for man-made places) under its parent — the named parent when that's a
-/// known location, else its star system. Mutates [draft] (shops replaced,
-/// new locations appended). Returns how many locations were added and how
-/// many shops have no place at all (left with a null location).
-({int added, int unplaced}) resolveShopLocations(CorpusDraft draft) {
-  final existingByNorm = <String, String>{};
-  final kindById = <String, String>{};
-  for (final l in draft.locations) {
-    existingByNorm.putIfAbsent(l.nameNorm, () => l.id);
-    kindById[l.id] = l.kind;
-  }
-  final added = <String, LocationDraft>{};
-  var unplaced = 0;
-
-  String? parentFor(StarmapPlace place) {
-    String? named;
-    for (final name in [place.parentName, place.systemName]) {
-      if (name == null) continue;
-      named = existingByNorm[normalizeName(name)];
-      if (named != null) break;
+/// Turns the API's named places (a terminal's `starmap_location`, a
+/// commodity's found-at `locations[]`) into `Locations` ids: an
+/// already-ingested location of the same normalized name (a system, a
+/// Strata site, a planet) is reused, else a new one (`starmap_<key>`,
+/// `kind: station` for man-made places, else the API's type: `outpost`,
+/// `moon`…) under its parent: the named parent when that's a known
+/// location, else its star system ("Pyro System" is the system Pyro). New
+/// places are told apart by name and parent, so the several "Derelict
+/// Outpost"s on different moons stay several.
+class _PlaceResolver {
+  _PlaceResolver(this._draft) {
+    for (final l in _draft.locations) {
+      _existingByNorm.putIfAbsent(l.nameNorm, () => l.id);
+      _kindById[l.id] = l.kind;
     }
+  }
+
+  final CorpusDraft _draft;
+  final _existingByNorm = <String, String>{};
+  final _kindById = <String, String>{};
+  final _added = <String, LocationDraft>{};
+  final _byNameAndParent = <String, String>{};
+
+  int get added => _added.length;
+
+  String? _named(String? name) {
+    if (name == null) return null;
+    final norm = normalizeName(name);
+    return _existingByNorm[norm] ??
+        (norm.endsWith(' system')
+            ? _existingByNorm[norm.substring(0, norm.length - ' system'.length)]
+            : null);
+  }
+
+  String? _parentFor(StarmapPlace place) {
+    final named = _named(place.parentName) ?? _named(place.systemName);
     // A Lagrange station's API parent is its system ("HUR-L1 Green Glade
     // Station" -> Stanton); its name opens with the L-point it orbits, which
     // Strata places under its planet.
-    if (named == null || kindById[named] == 'system') {
+    if (named == null || _kindById[named] == 'system') {
       final lpoint = _lagrangePrefix.firstMatch(place.name)?.group(1);
-      final id = lpoint == null ? null : existingByNorm[normalizeName(lpoint)];
+      final id = lpoint == null ? null : _existingByNorm[normalizeName(lpoint)];
       if (id != null) return id;
     }
     return named;
   }
 
+  String idFor(StarmapPlace place) {
+    final norm = normalizeName(place.name);
+    final existing = _existingByNorm[norm];
+    if (existing != null) return existing;
+    // The same place by its API key (one terminal may name its parent,
+    // another not), else by name and parent.
+    final byKey = _added[place.key];
+    if (byKey != null) return byKey.id;
+    final parent = _parentFor(place);
+    final byName = _byNameAndParent['$norm|$parent'];
+    if (byName != null) return byName;
+    return _added.putIfAbsent(place.key, () {
+      final type = place.typeName;
+      final row = LocationDraft(
+        id: 'starmap_${place.key}',
+        name: place.name,
+        nameNorm: norm,
+        kind: type == null || type.startsWith('Manmade')
+            ? 'station'
+            : normalizeName(type).replaceAll(' ', '_'),
+        parentId: parent,
+      );
+      _kindById[row.id] = row.kind;
+      _byNameAndParent['$norm|$parent'] = row.id;
+      return row;
+    }).id;
+  }
+
+  /// Appends the places made so far to the draft.
+  void commit() {
+    _draft.locations.addAll(_added.values);
+    _added.clear();
+  }
+}
+
+/// Gives every shop a real `Locations` id ([_PlaceResolver]). Mutates
+/// [draft] (shops replaced, new locations appended). Returns how many
+/// locations were added and how many shops have no place at all (left with
+/// a null location).
+({int added, int unplaced}) resolveShopLocations(CorpusDraft draft) {
+  final places = _PlaceResolver(draft);
+  var unplaced = 0;
   for (var i = 0; i < draft.shops.length; i++) {
     final shop = draft.shops[i];
     final place = shop.place;
@@ -154,25 +208,99 @@ final _lagrangePrefix = RegExp(r'^([A-Z]{2,4}\d?-L\d)\s');
       unplaced++;
       continue;
     }
-    final norm = normalizeName(place.name);
-    final locationId = existingByNorm[norm] ??
-        added.putIfAbsent(place.key, () {
-          final type = place.typeName;
-          return LocationDraft(
-            id: 'starmap_${place.key}',
-            name: place.name,
-            nameNorm: norm,
-            kind: type == null || type.startsWith('Manmade')
-                ? 'station'
-                : normalizeName(type).replaceAll(' ', '_'),
-            parentId: parentFor(place),
-          );
-        }).id;
-    draft.shops[i] = ShopDraft(id: shop.id, name: shop.name, locationId: locationId);
+    draft.shops[i] = ShopDraft(id: shop.id, name: shop.name, locationId: places.idFor(place));
   }
-  draft.locations.addAll(added.values);
-  return (added: added.length, unplaced: unplaced);
+  final added = places.added;
+  places.commit();
+  return (added: added, unplaced: unplaced);
 }
+
+/// The wiki's found-at groups (`resources[].group_name`) and how each is
+/// got. Ship mining is Strata's (with yields), so `SpaceShip_Mineables` is
+/// not taken here.
+const Map<String, SiteMethod> _kFoundAtGroups = {
+  'Harvestables': SiteMethod.harvest,
+  'Plants': SiteMethod.harvest,
+  'Remains': SiteMethod.remains,
+  'FPS_Mineables': SiteMethod.hand,
+  'GroundVehicle_Mineables': SiteMethod.roc,
+};
+
+/// One commodity detail's `locations[]` → where it's got and how
+/// ([_kFoundAtGroups]), one entry per (place, method). A group this table
+/// doesn't know is reported through [onUnknownGroup], never guessed.
+List<FoundAtDraft> parseFoundAt(Map<String, dynamic> detail, String commodityId,
+    {void Function(String group)? onUnknownGroup}) {
+  final out = <FoundAtDraft>[];
+  final seen = <(String, SiteMethod)>{};
+  for (final loc in ((detail['locations'] as List?) ?? const []).whereType<Map>()) {
+    final name = _text(loc['name']);
+    final key = _text(loc['uuid']) ?? name;
+    if (name == null || key == null) continue;
+    for (final r in ((loc['resources'] as List?) ?? const []).whereType<Map>()) {
+      final group = _text(r['group_name']);
+      if (group == null || group == 'SpaceShip_Mineables') continue;
+      final method = _kFoundAtGroups[group];
+      if (method == null) {
+        onUnknownGroup?.call(group);
+        continue;
+      }
+      if (!seen.add((key, method))) continue;
+      out.add(FoundAtDraft(
+        commodityId: commodityId,
+        method: method,
+        place: StarmapPlace(
+          key: key,
+          name: name,
+          typeName: _text(loc['type']),
+          parentName: _text(loc['parent_name']),
+          systemName: _text(loc['system']),
+        ),
+      ));
+    }
+  }
+  return out;
+}
+
+/// Places every found-at entry ([_PlaceResolver]) and adds it as a
+/// `MineableSites` row, unless Strata already has that commodity at that
+/// place by that method (Strata's row has a yield; the wiki's number is a
+/// spawn weight). Mutates [draft]; returns the rows added, the ones Strata
+/// already had, and the places created.
+({int added, int strataHad, int places}) resolveFoundAt(
+    CorpusDraft draft, List<FoundAtDraft> foundAt) {
+  final places = _PlaceResolver(draft);
+  final have = {
+    for (final s in draft.mineableSites) (s.commodityId, s.locationId, s.method),
+  };
+  var added = 0;
+  var strataHad = 0;
+  for (final f in foundAt) {
+    final locationId = places.idFor(f.place);
+    if (!have.add((f.commodityId, locationId, f.method))) {
+      strataHad++;
+      continue;
+    }
+    draft.mineableSites.add(MineableSiteDraft(
+      commodityId: f.commodityId,
+      locationId: locationId,
+      method: f.method,
+      note: _kFoundAtNotes[f.method]!,
+    ));
+    added++;
+  }
+  final created = places.added;
+  places.commit();
+  return (added: added, strataHad: strataHad, places: created);
+}
+
+const _kFoundAtNotes = {
+  SiteMethod.harvest: 'Harvested.',
+  SiteMethod.remains: 'Found as remains.',
+  SiteMethod.hand: 'Hand mining.',
+  SiteMethod.roc: 'Vehicle (ROC) mining.',
+  SiteMethod.ship: 'Ship mining.',
+};
 
 /// `uex_prices.purchase[]` (and a ship's `rental[]`) → one [ShopDraft] per
 /// distinct terminal touched, one [ShopInventoryDraft] per terminal for
@@ -619,7 +747,14 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
     id: id,
     name: name,
     nameNorm: normalizeName(name),
-    kind: (json['is_mineable'] == true) ? 'mineral' : 'trade',
+    // The API's own kind first: a plant (Pitambu) or remains (Ranta Dung)
+    // also reports is_mineable.
+    kind: switch (_text(json['kind'])) {
+      'harvestable' => 'harvestable',
+      'remains' => 'remains',
+      'mineable' => 'mineral',
+      _ => json['is_mineable'] == true ? 'mineral' : 'trade',
+    },
     description: _localized(json['description']),
   );
   return (

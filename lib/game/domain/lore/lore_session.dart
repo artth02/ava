@@ -224,7 +224,7 @@ OfferActivity? offerFor(QuestionFrame frame, LoreContext ctx) {
     if (ctx.mineSites.length <= kMaxPlacesNamed) return null;
     if (ctx.mineSites.every((m) => m.path.isEmpty)) return null;
     const gathered = {SiteMethod.harvest, SiteMethod.remains};
-    return ctx.mineSites.every((m) => gathered.contains(m.method))
+    return ctx.mineSites.every((m) => m.methods.isNotEmpty && m.methods.every(gathered.contains))
         ? OfferActivity.collect
         : OfferActivity.mine;
   }

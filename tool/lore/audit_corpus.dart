@@ -283,6 +283,17 @@ void _listings(List<Map<String, dynamic>> inventory, List<Map<String, dynamic>> 
   _out('   commodities with mine sites: ${withSites.length}; '
       'with mining stats but no mine site: ${noSite.length}'
       '${noSite.isEmpty ? '' : ' (${noSite.join(', ')})'}');
+  // How each is got: Strata's ship/ROC/hand (with yields), the wiki's hand,
+  // ROC, plants and remains.
+  final byMethod = <String, ({int sites, Set<String> commodities})>{};
+  for (final s in sites) {
+    final m = s['method'] as String;
+    final kept = byMethod[m] ?? (sites: 0, commodities: <String>{});
+    byMethod[m] = (sites: kept.sites + 1, commodities: kept.commodities..add(s['commodityId'] as String));
+  }
+  _out('   sites by method: ${[
+    for (final e in byMethod.entries) '${e.key} ${e.value.sites} (${e.value.commodities.length} commodities)',
+  ].join(', ')}; with a yield: ${sites.where((s) => s['yieldPercent'] != null).length}');
   final minerals = entities
       .where((e) => e.kind == 'commodity' && RegExp(r'\((?:ore|raw)\)$', caseSensitive: false).hasMatch(e.name))
       .map((e) => e.name.replaceFirst(RegExp(r'\s*\((?:ore|raw)\)$', caseSensitive: false), ''))

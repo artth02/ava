@@ -873,4 +873,93 @@ void main() {
       expect(helmet.ports, isEmpty);
     });
   });
+
+  group('found-at: where a commodity is got by hand, ROC, harvesting or as remains', () {
+    Map<String, dynamic> place(String name, String type, String parent, String system,
+            List<String> groups) =>
+        {
+          'uuid': 'u-$name',
+          'name': name,
+          'type': type,
+          'parent_name': parent,
+          'system': system,
+          'resources': [
+            for (final g in groups) {'group_name': g, 'resource_kind': 'x'},
+          ],
+        };
+
+    test('each group is a method; ship mining is Strata\'s; an unknown group is '
+        'reported (live Pitambu, Ranta Dung, Hadanite shapes)', () {
+      final unknown = <String>[];
+      final found = parseFoundAt({
+        'locations': [
+          place('Hurston', 'Planet', 'Stanton', 'Stanton System', ['Harvestables']),
+          place('Ashland', 'Outpost', 'Ignis', 'Pyro System', ['Remains', 'Remains']),
+          place('Aberdeen', 'Moon', 'Hurston', 'Stanton System',
+              ['FPS_Mineables', 'GroundVehicle_Mineables', 'SpaceShip_Mineables']),
+          place('Monox', 'Planet', 'Pyro', 'Pyro System', ['Plants', 'Mystery']),
+        ],
+      }, 'X', onUnknownGroup: unknown.add);
+      expect(found.map((f) => '${f.place.name}:${f.method.name}'), [
+        'Hurston:harvest',
+        'Ashland:remains',
+        'Aberdeen:hand',
+        'Aberdeen:roc',
+        'Monox:harvest',
+      ]);
+      expect(unknown, ['Mystery']);
+      expect(found[1].place.parentName, 'Ignis');
+    });
+
+    test('placed: a known place is reused, a new one hangs under its named parent '
+        'or its system ("Pyro System" is Pyro); Strata\'s row for the same place and '
+        'method wins', () {
+      final draft = CorpusDraft(
+        commodities: const [
+          CommodityDraft(id: 'X', name: 'X', nameNorm: 'x', kind: 'mineral'),
+        ],
+        locations: const [
+          LocationDraft(id: 'PYRO', name: 'Pyro', nameNorm: 'pyro', kind: 'system'),
+          LocationDraft(id: 'STANTON', name: 'Stanton', nameNorm: 'stanton', kind: 'system'),
+          LocationDraft(
+              id: 'strata_hur', name: 'Hurston', nameNorm: 'hurston', kind: 'planet',
+              parentId: 'STANTON'),
+          LocationDraft(
+              id: 'strata_abe', name: 'Aberdeen', nameNorm: 'aberdeen', kind: 'moon',
+              parentId: 'strata_hur'),
+        ],
+        mineableSites: const [
+          MineableSiteDraft(
+              commodityId: 'X', locationId: 'strata_abe', method: SiteMethod.hand,
+              yieldPercent: 6, note: 'Hand mining, ~6.0% relative yield.'),
+        ],
+      );
+      final found = parseFoundAt({
+        'locations': [
+          place('Aberdeen', 'Moon', 'Hurston', 'Stanton System', ['FPS_Mineables']),
+          place('Hurston', 'Planet', 'Stanton', 'Stanton System', ['Harvestables']),
+          place('Ashland', 'Outpost', 'Ignis', 'Pyro System', ['Remains']),
+        ],
+      }, 'X');
+      final result = resolveFoundAt(draft, found);
+      expect((result.added, result.strataHad, result.places), (2, 1, 1));
+      final ashland = draft.locations.singleWhere((l) => l.name == 'Ashland');
+      expect(ashland.kind, 'outpost');
+      expect(ashland.parentId, 'PYRO');
+      final sites = {for (final s in draft.mineableSites) '${s.locationId}:${s.method.name}': s};
+      expect(sites.keys, unorderedEquals(['strata_abe:hand', 'strata_hur:harvest', '${ashland.id}:remains']));
+      expect(sites['strata_abe:hand']!.yieldPercent, 6);
+      expect(sites['strata_hur:harvest']!.yieldPercent, isNull);
+    });
+
+    test('the API\'s own commodity kind comes first: a plant or remains also says '
+        'is_mineable', () {
+      CommodityDraft kindOf(Map<String, dynamic> extra) =>
+          parseCommodity({'key': 'K', 'name': 'K', ...extra}).commodity;
+      expect(kindOf({'kind': 'harvestable', 'is_mineable': true}).kind, 'harvestable');
+      expect(kindOf({'kind': 'remains', 'is_mineable': true}).kind, 'remains');
+      expect(kindOf({'kind': 'mineable', 'is_mineable': true}).kind, 'mineral');
+      expect(kindOf({'is_mineable': false}).kind, 'trade');
+    });
+  });
 }

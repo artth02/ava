@@ -926,7 +926,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   /// "mined by ship", "mined by ship or hand", "harvested", "found" — from
   /// the sites' own methods.
   String _methodVerb(List<MineSite> sites) {
-    final methods = {for (final m in sites) ?m.method};
+    final methods = {for (final m in sites) ...m.methods};
     const labels = {SiteMethod.ship: 'ship', SiteMethod.roc: 'ROC', SiteMethod.hand: 'hand'};
     final mining = [
       for (final m in SiteMethod.values)

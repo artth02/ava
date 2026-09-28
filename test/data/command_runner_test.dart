@@ -104,7 +104,7 @@ Future<UniverseDatabase> _seedLoreDb() async {
     await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
         commodityId: 'Iron',
         locationId: 'strata_${moon.toLowerCase()}',
-        note: 'Ship mining, ~20.0% relative yield.'));
+        method: 'ship', yieldPercent: const Value(20.0), note: 'Ship mining, ~20.0% relative yield.'));
   }
   return db;
 }

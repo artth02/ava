@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
 
-import '../../domain/lore/lore_entities.dart' show EntityKind;
+import '../../domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 import '../../domain/lore/measure.dart';
 import '../lore/ingest/corpus_manifest.dart' show kCosmeticItemKindNames;
 
@@ -207,7 +207,7 @@ class Commodities extends Table {
   TextColumn get name => text()();
   TextColumn get nameNorm => text()();
 
-  /// `mineral|gas|harvestable|trade`.
+  /// `mineral|gas|harvestable|remains|trade`.
   TextColumn get kind => text()();
 
   @override
@@ -332,13 +332,24 @@ class EntityAttributes extends Table {
       const ['CHECK ((num_value IS NULL) <> (text_value IS NULL))'];
 }
 
+/// Where a commodity is got, and how: one row per (commodity, place, method)
+/// — ship, ROC and hand mining from Strata (with a yield); hand, ROC,
+/// harvesting and remains from the wiki's commodity detail (no yield: its
+/// number is a spawn weight, not a share of the rocks).
 class MineableSites extends Table {
   TextColumn get commodityId => text()();
   TextColumn get locationId => text()();
+
+  /// [SiteMethod.name].
+  TextColumn get method => text()();
+
+  /// This ore's share of the rocks there, in percent (Strata's relative
+  /// yield); null when the source gives none.
+  RealColumn get yieldPercent => real().nullable()();
   TextColumn get note => text()();
 
   @override
-  Set<Column<Object>> get primaryKey => {commodityId, locationId};
+  Set<Column<Object>> get primaryKey => {commodityId, locationId, method};
 }
 
 @TableIndex(name: 'idx_lore_chunks_entity_ref', columns: {#entityRef})
@@ -445,11 +456,15 @@ class MineableSiteRow {
   const MineableSiteRow({
     required this.commodityId,
     required this.locationId,
+    required this.method,
+    this.yieldPercent,
     required this.note,
   });
 
   final String commodityId;
   final String locationId;
+  final SiteMethod method;
+  final double? yieldPercent;
   final String note;
 }
 
@@ -498,7 +513,7 @@ class UniverseDatabase extends _$UniverseDatabase {
   /// Written into SQLite's `user_version` by Drift on create; the locator
   /// reads it back from the file header (`corpusSchemaVersion`) to tell an
   /// old corpus apart before ever opening it.
-  static const int kSchemaVersion = 8;
+  static const int kSchemaVersion = 9;
 
   @override
   int get schemaVersion => kSchemaVersion;
@@ -760,7 +775,11 @@ class UniverseDatabase extends _$UniverseDatabase {
     return [
       for (final r in rows)
         MineableSiteRow(
-            commodityId: r.commodityId, locationId: r.locationId, note: r.note),
+            commodityId: r.commodityId,
+            locationId: r.locationId,
+            method: SiteMethod.values.byName(r.method),
+            yieldPercent: r.yieldPercent,
+            note: r.note),
     ];
   }
 

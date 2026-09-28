@@ -147,6 +147,7 @@ void main() {
     await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
           commodityId: 'quantainium',
           locationId: 'stanton-levski',
+          method: 'ship',
           note: 'Unstable — extract and refine quickly.',
         ));
 

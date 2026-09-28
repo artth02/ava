@@ -3930,7 +3930,7 @@ class Commodity extends DataClass implements Insertable<Commodity> {
   final String name;
   final String nameNorm;
 
-  /// `mineral|gas|harvestable|trade`.
+  /// `mineral|gas|harvestable|remains|trade`.
   final String kind;
   const Commodity({
     required this.id,
@@ -6592,6 +6592,26 @@ class $MineableSitesTable extends MineableSites
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _methodMeta = const VerificationMeta('method');
+  @override
+  late final GeneratedColumn<String> method = GeneratedColumn<String>(
+    'method',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _yieldPercentMeta = const VerificationMeta(
+    'yieldPercent',
+  );
+  @override
+  late final GeneratedColumn<double> yieldPercent = GeneratedColumn<double>(
+    'yield_percent',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
@@ -6602,7 +6622,13 @@ class $MineableSitesTable extends MineableSites
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [commodityId, locationId, note];
+  List<GeneratedColumn> get $columns => [
+    commodityId,
+    locationId,
+    method,
+    yieldPercent,
+    note,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -6634,6 +6660,23 @@ class $MineableSitesTable extends MineableSites
     } else if (isInserting) {
       context.missing(_locationIdMeta);
     }
+    if (data.containsKey('method')) {
+      context.handle(
+        _methodMeta,
+        method.isAcceptableOrUnknown(data['method']!, _methodMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_methodMeta);
+    }
+    if (data.containsKey('yield_percent')) {
+      context.handle(
+        _yieldPercentMeta,
+        yieldPercent.isAcceptableOrUnknown(
+          data['yield_percent']!,
+          _yieldPercentMeta,
+        ),
+      );
+    }
     if (data.containsKey('note')) {
       context.handle(
         _noteMeta,
@@ -6646,7 +6689,7 @@ class $MineableSitesTable extends MineableSites
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {commodityId, locationId};
+  Set<GeneratedColumn> get $primaryKey => {commodityId, locationId, method};
   @override
   MineableSite map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -6659,6 +6702,14 @@ class $MineableSitesTable extends MineableSites
         DriftSqlType.string,
         data['${effectivePrefix}location_id'],
       )!,
+      method: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}method'],
+      )!,
+      yieldPercent: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}yield_percent'],
+      ),
       note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}note'],
@@ -6675,10 +6726,19 @@ class $MineableSitesTable extends MineableSites
 class MineableSite extends DataClass implements Insertable<MineableSite> {
   final String commodityId;
   final String locationId;
+
+  /// [SiteMethod.name].
+  final String method;
+
+  /// This ore's share of the rocks there, in percent (Strata's relative
+  /// yield); null when the source gives none.
+  final double? yieldPercent;
   final String note;
   const MineableSite({
     required this.commodityId,
     required this.locationId,
+    required this.method,
+    this.yieldPercent,
     required this.note,
   });
   @override
@@ -6686,6 +6746,10 @@ class MineableSite extends DataClass implements Insertable<MineableSite> {
     final map = <String, Expression>{};
     map['commodity_id'] = Variable<String>(commodityId);
     map['location_id'] = Variable<String>(locationId);
+    map['method'] = Variable<String>(method);
+    if (!nullToAbsent || yieldPercent != null) {
+      map['yield_percent'] = Variable<double>(yieldPercent);
+    }
     map['note'] = Variable<String>(note);
     return map;
   }
@@ -6694,6 +6758,10 @@ class MineableSite extends DataClass implements Insertable<MineableSite> {
     return MineableSitesCompanion(
       commodityId: Value(commodityId),
       locationId: Value(locationId),
+      method: Value(method),
+      yieldPercent: yieldPercent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(yieldPercent),
       note: Value(note),
     );
   }
@@ -6706,6 +6774,8 @@ class MineableSite extends DataClass implements Insertable<MineableSite> {
     return MineableSite(
       commodityId: serializer.fromJson<String>(json['commodityId']),
       locationId: serializer.fromJson<String>(json['locationId']),
+      method: serializer.fromJson<String>(json['method']),
+      yieldPercent: serializer.fromJson<double?>(json['yieldPercent']),
       note: serializer.fromJson<String>(json['note']),
     );
   }
@@ -6715,6 +6785,8 @@ class MineableSite extends DataClass implements Insertable<MineableSite> {
     return <String, dynamic>{
       'commodityId': serializer.toJson<String>(commodityId),
       'locationId': serializer.toJson<String>(locationId),
+      'method': serializer.toJson<String>(method),
+      'yieldPercent': serializer.toJson<double?>(yieldPercent),
       'note': serializer.toJson<String>(note),
     };
   }
@@ -6722,10 +6794,14 @@ class MineableSite extends DataClass implements Insertable<MineableSite> {
   MineableSite copyWith({
     String? commodityId,
     String? locationId,
+    String? method,
+    Value<double?> yieldPercent = const Value.absent(),
     String? note,
   }) => MineableSite(
     commodityId: commodityId ?? this.commodityId,
     locationId: locationId ?? this.locationId,
+    method: method ?? this.method,
+    yieldPercent: yieldPercent.present ? yieldPercent.value : this.yieldPercent,
     note: note ?? this.note,
   );
   MineableSite copyWithCompanion(MineableSitesCompanion data) {
@@ -6736,6 +6812,10 @@ class MineableSite extends DataClass implements Insertable<MineableSite> {
       locationId: data.locationId.present
           ? data.locationId.value
           : this.locationId,
+      method: data.method.present ? data.method.value : this.method,
+      yieldPercent: data.yieldPercent.present
+          ? data.yieldPercent.value
+          : this.yieldPercent,
       note: data.note.present ? data.note.value : this.note,
     );
   }
@@ -6745,50 +6825,66 @@ class MineableSite extends DataClass implements Insertable<MineableSite> {
     return (StringBuffer('MineableSite(')
           ..write('commodityId: $commodityId, ')
           ..write('locationId: $locationId, ')
+          ..write('method: $method, ')
+          ..write('yieldPercent: $yieldPercent, ')
           ..write('note: $note')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(commodityId, locationId, note);
+  int get hashCode =>
+      Object.hash(commodityId, locationId, method, yieldPercent, note);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is MineableSite &&
           other.commodityId == this.commodityId &&
           other.locationId == this.locationId &&
+          other.method == this.method &&
+          other.yieldPercent == this.yieldPercent &&
           other.note == this.note);
 }
 
 class MineableSitesCompanion extends UpdateCompanion<MineableSite> {
   final Value<String> commodityId;
   final Value<String> locationId;
+  final Value<String> method;
+  final Value<double?> yieldPercent;
   final Value<String> note;
   final Value<int> rowid;
   const MineableSitesCompanion({
     this.commodityId = const Value.absent(),
     this.locationId = const Value.absent(),
+    this.method = const Value.absent(),
+    this.yieldPercent = const Value.absent(),
     this.note = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MineableSitesCompanion.insert({
     required String commodityId,
     required String locationId,
+    required String method,
+    this.yieldPercent = const Value.absent(),
     required String note,
     this.rowid = const Value.absent(),
   }) : commodityId = Value(commodityId),
        locationId = Value(locationId),
+       method = Value(method),
        note = Value(note);
   static Insertable<MineableSite> custom({
     Expression<String>? commodityId,
     Expression<String>? locationId,
+    Expression<String>? method,
+    Expression<double>? yieldPercent,
     Expression<String>? note,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (commodityId != null) 'commodity_id': commodityId,
       if (locationId != null) 'location_id': locationId,
+      if (method != null) 'method': method,
+      if (yieldPercent != null) 'yield_percent': yieldPercent,
       if (note != null) 'note': note,
       if (rowid != null) 'rowid': rowid,
     });
@@ -6797,12 +6893,16 @@ class MineableSitesCompanion extends UpdateCompanion<MineableSite> {
   MineableSitesCompanion copyWith({
     Value<String>? commodityId,
     Value<String>? locationId,
+    Value<String>? method,
+    Value<double?>? yieldPercent,
     Value<String>? note,
     Value<int>? rowid,
   }) {
     return MineableSitesCompanion(
       commodityId: commodityId ?? this.commodityId,
       locationId: locationId ?? this.locationId,
+      method: method ?? this.method,
+      yieldPercent: yieldPercent ?? this.yieldPercent,
       note: note ?? this.note,
       rowid: rowid ?? this.rowid,
     );
@@ -6816,6 +6916,12 @@ class MineableSitesCompanion extends UpdateCompanion<MineableSite> {
     }
     if (locationId.present) {
       map['location_id'] = Variable<String>(locationId.value);
+    }
+    if (method.present) {
+      map['method'] = Variable<String>(method.value);
+    }
+    if (yieldPercent.present) {
+      map['yield_percent'] = Variable<double>(yieldPercent.value);
     }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
@@ -6831,6 +6937,8 @@ class MineableSitesCompanion extends UpdateCompanion<MineableSite> {
     return (StringBuffer('MineableSitesCompanion(')
           ..write('commodityId: $commodityId, ')
           ..write('locationId: $locationId, ')
+          ..write('method: $method, ')
+          ..write('yieldPercent: $yieldPercent, ')
           ..write('note: $note, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -11317,6 +11425,8 @@ typedef $$MineableSitesTableCreateCompanionBuilder =
     MineableSitesCompanion Function({
       required String commodityId,
       required String locationId,
+      required String method,
+      Value<double?> yieldPercent,
       required String note,
       Value<int> rowid,
     });
@@ -11324,6 +11434,8 @@ typedef $$MineableSitesTableUpdateCompanionBuilder =
     MineableSitesCompanion Function({
       Value<String> commodityId,
       Value<String> locationId,
+      Value<String> method,
+      Value<double?> yieldPercent,
       Value<String> note,
       Value<int> rowid,
     });
@@ -11344,6 +11456,16 @@ class $$MineableSitesTableFilterComposer
 
   ColumnFilters<String> get locationId => $composableBuilder(
     column: $table.locationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get method => $composableBuilder(
+    column: $table.method,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get yieldPercent => $composableBuilder(
+    column: $table.yieldPercent,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11372,6 +11494,16 @@ class $$MineableSitesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get method => $composableBuilder(
+    column: $table.method,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get yieldPercent => $composableBuilder(
+    column: $table.yieldPercent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get note => $composableBuilder(
     column: $table.note,
     builder: (column) => ColumnOrderings(column),
@@ -11394,6 +11526,14 @@ class $$MineableSitesTableAnnotationComposer
 
   GeneratedColumn<String> get locationId => $composableBuilder(
     column: $table.locationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get method =>
+      $composableBuilder(column: $table.method, builder: (column) => column);
+
+  GeneratedColumn<double> get yieldPercent => $composableBuilder(
+    column: $table.yieldPercent,
     builder: (column) => column,
   );
 
@@ -11440,11 +11580,15 @@ class $$MineableSitesTableTableManager
               ({
                 Value<String> commodityId = const Value.absent(),
                 Value<String> locationId = const Value.absent(),
+                Value<String> method = const Value.absent(),
+                Value<double?> yieldPercent = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MineableSitesCompanion(
                 commodityId: commodityId,
                 locationId: locationId,
+                method: method,
+                yieldPercent: yieldPercent,
                 note: note,
                 rowid: rowid,
               ),
@@ -11452,11 +11596,15 @@ class $$MineableSitesTableTableManager
               ({
                 required String commodityId,
                 required String locationId,
+                required String method,
+                Value<double?> yieldPercent = const Value.absent(),
                 required String note,
                 Value<int> rowid = const Value.absent(),
               }) => MineableSitesCompanion.insert(
                 commodityId: commodityId,
                 locationId: locationId,
+                method: method,
+                yieldPercent: yieldPercent,
                 note: note,
                 rowid: rowid,
               ),

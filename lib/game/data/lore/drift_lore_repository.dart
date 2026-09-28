@@ -12,7 +12,6 @@ import '../../domain/lore/lore_entities.dart';
 import '../db/database.dart';
 import 'chunk_vectors.dart';
 import 'entity_index.dart';
-import 'ingest/strata_mining_source.dart' show parseRelativeYield, parseSiteMethod;
 
 const _facetPriority = [Facet.size, Facet.grade, Facet.variant, Facet.ship];
 
@@ -804,27 +803,31 @@ class DriftLoreRepository implements LoreRepository {
   }
 
   /// Richest sites first, one entry per place — the same belt can appear once
-  /// per mining method (ship/ROC/hand), and the answer lists places, not
-  /// methods.
+  /// per method (ship/ROC/hand), and the answer lists places, not methods:
+  /// the richest row stands for the place, and the others' methods ride
+  /// along ([MineSite.alsoBy]) so "mined by ship or ROC" stays true.
   Future<List<MineSite>> _mineSites(List<String> commodityIds) async {
-    final byPlace = <String, MineSite>{};
+    final byPlace = <String, List<MineableSiteRow>>{};
     for (final id in commodityIds) {
       for (final s in await _db.sitesFor(id)) {
-        final site = MineSite(
-          path: _pathFor(s.locationId),
-          note: s.note,
-          relativeYield: parseRelativeYield(s.note),
-          method: parseSiteMethod(s.note),
-        );
-        final place = site.path.place?.id ?? s.locationId;
-        final kept = byPlace[place];
-        if (kept == null || (site.relativeYield ?? -1) > (kept.relativeYield ?? -1)) {
-          byPlace[place] = site;
-        }
+        (byPlace[s.locationId] ??= []).add(s);
       }
     }
-    return byPlace.values.toList()
-      ..sort((a, b) => (b.relativeYield ?? -1).compareTo(a.relativeYield ?? -1));
+    final sites = [
+      for (final rows in byPlace.values)
+        () {
+          final best = rows.reduce(
+              (a, b) => (b.yieldPercent ?? -1) > (a.yieldPercent ?? -1) ? b : a);
+          return MineSite(
+            path: _pathFor(best.locationId),
+            note: best.note,
+            relativeYield: best.yieldPercent,
+            method: best.method,
+            alsoBy: {for (final r in rows) r.method}..remove(best.method),
+          );
+        }(),
+    ];
+    return sites..sort((a, b) => (b.relativeYield ?? -1).compareTo(a.relativeYield ?? -1));
   }
 
   /// Nearest-first ancestor path ("Magda", "Hurston", "Stanton") walked in

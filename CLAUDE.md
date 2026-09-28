@@ -561,6 +561,16 @@ at names within the edit budget's length; a family-type alias ("sniper
 rifle") is built only for `kFamilyAliasApiTypes` (an armor `sub_type` like
 "Light" would otherwise name a family and break "light fighter").
 
+**Found-at** (schema 9). `MineableSites` is one row per (commodity, place,
+method) with `method` and `yieldPercent` columns (no more reading them back
+out of the note): Strata's ship/ROC/hand mining with yields, plus the wiki
+commodity detail's hand, ROC, plant and remains places (`parseFoundAt`,
+`resolveFoundAt`; Strata's row wins a duplicate). `_mineSites` lists a place
+once, by its richest row, and keeps its other methods in `MineSite.alsoBy`,
+so "mined by ship or ROC", "can be harvested at", "found … Heading out to
+collect it?" all come from `MineSite.methods`. Creature drops have no place
+in any source: an honest "I don't have location data".
+
 ## Windows installer
 
 `installer/ava.iss` (Inno Setup 6) builds a per-user `Setup.exe` from the Flutter Release folder;
