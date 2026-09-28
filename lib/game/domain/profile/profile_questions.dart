@@ -138,16 +138,10 @@ class ProfileQuestions {
   /// What's on one of the pilot's ships: stock, with what they fitted in
   /// its place (a fitted part replaces its port's whole subtree).
   Future<String> _loadout(OwnedShip ship, PilotSnapshot pilot) async {
-    final ports = await _catalog.shipPorts(ship.shipId);
-    final fitted = {for (final f in pilot.fittingsOf(ship.id)) f.portPath: f};
-    bool underFitted(PortSpec p) => fitted.keys.any((f) => p.path.startsWith('$f/'));
+    final slots = await resolveLoadout(_catalog, ship.shipId, pilot.fittedOn(ship.id));
     final held = <({String itemId, bool yours})>[
-      for (final p in ports)
-        if (!underFitted(p))
-          if (fitted[p.path] case final f?)
-            (itemId: f.itemId, yours: true)
-          else if (p.stockItemId case final stock?)
-            (itemId: stock, yours: false),
+      for (final s in slots)
+        if (s.itemId case final id?) (itemId: id, yours: s.fitted),
     ];
     final specs = await _catalog.items({for (final h in held) h.itemId});
     final counts = <(String, bool), int>{};

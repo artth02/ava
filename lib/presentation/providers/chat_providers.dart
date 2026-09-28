@@ -157,9 +157,9 @@ class ChatLog extends Notifier<List<ChatMessage>> {
   }
 }
 
-enum ConversationTab { chat, log }
+enum ConversationTab { chat, log, hangar }
 
-/// Which of the main page's two views fills the conversation area; starts on
-/// the chat every launch.
+/// Which of the main page's views fills the conversation area (the chat, the
+/// log stream, the pilot's Hangar); starts on the chat every launch.
 final conversationTabProvider =
     StateProvider<ConversationTab>((_) => ConversationTab.chat);

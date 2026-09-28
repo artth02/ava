@@ -10,6 +10,7 @@ import '../../../core/trace/command_trace.dart';
 import '../../domain/lore/passage_relevance.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../db/database.dart';
+import 'blueprint_infos.dart';
 import 'chunk_vectors.dart';
 import 'entity_index.dart';
 
@@ -297,43 +298,10 @@ class DriftLoreRepository implements LoreRepository {
     required List<String> names,
   }) async {
     if (itemIds.isEmpty && names.isEmpty) return const [];
-    final rows = {
-      for (final b in [
-        if (itemIds.isNotEmpty) ...await _db.blueprintsMaking(itemIds),
-        if (names.isNotEmpty) ...await _db.blueprintsNamed(names),
-      ])
-        b.id: b,
-    };
-    if (rows.isEmpty) return const [];
-    final ingredients = <String, List<BlueprintIngredient>>{};
-    for (final i in await _db.ingredientsOf(rows.keys)) {
-      (ingredients[i.blueprintId] ??= []).add(BlueprintIngredient(
-          name: i.name, quantity: i.quantity, quantityScu: i.quantityScu));
-    }
-    final drops = <String, List<BlueprintDrop>>{};
-    for (final (:drop, :mission) in await _db.dropsOf(rows.keys)) {
-      (drops[drop.blueprintId] ??= []).add(BlueprintDrop(
-        missionTitle: mission.title,
-        giver: mission.giver,
-        illegal: mission.illegal,
-        dropChance: drop.dropChance,
-        poolSize: drop.poolSize,
-      ));
-    }
-    return [
-      for (final b in rows.values)
-        BlueprintInfo(
-          id: b.id,
-          name: b.name,
-          outputType: b.outputType,
-          grade: b.grade,
-          outputItemId: b.outputItemId,
-          craftSeconds: b.craftSeconds,
-          defaultAvailable: b.defaultAvailable,
-          ingredients: ingredients[b.id] ?? const [],
-          drops: drops[b.id] ?? const [],
-        ),
-    ];
+    return loadBlueprintInfos(_db, [
+      if (itemIds.isNotEmpty) ...await _db.blueprintsMaking(itemIds),
+      if (names.isNotEmpty) ...await _db.blueprintsNamed(names),
+    ]);
   }
 
   Future<List<LoreCandidate>> _blueprintCandidates(List<BlueprintRow> rows) async => [

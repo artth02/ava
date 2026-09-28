@@ -4,6 +4,7 @@ import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/providers/ava_state_provider.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/chat_providers.dart';
+import 'package:ava/presentation/providers/hangar_providers.dart';
 import 'package:ava/presentation/providers/listening_providers.dart';
 import 'package:ava/presentation/screens/tactical/ask_field.dart';
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
@@ -11,6 +12,8 @@ import 'package:ava/presentation/screens/tactical/chat_view.dart';
 import 'package:ava/presentation/screens/tactical/console_log_view.dart';
 import 'package:ava/presentation/screens/tactical/tactical_panel.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
+import 'package:ava/presentation/widgets/ava_state_logo.dart';
+import 'package:ava/game/presentation/screens/hangar/hangar_screen.dart';
 import 'package:ava/presentation/widgets/ava_voice_bars.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,6 +51,8 @@ Future<void> _pump(WidgetTester tester,
       voiceListenerProvider.overrideWithValue(TestVoiceListener()),
       logPanelVisibleProvider.overrideWith(() => _LogPanel(chatShown)),
       chatLogProvider.overrideWith(() => _Chat(chat)),
+      // No corpus: the Hangar says so rather than reach for the disk.
+      hangarCatalogProvider.overrideWith((ref) async => null),
     ],
     child: MaterialApp(
       theme: AvaTheme.build(),
@@ -86,6 +91,26 @@ void main() {
     await tester.tap(find.text('CHAT'));
     await tester.pump();
     expect(find.byType(ChatView), findsOneWidget);
+  });
+
+  testWidgets('the HANGAR tab shows the Hangar under the tabs, without the wordmark or bars',
+      (tester) async {
+    await _pump(tester, chatShown: true);
+    expect(find.byType(AvaStateLogo), findsOneWidget);
+
+    await tester.tap(find.text('HANGAR'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(HangarView), findsOneWidget);
+    expect(find.text('Ships'), findsOneWidget);
+    expect(find.byType(AskField), findsOneWidget, reason: 'the ask field stays under every tab');
+    expect(find.byType(AvaStateLogo), findsNothing);
+    expect(find.byType(AvaVoiceBars), findsNothing);
+
+    await tester.tap(find.text('CHAT'));
+    await tester.pump();
+    expect(find.byType(AvaStateLogo), findsOneWidget);
   });
 
   testWidgets('compact: the latest exchange and the big bars, no field',

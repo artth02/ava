@@ -1116,6 +1116,288 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{ms} ms'**
   String loreLatencyMs(int ms);
+
+  /// No description provided for @loreShowPicturesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show pictures'**
+  String get loreShowPicturesTitle;
+
+  /// No description provided for @loreShowPicturesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer.'**
+  String get loreShowPicturesSubtitle;
+
+  /// Main page tab beside Chat and Logs: the pilot's ships, cargo, items and blueprints.
+  ///
+  /// In en, this message translates to:
+  /// **'Hangar'**
+  String get hangarTab;
+
+  /// No description provided for @hangarTabShips.
+  ///
+  /// In en, this message translates to:
+  /// **'Ships'**
+  String get hangarTabShips;
+
+  /// No description provided for @hangarTabCargo.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo'**
+  String get hangarTabCargo;
+
+  /// No description provided for @hangarTabItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get hangarTabItems;
+
+  /// No description provided for @hangarTabBlueprints.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprints'**
+  String get hangarTabBlueprints;
+
+  /// No description provided for @hangarTabHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get hangarTabHistory;
+
+  /// No description provided for @hangarNoCorpus.
+  ///
+  /// In en, this message translates to:
+  /// **'The Hangar needs the universe data. Check Configuration, Lore.'**
+  String get hangarNoCorpus;
+
+  /// No description provided for @hangarSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name'**
+  String get hangarSearchHint;
+
+  /// No description provided for @hangarAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get hangarAdd;
+
+  /// No description provided for @hangarAddShip.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a ship'**
+  String get hangarAddShip;
+
+  /// No description provided for @hangarAddCargo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add cargo'**
+  String get hangarAddCargo;
+
+  /// No description provided for @hangarAddItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an item'**
+  String get hangarAddItem;
+
+  /// No description provided for @hangarAddBlueprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a blueprint'**
+  String get hangarAddBlueprint;
+
+  /// No description provided for @hangarRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get hangarRemove;
+
+  /// No description provided for @hangarNoShips.
+  ///
+  /// In en, this message translates to:
+  /// **'No ships yet. Add one here, or tell A.V.A \"I bought a Gladius\".'**
+  String get hangarNoShips;
+
+  /// No description provided for @hangarNoCargo.
+  ///
+  /// In en, this message translates to:
+  /// **'No cargo yet. Add some here, or tell A.V.A \"I mined 32 SCU of Iron\".'**
+  String get hangarNoCargo;
+
+  /// No description provided for @hangarNoItems.
+  ///
+  /// In en, this message translates to:
+  /// **'No items yet. Add one here, or tell A.V.A \"I got a Medical Pen\".'**
+  String get hangarNoItems;
+
+  /// No description provided for @hangarNoBlueprints.
+  ///
+  /// In en, this message translates to:
+  /// **'No blueprints yet. Add one here, or tell A.V.A \"I got the Killshot Rifle blueprint\".'**
+  String get hangarNoBlueprints;
+
+  /// No description provided for @hangarNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recorded yet.'**
+  String get hangarNoHistory;
+
+  /// No description provided for @hangarPickShip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a ship to see its loadout.'**
+  String get hangarPickShip;
+
+  /// No description provided for @hangarNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname'**
+  String get hangarNickname;
+
+  /// No description provided for @hangarResetStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to stock'**
+  String get hangarResetStock;
+
+  /// No description provided for @hangarRemoveShip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove ship'**
+  String get hangarRemoveShip;
+
+  /// Badge on a loadout port holding a part the pilot fitted (not stock).
+  ///
+  /// In en, this message translates to:
+  /// **'YOURS'**
+  String get hangarYours;
+
+  /// No description provided for @hangarEmptyPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get hangarEmptyPort;
+
+  /// No description provided for @hangarNoLoadout.
+  ///
+  /// In en, this message translates to:
+  /// **'No swappable parts on record for this ship.'**
+  String get hangarNoLoadout;
+
+  /// No description provided for @hangarPickPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a part'**
+  String get hangarPickPart;
+
+  /// No description provided for @hangarStockOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to stock: {name}'**
+  String hangarStockOption(String name);
+
+  /// No description provided for @hangarNoParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the data fits this port.'**
+  String get hangarNoParts;
+
+  /// No description provided for @hangarPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} aUEC'**
+  String hangarPrice(String price);
+
+  /// No description provided for @hangarScu.
+  ///
+  /// In en, this message translates to:
+  /// **'{scu} SCU'**
+  String hangarScu(String scu);
+
+  /// No description provided for @hangarSellFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Best sale: {value} aUEC at {where}'**
+  String hangarSellFor(String value, String where);
+
+  /// No description provided for @hangarNoBuyer.
+  ///
+  /// In en, this message translates to:
+  /// **'No terminal buys it.'**
+  String get hangarNoBuyer;
+
+  /// No description provided for @hangarAmountScu.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount (SCU)'**
+  String get hangarAmountScu;
+
+  /// No description provided for @hangarQuantity.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity'**
+  String get hangarQuantity;
+
+  /// No description provided for @hangarAllKinds.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get hangarAllKinds;
+
+  /// Badge on a blueprint the pilot has.
+  ///
+  /// In en, this message translates to:
+  /// **'OWNED'**
+  String get hangarOwned;
+
+  /// No description provided for @hangarDefaultBlueprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Available from the start.'**
+  String get hangarDefaultBlueprint;
+
+  /// No description provided for @hangarDropsFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Can drop from'**
+  String get hangarDropsFrom;
+
+  /// No description provided for @hangarNoDrops.
+  ///
+  /// In en, this message translates to:
+  /// **'No mission drops on record.'**
+  String get hangarNoDrops;
+
+  /// No description provided for @hangarNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs'**
+  String get hangarNeeds;
+
+  /// No description provided for @hangarUndoRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Something changed it since: undo the later change first.'**
+  String get hangarUndoRefused;
+
+  /// History row: the change came from something the pilot said aloud.
+  ///
+  /// In en, this message translates to:
+  /// **'said'**
+  String get hangarSourceVoice;
+
+  /// No description provided for @hangarSourceTyped.
+  ///
+  /// In en, this message translates to:
+  /// **'typed'**
+  String get hangarSourceTyped;
+
+  /// No description provided for @hangarSourceManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Hangar'**
+  String get hangarSourceManual;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

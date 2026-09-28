@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/ava_state_logo.dart';
 import '../../widgets/ava_voice_bars.dart';
@@ -16,7 +17,8 @@ import 'chat_view.dart';
 /// the sidebar; voice settings from the sidebar's Settings row.
 ///
 /// The voice bars move with the compact switch:
-///  - chat shown: wordmark · compact bars · CHAT | LOG · ask field
+///  - chat shown: wordmark · compact bars · CHAT | LOG | HANGAR · ask field
+///    (on the Hangar tab, no wordmark or bars: the editor gets the height)
 ///  - compact:    wordmark · [latest exchange · bars], the pair sitting low in
 ///    the space below — so there is a wide gap between the wordmark and the
 ///    exchange, and only a small one between it and the bars
@@ -26,15 +28,21 @@ class TacticalPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final showChat = ref.watch(logPanelVisibleProvider);
+    // The Hangar needs the height: the wordmark and the bars step aside (the
+    // sidebar still shows what the mic is doing).
+    final hangar = showChat && ref.watch(conversationTabProvider) == ConversationTab.hangar;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Header(bottomGap: showChat ? _kTitleGap : _kMinTitleGap),
+        if (hangar)
+          const SizedBox(height: 8)
+        else
+          _Header(bottomGap: showChat ? _kTitleGap : _kMinTitleGap),
         if (showChat) ...[
           // No extra gap below: the strip's own canvas already leaves ~14px of
           // air above and below its resting dots.
-          const Center(child: AvaVoiceBars.compact(size: _kLogoSize)),
+          if (!hangar) const Center(child: AvaVoiceBars.compact(size: _kLogoSize)),
           const Expanded(child: ConversationPanel()),
           Divider(height: 1, color: AvaTheme.dividerLow),
           const Padding(

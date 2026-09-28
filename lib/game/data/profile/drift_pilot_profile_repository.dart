@@ -173,8 +173,22 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
           await track(_fittings, {'ownedShipId': ownedShipId, 'portPath': f.portPath});
         }
         await (_db.delete(_db.fittings)..where((t) => t.ownedShipId.equals(ownedShipId))).go();
+      case RenameShip(:final ownedShipId, :final nickname):
+        await track(_ships, {'id': ownedShipId});
+        final name = nickname?.trim();
+        await (_db.update(_db.ownedShips)..where((t) => t.id.equals(ownedShipId))).write(
+          OwnedShipsCompanion(
+            nickname: Value(name == null || name.isEmpty ? null : name),
+            updatedAt: Value(now),
+          ),
+        );
+      case ClearFittings(:final ownedShipId, :final portPaths):
+        await _clearFittings(ownedShipId, portPaths, track);
       case FitParts(:final ownedShipId, :final parts):
         for (final p in parts) {
+          // What the pilot fitted under the old part goes with it: the new
+          // one brings its own slots.
+          await _clearFittings(ownedShipId, [p.portPath], track, keepTop: true);
           await track(_fittings, {'ownedShipId': ownedShipId, 'portPath': p.portPath});
           final old =
               await (_db.select(_db.fittings)..where(
@@ -260,6 +274,35 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
                 ),
               );
         }
+      case RemoveBlueprints(:final blueprintIds):
+        for (final id in blueprintIds) {
+          await track(_blueprints, {'blueprintId': id});
+          await (_db.delete(_db.ownedBlueprints)..where((t) => t.blueprintId.equals(id))).go();
+        }
+    }
+  }
+
+  /// Deletes [ownedShipId]'s fittings at [paths] and under them (all of them
+  /// when [paths] is null); [keepTop] spares the ones exactly at [paths].
+  Future<void> _clearFittings(
+    String ownedShipId,
+    List<String>? paths,
+    Future<void> Function(String table, Map<String, Object?> key) track, {
+    bool keepTop = false,
+  }) async {
+    final fitted = await (_db.select(
+      _db.fittings,
+    )..where((t) => t.ownedShipId.equals(ownedShipId))).get();
+    for (final f in fitted) {
+      final hit = paths == null ||
+          paths.any((p) => f.portPath.startsWith('$p/') || (!keepTop && f.portPath == p));
+      if (!hit) continue;
+      final key = {'ownedShipId': ownedShipId, 'portPath': f.portPath};
+      await track(_fittings, key);
+      await (_db.delete(_db.fittings)..where(
+            (t) => t.ownedShipId.equals(ownedShipId) & t.portPath.equals(f.portPath),
+          ))
+          .go();
     }
   }
 

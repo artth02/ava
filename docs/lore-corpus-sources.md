@@ -238,9 +238,10 @@ page) row carries `images: [{source, original_url, thumbnail_url, original_width
 original_height, …}]`; the first entry with an https `original_url` becomes one
 `EntityImages` row (`ImageDraft` refuses anything but an absolute https link;
 a row whose images had none is counted in the stage 1 log). **Only the links
-are stored, never the pictures, and the running app never fetches them**: how
-a screen shows them (thumbnails bundled into the corpus, or an opt-in fetch
-with a disk cache) is decided when one needs them (the Hangar screen). The
+are stored, never the pictures.** The Hangar shows them only when the pilot
+turns on "Show pictures" (off by default): each is fetched once, the
+thumbnail when there is one, into `<app-support>/images/`
+(`DiskImageCache`) and read from disk after that. The
 pictures are hosted by starcitizen.tools and are Cloud Imperium game art:
 credit `kImageAttribution` (`CorpusMeta` key `imageAttribution`) wherever one is
 shown, and only as CIG's fan-content terms allow. Coverage sampled on

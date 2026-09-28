@@ -577,4 +577,160 @@ class AppL10nEn extends AppL10n {
   String loreLatencyMs(int ms) {
     return '$ms ms';
   }
+
+  @override
+  String get loreShowPicturesTitle => 'Show pictures';
+
+  @override
+  String get loreShowPicturesSubtitle =>
+      'Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer.';
+
+  @override
+  String get hangarTab => 'Hangar';
+
+  @override
+  String get hangarTabShips => 'Ships';
+
+  @override
+  String get hangarTabCargo => 'Cargo';
+
+  @override
+  String get hangarTabItems => 'Items';
+
+  @override
+  String get hangarTabBlueprints => 'Blueprints';
+
+  @override
+  String get hangarTabHistory => 'History';
+
+  @override
+  String get hangarNoCorpus =>
+      'The Hangar needs the universe data. Check Configuration, Lore.';
+
+  @override
+  String get hangarSearchHint => 'Search by name';
+
+  @override
+  String get hangarAdd => 'Add';
+
+  @override
+  String get hangarAddShip => 'Add a ship';
+
+  @override
+  String get hangarAddCargo => 'Add cargo';
+
+  @override
+  String get hangarAddItem => 'Add an item';
+
+  @override
+  String get hangarAddBlueprint => 'Add a blueprint';
+
+  @override
+  String get hangarRemove => 'Remove';
+
+  @override
+  String get hangarNoShips =>
+      'No ships yet. Add one here, or tell A.V.A \"I bought a Gladius\".';
+
+  @override
+  String get hangarNoCargo =>
+      'No cargo yet. Add some here, or tell A.V.A \"I mined 32 SCU of Iron\".';
+
+  @override
+  String get hangarNoItems =>
+      'No items yet. Add one here, or tell A.V.A \"I got a Medical Pen\".';
+
+  @override
+  String get hangarNoBlueprints =>
+      'No blueprints yet. Add one here, or tell A.V.A \"I got the Killshot Rifle blueprint\".';
+
+  @override
+  String get hangarNoHistory => 'Nothing recorded yet.';
+
+  @override
+  String get hangarPickShip => 'Pick a ship to see its loadout.';
+
+  @override
+  String get hangarNickname => 'Nickname';
+
+  @override
+  String get hangarResetStock => 'Reset to stock';
+
+  @override
+  String get hangarRemoveShip => 'Remove ship';
+
+  @override
+  String get hangarYours => 'YOURS';
+
+  @override
+  String get hangarEmptyPort => 'Empty';
+
+  @override
+  String get hangarNoLoadout => 'No swappable parts on record for this ship.';
+
+  @override
+  String get hangarPickPart => 'Choose a part';
+
+  @override
+  String hangarStockOption(String name) {
+    return 'Back to stock: $name';
+  }
+
+  @override
+  String get hangarNoParts => 'Nothing in the data fits this port.';
+
+  @override
+  String hangarPrice(String price) {
+    return '$price aUEC';
+  }
+
+  @override
+  String hangarScu(String scu) {
+    return '$scu SCU';
+  }
+
+  @override
+  String hangarSellFor(String value, String where) {
+    return 'Best sale: $value aUEC at $where';
+  }
+
+  @override
+  String get hangarNoBuyer => 'No terminal buys it.';
+
+  @override
+  String get hangarAmountScu => 'Amount (SCU)';
+
+  @override
+  String get hangarQuantity => 'Quantity';
+
+  @override
+  String get hangarAllKinds => 'All';
+
+  @override
+  String get hangarOwned => 'OWNED';
+
+  @override
+  String get hangarDefaultBlueprint => 'Available from the start.';
+
+  @override
+  String get hangarDropsFrom => 'Can drop from';
+
+  @override
+  String get hangarNoDrops => 'No mission drops on record.';
+
+  @override
+  String get hangarNeeds => 'Needs';
+
+  @override
+  String get hangarUndoRefused =>
+      'Something changed it since: undo the later change first.';
+
+  @override
+  String get hangarSourceVoice => 'said';
+
+  @override
+  String get hangarSourceTyped => 'typed';
+
+  @override
+  String get hangarSourceManual => 'Hangar';
 }

@@ -108,6 +108,12 @@ class PilotSnapshot {
       if (f.ownedShipId == ownedShipId) f,
   ];
 
+  /// Port path → part id of what the pilot fitted on [ownedShipId], what
+  /// `resolveLoadout` takes.
+  Map<String, String> fittedOn(String ownedShipId) => {
+    for (final f in fittingsOf(ownedShipId)) f.portPath: f.itemId,
+  };
+
   /// SCU of [commodityId] across every place.
   double scuOf(String commodityId) =>
       cargo.where((c) => c.commodityId == commodityId).fold(0, (a, c) => a + c.scu);
@@ -135,11 +141,27 @@ class RemoveShip extends ProfileEdit {
   final String ownedShipId;
 }
 
-/// Parts into ports of one owned ship, replacing what a port held.
+/// [nickname] null (or blank) clears it.
+class RenameShip extends ProfileEdit {
+  const RenameShip({required this.ownedShipId, this.nickname});
+  final String ownedShipId;
+  final String? nickname;
+}
+
+/// Parts into ports of one owned ship, replacing what a port held and what
+/// the pilot had fitted under it (a new mount brings its own slots).
 class FitParts extends ProfileEdit {
   const FitParts({required this.ownedShipId, required this.parts});
   final String ownedShipId;
   final List<({String portPath, String itemId, String itemName})> parts;
+}
+
+/// Back to stock: the fittings at [portPaths] and every one under them, or
+/// all of the ship's fittings when [portPaths] is null.
+class ClearFittings extends ProfileEdit {
+  const ClearFittings({required this.ownedShipId, this.portPaths});
+  final String ownedShipId;
+  final List<String>? portPaths;
 }
 
 /// Cargo of one commodity at one place (or none): [add] (negative to sell)
@@ -173,6 +195,11 @@ class ChangeItem extends ProfileEdit {
 class AddBlueprints extends ProfileEdit {
   const AddBlueprints(this.blueprints);
   final List<({String id, String name})> blueprints;
+}
+
+class RemoveBlueprints extends ProfileEdit {
+  const RemoveBlueprints(this.blueprintIds);
+  final List<String> blueprintIds;
 }
 
 /// A recorded change: what was said, what it did, and whether it's undone.

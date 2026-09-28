@@ -69,6 +69,11 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   Quantainium" or "I put two Panther Repeaters on my Arrow" and it remembers (with Undo),
   then answers "what ships do I own?", "what's on my Gladius?" or "where can I sell my
   Quantainium?" with your own numbers. Kept across updates; the uninstaller asks first
+- ✅ Hangar tab beside the chat and logs: your ships with an Erkul-style loadout editor (every swappable port,
+  mounts included, a picker of the parts that fit with stats and prices), cargo with what
+  it sells for, items, blueprints with their mission drops, and a history with Undo.
+  What you say aloud shows up there at once. Pictures are opt-in (fetched once, kept
+  on disk)
 - ✅ Logs tab beside the chat: per-command trace and the keys a recognised-but-disabled
   command *would* have pressed; a compact view keeps just the voice bars and the latest
   exchange

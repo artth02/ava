@@ -443,9 +443,30 @@ is migrated, never rebuilt; rows keep the corpus id and the name it had, and
 carry uuids and timestamps for a later login sync (`PilotProfileRepository`
 is the seam). Where the pilot is stays session memory (`LoreSession`).
 
+**Hangar** (`lib/game/presentation/screens/hangar/`, `HangarView`): the
+profile as the main page's third tab, CHAT | LOGS | HANGAR
+(`ConversationTab.hangar`). On it the wordmark and voice bars step aside so
+the editor gets the height; the ask field stays under it, and the last
+exchange shows at its foot. Sections: Ships (the loadout editor), Cargo (with what a terminal pays),
+Items, Blueprints (search any, see drops and ingredients, add or remove),
+History (every change, Undo on each). Every tab watches the profile, so a
+statement said aloud shows at once, and a hand edit is a `ChangeSource.manual`
+change, undoable like any other. **One loadout rule for everything:**
+`resolveLoadout` (`lib/game/domain/loadout/loadout.dart`) gives a ship's
+ports as the pilot has it: a fitted part replaces its port's whole stock
+subtree, and a swapped mount brings its own ports (`itemPorts`, paths put
+under the mount's) with what they ship with; the editor, `LearnFromPilot`'s
+fits and "what's on my Gladius?" all read it. Fitting a new part drops the
+pilot's parts under the old one (`FitParts`), `ClearFittings` is back to
+stock. The editor shows the ports that take a part type pilots swap
+(`kSwappablePartTypes`: no screens, seats, fuses or paints; a paint port
+takes all ~980 paints) grouped by the API's category; the picker
+(`HangarCatalog.partsFor`) lists the listed parts whose type, sub type and
+size fit, with a headline stat and the cheapest terminal price.
+
 **Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
-(`chat_view.dart`): CHAT | LOGS tabs over `ChatView` or the unchanged
-`ConsoleLogView`, with `AskField` under both. The chat is `chatLogProvider`
+(`chat_view.dart`): CHAT | LOGS | HANGAR tabs over `ChatView`, the unchanged
+`ConsoleLogView` or the Hangar (above), with `AskField` under all three. The chat is `chatLogProvider`
 (`lib/presentation/providers/chat_providers.dart`, session memory, newest
 200): `PilotMessage` (typed text shows the moment it's sent; spoken text only
 once its call word matched, so background speech never enters the chat),
@@ -535,8 +556,13 @@ the shipped app — see `docs/lore-corpus-sources.md`. The placed
 the only thing the running app reads; missing is not an error, just "corpus
 not installed." Pictures are the same: `EntityImages` stores each ship's,
 item's and commodity's image **link** (starcitizen.tools, credit
-`kImageAttribution`), never the bytes, and nothing fetches them yet (see
-"Images" in `docs/lore-corpus-sources.md`). **Credits:** the API states no
+`kImageAttribution`), never the bytes (see "Images" in
+`docs/lore-corpus-sources.md`). **The one exception is opt-in:** with "Show
+pictures" on (Configuration, Lore; `SettingsStore.showPictures`, default
+off) the Hangar fetches each picture it shows once over https into
+`<app-support>/images/` (`DiskImageCache`, `lib/core/net/`) and reads the
+file from then on; off, or a failed fetch, is the kind's icon, and no
+layout ever waits on the network. **Credits:** the API states no
 data license (nothing here is CC BY-SA); the game data and text are Cloud
 Imperium's, used as non-commercial fan content. A reply's `sources` credit
 what it used (`corpus_manifest.dart`: game data, Galactapedia, in-game text,

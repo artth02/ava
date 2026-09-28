@@ -52,6 +52,21 @@ class PortSpec {
   final String? stockItemId;
   final List<PortFit> fits;
 
+  /// This port seen from the ship its owner is fitted to, at [prefix]:
+  /// `hardpoint_class_2` of a mount fitted at `hardpoint_gun_nose` is
+  /// `hardpoint_gun_nose/hardpoint_class_2`.
+  PortSpec under(String prefix) => PortSpec(
+        path: '$prefix/$path',
+        parentPath: parentPath == null ? prefix : '$prefix/$parentPath',
+        name: name,
+        category: category,
+        minSize: minSize,
+        maxSize: maxSize,
+        editable: editable,
+        stockItemId: stockItemId,
+        fits: fits,
+      );
+
   /// Whether [item] can go here: a type the port takes, and a size in its
   /// range (a port or item with no size on record isn't held to one).
   bool accepts(ItemSpec item) {
@@ -85,6 +100,66 @@ class ItemSpec {
 
   /// The `ItemKind` name ("weaponGun").
   final String? kind;
+}
+
+/// One port of a ship as the pilot has it: what it holds now ([itemId]: the
+/// pilot's own part when [fitted], else what it ships with).
+class LoadoutSlot {
+  const LoadoutSlot({
+    required this.port,
+    this.category,
+    this.itemId,
+    this.fitted = false,
+  });
+
+  /// Path and parent path from the ship down.
+  final PortSpec port;
+
+  /// The top-level port's category, which the ports under it don't carry.
+  final String? category;
+  final String? itemId;
+  final bool fitted;
+
+  /// 0 for one of the ship's own top-level ports.
+  int get depth => '/'.allMatches(port.path).length;
+}
+
+/// Ship [shipId]'s ports with [fitted] (port path → part id) applied, each
+/// parent before its children. A fitted part replaces its port's whole
+/// stock subtree: a different gun mount brings its own slots, holding what
+/// the mount ships with, and the pilot's fittings apply there again. A
+/// fitting on a path that isn't in the result (left behind by an older
+/// mount) is ignored.
+Future<List<LoadoutSlot>> resolveLoadout(
+  LoadoutCatalog catalog,
+  String shipId,
+  Map<String, String> fitted,
+) async {
+  final out = <LoadoutSlot>[];
+  final categoryOf = <String, String?>{};
+
+  Future<void> walk(List<PortSpec> ports) async {
+    final replaced = <String>[];
+    for (final p in ports) {
+      if (replaced.any((r) => p.path.startsWith('$r/'))) continue;
+      final category = p.category ?? categoryOf[p.parentPath];
+      categoryOf[p.path] = category;
+      final own = fitted[p.path];
+      out.add(LoadoutSlot(
+        port: p,
+        category: category,
+        itemId: own ?? p.stockItemId,
+        fitted: own != null,
+      ));
+      if (own != null) {
+        replaced.add(p.path);
+        await walk([for (final c in await catalog.itemPorts(own)) c.under(p.path)]);
+      }
+    }
+  }
+
+  await walk(await catalog.shipPorts(shipId));
+  return out;
 }
 
 /// The corpus's ports and parts.

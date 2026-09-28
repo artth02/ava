@@ -80,6 +80,57 @@ void main() {
     expect(history.map((c) => (c.summary, c.undone)), [('b', false), ('a', true)]);
   });
 
+  group('Hangar edits', () {
+    late OwnedShip gladius;
+
+    setUp(() async {
+      await apply([const AddShip(shipId: 'AEGS_Gladius', name: 'Gladius')]);
+      gladius = (await repo.snapshot()).ships.single;
+    });
+
+    FitParts fit(String path, String item) => FitParts(
+        ownedShipId: gladius.id, parts: [(portPath: path, itemId: item, itemName: item)]);
+
+    test('a new mount takes the parts fitted under the old one with it; undo brings them back',
+        () async {
+      await apply([fit('gun_nose/class_2', 'Panther')]);
+      await apply([fit('gun_left/class_2', 'Panther')]);
+      final swap = await apply([fit('gun_nose', 'FixedMount')]);
+      expect((await repo.snapshot()).fittedOn(gladius.id),
+          {'gun_nose': 'FixedMount', 'gun_left/class_2': 'Panther'});
+      expect(await repo.undo(swap.id), UndoResult.undone);
+      expect((await repo.snapshot()).fittedOn(gladius.id),
+          {'gun_nose/class_2': 'Panther', 'gun_left/class_2': 'Panther'});
+    });
+
+    test('back to stock: one port and what is under it, or the whole ship', () async {
+      await apply([fit('gun_nose', 'FixedMount'), fit('gun_nose/class_2', 'Panther')]);
+      await apply([fit('shield_left', 'Bulwark')]);
+      await apply([ClearFittings(ownedShipId: gladius.id, portPaths: const ['gun_nose'])]);
+      expect((await repo.snapshot()).fittedOn(gladius.id), {'shield_left': 'Bulwark'});
+      final all = await apply([ClearFittings(ownedShipId: gladius.id)]);
+      expect((await repo.snapshot()).fittings, isEmpty);
+      expect(await repo.undo(all.id), UndoResult.undone);
+      expect((await repo.snapshot()).fittedOn(gladius.id), {'shield_left': 'Bulwark'});
+    });
+
+    test('a nickname is set, trimmed, cleared by a blank, and undone', () async {
+      final named = await apply([RenameShip(ownedShipId: gladius.id, nickname: '  Blue Two ')]);
+      expect((await repo.snapshot()).ships.single.nickname, 'Blue Two');
+      await apply([RenameShip(ownedShipId: gladius.id, nickname: ' ')]);
+      expect((await repo.snapshot()).ships.single.nickname, isNull);
+      expect(await repo.undo(named.id), UndoResult.changedSince);
+    });
+
+    test('a blueprint is removed, and undo gives it back', () async {
+      await apply([const AddBlueprints([(id: 'bp1', name: 'Killshot Rifle')])]);
+      final removed = await apply([const RemoveBlueprints(['bp1'])]);
+      expect((await repo.snapshot()).blueprints, isEmpty);
+      expect(await repo.undo(removed.id), UndoResult.undone);
+      expect((await repo.snapshot()).hasBlueprint('bp1'), isTrue);
+    });
+  });
+
   test('a fresh pilot.sqlite is schema 1', () async {
     final row = await db.customSelect('PRAGMA user_version').getSingle();
     expect(row.read<int>('user_version'), PilotDatabase.kSchemaVersion);

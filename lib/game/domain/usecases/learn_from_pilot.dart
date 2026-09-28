@@ -206,11 +206,12 @@ class LearnFromPilot {
     if (catalog == null) return const LearnOutcome(_noCorpus);
     final spec = (await catalog.items([item.id]))[item.id];
     if (spec == null) return LearnOutcome("I don't know where the ${item.name} fits.");
-    final ports = await catalog.shipPorts(ship.id);
+    // The ship as the pilot has it: a mount they swapped brings its own slots.
+    final slots = await resolveLoadout(catalog, ship.id, pilot.fittedOn(target.id));
+    final ports = [for (final s in slots) s.port];
     final effective = {
-      for (final p in ports)
-        if (p.stockItemId != null) p.path: p.stockItemId!,
-      for (final f in pilot.fittingsOf(target.id)) f.portPath: f.itemId,
+      for (final s in slots)
+        if (s.itemId != null) s.port.path: s.itemId!,
     };
     final current = await catalog.items(effective.values.toSet());
     final chosen = choosePorts(ports, effective, current, spec, count);

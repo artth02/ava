@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../game/presentation/screens/hangar/hangar_screen.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/chat_providers.dart';
@@ -48,8 +49,9 @@ class ChatView extends ConsumerWidget {
   }
 }
 
-/// The main page's conversation area: CHAT | LOG tabs over the chat or the
-/// log stream, and the switch to the compact view.
+/// The main page's conversation area: CHAT | LOG | HANGAR tabs over the
+/// chat, the log stream or the pilot's Hangar, and the switch to the compact
+/// view.
 class ConversationPanel extends ConsumerWidget {
   const ConversationPanel({super.key});
 
@@ -67,16 +69,22 @@ class ConversationPanel extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
           child: Row(
             children: [
-              _TabButton(
+              PanelTabButton(
                 label: l10n.chatTab,
                 selected: tab == ConversationTab.chat,
                 onTap: () => select(ConversationTab.chat),
               ),
               const SizedBox(width: 4),
-              _TabButton(
+              PanelTabButton(
                 label: l10n.tacticalConsole,
                 selected: tab == ConversationTab.log,
                 onTap: () => select(ConversationTab.log),
+              ),
+              const SizedBox(width: 4),
+              PanelTabButton(
+                label: l10n.hangarTab,
+                selected: tab == ConversationTab.hangar,
+                onTap: () => select(ConversationTab.hangar),
               ),
               const Spacer(),
               IconButton(
@@ -95,6 +103,7 @@ class ConversationPanel extends ConsumerWidget {
           child: switch (tab) {
             ConversationTab.chat => const _Faded(child: ChatView()),
             ConversationTab.log => const ConsoleLogView(),
+            ConversationTab.hangar => const HangarView(),
           },
         ),
       ],
@@ -134,9 +143,10 @@ class _Faded extends StatelessWidget {
   }
 }
 
-class _TabButton extends StatelessWidget {
-  const _TabButton(
-      {required this.label, required this.selected, required this.onTap});
+/// An underlined tab label (the chat's CHAT | LOG, the Hangar's tabs).
+class PanelTabButton extends StatelessWidget {
+  const PanelTabButton(
+      {super.key, required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;
@@ -173,10 +183,14 @@ class _TabButton extends StatelessWidget {
 /// line) and A.V.A's balloons after it, with the button back to the full
 /// chat. Before any message, the chat's empty hint.
 class LastExchange extends ConsumerWidget {
-  const LastExchange({super.key});
+  const LastExchange({super.key, this.showExpand = true, this.maxHeight = 280});
+
+  /// The button back to the full chat (the main page's compact view); the
+  /// Hangar has no chat to go back to.
+  final bool showExpand;
 
   /// Taller replies scroll inside this rather than push the bars away.
-  static const double maxHeight = 280;
+  final double maxHeight;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -204,20 +218,21 @@ class LastExchange extends ConsumerWidget {
                   style: TextStyle(color: AvaTheme.textDim, fontSize: 12.5),
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.unfold_more_rounded, size: 20),
-                color: AvaTheme.textDim,
-                tooltip: l10n.chatExpand,
-                visualDensity: VisualDensity.compact,
-                onPressed: () =>
-                    ref.read(logPanelVisibleProvider.notifier).set(true),
-              ),
+              if (showExpand)
+                IconButton(
+                  icon: const Icon(Icons.unfold_more_rounded, size: 20),
+                  color: AvaTheme.textDim,
+                  tooltip: l10n.chatExpand,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () =>
+                      ref.read(logPanelVisibleProvider.notifier).set(true),
+                ),
             ],
           ),
           if (replies.isNotEmpty) ...[
             const SizedBox(height: 6),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: maxHeight),
+              constraints: BoxConstraints(maxHeight: maxHeight),
               child: SingleChildScrollView(
                 reverse: true,
                 child: Column(

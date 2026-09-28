@@ -41,6 +41,7 @@ class SettingsStore {
   static const _kLoreEnabled = 'lore.enabled';
   static const _kLoreModel = 'lore.model';
   static const _kReplyLanguage = 'lore.replyLanguage';
+  static const _kShowPictures = 'hangar.showPictures';
 
   // ---- microphone ----------------------------------------------------------
 
@@ -233,6 +234,13 @@ class SettingsStore {
     assert(kReplyLanguages.any((l) => l.tag == tag), 'unknown reply language "$tag"');
     return _prefs.setString(_kReplyLanguage, tag);
   }
+
+  /// Hangar pictures, fetched from the web the first time each is shown and
+  /// kept on disk: the app's one runtime download that isn't asked for by
+  /// a button, so off until the pilot turns it on.
+  bool get showPictures => _prefs.getBool(_kShowPictures) ?? false;
+
+  Future<void> setShowPictures(bool on) => _prefs.setBool(_kShowPictures, on);
 
   Future<void> _write(String key, String? value) async {
     if (value == null) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../presentation/providers/hangar_providers.dart';
 import '../../../presentation/providers/lore_providers.dart';
 import '../../../presentation/theme/ava_theme.dart';
 import '../../../presentation/widgets/settings_card.dart';
@@ -33,6 +34,12 @@ class LoreConfigView extends ConsumerWidget {
             subtitle: l10n.loreEnabledSubtitle,
             value: enabled,
             onChanged: (on) => ref.read(loreEnabledProvider.notifier).set(on),
+          ),
+          SettingsToggleRow(
+            title: l10n.loreShowPicturesTitle,
+            subtitle: l10n.loreShowPicturesSubtitle,
+            value: ref.watch(showPicturesProvider),
+            onChanged: (on) => ref.read(showPicturesProvider.notifier).set(on),
           ),
           Text(
             outdated ? l10n.loreCorpusOutdated : corpusMeta.when(
