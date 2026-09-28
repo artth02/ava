@@ -418,6 +418,31 @@ corpus status live in the per-game Configuration dialog
 specific, not app-level); the ask field and every reply live on the main
 page's chat (below).
 
+**Pilot profile: A.V.A learns the pilot's progress.** "I bought a Gladius",
+"I mined 32 SCU of Quantainium", "I put two Panther Repeaters on my Arrow",
+"I got the Killshot Rifle blueprint" are read by `parseProfileStatement`
+(`lib/game/domain/profile/profile_statement.dart`: first person, done or
+held; a wish or plan, "I want…", "I'll…", is nothing; a group like
+"Hornet" or a name A.V.A can't place is asked back, never stored) and
+`LearnFromPilot` (`usecases/learn_from_pilot.dart`) records the change and
+says back exactly what it noted ("Noted: 32 SCU of Quantainium, 64 SCU in
+total."). A fit goes where a part of the same type is (`choosePorts`: never
+the gimbal above a slot that takes it). **Spoken, a statement needs the call
+word** (talk on comms must never change the profile); typed never does.
+`CommandRunner._handleProfile` runs before routing, so a statement is never
+a command or an answer to a pending ask. Every change is recorded
+(`ProfileChanges`: each touched row before and after) and undone by "scratch
+that" or the chat's Undo (`LearnedFact` balloon); an undo that would lose a
+later change to the same row is refused. Questions about the pilot's own
+things ("what ships do I own?", "what's on my Gladius?", "how much
+Quantainium do I have?", a ship asked about itself) are
+`ProfileQuestions`; "where can I sell my Quantainium?" is the lore answer
+plus what their cargo would fetch. **Storage** is its own Drift database,
+`<app-support>/pilot/pilot.sqlite` (`PilotDatabase`): unlike the corpus it
+is migrated, never rebuilt; rows keep the corpus id and the name it had, and
+carry uuids and timestamps for a later login sync (`PilotProfileRepository`
+is the seam). Where the pilot is stays session memory (`LoreSession`).
+
 **Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
 (`chat_view.dart`): CHAT | LOGS tabs over `ChatView` or the unchanged
 `ConsoleLogView`, with `AskField` under both. The chat is `chatLogProvider`
@@ -579,6 +604,8 @@ in any source: an honest "I don't have location data".
 and the installer. `AppId` in the script is fixed for good: it is how an update finds the old
 install. **The user-data folder is `%APPDATA%\com.ava\ava`, derived from `CompanyName` and
 `ProductName` in `windows/runner/Runner.rc`**, and the uninstaller deletes it (models, engines,
-settings; `/KEEPDATA` keeps it). Change either string and the installer's `DataDir` must change
+settings; `/KEEPDATA` keeps it) **except the pilot profile** (`pilot\`): it asks "Also delete your
+pilot profile?" (default No) and a silent uninstall keeps it, since it can't be downloaded
+again. Change either string and the installer's `DataDir` must change
 too, or the app's data moves without the uninstaller noticing. Never run a production uninstaller
 on a dev machine; `tool/smoke_installer.ps1` refuses to outside CI without `-DataDir`/`-KeepData`.

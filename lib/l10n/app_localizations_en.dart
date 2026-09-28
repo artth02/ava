@@ -68,6 +68,12 @@ class AppL10nEn extends AppL10n {
       'I can\'t answer questions right now: lore is off or the universe data isn\'t installed. Check it in the game\'s configuration.';
 
   @override
+  String get chatUndo => 'Undo';
+
+  @override
+  String get chatUndone => 'Undone';
+
+  @override
   String chatStillWaiting(String prompt) {
     return 'I still need an answer to my question. $prompt';
   }

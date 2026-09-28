@@ -1,0 +1,226 @@
+/// What A.V.A knows about the pilot's own progress — the ships they own and
+/// what's fitted on them, their cargo, items and blueprints — learned from
+/// what they say ("I bought a Gladius") and kept across app sessions, unlike
+/// where they are (`LoreSession.pilotLocation`, session memory only). Every
+/// change is recorded ([ProfileChange]) so it can be undone.
+library;
+
+/// Who made a change.
+enum ChangeSource { voice, typed, manual }
+
+class OwnedShip {
+  const OwnedShip({
+    required this.id,
+    required this.shipId,
+    required this.name,
+    this.nickname,
+    required this.addedAt,
+  });
+
+  /// This ship's own id (a pilot can own two Gladiuses).
+  final String id;
+
+  /// The corpus ship it is.
+  final String shipId;
+
+  /// Its name when it was added — shown even if a corpus refresh drops the
+  /// ship ("unknown (Gladius)"), never deleted silently.
+  final String name;
+  final String? nickname;
+  final DateTime addedAt;
+}
+
+/// A part the pilot fitted in place of (or into an empty) stock port.
+class Fitting {
+  const Fitting({
+    required this.ownedShipId,
+    required this.portPath,
+    required this.itemId,
+    required this.itemName,
+  });
+
+  final String ownedShipId;
+  final String portPath;
+  final String itemId;
+  final String itemName;
+}
+
+/// SCU of one commodity, at one place when the pilot said where.
+class CargoHold {
+  const CargoHold({
+    required this.commodityId,
+    required this.name,
+    required this.scu,
+    this.locationId,
+    this.locationName,
+  });
+
+  final String commodityId;
+  final String name;
+  final double scu;
+  final String? locationId;
+  final String? locationName;
+}
+
+class InventoryItem {
+  const InventoryItem({required this.itemId, required this.name, required this.quantity});
+
+  final String itemId;
+  final String name;
+  final int quantity;
+}
+
+class OwnedBlueprint {
+  const OwnedBlueprint({required this.blueprintId, required this.name});
+
+  final String blueprintId;
+  final String name;
+}
+
+/// Everything known about the pilot at one moment.
+class PilotSnapshot {
+  const PilotSnapshot({
+    this.ships = const [],
+    this.fittings = const [],
+    this.cargo = const [],
+    this.inventory = const [],
+    this.blueprints = const [],
+  });
+
+  static const empty = PilotSnapshot();
+
+  final List<OwnedShip> ships;
+  final List<Fitting> fittings;
+  final List<CargoHold> cargo;
+  final List<InventoryItem> inventory;
+  final List<OwnedBlueprint> blueprints;
+
+  bool get isEmpty => ships.isEmpty && cargo.isEmpty && inventory.isEmpty && blueprints.isEmpty;
+
+  /// The pilot's ships of corpus ship [shipId], most recently added first.
+  List<OwnedShip> shipsOf(String shipId) => [
+    for (final s in ships)
+      if (s.shipId == shipId) s,
+  ]..sort((a, b) => b.addedAt.compareTo(a.addedAt));
+
+  List<Fitting> fittingsOf(String ownedShipId) => [
+    for (final f in fittings)
+      if (f.ownedShipId == ownedShipId) f,
+  ];
+
+  /// SCU of [commodityId] across every place.
+  double scuOf(String commodityId) =>
+      cargo.where((c) => c.commodityId == commodityId).fold(0, (a, c) => a + c.scu);
+
+  int countOf(String itemId) =>
+      inventory.where((i) => i.itemId == itemId).fold(0, (a, i) => a + i.quantity);
+
+  bool hasBlueprint(String blueprintId) => blueprints.any((b) => b.blueprintId == blueprintId);
+}
+
+/// One change to the profile, before it's made.
+sealed class ProfileEdit {
+  const ProfileEdit();
+}
+
+class AddShip extends ProfileEdit {
+  const AddShip({required this.shipId, required this.name});
+  final String shipId;
+  final String name;
+}
+
+/// Removes one owned ship and what was fitted on it.
+class RemoveShip extends ProfileEdit {
+  const RemoveShip(this.ownedShipId);
+  final String ownedShipId;
+}
+
+/// Parts into ports of one owned ship, replacing what a port held.
+class FitParts extends ProfileEdit {
+  const FitParts({required this.ownedShipId, required this.parts});
+  final String ownedShipId;
+  final List<({String portPath, String itemId, String itemName})> parts;
+}
+
+/// Cargo of one commodity at one place (or none): [add] (negative to sell)
+/// or [set]. Never below zero; a hold at zero is removed.
+class ChangeCargo extends ProfileEdit {
+  const ChangeCargo({
+    required this.commodityId,
+    required this.name,
+    this.add,
+    this.set,
+    this.locationId,
+    this.locationName,
+  }) : assert((add == null) != (set == null), 'exactly one of add/set');
+
+  final String commodityId;
+  final String name;
+  final double? add;
+  final double? set;
+  final String? locationId;
+  final String? locationName;
+}
+
+/// Items of one kind: [delta] more (or fewer). Never below zero.
+class ChangeItem extends ProfileEdit {
+  const ChangeItem({required this.itemId, required this.name, required this.delta});
+  final String itemId;
+  final String name;
+  final int delta;
+}
+
+class AddBlueprints extends ProfileEdit {
+  const AddBlueprints(this.blueprints);
+  final List<({String id, String name})> blueprints;
+}
+
+/// A recorded change: what was said, what it did, and whether it's undone.
+class ProfileChange {
+  const ProfileChange({
+    required this.id,
+    required this.source,
+    this.utterance,
+    required this.summary,
+    required this.at,
+    this.undone = false,
+  });
+
+  final String id;
+  final ChangeSource source;
+  final String? utterance;
+
+  /// What it did, as said back to the pilot ("32 SCU of Quantainium added").
+  final String summary;
+  final DateTime at;
+  final bool undone;
+}
+
+enum UndoResult {
+  undone,
+  alreadyUndone,
+
+  /// Something changed the same data since: undoing would lose that change.
+  changedSince,
+  notFound,
+}
+
+/// Where the profile is kept. The local implementation is a SQLite file;
+/// a synced one (after login) implements the same interface.
+abstract interface class PilotProfileRepository {
+  Future<PilotSnapshot> snapshot();
+  Stream<PilotSnapshot> watch();
+
+  /// Makes [edits] and records them as one change, all or nothing.
+  Future<ProfileChange> apply(
+    List<ProfileEdit> edits, {
+    required ChangeSource source,
+    String? utterance,
+    required String summary,
+  });
+
+  /// The newest change not undone yet, if any.
+  Future<ProfileChange?> lastChange();
+  Future<UndoResult> undo(String changeId);
+  Stream<List<ProfileChange>> watchHistory();
+}

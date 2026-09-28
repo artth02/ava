@@ -50,8 +50,8 @@ class LoreReply {
   /// This reply with [step] recorded after its own [stages].
   LoreReply withStage(TraceStep step) => copyWith(stages: [...stages, step]);
 
-  LoreReply copyWith({List<TraceStep>? stages, Duration? latency}) => LoreReply(
-        answer: answer,
+  LoreReply copyWith({List<TraceStep>? stages, Duration? latency, String? answer}) => LoreReply(
+        answer: answer ?? this.answer,
         usedFacts: usedFacts,
         sources: sources,
         languageTag: languageTag,

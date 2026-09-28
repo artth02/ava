@@ -88,6 +88,25 @@ class CommandFeedback extends ChatMessage {
   final IgnoreReason? ignored;
 }
 
+/// What A.V.A learned (or couldn't) about the pilot's own things, said back
+/// as it was noted ("Noted: you own a Gladius."). [changeId] is the
+/// recorded change its Undo button takes back; null when nothing was stored
+/// (an ask back, "nothing to undo", an undo's own confirmation).
+class LearnedFact extends ChatMessage {
+  LearnedFact(this.text, {this.changeId, super.at});
+
+  final String text;
+  final String? changeId;
+}
+
+/// A profile question ("what ships do I own?") answered from what the pilot
+/// told A.V.A.
+class ProfileAnswer extends ChatMessage {
+  ProfileAnswer(this.text, {super.at});
+
+  final String text;
+}
+
 /// A.V.A explaining a silence: why nothing ran, or that a pending question is
 /// still waiting for its answer.
 sealed class AvaNote extends ChatMessage {

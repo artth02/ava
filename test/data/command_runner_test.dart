@@ -16,6 +16,8 @@ import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/chat_providers.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
 import 'package:ava/presentation/providers/lore_providers.dart';
+import 'package:ava/presentation/providers/profile_providers.dart';
+import 'package:ava/game/data/profile/pilot_database.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift/native.dart';
@@ -63,6 +65,12 @@ Future<ProviderContainer> _boot(
       // tests exercise it, so keep lore in template mode.
       llmFilesInstalledProvider.overrideWith((ref) async => false),
       if (session != null) loreSessionProvider.overrideWithValue(session),
+      // The pilot profile lives in memory here, never under app-support.
+      pilotDbProvider.overrideWith((ref) async {
+        final db = PilotDatabase(NativeDatabase.memory());
+        ref.onDispose(db.close);
+        return db;
+      }),
     ],
   );
   await c.read(runtimeProvider.future);
@@ -87,6 +95,16 @@ Future<UniverseDatabase> _seedLoreDb() async {
           description: 'A size $size laser repeater.',
         ));
   }
+  // A ship and an ore the pilot can tell A.V.A about.
+  await db.into(db.ships).insert(ShipsCompanion.insert(
+      id: 'AEGS_Gladius',
+      name: 'Gladius',
+      nameNorm: 'gladius',
+      role: 'Light Fighter',
+      description: '',
+      hardpointSummary: ''));
+  await db.into(db.commodities).insert(CommoditiesCompanion.insert(
+      id: 'Quantanium', name: 'Quantainium', nameNorm: 'quantainium', kind: 'mineral'));
   // Iron on more moons than an answer names: the reply offers the closest.
   await db.into(db.commodities).insert(
       CommoditiesCompanion.insert(id: 'Iron', name: 'Iron', nameNorm: 'iron', kind: 'mineral'));
@@ -612,6 +630,64 @@ void main() {
       final outcome = c.read(commandRunnerProvider).value;
       expect(outcome, isA<LoreReplied>());
       expect((outcome as LoreReplied).reply.answer, contains('I can help with'));
+    });
+  });
+
+  group('pilot profile', () {
+    Future<ProviderContainer> boot() async {
+      final c = await _boot(FakeInputInjector(), ConsoleLog(), loreDb: await _seedLoreDb());
+      addTearDown(c.dispose);
+      await enableAllCommands(c);
+      return c;
+    }
+
+    test('an addressed statement is learned, said back, and never run as a command', () async {
+      final c = await boot();
+      final runner = c.read(commandRunnerProvider.notifier);
+      await runner.run('ship, I bought a Gladius', trace: TraceRecorder());
+      final learned = c.read(chatLogProvider).last as LearnedFact;
+      expect(learned.text, 'Noted: you own a Gladius.');
+      expect(learned.changeId, isNotNull);
+      expect(c.read(commandRunnerProvider).value, isA<ProfileReplied>());
+      final pilot = await (await c.read(pilotProfileRepositoryProvider.future)).snapshot();
+      expect(pilot.ships.single.name, 'Gladius');
+    });
+
+    test('spoken without the call word, a statement changes nothing (talk on comms); '
+        'typed, it needs none', () async {
+      final c = await boot();
+      final runner = c.read(commandRunnerProvider.notifier);
+      await runner.run('I bought a Gladius', trace: TraceRecorder());
+      expect(c.read(chatLogProvider), isEmpty);
+      await runner.ask('I mined 32 SCU of Quantainium');
+      expect((c.read(chatLogProvider).last as LearnedFact).text,
+          'Noted: 32 SCU of Quantainium, 32 SCU in total.');
+      final pilot = await (await c.read(pilotProfileRepositoryProvider.future)).snapshot();
+      expect(pilot.ships, isEmpty);
+      expect(pilot.scuOf('Quantanium'), 32);
+    });
+
+    test('"scratch that" and the chat\'s Undo take a change back', () async {
+      final c = await boot();
+      final runner = c.read(commandRunnerProvider.notifier);
+      await runner.ask('I bought a Gladius');
+      await runner.run('ship, scratch that', trace: TraceRecorder());
+      expect((c.read(chatLogProvider).last as LearnedFact).text, 'Undone: a Gladius added.');
+      await runner.ask('I mined 10 SCU of Quantainium');
+      final id = (c.read(chatLogProvider).last as LearnedFact).changeId!;
+      await runner.undoChange(id);
+      expect((c.read(chatLogProvider).last as LearnedFact).text,
+          'Undone: 10 SCU of Quantainium added.');
+      final pilot = await (await c.read(pilotProfileRepositoryProvider.future)).snapshot();
+      expect(pilot.isEmpty, isTrue);
+    });
+
+    test('a question about the pilot\'s own things is answered from the profile', () async {
+      final c = await boot();
+      final runner = c.read(commandRunnerProvider.notifier);
+      await runner.ask('I bought a Gladius');
+      await runner.ask('What ships do I own?');
+      expect((c.read(chatLogProvider).last as ProfileAnswer).text, 'You own a Gladius.');
     });
   });
 }

@@ -26,6 +26,7 @@ import '../../core/platform/process_job.dart';
 import '../../core/platform/process_job_fake.dart';
 import '../../core/platform/process_job_windows.dart';
 import '../../core/queue/serial_action_queue.dart';
+import '../../core/text/normalize.dart';
 import '../../core/trace/command_trace.dart';
 import '../../domain/intent_engine.dart';
 import '../../game/data/intent/anchor_vector_cache.dart';
@@ -47,6 +48,8 @@ import '../../game/domain/lore/lore_reply.dart';
 import '../../game/domain/lore/lore_session.dart';
 import '../../game/domain/lore/question_parser.dart';
 import '../../game/domain/lore/utterance_router.dart';
+import '../../game/domain/profile/pilot_profile.dart';
+import '../../game/domain/profile/profile_statement.dart';
 import '../../domain/repositories/intent_parser.dart';
 import '../../game/domain/repositories/keybind_repository.dart';
 import '../../game/domain/ship_lexicon.dart';
@@ -57,6 +60,7 @@ import '../../game/domain/utterance_outcome.dart';
 import 'ava_state_provider.dart';
 import 'chat_providers.dart';
 import 'lore_providers.dart';
+import 'profile_providers.dart';
 import 'voice_providers.dart';
 
 // ---------------------------------------------------------------------------
@@ -579,6 +583,8 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       await _run(text, _typedTrace(), via: ChatInput.typed);
       return;
     }
+    // Typed text never needs a call word, a profile statement included.
+    if (await _handleProfile(text, await _resolve(text), via: ChatInput.typed)) return;
     if (isHelpQuestion(text)) {
       await _answerHelp(text);
       return;
@@ -653,6 +659,11 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final hits = loreHits ?? const <EntityHit>[];
     final hasEntityHit = hits.isNotEmpty;
     final lore = (hits: loreHits, trace: loreTrace);
+
+    // The pilot's own progress comes first: "I bought a Gladius" is neither
+    // a command nor an answer to a pending ask, and "what's on my Gladius?"
+    // is theirs, not the stock ship's.
+    if (await _handleProfile(command, loreHits, via: via, call: address.call)) return false;
 
     // An optional "closest spots" offer only takes a place or a yes/no — any
     // other utterance drops it and is routed as if nothing were pending.
@@ -934,11 +945,14 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       }
     }
 
-    final reply = await ask.ask(command,
-        languageTag: ref.read(replyLanguageProvider),
-        addressedCall: addressedShipId,
-        hits: lore.hits,
-        trace: lore.trace);
+    final reply = await _withWorth(
+        command,
+        lore.hits,
+        await ask.ask(command,
+            languageTag: ref.read(replyLanguageProvider),
+            addressedCall: addressedShipId,
+            hits: lore.hits,
+            trace: lore.trace));
     _lastLoreText = command;
     _lastLoreFiredAt = now;
     syncLoreUi(ref, ask.session);
@@ -978,6 +992,82 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     state = AsyncData(LoreReplied(reply));
   }
 
+  /// [text]'s names, or null when lore can't resolve any (off, no corpus).
+  Future<List<EntityHit>?> _resolve(String text) async {
+    if (!ref.read(loreEnabledProvider)) return null;
+    final repo = await ref.read(loreRepositoryProvider.future);
+    return repo?.resolveEntities(text);
+  }
+
+  /// A statement about the pilot's own progress is learned, a question about
+  /// it answered from their profile. True when the profile took [text].
+  /// [hits] null (no names to go on) still lets "scratch that" undo.
+  Future<bool> _handleProfile(String text, List<EntityHit>? hits,
+      {required ChatInput via, String? call}) async {
+    final statement = parseProfileStatement(text, hits ?? const []);
+    if (statement != null && (hits != null || statement is UndoLast)) {
+      final learn = await ref.read(learnFromPilotProvider.future);
+      final outcome = await learn.learn(statement,
+          source: via == ChatInput.voice ? ChangeSource.voice : ChangeSource.typed,
+          utterance: text);
+      ref.read(consoleLogProvider).info('Profile: ${outcome.reply}');
+      _chat(LearnedFact(outcome.reply, changeId: outcome.change?.id));
+      state = AsyncData(ProfileReplied(outcome.reply));
+      return true;
+    }
+    if (hits == null) return false;
+    final questions = await ref.read(profileQuestionsProvider.future);
+    if (questions == null) return false;
+    final pilot = await (await ref.read(pilotProfileRepositoryProvider.future)).snapshot();
+    final answer = await questions.answer(text, hits, pilot,
+        addressedShipId: await _addressedShipId(call));
+    if (answer == null) return false;
+    ref.read(consoleLogProvider).info('Profile: $answer');
+    _chat(ProfileAnswer(answer));
+    state = AsyncData(ProfileReplied(answer));
+    return true;
+  }
+
+  /// The corpus ship a call word names ("Gladius, …"), or null.
+  Future<String?> _addressedShipId(String? call) async {
+    if (call == null) return null;
+    final repo = await ref.read(loreRepositoryProvider.future);
+    final hits = repo?.resolveEntities(call, limit: 1) ?? const [];
+    return hits.isNotEmpty && hits.first.ref.kind == EntityKind.ship ? hits.first.ref.id : null;
+  }
+
+  /// The chat's Undo on a learned fact.
+  Future<void> undoChange(String changeId) async {
+    final repo = await ref.read(pilotProfileRepositoryProvider.future);
+    final history = await repo.watchHistory().first;
+    final change = history.where((c) => c.id == changeId).firstOrNull;
+    final reply = switch (await repo.undo(changeId)) {
+      UndoResult.undone => 'Undone: ${change?.summary ?? 'that'}.',
+      UndoResult.changedSince =>
+        "I can't undo ${change?.summary ?? 'that'}: something changed it since.",
+      UndoResult.alreadyUndone => 'Already undone.',
+      UndoResult.notFound => 'Nothing to undo.',
+    };
+    ref.read(consoleLogProvider).info('Profile: $reply');
+    _chat(LearnedFact(reply));
+  }
+
+  /// "Where can I sell my Quantainium?": the lore answer, plus what the
+  /// pilot's own cargo of it would fetch.
+  Future<LoreReply> _withWorth(String question, List<EntityHit>? hits, LoreReply reply) async {
+    final n = normalizeName(question);
+    if (!RegExp(r'\bsell\b').hasMatch(n) || !RegExp(r'\b(?:my|our)\b').hasMatch(n)) return reply;
+    final commodity =
+        (hits ?? await _resolve(question) ?? const <EntityHit>[])
+            .where((h) => h.ref.kind == EntityKind.commodity)
+            .firstOrNull;
+    final questions = await ref.read(profileQuestionsProvider.future);
+    if (commodity == null || questions == null) return reply;
+    final pilot = await (await ref.read(pilotProfileRepositoryProvider.future)).snapshot();
+    final worth = await questions.sellWorth(commodity.ref.id, pilot);
+    return worth == null ? reply : reply.copyWith(answer: '${reply.answer} $worth');
+  }
+
   /// The reply entry (DETAILS opens its trace) plus its cost on one line, so
   /// a slow or CPU-heavy turn shows in the log without opening anything; and
   /// the reply's balloon in the chat.
@@ -1007,7 +1097,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final languageTag = ref.read(replyLanguageProvider);
     final reply = session.isPending
         ? await ask.continueSession(text, languageTag: languageTag)
-        : await ask.ask(text, languageTag: languageTag);
+        : await _withWorth(text, null, await ask.ask(text, languageTag: languageTag));
     syncLoreUi(ref, session);
     if (reply != null) {
       _logLore(ref.read(consoleLogProvider), text, reply);

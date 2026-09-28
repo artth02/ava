@@ -38,6 +38,10 @@
   "@chatNeedsCallWord": {},
   "chatLoreUnavailable": "I can't answer questions right now: lore is off or the universe data isn't installed. Check it in the game's configuration.",
   "@chatLoreUnavailable": {},
+  "chatUndo": "Undo",
+  "@chatUndo": {},
+  "chatUndone": "Undone",
+  "@chatUndone": {},
   "chatStillWaiting": "I still need an answer to my question. {prompt}",
   "@chatStillWaiting": {
     "placeholders": { "prompt": { "type": "String" } }

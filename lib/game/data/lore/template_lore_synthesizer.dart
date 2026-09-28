@@ -365,11 +365,13 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     if (ctx.candidates.isEmpty) {
       final o = ctx.blueprintOverview;
       if (o == null) return null;
-      // Which blueprints the pilot owns isn't something A.V.A knows (yet).
+      // The pilot's own blueprints are their profile's answer; this one
+      // comes when they haven't told A.V.A about any yet.
       final own = _ownWords.hasMatch(normalizeName(ctx.frame.rawText));
       used.addAll(['${o.total}', '${o.defaultCount}']);
       return (
-        text: "${own ? "I don't know which blueprints you own yet. " : ''}"
+        text: "${own ? "I don't know which blueprints you own yet. Tell me as you get "
+                'them, like "I got the Killshot Rifle blueprint". ' : ''}"
             'There are ${formatMeasureNumber(o.total.toDouble())} blueprints, '
             '${o.defaultCount} of them available from the start. '
             "Name one and I'll tell you where it drops and what it takes to craft.",

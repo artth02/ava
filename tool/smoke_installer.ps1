@@ -67,6 +67,10 @@ $data = if ($DataDir) { $DataDir } else { Join-Path $env:APPDATA 'com.ava\ava' }
 $decoy = Join-Path $data 'smoke-decoy.txt'
 New-Item -ItemType Directory -Force -Path $data | Out-Null
 Set-Content -LiteralPath $decoy -Value 'decoy'
+# The pilot profile is the pilot's own: a silent uninstall keeps it.
+$pilotDecoy = Join-Path $data 'pilot\smoke-decoy.txt'
+New-Item -ItemType Directory -Force -Path (Split-Path $pilotDecoy) | Out-Null
+Set-Content -LiteralPath $pilotDecoy -Value 'decoy'
 
 Step 'uninstall'
 $un = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
@@ -86,6 +90,8 @@ if ($KeepData) {
 } else {
   Assert (-not (Test-Path -LiteralPath $decoy)) 'the user data folder was not deleted'
 }
+Assert (Test-Path -LiteralPath $pilotDecoy) 'a silent uninstall deleted the pilot profile'
+Remove-Item -LiteralPath (Split-Path $pilotDecoy) -Recurse -Force
 if (Test-Path -LiteralPath $InstallDir) { Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue }
 
 Write-Host 'SMOKE OK' -ForegroundColor Green

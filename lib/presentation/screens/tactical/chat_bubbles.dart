@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/trace/command_trace.dart';
 import '../../../game/domain/entities/keybind.dart';
@@ -6,7 +7,9 @@ import '../../../game/domain/utterance_outcome.dart';
 import '../../../game/presentation/widgets/key_labels.dart';
 import '../../../game/presentation/widgets/keybind_chip.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../providers/app_providers.dart' show commandRunnerProvider;
 import '../../providers/chat_providers.dart';
+import '../../providers/profile_providers.dart' show profileHistoryProvider;
 import '../../theme/ava_theme.dart';
 import 'ask_field.dart' show pendingPromptText;
 import 'command_trace_dialog.dart';
@@ -36,6 +39,8 @@ class ChatBubble extends StatelessWidget {
         PilotMessage m => PilotBubble(message: m),
         AvaAnswer m => AnswerBubble(message: m),
         CommandFeedback m => CommandFeedbackBubble(message: m),
+        LearnedFact m => LearnedFactBubble(message: m),
+        ProfileAnswer m => _ProfileAnswerBubble(message: m),
         AvaNote m => NoteBubble(message: m),
       };
 }
@@ -111,10 +116,15 @@ class _AvaFrame extends StatelessWidget {
     required this.child,
     this.accent,
     this.onDetails,
+    this.action,
   });
 
   final DateTime at;
   final Widget child;
+
+  /// A second caption link after the time (a learned fact's Undo): its
+  /// label, and what tapping it does (null: shown dim, not tappable).
+  final ({String label, VoidCallback? onTap})? action;
 
   /// Tints the balloon's border and background (a command's status).
   final Color? accent;
@@ -193,6 +203,22 @@ class _AvaFrame extends StatelessWidget {
                                   color: AvaTheme.accent, letterSpacing: 1)),
                         ),
                       ],
+                      if (action case final a?) ...[
+                        Text('  ·  ',
+                            style:
+                                _captionStyle.copyWith(color: AvaTheme.textDim)),
+                        InkWell(
+                          mouseCursor:
+                              a.onTap == null ? MouseCursor.defer : AvaTheme.clickable,
+                          onTap: a.onTap,
+                          child: Text(a.label.toUpperCase(),
+                              style: _captionStyle.copyWith(
+                                  color: a.onTap == null
+                                      ? AvaTheme.textDim
+                                      : AvaTheme.accent,
+                                  letterSpacing: 1)),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -247,6 +273,48 @@ class AnswerBubble extends StatelessWidget {
           style: const TextStyle(fontSize: 13, height: 1.4)),
     );
   }
+}
+
+/// What A.V.A noted about the pilot's own things, with Undo while the
+/// change stands.
+class LearnedFactBubble extends ConsumerWidget {
+  const LearnedFactBubble({super.key, required this.message});
+
+  final LearnedFact message;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final id = message.changeId;
+    final undone = id != null &&
+        (ref.watch(profileHistoryProvider).value ?? const [])
+            .any((c) => c.id == id && c.undone);
+    return _AvaFrame(
+      at: message.at,
+      accent: id == null ? null : AvaTheme.ok,
+      action: id == null
+          ? null
+          : undone
+              ? (label: l10n.chatUndone, onTap: null)
+              : (
+                  label: l10n.chatUndo,
+                  onTap: () => ref.read(commandRunnerProvider.notifier).undoChange(id),
+                ),
+      child: SelectableText(message.text, style: const TextStyle(fontSize: 13, height: 1.4)),
+    );
+  }
+}
+
+class _ProfileAnswerBubble extends StatelessWidget {
+  const _ProfileAnswerBubble({required this.message});
+
+  final ProfileAnswer message;
+
+  @override
+  Widget build(BuildContext context) => _AvaFrame(
+        at: message.at,
+        child: SelectableText(message.text, style: const TextStyle(fontSize: 13, height: 1.4)),
+      );
 }
 
 /// A.V.A explaining why nothing happened.

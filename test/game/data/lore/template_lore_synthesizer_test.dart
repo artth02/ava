@@ -1087,7 +1087,8 @@ void main() {
           );
       expect(
           await say(overview('What are my blueprints?')),
-          "I don't know which blueprints you own yet. There are 1,606 blueprints, 8 of them "
+          "I don't know which blueprints you own yet. Tell me as you get them, like "
+          '"I got the Killshot Rifle blueprint". There are 1,606 blueprints, 8 of them '
           "available from the start. Name one and I'll tell you where it drops and what it "
           'takes to craft.');
       expect(await say(overview('How many blueprints are there?')),

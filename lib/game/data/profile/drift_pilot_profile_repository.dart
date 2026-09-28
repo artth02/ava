@@ -1,0 +1,384 @@
+/// [PilotProfileRepository] over `pilot.sqlite`. Every [apply] records each
+/// row it touched as it was before and after, in the same transaction, and
+/// [undo] puts the "before" back — refusing when a later change touched the
+/// same row, so an undo never silently loses newer data.
+library;
+
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../../../core/text/uuid.dart';
+import '../../domain/profile/pilot_profile.dart';
+import 'pilot_database.dart';
+
+class DriftPilotProfileRepository implements PilotProfileRepository {
+  DriftPilotProfileRepository(this._db, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final PilotDatabase _db;
+  final DateTime Function() _now;
+
+  @override
+  Future<PilotSnapshot> snapshot() async {
+    final ships = await _db.select(_db.ownedShips).get();
+    final fittings = await _db.select(_db.fittings).get();
+    final cargo = await _db.select(_db.cargoHolds).get();
+    final items = await _db.select(_db.inventoryItems).get();
+    final blueprints = await _db.select(_db.ownedBlueprints).get();
+    return PilotSnapshot(
+      ships: [
+        for (final s in ships)
+          OwnedShip(
+            id: s.id,
+            shipId: s.shipId,
+            name: s.name,
+            nickname: s.nickname,
+            addedAt: s.createdAt,
+          ),
+      ],
+      fittings: [
+        for (final f in fittings)
+          Fitting(
+            ownedShipId: f.ownedShipId,
+            portPath: f.portPath,
+            itemId: f.itemId,
+            itemName: f.itemName,
+          ),
+      ],
+      cargo: [
+        for (final c in cargo)
+          CargoHold(
+            commodityId: c.commodityId,
+            name: c.name,
+            scu: c.scu,
+            locationId: c.locationId,
+            locationName: c.locationName,
+          ),
+      ],
+      inventory: [
+        for (final i in items) InventoryItem(itemId: i.itemId, name: i.name, quantity: i.quantity),
+      ],
+      blueprints: [
+        for (final b in blueprints) OwnedBlueprint(blueprintId: b.blueprintId, name: b.name),
+      ],
+    );
+  }
+
+  @override
+  Stream<PilotSnapshot> watch() async* {
+    yield await snapshot();
+    await for (final _ in _db.tableUpdates()) {
+      yield await snapshot();
+    }
+  }
+
+  @override
+  Stream<List<ProfileChange>> watchHistory() =>
+      (_db.select(_db.profileChanges)..orderBy([(t) => OrderingTerm.desc(t.seq)])).watch().map(
+        (rows) => [for (final r in rows) _change(r)],
+      );
+
+  @override
+  Future<ProfileChange?> lastChange() async {
+    final row =
+        await (_db.select(_db.profileChanges)
+              ..where((t) => t.undone.equals(false))
+              ..orderBy([(t) => OrderingTerm.desc(t.seq)])
+              ..limit(1))
+            .getSingleOrNull();
+    return row == null ? null : _change(row);
+  }
+
+  static ProfileChange _change(ProfileChangeRow r) => ProfileChange(
+    id: r.id,
+    source: ChangeSource.values.byName(r.source),
+    utterance: r.utterance,
+    summary: r.summary,
+    at: r.at,
+    undone: r.undone,
+  );
+
+  @override
+  Future<ProfileChange> apply(
+    List<ProfileEdit> edits, {
+    required ChangeSource source,
+    String? utterance,
+    required String summary,
+  }) => _db.transaction(() async {
+    final touched = <({String table, Map<String, Object?> key, Object? before})>[];
+    Future<void> track(String table, Map<String, Object?> key) async {
+      if (touched.any((t) => t.table == table && _same(t.key, key))) return;
+      touched.add((table: table, key: key, before: await _read(table, key)));
+    }
+
+    final now = _now();
+    for (final edit in edits) {
+      await _applyOne(edit, now, track);
+    }
+
+    final rows = [
+      for (final t in touched)
+        {'table': t.table, 'key': t.key, 'before': t.before, 'after': await _read(t.table, t.key)},
+    ];
+    final change = ProfileChange(
+      id: newUuid(),
+      source: source,
+      utterance: utterance,
+      summary: summary,
+      at: now,
+    );
+    await _db
+        .into(_db.profileChanges)
+        .insert(
+          ProfileChangesCompanion.insert(
+            id: change.id,
+            source: source.name,
+            utterance: Value(utterance),
+            summary: summary,
+            rows: jsonEncode(rows),
+            at: now,
+            seq: await _nextSeq(),
+          ),
+        );
+    return change;
+  });
+
+  Future<void> _applyOne(
+    ProfileEdit edit,
+    DateTime now,
+    Future<void> Function(String table, Map<String, Object?> key) track,
+  ) async {
+    switch (edit) {
+      case AddShip(:final shipId, :final name):
+        final id = newUuid();
+        await track(_ships, {'id': id});
+        await _db
+            .into(_db.ownedShips)
+            .insert(
+              OwnedShipsCompanion.insert(
+                id: id,
+                shipId: shipId,
+                name: name,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+      case RemoveShip(:final ownedShipId):
+        await track(_ships, {'id': ownedShipId});
+        await (_db.delete(_db.ownedShips)..where((t) => t.id.equals(ownedShipId))).go();
+        final fitted = await (_db.select(
+          _db.fittings,
+        )..where((t) => t.ownedShipId.equals(ownedShipId))).get();
+        for (final f in fitted) {
+          await track(_fittings, {'ownedShipId': ownedShipId, 'portPath': f.portPath});
+        }
+        await (_db.delete(_db.fittings)..where((t) => t.ownedShipId.equals(ownedShipId))).go();
+      case FitParts(:final ownedShipId, :final parts):
+        for (final p in parts) {
+          await track(_fittings, {'ownedShipId': ownedShipId, 'portPath': p.portPath});
+          final old =
+              await (_db.select(_db.fittings)..where(
+                    (t) => t.ownedShipId.equals(ownedShipId) & t.portPath.equals(p.portPath),
+                  ))
+                  .getSingleOrNull();
+          await _db
+              .into(_db.fittings)
+              .insertOnConflictUpdate(
+                FittingsCompanion.insert(
+                  ownedShipId: ownedShipId,
+                  portPath: p.portPath,
+                  itemId: p.itemId,
+                  itemName: p.itemName,
+                  createdAt: old?.createdAt ?? now,
+                  updatedAt: now,
+                ),
+              );
+        }
+      case ChangeCargo():
+        final held =
+            await (_db.select(_db.cargoHolds)..where(
+                  (t) =>
+                      t.commodityId.equals(edit.commodityId) &
+                      (edit.locationId == null
+                          ? t.locationId.isNull()
+                          : t.locationId.equals(edit.locationId!)),
+                ))
+                .getSingleOrNull();
+        final id = held?.id ?? newUuid();
+        await track(_cargo, {'id': id});
+        final scu = edit.set ?? ((held?.scu ?? 0) + edit.add!);
+        if (scu <= 0) {
+          await (_db.delete(_db.cargoHolds)..where((t) => t.id.equals(id))).go();
+        } else {
+          await _db
+              .into(_db.cargoHolds)
+              .insertOnConflictUpdate(
+                CargoHoldsCompanion.insert(
+                  id: id,
+                  commodityId: edit.commodityId,
+                  name: edit.name,
+                  scu: scu,
+                  locationId: Value(edit.locationId),
+                  locationName: Value(edit.locationName),
+                  createdAt: held?.createdAt ?? now,
+                  updatedAt: now,
+                ),
+              );
+        }
+      case ChangeItem(:final itemId, :final name, :final delta):
+        await track(_items, {'itemId': itemId});
+        final held = await (_db.select(
+          _db.inventoryItems,
+        )..where((t) => t.itemId.equals(itemId))).getSingleOrNull();
+        final quantity = (held?.quantity ?? 0) + delta;
+        if (quantity <= 0) {
+          await (_db.delete(_db.inventoryItems)..where((t) => t.itemId.equals(itemId))).go();
+        } else {
+          await _db
+              .into(_db.inventoryItems)
+              .insertOnConflictUpdate(
+                InventoryItemsCompanion.insert(
+                  itemId: itemId,
+                  name: name,
+                  quantity: quantity,
+                  createdAt: held?.createdAt ?? now,
+                  updatedAt: now,
+                ),
+              );
+        }
+      case AddBlueprints(:final blueprints):
+        for (final b in blueprints) {
+          await track(_blueprints, {'blueprintId': b.id});
+          await _db
+              .into(_db.ownedBlueprints)
+              .insertOnConflictUpdate(
+                OwnedBlueprintsCompanion.insert(
+                  blueprintId: b.id,
+                  name: b.name,
+                  createdAt: now,
+                  updatedAt: now,
+                ),
+              );
+        }
+    }
+  }
+
+  @override
+  Future<UndoResult> undo(String changeId) async {
+    try {
+      return await _db.transaction(() async {
+        final change = await (_db.select(
+          _db.profileChanges,
+        )..where((t) => t.id.equals(changeId))).getSingleOrNull();
+        if (change == null) return UndoResult.notFound;
+        if (change.undone) return UndoResult.alreadyUndone;
+        final rows = (jsonDecode(change.rows) as List).cast<Map<String, dynamic>>();
+        for (final r in rows.reversed) {
+          final table = r['table'] as String;
+          final key = (r['key'] as Map).cast<String, Object?>();
+          final current = await _read(table, key);
+          if (jsonEncode(current) != jsonEncode(r['after'])) throw const _ChangedSince();
+          await _restore(table, key, (r['before'] as Map?)?.cast<String, dynamic>());
+        }
+        await (_db.update(_db.profileChanges)..where((t) => t.id.equals(changeId))).write(
+          const ProfileChangesCompanion(undone: Value(true)),
+        );
+        return UndoResult.undone;
+      });
+    } on _ChangedSince {
+      return UndoResult.changedSince;
+    }
+  }
+
+  Future<int> _nextSeq() async {
+    final row = await _db
+        .customSelect('SELECT COALESCE(MAX(seq), 0) + 1 AS next FROM profile_changes')
+        .getSingle();
+    return row.read<int>('next');
+  }
+
+  static const _ships = 'ownedShips';
+  static const _fittings = 'fittings';
+  static const _cargo = 'cargoHolds';
+  static const _items = 'inventoryItems';
+  static const _blueprints = 'ownedBlueprints';
+
+  static bool _same(Map<String, Object?> a, Map<String, Object?> b) =>
+      a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+
+  /// One row of [table] by its primary [key], as JSON; null when absent.
+  Future<Map<String, dynamic>?> _read(String table, Map<String, Object?> key) async {
+    switch (table) {
+      case _ships:
+        return (await (_db.select(
+          _db.ownedShips,
+        )..where((t) => t.id.equals(key['id']! as String))).getSingleOrNull())?.toJson();
+      case _fittings:
+        return (await (_db.select(_db.fittings)..where(
+                  (t) =>
+                      t.ownedShipId.equals(key['ownedShipId']! as String) &
+                      t.portPath.equals(key['portPath']! as String),
+                ))
+                .getSingleOrNull())
+            ?.toJson();
+      case _cargo:
+        return (await (_db.select(
+          _db.cargoHolds,
+        )..where((t) => t.id.equals(key['id']! as String))).getSingleOrNull())?.toJson();
+      case _items:
+        return (await (_db.select(
+          _db.inventoryItems,
+        )..where((t) => t.itemId.equals(key['itemId']! as String))).getSingleOrNull())?.toJson();
+      case _blueprints:
+        return (await (_db.select(
+              _db.ownedBlueprints,
+            )..where((t) => t.blueprintId.equals(key['blueprintId']! as String))).getSingleOrNull())
+            ?.toJson();
+    }
+    throw StateError('pilot.sqlite has no table "$table" (a change recorded by a newer app?)');
+  }
+
+  /// Puts one row back as [before] was: deleted when it didn't exist then.
+  Future<void> _restore(
+    String table,
+    Map<String, Object?> key,
+    Map<String, dynamic>? before,
+  ) async {
+    switch (table) {
+      case _ships:
+        await (_db.delete(_db.ownedShips)..where((t) => t.id.equals(key['id']! as String))).go();
+        if (before != null) await _db.into(_db.ownedShips).insert(OwnedShipRow.fromJson(before));
+      case _fittings:
+        await (_db.delete(_db.fittings)..where(
+              (t) =>
+                  t.ownedShipId.equals(key['ownedShipId']! as String) &
+                  t.portPath.equals(key['portPath']! as String),
+            ))
+            .go();
+        if (before != null) await _db.into(_db.fittings).insert(FittingRow.fromJson(before));
+      case _cargo:
+        await (_db.delete(_db.cargoHolds)..where((t) => t.id.equals(key['id']! as String))).go();
+        if (before != null) await _db.into(_db.cargoHolds).insert(CargoRow.fromJson(before));
+      case _items:
+        await (_db.delete(
+          _db.inventoryItems,
+        )..where((t) => t.itemId.equals(key['itemId']! as String))).go();
+        if (before != null) {
+          await _db.into(_db.inventoryItems).insert(InventoryRow.fromJson(before));
+        }
+      case _blueprints:
+        await (_db.delete(
+          _db.ownedBlueprints,
+        )..where((t) => t.blueprintId.equals(key['blueprintId']! as String))).go();
+        if (before != null) {
+          await _db.into(_db.ownedBlueprints).insert(OwnedBlueprintRow.fromJson(before));
+        }
+      default:
+        throw StateError('pilot.sqlite has no table "$table"');
+    }
+  }
+}
+
+class _ChangedSince implements Exception {
+  const _ChangedSince();
+}

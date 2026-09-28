@@ -207,6 +207,18 @@ abstract class AppL10n {
   /// **'I can\'t answer questions right now: lore is off or the universe data isn\'t installed. Check it in the game\'s configuration.'**
   String get chatLoreUnavailable;
 
+  /// No description provided for @chatUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get chatUndo;
+
+  /// No description provided for @chatUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get chatUndone;
+
   /// No description provided for @chatStillWaiting.
   ///
   /// In en, this message translates to:

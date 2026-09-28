@@ -65,6 +65,10 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 - ✅ Ask out loud without the call word: a spoken question about something in the game
   ("where can I mine iron?") is answered, and for two minutes after, so are replies and
   follow-ups ("I'm in Nyx", "where can I find it?"). Commands always need the call word
+- ✅ A.V.A learns your progress: tell it "AVA, I bought a Gladius", "I mined 32 SCU of
+  Quantainium" or "I put two Panther Repeaters on my Arrow" and it remembers (with Undo),
+  then answers "what ships do I own?", "what's on my Gladius?" or "where can I sell my
+  Quantainium?" with your own numbers. Kept across updates; the uninstaller asks first
 - ✅ Logs tab beside the chat: per-command trace and the keys a recognised-but-disabled
   command *would* have pressed; a compact view keeps just the voice bars and the latest
   exchange

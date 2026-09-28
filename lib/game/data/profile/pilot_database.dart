@@ -1,0 +1,130 @@
+import 'package:drift/drift.dart';
+
+part 'pilot_database.g.dart';
+
+/// `<app-support>/pilot/pilot.sqlite` — the pilot's own progress
+/// (`lib/game/domain/profile/pilot_profile.dart`). Unlike `universe.sqlite`
+/// (a build artifact, rebuilt, never migrated) this holds what only the
+/// pilot knows: it is **migrated** from one schema to the next and never
+/// thrown away. Every row keeps the corpus id it points at and the name it
+/// had, and uuid ids + timestamps, ready to sync once there is a login.
+@DataClassName('OwnedShipRow')
+class OwnedShips extends Table {
+  TextColumn get id => text()();
+  TextColumn get shipId => text()();
+  TextColumn get name => text()();
+  TextColumn get nickname => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('FittingRow')
+class Fittings extends Table {
+  TextColumn get ownedShipId => text()();
+  TextColumn get portPath => text()();
+  TextColumn get itemId => text()();
+  TextColumn get itemName => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {ownedShipId, portPath};
+}
+
+/// One commodity at one place (or at none): the code keeps (commodityId,
+/// locationId) unique.
+@DataClassName('CargoRow')
+class CargoHolds extends Table {
+  TextColumn get id => text()();
+  TextColumn get commodityId => text()();
+  TextColumn get name => text()();
+  RealColumn get scu => real()();
+  TextColumn get locationId => text().nullable()();
+  TextColumn get locationName => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('InventoryRow')
+class InventoryItems extends Table {
+  TextColumn get itemId => text()();
+  TextColumn get name => text()();
+  IntColumn get quantity => integer()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {itemId};
+}
+
+@DataClassName('OwnedBlueprintRow')
+class OwnedBlueprints extends Table {
+  TextColumn get blueprintId => text()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {blueprintId};
+}
+
+/// Every change, with each touched row as it was before and after (JSON),
+/// which is what undo restores.
+@DataClassName('ProfileChangeRow')
+class ProfileChanges extends Table {
+  TextColumn get id => text()();
+
+  /// `ChangeSource.name`.
+  TextColumn get source => text()();
+  TextColumn get utterance => text().nullable()();
+  TextColumn get summary => text()();
+
+  /// `[{table, key, before, after}]`, before/after null for a row that
+  /// didn't exist on that side.
+  TextColumn get rows => text()();
+  DateTimeColumn get at => dateTime()();
+
+  /// 1, 2, 3… in the order changes were made: "the last change" never
+  /// depends on two clocks agreeing to the millisecond.
+  IntColumn get seq => integer().unique()();
+  BoolColumn get undone => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [
+  OwnedShips,
+  Fittings,
+  CargoHolds,
+  InventoryItems,
+  OwnedBlueprints,
+  ProfileChanges,
+])
+class PilotDatabase extends _$PilotDatabase {
+  PilotDatabase(super.executor);
+
+  static const int kSchemaVersion = 1;
+
+  @override
+  int get schemaVersion => kSchemaVersion;
+
+  /// A future schema adds its steps here (`from < 2` …); the pilot's data
+  /// is never dropped to make room.
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from > to) {
+            throw StateError('pilot.sqlite is schema v$from, newer than this app (v$to): '
+                'update A.V.A rather than lose data.');
+          }
+        },
+      );
+}

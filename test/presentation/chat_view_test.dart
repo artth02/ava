@@ -5,7 +5,9 @@ import 'package:ava/game/domain/lore/lore_reply.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
 import 'package:ava/game/domain/utterance_outcome.dart';
 import 'package:ava/l10n/app_localizations.dart';
+import 'package:ava/game/domain/profile/pilot_profile.dart';
 import 'package:ava/presentation/providers/chat_providers.dart';
+import 'package:ava/presentation/providers/profile_providers.dart';
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
 import 'package:ava/presentation/screens/tactical/chat_view.dart';
 import 'package:ava/presentation/screens/tactical/command_trace_dialog.dart';
@@ -271,6 +273,46 @@ void main() {
       expect(find.text('IGNORED'), findsOneWidget);
       expect(find.textContaining('No commands are turned on'), findsOneWidget);
       expect(find.textContaining('—'), findsNothing);
+    });
+  });
+
+  group('learned facts', () {
+    Widget host(LearnedFact m, {required bool undone}) => ProviderScope(
+          overrides: [
+            profileHistoryProvider.overrideWith((ref) => Stream.value([
+                  ProfileChange(
+                    id: 'c1',
+                    source: ChangeSource.voice,
+                    summary: 'a Gladius added',
+                    at: DateTime(2026, 9, 28),
+                    undone: undone,
+                  ),
+                ])),
+          ],
+          child: _bubble(m),
+        );
+
+    testWidgets('a stored fact offers Undo until it is undone', (tester) async {
+      final fact = LearnedFact('Noted: you own a Gladius.', changeId: 'c1');
+      await tester.pumpWidget(host(fact, undone: false));
+      await tester.pump();
+      expect(find.text('Noted: you own a Gladius.'), findsOneWidget);
+      expect(find.text('UNDO'), findsOneWidget);
+    });
+
+    testWidgets('once undone it says so, and offers nothing', (tester) async {
+      await tester.pumpWidget(host(LearnedFact('Noted: you own a Gladius.', changeId: 'c1'),
+          undone: true));
+      await tester.pump();
+      expect(find.text('UNDO'), findsNothing);
+      expect(find.text('UNDONE'), findsOneWidget);
+    });
+
+    testWidgets('an ask back stores nothing, so has no Undo', (tester) async {
+      await tester.pumpWidget(host(LearnedFact('How much? Say it in SCU.'), undone: false));
+      await tester.pump();
+      expect(find.text('UNDO'), findsNothing);
+      expect(find.byType(Tooltip), findsNothing);
     });
   });
 }

@@ -7760,6 +7760,9 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     idxBlueprintDropsBlueprint,
     idxLoreChunksEntityRef,
   ];
+  @override
+  DriftDatabaseOptions get options =>
+      const DriftDatabaseOptions(storeDateTimeAsText: true);
 }
 
 typedef $$ManufacturersTableCreateCompanionBuilder =
