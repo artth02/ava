@@ -1530,6 +1530,372 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 part isn\'t in the data: its draw is missing.} other{{count} parts aren\'t in the data: their draw is missing.}}'**
   String hangarUnknownParts(int count);
+
+  /// Main page tab beside Chat, Logs and Hangar: the pilot's personal gear loadouts and their stats.
+  ///
+  /// In en, this message translates to:
+  /// **'Loadout'**
+  String get loadoutTab;
+
+  /// No description provided for @loadoutEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No loadouts yet. Create one to see its protection and weapon stats.'**
+  String get loadoutEmpty;
+
+  /// No description provided for @loadoutNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New loadout'**
+  String get loadoutNew;
+
+  /// No description provided for @loadoutDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Loadout {number}'**
+  String loadoutDefaultName(int number);
+
+  /// No description provided for @loadoutNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Loadout name'**
+  String get loadoutNameHint;
+
+  /// No description provided for @loadoutDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get loadoutDuplicate;
+
+  /// No description provided for @loadoutDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get loadoutDelete;
+
+  /// Badge on the loadout the pilot says they wear now.
+  ///
+  /// In en, this message translates to:
+  /// **'WEARING'**
+  String get loadoutWearing;
+
+  /// No description provided for @loadoutWearThis.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m wearing this'**
+  String get loadoutWearThis;
+
+  /// Badge on an item in the pilot's Hangar inventory.
+  ///
+  /// In en, this message translates to:
+  /// **'OWNED'**
+  String get loadoutOwned;
+
+  /// No description provided for @loadoutOwnedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Owned only'**
+  String get loadoutOwnedOnly;
+
+  /// No description provided for @loadoutClearSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty this slot'**
+  String get loadoutClearSlot;
+
+  /// No description provided for @loadoutGroupArmor.
+  ///
+  /// In en, this message translates to:
+  /// **'Armor'**
+  String get loadoutGroupArmor;
+
+  /// No description provided for @loadoutGroupWeapons.
+  ///
+  /// In en, this message translates to:
+  /// **'Weapons'**
+  String get loadoutGroupWeapons;
+
+  /// No description provided for @loadoutGroupUtility.
+  ///
+  /// In en, this message translates to:
+  /// **'Utility'**
+  String get loadoutGroupUtility;
+
+  /// No description provided for @loadoutGroupThrowables.
+  ///
+  /// In en, this message translates to:
+  /// **'Throwables'**
+  String get loadoutGroupThrowables;
+
+  /// No description provided for @loadoutGroupConsumables.
+  ///
+  /// In en, this message translates to:
+  /// **'Consumables'**
+  String get loadoutGroupConsumables;
+
+  /// No description provided for @loadoutGroupMagazines.
+  ///
+  /// In en, this message translates to:
+  /// **'Spare magazines'**
+  String get loadoutGroupMagazines;
+
+  /// No description provided for @loadoutSlotUndersuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Undersuit'**
+  String get loadoutSlotUndersuit;
+
+  /// No description provided for @loadoutSlotHelmet.
+  ///
+  /// In en, this message translates to:
+  /// **'Helmet'**
+  String get loadoutSlotHelmet;
+
+  /// No description provided for @loadoutSlotCore.
+  ///
+  /// In en, this message translates to:
+  /// **'Core (torso)'**
+  String get loadoutSlotCore;
+
+  /// No description provided for @loadoutSlotArms.
+  ///
+  /// In en, this message translates to:
+  /// **'Arms'**
+  String get loadoutSlotArms;
+
+  /// No description provided for @loadoutSlotLegs.
+  ///
+  /// In en, this message translates to:
+  /// **'Legs'**
+  String get loadoutSlotLegs;
+
+  /// No description provided for @loadoutSlotBackpack.
+  ///
+  /// In en, this message translates to:
+  /// **'Backpack'**
+  String get loadoutSlotBackpack;
+
+  /// No description provided for @loadoutSlotPrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary weapon'**
+  String get loadoutSlotPrimary;
+
+  /// No description provided for @loadoutSlotSecondary.
+  ///
+  /// In en, this message translates to:
+  /// **'Secondary weapon'**
+  String get loadoutSlotSecondary;
+
+  /// No description provided for @loadoutSlotSidearm.
+  ///
+  /// In en, this message translates to:
+  /// **'Sidearm'**
+  String get loadoutSlotSidearm;
+
+  /// No description provided for @loadoutSlotOptic.
+  ///
+  /// In en, this message translates to:
+  /// **'Optic'**
+  String get loadoutSlotOptic;
+
+  /// No description provided for @loadoutSlotBarrel.
+  ///
+  /// In en, this message translates to:
+  /// **'Barrel'**
+  String get loadoutSlotBarrel;
+
+  /// No description provided for @loadoutSlotUnderbarrel.
+  ///
+  /// In en, this message translates to:
+  /// **'Underbarrel'**
+  String get loadoutSlotUnderbarrel;
+
+  /// No description provided for @loadoutSlotMagazine.
+  ///
+  /// In en, this message translates to:
+  /// **'Magazine'**
+  String get loadoutSlotMagazine;
+
+  /// No description provided for @loadoutSlotSpareMagazine.
+  ///
+  /// In en, this message translates to:
+  /// **'Spare magazine {number}'**
+  String loadoutSlotSpareMagazine(int number);
+
+  /// No description provided for @loadoutSlotThrowable.
+  ///
+  /// In en, this message translates to:
+  /// **'Throwable {number}'**
+  String loadoutSlotThrowable(int number);
+
+  /// No description provided for @loadoutSlotMedPen.
+  ///
+  /// In en, this message translates to:
+  /// **'Med pen {number}'**
+  String loadoutSlotMedPen(int number);
+
+  /// No description provided for @loadoutSlotOxyPen.
+  ///
+  /// In en, this message translates to:
+  /// **'Oxygen pen {number}'**
+  String loadoutSlotOxyPen(int number);
+
+  /// No description provided for @loadoutSlotUtility.
+  ///
+  /// In en, this message translates to:
+  /// **'Utility {number}'**
+  String loadoutSlotUtility(int number);
+
+  /// No description provided for @loadoutProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Protection'**
+  String get loadoutProtection;
+
+  /// No description provided for @loadoutAreaHead.
+  ///
+  /// In en, this message translates to:
+  /// **'Head'**
+  String get loadoutAreaHead;
+
+  /// No description provided for @loadoutAreaTorso.
+  ///
+  /// In en, this message translates to:
+  /// **'Torso'**
+  String get loadoutAreaTorso;
+
+  /// No description provided for @loadoutAreaArms.
+  ///
+  /// In en, this message translates to:
+  /// **'Arms'**
+  String get loadoutAreaArms;
+
+  /// No description provided for @loadoutAreaLegs.
+  ///
+  /// In en, this message translates to:
+  /// **'Legs'**
+  String get loadoutAreaLegs;
+
+  /// No description provided for @loadoutDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'Damage'**
+  String get loadoutDamage;
+
+  /// No description provided for @loadoutStun.
+  ///
+  /// In en, this message translates to:
+  /// **'Stun'**
+  String get loadoutStun;
+
+  /// No description provided for @loadoutNoProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing worn protects yet.'**
+  String get loadoutNoProtection;
+
+  /// No description provided for @loadoutGforce.
+  ///
+  /// In en, this message translates to:
+  /// **'G-force tolerance'**
+  String get loadoutGforce;
+
+  /// No description provided for @loadoutTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get loadoutTemperature;
+
+  /// No description provided for @loadoutRadiation.
+  ///
+  /// In en, this message translates to:
+  /// **'Radiation'**
+  String get loadoutRadiation;
+
+  /// No description provided for @loadoutPockets.
+  ///
+  /// In en, this message translates to:
+  /// **'Pockets'**
+  String get loadoutPockets;
+
+  /// No description provided for @loadoutWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get loadoutWeight;
+
+  /// No description provided for @loadoutLimitedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'limited by {names}'**
+  String loadoutLimitedBy(String names);
+
+  /// No description provided for @loadoutSpareMagazines.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 spare magazine} other{{count} spare magazines}}'**
+  String loadoutSpareMagazines(int count);
+
+  /// No description provided for @loadoutWeaponAlpha.
+  ///
+  /// In en, this message translates to:
+  /// **'Per shot'**
+  String get loadoutWeaponAlpha;
+
+  /// No description provided for @loadoutWeaponRpm.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate'**
+  String get loadoutWeaponRpm;
+
+  /// No description provided for @loadoutWeaponMagazine.
+  ///
+  /// In en, this message translates to:
+  /// **'Magazine'**
+  String get loadoutWeaponMagazine;
+
+  /// No description provided for @loadoutWeaponRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get loadoutWeaponRange;
+
+  /// No description provided for @loadoutWeaponFalloff.
+  ///
+  /// In en, this message translates to:
+  /// **'Full damage to'**
+  String get loadoutWeaponFalloff;
+
+  /// No description provided for @loadoutWeaponSpread.
+  ///
+  /// In en, this message translates to:
+  /// **'Spread (hip)'**
+  String get loadoutWeaponSpread;
+
+  /// No description provided for @loadoutWeaponRecoil.
+  ///
+  /// In en, this message translates to:
+  /// **'Recoil'**
+  String get loadoutWeaponRecoil;
+
+  /// No description provided for @loadoutWeaponZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get loadoutWeaponZoom;
+
+  /// No description provided for @loadoutWeaponVelocity.
+  ///
+  /// In en, this message translates to:
+  /// **'Projectile speed'**
+  String get loadoutWeaponVelocity;
+
+  /// No description provided for @loadoutHeightNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Height isn\'t in the game data: every character is the same size.'**
+  String get loadoutHeightNote;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

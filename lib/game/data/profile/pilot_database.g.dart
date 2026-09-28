@@ -2546,6 +2546,781 @@ class ProfileChangesCompanion extends UpdateCompanion<ProfileChangeRow> {
   }
 }
 
+class $PersonalLoadoutsTable extends PersonalLoadouts
+    with TableInfo<$PersonalLoadoutsTable, PersonalLoadoutRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PersonalLoadoutsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wearingMeta = const VerificationMeta(
+    'wearing',
+  );
+  @override
+  late final GeneratedColumn<bool> wearing = GeneratedColumn<bool>(
+    'wearing',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("wearing" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    wearing,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'personal_loadouts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PersonalLoadoutRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('wearing')) {
+      context.handle(
+        _wearingMeta,
+        wearing.isAcceptableOrUnknown(data['wearing']!, _wearingMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PersonalLoadoutRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PersonalLoadoutRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      wearing: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}wearing'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PersonalLoadoutsTable createAlias(String alias) {
+    return $PersonalLoadoutsTable(attachedDatabase, alias);
+  }
+}
+
+class PersonalLoadoutRow extends DataClass
+    implements Insertable<PersonalLoadoutRow> {
+  final String id;
+  final String name;
+  final bool wearing;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const PersonalLoadoutRow({
+    required this.id,
+    required this.name,
+    required this.wearing,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['wearing'] = Variable<bool>(wearing);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PersonalLoadoutsCompanion toCompanion(bool nullToAbsent) {
+    return PersonalLoadoutsCompanion(
+      id: Value(id),
+      name: Value(name),
+      wearing: Value(wearing),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PersonalLoadoutRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PersonalLoadoutRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      wearing: serializer.fromJson<bool>(json['wearing']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'wearing': serializer.toJson<bool>(wearing),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  PersonalLoadoutRow copyWith({
+    String? id,
+    String? name,
+    bool? wearing,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => PersonalLoadoutRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    wearing: wearing ?? this.wearing,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PersonalLoadoutRow copyWithCompanion(PersonalLoadoutsCompanion data) {
+    return PersonalLoadoutRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      wearing: data.wearing.present ? data.wearing.value : this.wearing,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersonalLoadoutRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('wearing: $wearing, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, wearing, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PersonalLoadoutRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.wearing == this.wearing &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PersonalLoadoutsCompanion extends UpdateCompanion<PersonalLoadoutRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<bool> wearing;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const PersonalLoadoutsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.wearing = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PersonalLoadoutsCompanion.insert({
+    required String id,
+    required String name,
+    this.wearing = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<PersonalLoadoutRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<bool>? wearing,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (wearing != null) 'wearing': wearing,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PersonalLoadoutsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<bool>? wearing,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PersonalLoadoutsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      wearing: wearing ?? this.wearing,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (wearing.present) {
+      map['wearing'] = Variable<bool>(wearing.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersonalLoadoutsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('wearing: $wearing, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GearFittingsTable extends GearFittings
+    with TableInfo<$GearFittingsTable, GearFittingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GearFittingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _loadoutIdMeta = const VerificationMeta(
+    'loadoutId',
+  );
+  @override
+  late final GeneratedColumn<String> loadoutId = GeneratedColumn<String>(
+    'loadout_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _slotPathMeta = const VerificationMeta(
+    'slotPath',
+  );
+  @override
+  late final GeneratedColumn<String> slotPath = GeneratedColumn<String>(
+    'slot_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<String> itemId = GeneratedColumn<String>(
+    'item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemNameMeta = const VerificationMeta(
+    'itemName',
+  );
+  @override
+  late final GeneratedColumn<String> itemName = GeneratedColumn<String>(
+    'item_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    loadoutId,
+    slotPath,
+    itemId,
+    itemName,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'gear_fittings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GearFittingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('loadout_id')) {
+      context.handle(
+        _loadoutIdMeta,
+        loadoutId.isAcceptableOrUnknown(data['loadout_id']!, _loadoutIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_loadoutIdMeta);
+    }
+    if (data.containsKey('slot_path')) {
+      context.handle(
+        _slotPathMeta,
+        slotPath.isAcceptableOrUnknown(data['slot_path']!, _slotPathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_slotPathMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('item_name')) {
+      context.handle(
+        _itemNameMeta,
+        itemName.isAcceptableOrUnknown(data['item_name']!, _itemNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemNameMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {loadoutId, slotPath};
+  @override
+  GearFittingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GearFittingRow(
+      loadoutId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}loadout_id'],
+      )!,
+      slotPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}slot_path'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_id'],
+      )!,
+      itemName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_name'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $GearFittingsTable createAlias(String alias) {
+    return $GearFittingsTable(attachedDatabase, alias);
+  }
+}
+
+class GearFittingRow extends DataClass implements Insertable<GearFittingRow> {
+  final String loadoutId;
+  final String slotPath;
+  final String itemId;
+  final String itemName;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const GearFittingRow({
+    required this.loadoutId,
+    required this.slotPath,
+    required this.itemId,
+    required this.itemName,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['loadout_id'] = Variable<String>(loadoutId);
+    map['slot_path'] = Variable<String>(slotPath);
+    map['item_id'] = Variable<String>(itemId);
+    map['item_name'] = Variable<String>(itemName);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  GearFittingsCompanion toCompanion(bool nullToAbsent) {
+    return GearFittingsCompanion(
+      loadoutId: Value(loadoutId),
+      slotPath: Value(slotPath),
+      itemId: Value(itemId),
+      itemName: Value(itemName),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory GearFittingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GearFittingRow(
+      loadoutId: serializer.fromJson<String>(json['loadoutId']),
+      slotPath: serializer.fromJson<String>(json['slotPath']),
+      itemId: serializer.fromJson<String>(json['itemId']),
+      itemName: serializer.fromJson<String>(json['itemName']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'loadoutId': serializer.toJson<String>(loadoutId),
+      'slotPath': serializer.toJson<String>(slotPath),
+      'itemId': serializer.toJson<String>(itemId),
+      'itemName': serializer.toJson<String>(itemName),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  GearFittingRow copyWith({
+    String? loadoutId,
+    String? slotPath,
+    String? itemId,
+    String? itemName,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => GearFittingRow(
+    loadoutId: loadoutId ?? this.loadoutId,
+    slotPath: slotPath ?? this.slotPath,
+    itemId: itemId ?? this.itemId,
+    itemName: itemName ?? this.itemName,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  GearFittingRow copyWithCompanion(GearFittingsCompanion data) {
+    return GearFittingRow(
+      loadoutId: data.loadoutId.present ? data.loadoutId.value : this.loadoutId,
+      slotPath: data.slotPath.present ? data.slotPath.value : this.slotPath,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      itemName: data.itemName.present ? data.itemName.value : this.itemName,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GearFittingRow(')
+          ..write('loadoutId: $loadoutId, ')
+          ..write('slotPath: $slotPath, ')
+          ..write('itemId: $itemId, ')
+          ..write('itemName: $itemName, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(loadoutId, slotPath, itemId, itemName, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GearFittingRow &&
+          other.loadoutId == this.loadoutId &&
+          other.slotPath == this.slotPath &&
+          other.itemId == this.itemId &&
+          other.itemName == this.itemName &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class GearFittingsCompanion extends UpdateCompanion<GearFittingRow> {
+  final Value<String> loadoutId;
+  final Value<String> slotPath;
+  final Value<String> itemId;
+  final Value<String> itemName;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const GearFittingsCompanion({
+    this.loadoutId = const Value.absent(),
+    this.slotPath = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.itemName = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GearFittingsCompanion.insert({
+    required String loadoutId,
+    required String slotPath,
+    required String itemId,
+    required String itemName,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : loadoutId = Value(loadoutId),
+       slotPath = Value(slotPath),
+       itemId = Value(itemId),
+       itemName = Value(itemName),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<GearFittingRow> custom({
+    Expression<String>? loadoutId,
+    Expression<String>? slotPath,
+    Expression<String>? itemId,
+    Expression<String>? itemName,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (loadoutId != null) 'loadout_id': loadoutId,
+      if (slotPath != null) 'slot_path': slotPath,
+      if (itemId != null) 'item_id': itemId,
+      if (itemName != null) 'item_name': itemName,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GearFittingsCompanion copyWith({
+    Value<String>? loadoutId,
+    Value<String>? slotPath,
+    Value<String>? itemId,
+    Value<String>? itemName,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return GearFittingsCompanion(
+      loadoutId: loadoutId ?? this.loadoutId,
+      slotPath: slotPath ?? this.slotPath,
+      itemId: itemId ?? this.itemId,
+      itemName: itemName ?? this.itemName,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (loadoutId.present) {
+      map['loadout_id'] = Variable<String>(loadoutId.value);
+    }
+    if (slotPath.present) {
+      map['slot_path'] = Variable<String>(slotPath.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<String>(itemId.value);
+    }
+    if (itemName.present) {
+      map['item_name'] = Variable<String>(itemName.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GearFittingsCompanion(')
+          ..write('loadoutId: $loadoutId, ')
+          ..write('slotPath: $slotPath, ')
+          ..write('itemId: $itemId, ')
+          ..write('itemName: $itemName, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$PilotDatabase extends GeneratedDatabase {
   _$PilotDatabase(QueryExecutor e) : super(e);
   $PilotDatabaseManager get managers => $PilotDatabaseManager(this);
@@ -2557,6 +3332,10 @@ abstract class _$PilotDatabase extends GeneratedDatabase {
     this,
   );
   late final $ProfileChangesTable profileChanges = $ProfileChangesTable(this);
+  late final $PersonalLoadoutsTable personalLoadouts = $PersonalLoadoutsTable(
+    this,
+  );
+  late final $GearFittingsTable gearFittings = $GearFittingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2568,6 +3347,8 @@ abstract class _$PilotDatabase extends GeneratedDatabase {
     inventoryItems,
     ownedBlueprints,
     profileChanges,
+    personalLoadouts,
+    gearFittings,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -3983,6 +4764,455 @@ typedef $$ProfileChangesTableProcessedTableManager =
       ProfileChangeRow,
       PrefetchHooks Function()
     >;
+typedef $$PersonalLoadoutsTableCreateCompanionBuilder =
+    PersonalLoadoutsCompanion Function({
+      required String id,
+      required String name,
+      Value<bool> wearing,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$PersonalLoadoutsTableUpdateCompanionBuilder =
+    PersonalLoadoutsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<bool> wearing,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$PersonalLoadoutsTableFilterComposer
+    extends Composer<_$PilotDatabase, $PersonalLoadoutsTable> {
+  $$PersonalLoadoutsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get wearing => $composableBuilder(
+    column: $table.wearing,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PersonalLoadoutsTableOrderingComposer
+    extends Composer<_$PilotDatabase, $PersonalLoadoutsTable> {
+  $$PersonalLoadoutsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get wearing => $composableBuilder(
+    column: $table.wearing,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PersonalLoadoutsTableAnnotationComposer
+    extends Composer<_$PilotDatabase, $PersonalLoadoutsTable> {
+  $$PersonalLoadoutsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<bool> get wearing =>
+      $composableBuilder(column: $table.wearing, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$PersonalLoadoutsTableTableManager
+    extends
+        RootTableManager<
+          _$PilotDatabase,
+          $PersonalLoadoutsTable,
+          PersonalLoadoutRow,
+          $$PersonalLoadoutsTableFilterComposer,
+          $$PersonalLoadoutsTableOrderingComposer,
+          $$PersonalLoadoutsTableAnnotationComposer,
+          $$PersonalLoadoutsTableCreateCompanionBuilder,
+          $$PersonalLoadoutsTableUpdateCompanionBuilder,
+          (
+            PersonalLoadoutRow,
+            BaseReferences<
+              _$PilotDatabase,
+              $PersonalLoadoutsTable,
+              PersonalLoadoutRow
+            >,
+          ),
+          PersonalLoadoutRow,
+          PrefetchHooks Function()
+        > {
+  $$PersonalLoadoutsTableTableManager(
+    _$PilotDatabase db,
+    $PersonalLoadoutsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PersonalLoadoutsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PersonalLoadoutsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PersonalLoadoutsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<bool> wearing = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PersonalLoadoutsCompanion(
+                id: id,
+                name: name,
+                wearing: wearing,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<bool> wearing = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PersonalLoadoutsCompanion.insert(
+                id: id,
+                name: name,
+                wearing: wearing,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PersonalLoadoutsTable, PersonalLoadoutRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$PilotDatabase,
+                    $PersonalLoadoutsTable,
+                    PersonalLoadoutRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PersonalLoadoutsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PilotDatabase,
+      $PersonalLoadoutsTable,
+      PersonalLoadoutRow,
+      $$PersonalLoadoutsTableFilterComposer,
+      $$PersonalLoadoutsTableOrderingComposer,
+      $$PersonalLoadoutsTableAnnotationComposer,
+      $$PersonalLoadoutsTableCreateCompanionBuilder,
+      $$PersonalLoadoutsTableUpdateCompanionBuilder,
+      (
+        PersonalLoadoutRow,
+        BaseReferences<
+          _$PilotDatabase,
+          $PersonalLoadoutsTable,
+          PersonalLoadoutRow
+        >,
+      ),
+      PersonalLoadoutRow,
+      PrefetchHooks Function()
+    >;
+typedef $$GearFittingsTableCreateCompanionBuilder =
+    GearFittingsCompanion Function({
+      required String loadoutId,
+      required String slotPath,
+      required String itemId,
+      required String itemName,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$GearFittingsTableUpdateCompanionBuilder =
+    GearFittingsCompanion Function({
+      Value<String> loadoutId,
+      Value<String> slotPath,
+      Value<String> itemId,
+      Value<String> itemName,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$GearFittingsTableFilterComposer
+    extends Composer<_$PilotDatabase, $GearFittingsTable> {
+  $$GearFittingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get loadoutId => $composableBuilder(
+    column: $table.loadoutId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get slotPath => $composableBuilder(
+    column: $table.slotPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemName => $composableBuilder(
+    column: $table.itemName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GearFittingsTableOrderingComposer
+    extends Composer<_$PilotDatabase, $GearFittingsTable> {
+  $$GearFittingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get loadoutId => $composableBuilder(
+    column: $table.loadoutId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get slotPath => $composableBuilder(
+    column: $table.slotPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemName => $composableBuilder(
+    column: $table.itemName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GearFittingsTableAnnotationComposer
+    extends Composer<_$PilotDatabase, $GearFittingsTable> {
+  $$GearFittingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get loadoutId =>
+      $composableBuilder(column: $table.loadoutId, builder: (column) => column);
+
+  GeneratedColumn<String> get slotPath =>
+      $composableBuilder(column: $table.slotPath, builder: (column) => column);
+
+  GeneratedColumn<String> get itemId =>
+      $composableBuilder(column: $table.itemId, builder: (column) => column);
+
+  GeneratedColumn<String> get itemName =>
+      $composableBuilder(column: $table.itemName, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$GearFittingsTableTableManager
+    extends
+        RootTableManager<
+          _$PilotDatabase,
+          $GearFittingsTable,
+          GearFittingRow,
+          $$GearFittingsTableFilterComposer,
+          $$GearFittingsTableOrderingComposer,
+          $$GearFittingsTableAnnotationComposer,
+          $$GearFittingsTableCreateCompanionBuilder,
+          $$GearFittingsTableUpdateCompanionBuilder,
+          (
+            GearFittingRow,
+            BaseReferences<_$PilotDatabase, $GearFittingsTable, GearFittingRow>,
+          ),
+          GearFittingRow,
+          PrefetchHooks Function()
+        > {
+  $$GearFittingsTableTableManager(_$PilotDatabase db, $GearFittingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GearFittingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GearFittingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GearFittingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> loadoutId = const Value.absent(),
+                Value<String> slotPath = const Value.absent(),
+                Value<String> itemId = const Value.absent(),
+                Value<String> itemName = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GearFittingsCompanion(
+                loadoutId: loadoutId,
+                slotPath: slotPath,
+                itemId: itemId,
+                itemName: itemName,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String loadoutId,
+                required String slotPath,
+                required String itemId,
+                required String itemName,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => GearFittingsCompanion.insert(
+                loadoutId: loadoutId,
+                slotPath: slotPath,
+                itemId: itemId,
+                itemName: itemName,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GearFittingsTable, GearFittingRow>(table),
+                  BaseReferences<
+                    _$PilotDatabase,
+                    $GearFittingsTable,
+                    GearFittingRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GearFittingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PilotDatabase,
+      $GearFittingsTable,
+      GearFittingRow,
+      $$GearFittingsTableFilterComposer,
+      $$GearFittingsTableOrderingComposer,
+      $$GearFittingsTableAnnotationComposer,
+      $$GearFittingsTableCreateCompanionBuilder,
+      $$GearFittingsTableUpdateCompanionBuilder,
+      (
+        GearFittingRow,
+        BaseReferences<_$PilotDatabase, $GearFittingsTable, GearFittingRow>,
+      ),
+      GearFittingRow,
+      PrefetchHooks Function()
+    >;
 
 class $PilotDatabaseManager {
   final _$PilotDatabase _db;
@@ -3999,4 +5229,8 @@ class $PilotDatabaseManager {
       $$OwnedBlueprintsTableTableManager(_db, _db.ownedBlueprints);
   $$ProfileChangesTableTableManager get profileChanges =>
       $$ProfileChangesTableTableManager(_db, _db.profileChanges);
+  $$PersonalLoadoutsTableTableManager get personalLoadouts =>
+      $$PersonalLoadoutsTableTableManager(_db, _db.personalLoadouts);
+  $$GearFittingsTableTableManager get gearFittings =>
+      $$GearFittingsTableTableManager(_db, _db.gearFittings);
 }

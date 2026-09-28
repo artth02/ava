@@ -817,4 +817,211 @@ class AppL10nEn extends AppL10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String get loadoutTab => 'Loadout';
+
+  @override
+  String get loadoutEmpty =>
+      'No loadouts yet. Create one to see its protection and weapon stats.';
+
+  @override
+  String get loadoutNew => 'New loadout';
+
+  @override
+  String loadoutDefaultName(int number) {
+    return 'Loadout $number';
+  }
+
+  @override
+  String get loadoutNameHint => 'Loadout name';
+
+  @override
+  String get loadoutDuplicate => 'Duplicate';
+
+  @override
+  String get loadoutDelete => 'Delete';
+
+  @override
+  String get loadoutWearing => 'WEARING';
+
+  @override
+  String get loadoutWearThis => 'I\'m wearing this';
+
+  @override
+  String get loadoutOwned => 'OWNED';
+
+  @override
+  String get loadoutOwnedOnly => 'Owned only';
+
+  @override
+  String get loadoutClearSlot => 'Empty this slot';
+
+  @override
+  String get loadoutGroupArmor => 'Armor';
+
+  @override
+  String get loadoutGroupWeapons => 'Weapons';
+
+  @override
+  String get loadoutGroupUtility => 'Utility';
+
+  @override
+  String get loadoutGroupThrowables => 'Throwables';
+
+  @override
+  String get loadoutGroupConsumables => 'Consumables';
+
+  @override
+  String get loadoutGroupMagazines => 'Spare magazines';
+
+  @override
+  String get loadoutSlotUndersuit => 'Undersuit';
+
+  @override
+  String get loadoutSlotHelmet => 'Helmet';
+
+  @override
+  String get loadoutSlotCore => 'Core (torso)';
+
+  @override
+  String get loadoutSlotArms => 'Arms';
+
+  @override
+  String get loadoutSlotLegs => 'Legs';
+
+  @override
+  String get loadoutSlotBackpack => 'Backpack';
+
+  @override
+  String get loadoutSlotPrimary => 'Primary weapon';
+
+  @override
+  String get loadoutSlotSecondary => 'Secondary weapon';
+
+  @override
+  String get loadoutSlotSidearm => 'Sidearm';
+
+  @override
+  String get loadoutSlotOptic => 'Optic';
+
+  @override
+  String get loadoutSlotBarrel => 'Barrel';
+
+  @override
+  String get loadoutSlotUnderbarrel => 'Underbarrel';
+
+  @override
+  String get loadoutSlotMagazine => 'Magazine';
+
+  @override
+  String loadoutSlotSpareMagazine(int number) {
+    return 'Spare magazine $number';
+  }
+
+  @override
+  String loadoutSlotThrowable(int number) {
+    return 'Throwable $number';
+  }
+
+  @override
+  String loadoutSlotMedPen(int number) {
+    return 'Med pen $number';
+  }
+
+  @override
+  String loadoutSlotOxyPen(int number) {
+    return 'Oxygen pen $number';
+  }
+
+  @override
+  String loadoutSlotUtility(int number) {
+    return 'Utility $number';
+  }
+
+  @override
+  String get loadoutProtection => 'Protection';
+
+  @override
+  String get loadoutAreaHead => 'Head';
+
+  @override
+  String get loadoutAreaTorso => 'Torso';
+
+  @override
+  String get loadoutAreaArms => 'Arms';
+
+  @override
+  String get loadoutAreaLegs => 'Legs';
+
+  @override
+  String get loadoutDamage => 'Damage';
+
+  @override
+  String get loadoutStun => 'Stun';
+
+  @override
+  String get loadoutNoProtection => 'Nothing worn protects yet.';
+
+  @override
+  String get loadoutGforce => 'G-force tolerance';
+
+  @override
+  String get loadoutTemperature => 'Temperature';
+
+  @override
+  String get loadoutRadiation => 'Radiation';
+
+  @override
+  String get loadoutPockets => 'Pockets';
+
+  @override
+  String get loadoutWeight => 'Weight';
+
+  @override
+  String loadoutLimitedBy(String names) {
+    return 'limited by $names';
+  }
+
+  @override
+  String loadoutSpareMagazines(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count spare magazines',
+      one: '1 spare magazine',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get loadoutWeaponAlpha => 'Per shot';
+
+  @override
+  String get loadoutWeaponRpm => 'Rate';
+
+  @override
+  String get loadoutWeaponMagazine => 'Magazine';
+
+  @override
+  String get loadoutWeaponRange => 'Range';
+
+  @override
+  String get loadoutWeaponFalloff => 'Full damage to';
+
+  @override
+  String get loadoutWeaponSpread => 'Spread (hip)';
+
+  @override
+  String get loadoutWeaponRecoil => 'Recoil';
+
+  @override
+  String get loadoutWeaponZoom => 'Zoom';
+
+  @override
+  String get loadoutWeaponVelocity => 'Projectile speed';
+
+  @override
+  String get loadoutHeightNote =>
+      'Height isn\'t in the game data: every character is the same size.';
 }

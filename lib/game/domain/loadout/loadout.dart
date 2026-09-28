@@ -134,7 +134,19 @@ Future<List<LoadoutSlot>> resolveLoadout(
   LoadoutCatalog catalog,
   String shipId,
   Map<String, String> fitted,
-) async {
+) async =>
+    resolvePorts(catalog, await catalog.shipPorts(shipId), fitted);
+
+/// [ports] (parents before children) with [fitted] applied, the rule
+/// [resolveLoadout] states: a fitted part replaces its port's stock subtree
+/// with its own ports. [category] is given to ports that name none (a
+/// personal weapon's attachment slots take their weapon's group).
+Future<List<LoadoutSlot>> resolvePorts(
+  LoadoutCatalog catalog,
+  List<PortSpec> ports,
+  Map<String, String> fitted, {
+  String? category,
+}) async {
   final out = <LoadoutSlot>[];
   final categoryOf = <String, String?>{};
 
@@ -142,23 +154,23 @@ Future<List<LoadoutSlot>> resolveLoadout(
     final replaced = <String>[];
     for (final p in ports) {
       if (replaced.any((r) => p.path.startsWith('$r/'))) continue;
-      final category = p.category ?? categoryOf[p.parentPath];
-      categoryOf[p.path] = category;
-      final own = fitted[p.path];
+      final own = p.category ?? categoryOf[p.parentPath] ?? category;
+      categoryOf[p.path] = own;
+      final part = fitted[p.path];
       out.add(LoadoutSlot(
         port: p,
-        category: category,
-        itemId: own ?? p.stockItemId,
-        fitted: own != null,
+        category: own,
+        itemId: part ?? p.stockItemId,
+        fitted: part != null,
       ));
-      if (own != null) {
+      if (part != null) {
         replaced.add(p.path);
-        await walk([for (final c in await catalog.itemPorts(own)) c.under(p.path)]);
+        await walk([for (final c in await catalog.itemPorts(part)) c.under(p.path)]);
       }
     }
   }
 
-  await walk(await catalog.shipPorts(shipId));
+  await walk(ports);
   return out;
 }
 

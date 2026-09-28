@@ -25,7 +25,24 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
     final cargo = await _db.select(_db.cargoHolds).get();
     final items = await _db.select(_db.inventoryItems).get();
     final blueprints = await _db.select(_db.ownedBlueprints).get();
+    final loadouts = await (_db.select(_db.personalLoadouts)
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt), (t) => OrderingTerm.asc(t.id)]))
+        .get();
+    final gear = await _db.select(_db.gearFittings).get();
     return PilotSnapshot(
+      loadouts: [
+        for (final l in loadouts)
+          PersonalLoadout(id: l.id, name: l.name, wearing: l.wearing, createdAt: l.createdAt),
+      ],
+      gear: [
+        for (final g in gear)
+          GearFitting(
+            loadoutId: g.loadoutId,
+            slotPath: g.slotPath,
+            itemId: g.itemId,
+            itemName: g.itemName,
+          ),
+      ],
       ships: [
         for (final s in ships)
           OwnedShip(
@@ -279,6 +296,83 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
           await track(_blueprints, {'blueprintId': id});
           await (_db.delete(_db.ownedBlueprints)..where((t) => t.blueprintId.equals(id))).go();
         }
+      case AddLoadout(:final id, :final name, :final copyOf):
+        await track(_loadouts, {'id': id});
+        await _db.into(_db.personalLoadouts).insert(
+              PersonalLoadoutsCompanion.insert(id: id, name: name.trim(), createdAt: now, updatedAt: now),
+            );
+        if (copyOf != null) {
+          final gear = await (_db.select(_db.gearFittings)..where((t) => t.loadoutId.equals(copyOf))).get();
+          for (final g in gear) {
+            await track(_gear, {'loadoutId': id, 'slotPath': g.slotPath});
+            await _db.into(_db.gearFittings).insert(GearFittingsCompanion.insert(
+                  loadoutId: id,
+                  slotPath: g.slotPath,
+                  itemId: g.itemId,
+                  itemName: g.itemName,
+                  createdAt: now,
+                  updatedAt: now,
+                ));
+          }
+        }
+      case RenameLoadout(:final loadoutId, :final name):
+        await track(_loadouts, {'id': loadoutId});
+        await (_db.update(_db.personalLoadouts)..where((t) => t.id.equals(loadoutId))).write(
+              PersonalLoadoutsCompanion(name: Value(name.trim()), updatedAt: Value(now)),
+            );
+      case RemoveLoadout(:final loadoutId):
+        await track(_loadouts, {'id': loadoutId});
+        await (_db.delete(_db.personalLoadouts)..where((t) => t.id.equals(loadoutId))).go();
+        await _clearGear(loadoutId, null, track);
+      case SetWearing(:final loadoutId):
+        for (final l in await _db.select(_db.personalLoadouts).get()) {
+          final wearing = l.id == loadoutId;
+          if (l.wearing == wearing) continue;
+          await track(_loadouts, {'id': l.id});
+          await (_db.update(_db.personalLoadouts)..where((t) => t.id.equals(l.id))).write(
+                PersonalLoadoutsCompanion(wearing: Value(wearing), updatedAt: Value(now)),
+              );
+        }
+      case FitGear(:final loadoutId, :final parts):
+        for (final p in parts) {
+          // What was fitted under the old item goes with it: a new weapon
+          // brings its own attachment slots.
+          await _clearGear(loadoutId, [p.slotPath], track, keepTop: true);
+          await track(_gear, {'loadoutId': loadoutId, 'slotPath': p.slotPath});
+          final old = await (_db.select(_db.gearFittings)
+                ..where((t) => t.loadoutId.equals(loadoutId) & t.slotPath.equals(p.slotPath)))
+              .getSingleOrNull();
+          await _db.into(_db.gearFittings).insertOnConflictUpdate(GearFittingsCompanion.insert(
+                loadoutId: loadoutId,
+                slotPath: p.slotPath,
+                itemId: p.itemId,
+                itemName: p.itemName,
+                createdAt: old?.createdAt ?? now,
+                updatedAt: now,
+              ));
+        }
+      case ClearGear(:final loadoutId, :final slotPaths):
+        await _clearGear(loadoutId, slotPaths, track);
+    }
+  }
+
+  /// Deletes [loadoutId]'s gear at [paths] and under them (all of it when
+  /// [paths] is null); [keepTop] spares what's exactly at [paths].
+  Future<void> _clearGear(
+    String loadoutId,
+    List<String>? paths,
+    Future<void> Function(String table, Map<String, Object?> key) track, {
+    bool keepTop = false,
+  }) async {
+    final held = await (_db.select(_db.gearFittings)..where((t) => t.loadoutId.equals(loadoutId))).get();
+    for (final g in held) {
+      final hit = paths == null ||
+          paths.any((p) => g.slotPath.startsWith('$p/') || (!keepTop && g.slotPath == p));
+      if (!hit) continue;
+      await track(_gear, {'loadoutId': loadoutId, 'slotPath': g.slotPath});
+      await (_db.delete(_db.gearFittings)
+            ..where((t) => t.loadoutId.equals(loadoutId) & t.slotPath.equals(g.slotPath)))
+          .go();
     }
   }
 
@@ -345,6 +439,8 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
   static const _cargo = 'cargoHolds';
   static const _items = 'inventoryItems';
   static const _blueprints = 'ownedBlueprints';
+  static const _loadouts = 'personalLoadouts';
+  static const _gear = 'gearFittings';
 
   static bool _same(Map<String, Object?> a, Map<String, Object?> b) =>
       a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
@@ -376,6 +472,17 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
         return (await (_db.select(
               _db.ownedBlueprints,
             )..where((t) => t.blueprintId.equals(key['blueprintId']! as String))).getSingleOrNull())
+            ?.toJson();
+      case _loadouts:
+        return (await (_db.select(_db.personalLoadouts)..where((t) => t.id.equals(key['id']! as String)))
+                .getSingleOrNull())
+            ?.toJson();
+      case _gear:
+        return (await (_db.select(_db.gearFittings)
+                  ..where((t) =>
+                      t.loadoutId.equals(key['loadoutId']! as String) &
+                      t.slotPath.equals(key['slotPath']! as String)))
+                .getSingleOrNull())
             ?.toJson();
     }
     throw StateError('pilot.sqlite has no table "$table" (a change recorded by a newer app?)');
@@ -416,6 +523,18 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
         if (before != null) {
           await _db.into(_db.ownedBlueprints).insert(OwnedBlueprintRow.fromJson(before));
         }
+      case _loadouts:
+        await (_db.delete(_db.personalLoadouts)..where((t) => t.id.equals(key['id']! as String))).go();
+        if (before != null) {
+          await _db.into(_db.personalLoadouts).insert(PersonalLoadoutRow.fromJson(before));
+        }
+      case _gear:
+        await (_db.delete(_db.gearFittings)
+              ..where((t) =>
+                  t.loadoutId.equals(key['loadoutId']! as String) &
+                  t.slotPath.equals(key['slotPath']! as String)))
+            .go();
+        if (before != null) await _db.into(_db.gearFittings).insert(GearFittingRow.fromJson(before));
       default:
         throw StateError('pilot.sqlite has no table "$table"');
     }

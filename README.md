@@ -84,6 +84,12 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   missiles, shields and quantum for your fit, in shields or quantum mode, with power
   pips. A stock ship adds up to the wiki's own published numbers (checked across all
   290 ships, see [docs/loadout-simulation.md](docs/loadout-simulation.md))
+- ✅ Loadout tab: as many personal gear loadouts as you like (undersuit, helmet, core,
+  arms, legs, backpack, and the weapons, magazines, med pens and gadgets they let you
+  carry, with each weapon's optic, barrel and underbarrel), from any item in the game,
+  yours listed first. Shows protection per body area, g-force tolerance, temperature
+  and radiation, pockets, weight and each weapon's DPS, spread, recoil and zoom as its
+  attachments change them (see [docs/personal-loadout.md](docs/personal-loadout.md))
 - ✅ Logs tab beside the chat: per-command trace and the keys a recognised-but-disabled
   command *would* have pressed; a compact view keeps just the voice bars and the latest
   exchange

@@ -74,6 +74,34 @@ class OwnedBlueprints extends Table {
   Set<Column<Object>> get primaryKey => {blueprintId};
 }
 
+/// A named set of personal gear (schema 2); at most one is [wearing].
+@DataClassName('PersonalLoadoutRow')
+class PersonalLoadouts extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  BoolColumn get wearing => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// What one personal loadout holds in one slot (`resolveGear`'s paths:
+/// "core", "wep_stocked_3", "wep_stocked_3/optics_attach").
+@DataClassName('GearFittingRow')
+class GearFittings extends Table {
+  TextColumn get loadoutId => text()();
+  TextColumn get slotPath => text()();
+  TextColumn get itemId => text()();
+  TextColumn get itemName => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {loadoutId, slotPath};
+}
+
 /// Every change, with each touched row as it was before and after (JSON),
 /// which is what undo restores.
 @DataClassName('ProfileChangeRow')
@@ -106,17 +134,20 @@ class ProfileChanges extends Table {
   InventoryItems,
   OwnedBlueprints,
   ProfileChanges,
+  PersonalLoadouts,
+  GearFittings,
 ])
 class PilotDatabase extends _$PilotDatabase {
   PilotDatabase(super.executor);
 
-  static const int kSchemaVersion = 1;
+  /// 2: personal loadouts (the Loadout tab).
+  static const int kSchemaVersion = 2;
 
   @override
   int get schemaVersion => kSchemaVersion;
 
-  /// A future schema adds its steps here (`from < 2` …); the pilot's data
-  /// is never dropped to make room.
+  /// Each schema adds its steps here; the pilot's data is never dropped to
+  /// make room.
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
@@ -124,6 +155,10 @@ class PilotDatabase extends _$PilotDatabase {
           if (from > to) {
             throw StateError('pilot.sqlite is schema v$from, newer than this app (v$to): '
                 'update A.V.A rather than lose data.');
+          }
+          if (from < 2) {
+            await m.createTable(personalLoadouts);
+            await m.createTable(gearFittings);
           }
         },
       );

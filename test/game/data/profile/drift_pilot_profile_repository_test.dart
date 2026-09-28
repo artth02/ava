@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:ava/game/data/profile/drift_pilot_profile_repository.dart';
 import 'package:ava/game/data/profile/pilot_database.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
@@ -131,8 +133,83 @@ void main() {
     });
   });
 
-  test('a fresh pilot.sqlite is schema 1', () async {
+  group('personal loadouts', () {
+    FitGear fit(String loadout, String path, String item) =>
+        FitGear(loadoutId: loadout, parts: [(slotPath: path, itemId: item, itemName: item)]);
+
+    test('created, filled, renamed; a new weapon drops the attachments of the old one', () async {
+      await apply([const AddLoadout(id: 'L1', name: ' Bounty run ')]);
+      await apply([fit('L1', 'core', 'heavy_core'), fit('L1', 'wep_stocked_3', 'rifle')]);
+      await apply([fit('L1', 'wep_stocked_3/optics_attach', 'scope')]);
+      await apply([const RenameLoadout(loadoutId: 'L1', name: 'Bunker')]);
+      var s = await repo.snapshot();
+      expect(s.loadouts.single.name, 'Bunker');
+      expect(s.gearOf('L1'),
+          {'core': 'heavy_core', 'wep_stocked_3': 'rifle', 'wep_stocked_3/optics_attach': 'scope'});
+
+      final swap = await apply([fit('L1', 'wep_stocked_3', 'shotgun')]);
+      s = await repo.snapshot();
+      expect(s.gearOf('L1'), {'core': 'heavy_core', 'wep_stocked_3': 'shotgun'});
+      expect(await repo.undo(swap.id), UndoResult.undone);
+      expect((await repo.snapshot()).gearOf('L1')['wep_stocked_3/optics_attach'], 'scope');
+    });
+
+    test('a copy takes the gear; deleting takes it too, and undo brings it all back', () async {
+      await apply([const AddLoadout(id: 'L1', name: 'A')]);
+      await apply([fit('L1', 'helmet', 'helmet'), fit('L1', 'legs', 'legs')]);
+      await apply([const AddLoadout(id: 'L2', name: 'B', copyOf: 'L1')]);
+      expect((await repo.snapshot()).gearOf('L2'), {'helmet': 'helmet', 'legs': 'legs'});
+
+      final removed = await apply([const RemoveLoadout('L1')]);
+      var s = await repo.snapshot();
+      expect(s.loadouts.map((l) => l.id), ['L2']);
+      expect(s.gearOf('L1'), isEmpty);
+      expect(await repo.undo(removed.id), UndoResult.undone);
+      s = await repo.snapshot();
+      expect(s.loadouts.map((l) => l.id), ['L1', 'L2']);
+      expect(s.gearOf('L1'), {'helmet': 'helmet', 'legs': 'legs'});
+    });
+
+    test('one loadout worn at a time; emptying a slot empties what is under it', () async {
+      await apply([const AddLoadout(id: 'L1', name: 'A'), const AddLoadout(id: 'L2', name: 'B')]);
+      await apply([const SetWearing('L1')]);
+      final second = await apply([const SetWearing('L2')]);
+      expect([for (final l in (await repo.snapshot()).loadouts) (l.id, l.wearing)],
+          [('L1', false), ('L2', true)]);
+      expect(await repo.undo(second.id), UndoResult.undone);
+      expect((await repo.snapshot()).loadouts.where((l) => l.wearing).single.id, 'L1');
+
+      await apply([fit('L2', 'wep_sidearm', 'pistol'), fit('L2', 'wep_sidearm/optics_attach', 'dot')]);
+      await apply([const ClearGear(loadoutId: 'L2', slotPaths: ['wep_sidearm'])]);
+      expect((await repo.snapshot()).gearOf('L2'), isEmpty);
+    });
+  });
+
+  test('a fresh pilot.sqlite is the current schema', () async {
     final row = await db.customSelect('PRAGMA user_version').getSingle();
     expect(row.read<int>('user_version'), PilotDatabase.kSchemaVersion);
+  });
+
+  test('a schema 1 pilot.sqlite is migrated to 2 and keeps what it held', () async {
+    final dir = Directory.systemTemp.createTempSync('ava_pilot_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}${Platform.pathSeparator}pilot.sqlite');
+
+    // Schema 1: today's tables minus the loadouts.
+    final v1 = PilotDatabase(NativeDatabase(file));
+    await DriftPilotProfileRepository(v1).apply([const AddShip(shipId: 'AEGS_Gladius', name: 'Gladius')],
+        source: ChangeSource.typed, summary: 'a Gladius added');
+    await v1.customStatement('DROP TABLE personal_loadouts');
+    await v1.customStatement('DROP TABLE gear_fittings');
+    await v1.customStatement('PRAGMA user_version = 1');
+    await v1.close();
+
+    final v2 = PilotDatabase(NativeDatabase(file));
+    addTearDown(v2.close);
+    final migrated = DriftPilotProfileRepository(v2);
+    expect((await migrated.snapshot()).ships.single.name, 'Gladius');
+    await migrated.apply([const AddLoadout(id: 'L1', name: 'A')], source: ChangeSource.manual, summary: 'A');
+    expect((await migrated.snapshot()).loadouts.single.name, 'A');
+    expect((await v2.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 2);
   });
 }

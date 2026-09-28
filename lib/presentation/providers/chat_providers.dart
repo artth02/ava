@@ -157,9 +157,18 @@ class ChatLog extends Notifier<List<ChatMessage>> {
   }
 }
 
-enum ConversationTab { chat, log, hangar }
+enum ConversationTab {
+  chat,
+  log,
+  hangar,
+  loadout;
+
+  /// A full-height editor: the wordmark and the voice bars step aside.
+  bool get fullHeight => this == hangar || this == loadout;
+}
 
 /// Which of the main page's views fills the conversation area (the chat, the
-/// log stream, the pilot's Hangar); starts on the chat every launch.
+/// log stream, the pilot's Hangar, their personal loadouts); starts on the
+/// chat every launch.
 final conversationTabProvider =
     StateProvider<ConversationTab>((_) => ConversationTab.chat);

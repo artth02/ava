@@ -31,9 +31,9 @@ class TacticalPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final showChat = ref.watch(logPanelVisibleProvider);
     final tab = ref.watch(conversationTabProvider);
-    // The Hangar needs the height: the wordmark and the bars step aside (the
-    // sidebar still shows what the mic is doing).
-    final hangar = showChat && tab == ConversationTab.hangar;
+    // The Hangar and the Loadout need the height: the wordmark and the bars
+    // step aside (the sidebar still shows what the mic is doing).
+    final hangar = showChat && tab.fullHeight;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

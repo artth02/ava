@@ -14,6 +14,7 @@ import 'package:ava/presentation/screens/tactical/tactical_panel.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
 import 'package:ava/presentation/widgets/ava_state_logo.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_screen.dart';
+import 'package:ava/game/presentation/screens/loadout/loadout_view.dart';
 import 'package:ava/presentation/widgets/ava_voice_bars.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -113,6 +114,20 @@ void main() {
     await tester.tap(find.text('CHAT'));
     await tester.pump();
     expect(find.byType(AvaStateLogo), findsOneWidget);
+  });
+
+  testWidgets('the LOADOUT tab: full height like the Hangar, no ask field', (tester) async {
+    await _pump(tester, chatShown: true);
+
+    await tester.tap(find.text('LOADOUT'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(LoadoutView), findsOneWidget);
+    expect(find.byType(AskField), findsNothing);
+    expect(find.byType(LastExchange), findsOneWidget);
+    expect(find.byType(AvaStateLogo), findsNothing);
+    expect(find.byType(AvaVoiceBars), findsNothing);
   });
 
   testWidgets('compact: the latest exchange and the big bars, no field',

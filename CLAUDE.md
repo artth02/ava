@@ -480,7 +480,7 @@ carry uuids and timestamps for a later login sync (`PilotProfileRepository`
 is the seam). Where the pilot is stays session memory (`LoreSession`).
 
 **Hangar** (`lib/game/presentation/screens/hangar/`, `HangarView`): the
-profile as the main page's third tab, CHAT | LOGS | HANGAR
+profile as the main page's third tab, CHAT | LOGS | HANGAR | LOADOUT
 (`ConversationTab.hangar`). On it the wordmark and voice bars step aside so
 the editor gets the height; the ask field is on CHAT only (typing belongs to the conversation), and the last
 exchange shows at its foot. Sections: Ships (the loadout editor), Cargo (with what a terminal pays),
@@ -517,9 +517,28 @@ drawn in that mode. Pips scale a part's draw, EM and coolant linearly between
 its least and most, and its output by its `power_ranges` modifier. A miss is
 documented, never tuned away.
 
+**Loadout tab** (`lib/game/presentation/screens/loadout/`, `LoadoutView`):
+the main page's fourth tab (`ConversationTab.loadout`, full height like the
+Hangar), the pilot's personal gear loadouts, as many as they like, stored in
+`pilot.sqlite` (schema 2: `PersonalLoadouts`, `GearFittings`; one can be
+`wearing`). Every edit (`AddLoadout`, `RenameLoadout`, `RemoveLoadout`,
+`SetWearing`, `FitGear`, `ClearGear`) is a `ProfileChange`, so the Hangar's
+History undoes it. `resolveGear` (`lib/game/domain/loadout/personal_loadout.dart`)
+gives the slots: six body slots (undersuit, helmet, core, arms, legs,
+backpack), then the carry slots the worn pieces' ports offer, by port name
+(the API names them alike on every piece: `wep_stocked_3`, `magazine_attach_1`),
+an outer piece's winning a shared name (`kWearOrder`), then each weapon's
+attachment slots under it (`resolvePorts`, the ship editor's rule). The
+picker offers any item that fits, the pilot's inventory first (OWNED, "Owned
+only"). `simulateGear` (`gear_stats.dart`; rules in `docs/personal-loadout.md`)
+adds it up: protection per body area (undersuit × piece), g-force (the pieces
+add up), temperature and radiation (what every worn armor piece covers, a
+stated model: the game doesn't publish its rule), pockets, weight, and each
+weapon with its attachments' multipliers. Height is in no source: not shown.
+
 **Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
-(`chat_view.dart`): CHAT | LOGS | HANGAR tabs over `ChatView`, the unchanged
-`ConsoleLogView` or the Hangar (above), with `AskField` under the chat only. The chat is `chatLogProvider`
+(`chat_view.dart`): CHAT | LOGS | HANGAR | LOADOUT tabs over `ChatView`, the unchanged
+`ConsoleLogView`, the Hangar or the Loadout (above), with `AskField` under the chat only. The chat is `chatLogProvider`
 (`lib/presentation/providers/chat_providers.dart`, session memory, newest
 200): `PilotMessage` (typed text shows the moment it's sent; spoken text only
 once its call word matched, so background speech never enters the chat),

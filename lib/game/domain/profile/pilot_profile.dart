@@ -77,6 +77,37 @@ class OwnedBlueprint {
   final String name;
 }
 
+/// A named set of personal gear the pilot put together (the Loadout tab);
+/// at most one is what they're [wearing].
+class PersonalLoadout {
+  const PersonalLoadout({
+    required this.id,
+    required this.name,
+    this.wearing = false,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String name;
+  final bool wearing;
+  final DateTime createdAt;
+}
+
+/// What a personal loadout holds in one slot (`resolveGear`'s paths).
+class GearFitting {
+  const GearFitting({
+    required this.loadoutId,
+    required this.slotPath,
+    required this.itemId,
+    required this.itemName,
+  });
+
+  final String loadoutId;
+  final String slotPath;
+  final String itemId;
+  final String itemName;
+}
+
 /// Everything known about the pilot at one moment.
 class PilotSnapshot {
   const PilotSnapshot({
@@ -85,6 +116,8 @@ class PilotSnapshot {
     this.cargo = const [],
     this.inventory = const [],
     this.blueprints = const [],
+    this.loadouts = const [],
+    this.gear = const [],
   });
 
   static const empty = PilotSnapshot();
@@ -95,7 +128,18 @@ class PilotSnapshot {
   final List<InventoryItem> inventory;
   final List<OwnedBlueprint> blueprints;
 
+  /// Oldest first.
+  final List<PersonalLoadout> loadouts;
+  final List<GearFitting> gear;
+
   bool get isEmpty => ships.isEmpty && cargo.isEmpty && inventory.isEmpty && blueprints.isEmpty;
+
+  /// Slot path → item id of what loadout [loadoutId] holds, what
+  /// `resolveGear` takes.
+  Map<String, String> gearOf(String loadoutId) => {
+    for (final g in gear)
+      if (g.loadoutId == loadoutId) g.slotPath: g.itemId,
+  };
 
   /// The pilot's ships of corpus ship [shipId], most recently added first.
   List<OwnedShip> shipsOf(String shipId) => [
@@ -200,6 +244,49 @@ class AddBlueprints extends ProfileEdit {
 class RemoveBlueprints extends ProfileEdit {
   const RemoveBlueprints(this.blueprintIds);
   final List<String> blueprintIds;
+}
+
+/// A new personal loadout [id] (the caller's uuid, so it can open it),
+/// empty or a copy of [copyOf]'s gear.
+class AddLoadout extends ProfileEdit {
+  const AddLoadout({required this.id, required this.name, this.copyOf});
+  final String id;
+  final String name;
+  final String? copyOf;
+}
+
+class RenameLoadout extends ProfileEdit {
+  const RenameLoadout({required this.loadoutId, required this.name});
+  final String loadoutId;
+  final String name;
+}
+
+/// Removes a personal loadout and its gear.
+class RemoveLoadout extends ProfileEdit {
+  const RemoveLoadout(this.loadoutId);
+  final String loadoutId;
+}
+
+/// Marks [loadoutId] as what the pilot wears (every other one not), or
+/// none when null.
+class SetWearing extends ProfileEdit {
+  const SetWearing(this.loadoutId);
+  final String? loadoutId;
+}
+
+/// Gear into slots of one personal loadout, replacing what a slot held and
+/// what was fitted under it (a new weapon brings its own attachment slots).
+class FitGear extends ProfileEdit {
+  const FitGear({required this.loadoutId, required this.parts});
+  final String loadoutId;
+  final List<({String slotPath, String itemId, String itemName})> parts;
+}
+
+/// Empties the slots at [slotPaths] and every one under them.
+class ClearGear extends ProfileEdit {
+  const ClearGear({required this.loadoutId, required this.slotPaths});
+  final String loadoutId;
+  final List<String> slotPaths;
 }
 
 /// A recorded change: what was said, what it did, and whether it's undone.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../game/presentation/screens/hangar/hangar_screen.dart';
+import '../../../game/presentation/screens/loadout/loadout_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/chat_providers.dart';
@@ -49,9 +50,9 @@ class ChatView extends ConsumerWidget {
   }
 }
 
-/// The main page's conversation area: CHAT | LOG | HANGAR tabs over the
-/// chat, the log stream or the pilot's Hangar, and the switch to the compact
-/// view.
+/// The main page's conversation area: CHAT | LOG | HANGAR | LOADOUT tabs over
+/// the chat, the log stream, the pilot's Hangar or their personal loadouts,
+/// and the switch to the compact view.
 class ConversationPanel extends ConsumerWidget {
   const ConversationPanel({super.key});
 
@@ -86,6 +87,12 @@ class ConversationPanel extends ConsumerWidget {
                 selected: tab == ConversationTab.hangar,
                 onTap: () => select(ConversationTab.hangar),
               ),
+              const SizedBox(width: 4),
+              PanelTabButton(
+                label: l10n.loadoutTab,
+                selected: tab == ConversationTab.loadout,
+                onTap: () => select(ConversationTab.loadout),
+              ),
               const Spacer(),
               IconButton(
                 icon: const Icon(Icons.unfold_less_rounded, size: 20),
@@ -104,6 +111,7 @@ class ConversationPanel extends ConsumerWidget {
             ConversationTab.chat => const _Faded(child: ChatView()),
             ConversationTab.log => const ConsoleLogView(),
             ConversationTab.hangar => const HangarView(),
+            ConversationTab.loadout => const LoadoutView(),
           },
         ),
       ],

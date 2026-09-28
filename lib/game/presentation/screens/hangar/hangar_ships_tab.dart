@@ -304,7 +304,7 @@ class ShipEditor extends ConsumerWidget {
   }
 
   Future<void> _pick(BuildContext context, WidgetRef ref, ShipLoadoutView v, LoadoutSlot slot) async {
-    final choice = await showDialog<_Choice>(
+    final choice = await showDialog<PartChoice>(
       context: context,
       builder: (_) => PartPickerDialog(slot: slot, stock: _stockName(v, slot)),
     );
@@ -312,10 +312,10 @@ class ShipEditor extends ConsumerWidget {
     final edit = ref.read(hangarEditProvider);
     final ship = v.ship;
     switch (choice) {
-      case _Stock():
+      case StockChoice():
         await edit([ClearFittings(ownedShipId: ship.id, portPaths: [slot.port.path])],
             '${portLabel(slot.port)} back to stock on the ${ship.name}');
-      case _Part(:final part):
+      case PickedPart(:final part):
         await edit(
           [
             FitParts(
@@ -384,16 +384,36 @@ class _NicknameFieldState extends State<_NicknameField> {
 /// One port: its size, what it holds (and whether that's the pilot's), the
 /// part's headline stat. Tapping an editable one opens the picker.
 class PortRow extends StatelessWidget {
-  const PortRow({super.key, required this.slot, this.part, this.onTap});
+  const PortRow({
+    super.key,
+    required this.slot,
+    this.part,
+    this.onTap,
+    this.label,
+    this.badge,
+    this.markYours = true,
+  });
 
   final LoadoutSlot slot;
   final PartOption? part;
   final VoidCallback? onTap;
 
+  /// What the slot is called, for any depth (default: the port's name, on a
+  /// ship's own ports only).
+  final String? label;
+
+  /// A tag after the part's name ("OWNED").
+  final String? badge;
+
+  /// Tags the pilot's own part YOURS (a ship's port; in a personal loadout
+  /// every part is the pilot's pick).
+  final bool markYours;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final name = part?.spec.name ?? (slot.itemId ?? l10n.hangarEmptyPort);
+    final caption = label ?? (slot.depth == 0 ? portLabel(slot.port) : null);
     return InkWell(
       mouseCursor: onTap == null ? MouseCursor.defer : AvaTheme.clickable,
       borderRadius: BorderRadius.circular(6),
@@ -433,14 +453,18 @@ class PortRow extends StatelessWidget {
                               fontWeight: FontWeight.w500,
                             )),
                       ),
-                      if (slot.fitted) ...[
+                      if (markYours && slot.fitted) ...[
                         const SizedBox(width: 8),
                         _Badge(l10n.hangarYours),
                       ],
+                      if (badge case final b?) ...[
+                        const SizedBox(width: 8),
+                        _Badge(b),
+                      ],
                     ],
                   ),
-                  if (slot.depth == 0)
-                    Text(portLabel(slot.port),
+                  if (caption != null)
+                    Text(caption,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
@@ -482,29 +506,49 @@ class _Badge extends StatelessWidget {
       );
 }
 
-sealed class _Choice {
-  const _Choice();
+/// What the picker returns.
+sealed class PartChoice {
+  const PartChoice();
 }
 
-class _Stock extends _Choice {
-  const _Stock();
+/// Back to stock (a ship's port), or emptied (a personal loadout's slot).
+class StockChoice extends PartChoice {
+  const StockChoice();
 }
 
-class _Part extends _Choice {
-  const _Part(this.part);
+class PickedPart extends PartChoice {
+  const PickedPart(this.part);
   final PartOption part;
 }
 
 /// The parts that fit one port, searchable by name; "back to stock" first
 /// when the pilot's own part is in it.
 class PartPickerDialog extends ConsumerStatefulWidget {
-  const PartPickerDialog({super.key, required this.slot, this.stock});
+  const PartPickerDialog({
+    super.key,
+    required this.slot,
+    this.stock,
+    this.title,
+    this.clearLabel,
+    this.ownedIds = const {},
+  });
 
   final LoadoutSlot slot;
 
   /// The stock part's name when the port holds the pilot's own ('' for an
   /// empty stock port); null when it's stock already.
   final String? stock;
+
+  /// The slot's name in the title (default: the port's).
+  final String? title;
+
+  /// The first line's text in place of "Back to stock: …" (a personal
+  /// loadout's "Empty this slot").
+  final String? clearLabel;
+
+  /// Items the pilot owns: listed first with an OWNED tag, and an "Owned
+  /// only" switch when there are any.
+  final Set<String> ownedIds;
 
   @override
   ConsumerState<PartPickerDialog> createState() => _PartPickerDialogState();
@@ -515,25 +559,49 @@ class _PartPickerDialogState extends ConsumerState<PartPickerDialog> {
 
   Future<List<PartOption>> _load() async {
     final catalog = await ref.read(hangarCatalogProvider.future);
-    return catalog == null ? const [] : catalog.partsFor(widget.slot.port);
+    if (catalog == null) return const [];
+    final all = await catalog.partsFor(widget.slot.port);
+    if (widget.ownedIds.isEmpty) return all;
+    // Owned first, each side in the catalog's order.
+    return [
+      ...all.where((p) => widget.ownedIds.contains(p.spec.id)),
+      ...all.where((p) => !widget.ownedIds.contains(p.spec.id)),
+    ];
   }
+
   String _query = '';
+  bool _ownedOnly = false;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final words = _query.toLowerCase().split(' ').where((w) => w.isNotEmpty).toList();
+    final where = widget.title ?? '${portLabel(widget.slot.port)} ${_size(widget.slot.port)}';
     return AlertDialog(
-      title: Text('${l10n.hangarPickPart} · ${portLabel(widget.slot.port)} ${_size(widget.slot.port)}'),
+      title: Text('${l10n.hangarPickPart} · ${where.trim()}'),
       content: SizedBox(
         width: 560,
         height: 480,
         child: Column(
           children: [
-            TextField(
-              autofocus: true,
-              decoration: InputDecoration(hintText: l10n.hangarSearchHint),
-              onChanged: (q) => setState(() => _query = q),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    autofocus: true,
+                    decoration: InputDecoration(hintText: l10n.hangarSearchHint),
+                    onChanged: (q) => setState(() => _query = q),
+                  ),
+                ),
+                if (widget.ownedIds.isNotEmpty) ...[
+                  const SizedBox(width: 12),
+                  FilterChip(
+                    label: Text(l10n.loadoutOwnedOnly),
+                    selected: _ownedOnly,
+                    onSelected: (on) => setState(() => _ownedOnly = on),
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: 8),
             Expanded(
@@ -544,39 +612,54 @@ class _PartPickerDialogState extends ConsumerState<PartPickerDialog> {
                   if (all == null) return const SizedBox.shrink();
                   final parts = [
                     for (final p in all)
-                      if (words.every((w) => p.spec.name.toLowerCase().contains(w))) p,
+                      if (words.every((w) => p.spec.name.toLowerCase().contains(w)) &&
+                          (!_ownedOnly || widget.ownedIds.contains(p.spec.id)))
+                        p,
                   ];
                   final stock = widget.stock;
                   if (parts.isEmpty && stock == null) return HangarEmpty(l10n.hangarNoParts);
-                  return ListView(
-                    children: [
-                      if (stock != null)
-                        ListTile(
+                  final first = stock == null ? 0 : 1;
+                  // Built as they scroll in: a helmet slot lists hundreds.
+                  return ListView.builder(
+                    itemCount: first + parts.length,
+                    itemBuilder: (context, i) {
+                      if (i < first) {
+                        return ListTile(
                           dense: true,
                           leading: const Icon(Icons.restart_alt),
-                          title: Text(l10n.hangarStockOption(
-                              stock.isEmpty ? l10n.hangarEmptyPort : stock)),
-                          onTap: () => Navigator.of(context).pop(const _Stock()),
+                          title: Text(widget.clearLabel ??
+                              l10n.hangarStockOption(stock!.isEmpty ? l10n.hangarEmptyPort : stock)),
+                          onTap: () => Navigator.of(context).pop(const StockChoice()),
+                        );
+                      }
+                      final p = parts[i - first];
+                      final owned = widget.ownedIds.contains(p.spec.id);
+                      return ListTile(
+                        dense: true,
+                        selected: p.spec.id == widget.slot.itemId,
+                        leading: EntityPicture(kind: EntityKind.item, id: p.spec.id),
+                        title: Row(
+                          children: [
+                            Flexible(child: Text(p.spec.name, overflow: TextOverflow.ellipsis)),
+                            if (owned) ...[
+                              const SizedBox(width: 8),
+                              _Badge(l10n.loadoutOwned),
+                            ],
+                          ],
                         ),
-                      for (final p in parts)
-                        ListTile(
-                          dense: true,
-                          selected: p.spec.id == widget.slot.itemId,
-                          leading: EntityPicture(kind: EntityKind.item, id: p.spec.id),
-                          title: Text(p.spec.name),
-                          subtitle: Text([
-                            if (p.spec.size != null) 'S${p.spec.size}',
-                            if (p.grade != null) 'Grade ${p.grade}',
-                            if (p.maker != null) p.maker!,
-                            if (p.headline != null) p.headline!,
-                          ].join(' · ')),
-                          trailing: p.price == null
-                              ? null
-                              : Text(l10n.hangarPrice(hangarNumber(p.price!)),
-                                  style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
-                          onTap: () => Navigator.of(context).pop(_Part(p)),
-                        ),
-                    ],
+                        subtitle: Text([
+                          if (p.spec.size != null) 'S${p.spec.size}',
+                          if (p.grade != null) 'Grade ${p.grade}',
+                          if (p.maker != null) p.maker!,
+                          if (p.headline != null) p.headline!,
+                        ].join(' · ')),
+                        trailing: p.price == null
+                            ? null
+                            : Text(l10n.hangarPrice(hangarNumber(p.price!)),
+                                style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
+                        onTap: () => Navigator.of(context).pop(PickedPart(p)),
+                      );
+                    },
                   );
                 },
               ),
