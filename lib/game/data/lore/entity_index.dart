@@ -10,6 +10,7 @@ import '../../../core/text/normalize.dart';
 import '../../../core/text/phonetic.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../db/database.dart' show EntityName;
+import 'ingest/corpus_manifest.dart' show kFamilyAliasApiTypes;
 
 /// `"KLWE:WeaponGun:LaserRepeater"` -> `"WeaponGun:LaserRepeater"`: an item
 /// family without its manufacturer — what a family-only [EntityHit] carries
@@ -108,6 +109,62 @@ class _Group {
   final List<String> ids;
 }
 
+/// The names a misheard window may stand for, searched the way it always was
+/// (first in pool order within the edit budget, else the first sharing its
+/// phonetic key) but without the full scan: each name's phonetic key is
+/// computed once here, and only names whose length is within the budget of
+/// the window's are looked at. With every wiki item indexed (about 10,000
+/// names) the full scan, recomputing a phonetic key per name per window, no
+/// longer fit the 20 ms a spoken sentence gets.
+class FuzzyNamePool {
+  FuzzyNamePool(List<String> names)
+      : _names = [
+          for (final n in names)
+            if (n.length >= _minLength) n,
+        ] {
+    _keys = [for (final n in _names) phoneticKey(n)];
+    for (var i = 0; i < _names.length; i++) {
+      (_byLength[_names[i].length] ??= []).add(i);
+    }
+  }
+
+  static const _minLength = 4;
+  final List<String> _names;
+  late final List<String> _keys;
+  final Map<int, List<int>> _byLength = {};
+
+  String? match(String window) {
+    if (window.length < _minLength) return null;
+    final budget = window.length <= 6 ? 1 : 2;
+    final key = phoneticKey(window);
+    // Pool order across the lengths in budget, so the pick is the one the
+    // full scan made.
+    final candidates = [
+      for (var len = window.length - budget; len <= window.length + budget; len++)
+        ...?_byLength[len],
+    ]..sort();
+    for (final i in candidates) {
+      if (levenshtein(window, _names[i], max: budget) <= budget) return _names[i];
+      if (key.length >= 4 && _keys[i] == key) return _names[i];
+    }
+    return null;
+  }
+}
+
+/// [FuzzyNamePool.match] as a plain scan of [names] — the reference its
+/// buckets are tested against.
+String? fuzzyMatchByScan(List<String> names, String window) {
+  if (window.length < 4) return null;
+  final budget = window.length <= 6 ? 1 : 2;
+  final key = phoneticKey(window);
+  for (final cand in names) {
+    if (cand.length < 4 || (cand.length - window.length).abs() > budget) continue;
+    if (levenshtein(window, cand, max: budget) <= budget) return cand;
+    if (key.length >= 4 && phoneticKey(cand) == key) return cand;
+  }
+  return null;
+}
+
 class _Match {
   _Match({
     required this.start,
@@ -135,10 +192,13 @@ class EntityIndex {
         _familyAliasToId = familyAliasToId,
         _familyDisplayName = familyDisplayName,
         _crossKind = crossKind,
-        _fuzzyPool = [
-          for (final k in [...exactByNorm.keys, ...nicknames.keys, ...groups.keys])
-            if (k.length >= 4) k,
-        ],
+        _fuzzyNames = FuzzyNamePool([
+          for (final MapEntry(:key, :value) in exactByNorm.entries)
+            if (value.any((e) => e.fuzzy)) key,
+          for (final MapEntry(:key, :value) in nicknames.entries)
+            if (value.any((e) => e.fuzzy)) key,
+          ...groups.keys,
+        ]),
         _maxWindow = [
           for (final k in [
             ...exactByNorm.keys,
@@ -162,7 +222,7 @@ class EntityIndex {
   final Map<String, String> _familyAliasToId;
   final Map<String, String> _familyDisplayName;
   final List<String> _crossKind;
-  final List<String> _fuzzyPool;
+  final FuzzyNamePool _fuzzyNames;
 
   /// Longest indexed name in words — the widest window [resolve] tries. A
   /// fixed 4 left every longer name unmatchable: "CF-337 Panther
@@ -183,7 +243,9 @@ class EntityIndex {
       if (!members.contains(e)) members.add(e);
     }
 
-    for (final e in entities) {
+    // A colour variant answers to its exact name only: no aliases, nothing
+    // fuzzy ("ADP Core Aqua" would otherwise add "core aqua").
+    for (final e in entities.where((e) => e.fuzzy)) {
       // Catalog names are usually "CODE Common Name" ("CF-337 Panther
       // Repeater") — pilots say the common name, not the part code. Index
       // the trailing two words too, the same trailing-word trick
@@ -224,6 +286,8 @@ class EntityIndex {
     // when one name answers to it: a shared one ("cannon" for M3A/M4A/M5A
     // Cannon) is a generic word, never a group.
     final itemCores = <String, List<EntityName>>{};
+    // A colour variant's one too ("auspicious red dog livery" for the "100i
+    // 2954 …" paint): an exact-only nickname, never in the fuzzy pool.
     for (final e in entities.where((e) => e.kind == 'item')) {
       final core = spokenCore(e).join(' ');
       if (core.isNotEmpty && core != e.nameNorm) itemCores.putIfAbsent(core, () => []).add(e);
@@ -290,6 +354,7 @@ class EntityIndex {
       if (family == null) continue;
       final typeKey = familyTypeKey(family);
       if (typeKey == null || displayName.containsKey(typeKey)) continue;
+      if (!kFamilyAliasApiTypes.contains(typeKey.split(':').first)) continue;
       final typePhrase = _humanizeTypeWord(typeKey.split(':').last);
       if (typePhrase.isEmpty) continue;
       displayName[typeKey] = typePhrase;
@@ -434,17 +499,7 @@ class EntityIndex {
     return null;
   }
 
-  String? _fuzzyMatch(String windowText) {
-    if (windowText.length < 4) return null;
-    final budget = windowText.length <= 6 ? 1 : 2;
-    final key = phoneticKey(windowText);
-    for (final cand in _fuzzyPool) {
-      if ((cand.length - windowText.length).abs() > budget) continue;
-      if (levenshtein(windowText, cand, max: budget) <= budget) return cand;
-      if (key.length >= 4 && phoneticKey(cand) == key) return cand;
-    }
-    return null;
-  }
+  String? _fuzzyMatch(String windowText) => _fuzzyNames.match(windowText);
 
   /// One entity for a name several carry: by kind priority, then the one the
   /// corpus knows most about ([EntityName.weight]), then the shortest id —

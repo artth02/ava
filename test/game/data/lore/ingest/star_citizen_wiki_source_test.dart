@@ -179,6 +179,7 @@ void main() {
       List<ShopDraft> shops,
       List<ShopInventoryDraft> inventory,
       ImageDraft? image,
+      List<PortDraft> ports,
     }) parsed;
 
     setUpAll(() {
@@ -200,6 +201,47 @@ void main() {
 
     test('mass is the ship as flown: mass_total (hull + stock loadout)', () {
       expect(_measures(parsed.attributes)[Measure.mass], MeasureValue.number(55646));
+    });
+
+    test('ports: every port with its path, parent, sizes, what fits and what it holds', () {
+      final byPath = {for (final p in parsed.ports) p.path: p};
+      final mount = byPath['hardpoint_gun_left_wing']!;
+      expect(mount.ownerKind, EntityKind.ship);
+      expect(mount.ownerId, 'AEGS_Gladius');
+      expect(mount.parentPath, isNull);
+      expect((mount.minSize, mount.maxSize), (3, 3));
+      expect(mount.editable, isTrue);
+      expect(mount.stockItemId, 'Mount_Gimbal_S3');
+      expect(mount.types.map((t) => '${t.type}.${t.subType}'),
+          ['Turret.Gun', 'Turret.GunTurret', 'WeaponGun.Gun']);
+      final gun = byPath['hardpoint_gun_left_wing/hardpoint_class_2']!;
+      expect(gun.parentPath, 'hardpoint_gun_left_wing');
+      expect(gun.stockItemId, 'KLWE_LaserRepeater_S3');
+    });
+
+    test('stock totals the API computes for the pilot (live Gladius values)', () {
+      final s = _measures(parseVehicle({
+        ..._fixture('gladius_vehicle.json'),
+        'weaponry': {'pilot_dps': 1944.5, 'pilot_sustained_dps': 1186.9, 'pilot_alpha': 119.4},
+        'power': {
+          'generation_segments': 16,
+          'used_segments_shields': 24.1,
+          'used_segments_quantum': 18.1,
+        },
+        'cooling': {
+          'generation_segments': 68,
+          'used_segments_shields': 36.1,
+          'used_segments_quantum': 30.1,
+        },
+        'signature': {'em_shields': 22078, 'em_quantum': 40520, 'ir_shields': 8711, 'ir_quantum': 7263},
+      }).attributes);
+      expect(LoreAttribute.dps.format(s), '1,944.5 DPS (1,186.9 sustained)');
+      expect(s[Measure.alphaDamage], MeasureValue.number(119.4));
+      expect(s[Measure.powerSegments], MeasureValue.number(16));
+      expect(s[Measure.powerUsedShields], MeasureValue.number(24.1));
+      expect(s[Measure.coolingUsedQuantum], MeasureValue.number(30.1));
+      expect(s[Measure.emShields], MeasureValue.number(22078));
+      expect(s[Measure.irQuantum], MeasureValue.number(7263));
     });
 
     test('flight and ops: boost, agility, fuel, quantum range and spool, armor, '
@@ -632,6 +674,203 @@ void main() {
       );
       await expectLater(missing.fetchMissionDetail('m1'), throwsA(isA<HttpException>()));
       expect(calls, 1); // not retried
+    });
+
+    test('with a cache folder, a request made before is read back from disk', () async {
+      final dir = Directory.systemTemp.createTempSync('ava_wiki_cache');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      var calls = 0;
+      StarCitizenWikiClient cached() => StarCitizenWikiClient(
+            client: MockClient((_) async {
+              calls++;
+              return http.Response(jsonEncode({'data': {'uuid': 'm1'}}), 200);
+            }),
+            cacheDir: dir,
+          );
+      expect((await cached().fetchMissionDetail('m1'))['uuid'], 'm1');
+      expect((await cached().fetchMissionDetail('m1'))['uuid'], 'm1');
+      expect(calls, 1);
+    });
+  });
+
+  group('every item type (the full /items list, 2026-09-28)', () {
+    Map<String, dynamic> row(Map<String, dynamic> extra) => {
+          'uuid': 'u-${extra['class_name']}',
+          'name': extra['class_name'],
+          'description': {'en_EN': 'Real flavor text.'},
+          'is_base_variant': true,
+          ...extra,
+        };
+
+    test('each API type has a kind; Char_* and Flair_* by prefix; unknown ones none', () {
+      expect(itemKindOf('WeaponPersonal'), 'fpsWeapon');
+      expect(itemKindOf('Char_Armor_Helmet'), 'armor');
+      expect(itemKindOf('Char_Clothing_Torso_1'), 'clothing');
+      expect(itemKindOf('Flair_Cockpit'), 'flair');
+      expect(itemKindOf('FlightController'), 'component');
+      expect(itemKindOf('Paints'), 'paint');
+      expect(itemKindOf('Food'), 'consumable');
+      expect(itemKindOf('SomethingNew'), isNull);
+      expect(kSkippedItemTypes, contains('Cargo'));
+    });
+
+    test('a personal weapon: its line names the family, its first mode the DPS '
+        '(live A03 Akuma Sniper Rifle)', () {
+      final rifle = parseItem(
+          row({
+            'class_name': 'gmni_sniper_ballistic_01',
+            'name': 'A03 Akuma Sniper Rifle',
+            'type': 'WeaponPersonal',
+            'sub_type': 'Medium',
+            'manufacturer': {'code': 'GMNI', 'name': 'Gemini'},
+            'personal_weapon': {
+              'type': 'Sniper Rifle',
+              'capacity': 15,
+              'range': 1600,
+              'damage_per_shot': 42.5,
+              'rpm': 225,
+              'modes': [
+                {'damage_per_second': 159.4},
+              ],
+            },
+          }),
+          kind: 'fpsWeapon')!;
+      expect(rifle.item.family, 'GMNI:WeaponPersonal:SniperRifle');
+      final s = _measures(rifle.attributes);
+      expect(s[Measure.dps], MeasureValue.number(159.4));
+      expect(s[Measure.rateOfFire], MeasureValue.number(225));
+      expect(s[Measure.range], MeasureValue.number(1600));
+      expect(s[Measure.alphaDamage], MeasureValue.number(42.5));
+      expect(s[Measure.ammoCapacity], MeasureValue.number(15));
+    });
+
+    test('armor: the temperatures it keeps its wearer alive in', () {
+      final helmet = parseItem(
+          row({
+            'class_name': 'helmet_a23',
+            'type': 'Char_Armor_Helmet',
+            'temperature_resistance': {'min': -30, 'max': 60},
+          }),
+          kind: 'armor')!;
+      expect(LoreAttribute.temperature.format(_measures(helmet.attributes)), '-30 to 60 °C');
+    });
+
+    test('a ship part: what it draws, its distortion limit and health (live AbsoluteZero)', () {
+      final cooler = parseItem(
+          row({
+            'class_name': 'COOL_AbsoluteZero',
+            'type': 'Cooler',
+            'resource_network': {
+              'usage': {
+                'power': {'min': 3, 'max': 3},
+                'coolant': {'min': 3, 'max': 3},
+              },
+            },
+            'distortion': {'max': 1800},
+            'durability': {'health': 210},
+          }),
+          kind: 'cooler')!;
+      final s = _measures(cooler.attributes);
+      expect(s[Measure.powerDraw], MeasureValue.number(3));
+      expect(s[Measure.powerDrawMin], MeasureValue.number(3));
+      expect(s[Measure.coolantDraw], MeasureValue.number(3));
+      expect(s[Measure.distortionMax], MeasureValue.number(1800));
+      expect(s[Measure.componentHealth], MeasureValue.number(210));
+    });
+
+    test('no description: a ship part that draws power is kept unlisted, anything '
+        'else is a stub', () {
+      final blade = parseItem(
+          row({
+            'class_name': 'Controller_Flight_AEGS_Gladius',
+            'type': 'FlightController',
+            'description': null,
+            'resource_network': {
+              'usage': {
+                'power': {'min': 1, 'max': 6},
+              },
+            },
+          }),
+          kind: 'component')!;
+      expect(blade.item.listed, isFalse);
+      expect(blade.image, isNull);
+      expect(parseItem(row({'class_name': 'x', 'type': 'Misc', 'description': null}), kind: 'other'),
+          isNull);
+      expect(
+          parseItem(
+              row({
+                'class_name': 'y',
+                'type': 'Usable',
+                'description': null,
+                'resource_network': <String, dynamic>{},
+              }),
+              kind: 'other'),
+          isNull);
+    });
+
+    test('a colour variant is marked; a maker with no code is named by its uuid', () {
+      final jacket = parseItem(
+          row({
+            'class_name': 'jacket_blue',
+            'type': 'Char_Clothing_Torso_1',
+            'is_base_variant': false,
+            'manufacturer': {'uuid': 'm-uuid', 'name': 'Lightning Bolt Co.'},
+          }),
+          kind: 'clothing')!;
+      expect(jacket.item.baseVariant, isFalse);
+      expect(jacket.item.manufacturerId, 'm-uuid');
+      expect(manufacturerOf({'manufacturer': {'uuid': 'm-uuid', 'name': 'Lightning Bolt Co.'}}),
+          (id: 'm-uuid', name: 'Lightning Bolt Co.'));
+      expect(manufacturerOf({'manufacturer': {'uuid': 'm-uuid'}}), isNull);
+    });
+
+    test('a ship part that holds others brings its ports, naming what they hold by '
+        'uuid; resolvePortStock turns the uuid into the item id', () {
+      final mount = parseItem(
+          row({
+            'class_name': 'Mount_Gimbal_S3',
+            'type': 'Turret',
+            'ports': [
+              {
+                'name': 'hardpoint_class_2',
+                'sizes': {'min': 3, 'max': 3},
+                'editable': true,
+                'compatible_types': [
+                  {'type': 'WeaponGun', 'sub_types': ['Gun']},
+                  {'type': 'WeaponGun', 'sub_types': ['Gun']},
+                ],
+                'equipped_item_uuid': 'u-KLWE_LaserRepeater_S3',
+              },
+              {'name': 'hardpoint_missing', 'editable': false, 'equipped_item_uuid': 'nobody'},
+            ],
+          }),
+          kind: 'utility')!;
+      final gun = parseItem(
+          row({'class_name': 'KLWE_LaserRepeater_S3', 'type': 'WeaponGun'}),
+          kind: 'weaponGun')!;
+      final slot = mount.ports.first;
+      expect(slot.ownerKind, EntityKind.item);
+      expect(slot.ownerId, 'Mount_Gimbal_S3');
+      expect(slot.path, 'hardpoint_class_2');
+      expect(slot.maxSize, 3);
+      expect(slot.types.map((t) => (t.type, t.subType)), [('WeaponGun', 'Gun')]);
+
+      final draft = CorpusDraft(items: [mount.item, gun.item], ports: mount.ports);
+      expect(resolvePortStock(draft), 1);
+      expect(draft.ports.first.stockItemId, 'KLWE_LaserRepeater_S3');
+      expect(draft.ports.last.stockItemId, isNull);
+
+      // A helmet's ports (visor, flair) aren't a ship's loadout.
+      final helmet = parseItem(
+          row({
+            'class_name': 'helmet',
+            'type': 'Char_Armor_Helmet',
+            'ports': [
+              {'name': 'visor', 'editable': true},
+            ],
+          }),
+          kind: 'armor')!;
+      expect(helmet.ports, isEmpty);
     });
   });
 }

@@ -163,4 +163,26 @@ void main() {
     ]);
     expect(buildChunks(draft).single.title, 'Claw Salamanders');
   });
+
+  test('no chunk for an unlisted ship part or a cosmetic colour variant; the base '
+      'jacket and a gun variant keep theirs', () {
+    ItemDraft item(String id, String kind, {bool listed = true, bool base = true}) => ItemDraft(
+          id: id,
+          name: id,
+          nameNorm: id,
+          family: 'X:$kind:Generic',
+          kind: kind,
+          type: kind,
+          description: listed ? 'Flavor.' : '',
+          listed: listed,
+          baseVariant: base,
+        );
+    final chunks = buildChunks(CorpusDraft(items: [
+      item('blade', 'component', listed: false),
+      item('jacket', 'clothing'),
+      item('jacket_black', 'clothing', base: false),
+      item('gun_tint', 'weaponGun', base: false),
+    ]));
+    expect(chunks.map((c) => c.entityRef), ['jacket', 'gun_tint']);
+  });
 }

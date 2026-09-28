@@ -334,6 +334,12 @@
       "notContains": ["I don't have", "DPS"]
     },
     {
+      "ask": "What's the Gladius DPS?",
+      "about": ["DPS"],
+      "contains": ["The Gladius deals 1,944.5 DPS (1,186.9 sustained)."],
+      "notContains": ["I don't have"]
+    },
+    {
       "ask": "What's the Gladius's armor?",
       "about": ["armor"],
       "contains": ["The Gladius has 3,300 HP of armor."],

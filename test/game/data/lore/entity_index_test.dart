@@ -328,4 +328,55 @@ void main() {
         'gladius panther repeater badger repeater quantainium levski', limit: 2);
     expect(hits.length, lessThanOrEqualTo(2));
   });
+
+  group('at scale (every wiki item indexed)', () {
+    test('the bucketed fuzzy pool picks exactly what a full scan picks', () {
+      final names = [
+        'gladius', 'glaive', 'panther repeater', 'badger repeater', 'quantainium',
+        'levski', 'lorville', 'hurston', 'arccorp', 'crusader', 'agricium', 'aluminum',
+        'hornet', 'hornet mk ii', 'cutlass black', 'constellation', 'omnisky iii cannon',
+        'killshot rifle', 'pitambu', 'hadanite', 'ranger', 'range', 'stop', 'shiv',
+      ];
+      final pool = FuzzyNamePool(names);
+      final windows = [
+        ...names,
+        'gladious', 'glaudius', 'panter repeater', 'quantanium', 'quantainum', 'levsky',
+        'lorvile', 'herston', 'arcorp', 'crusdaer', 'agricum', 'aluminium', 'hornit',
+        'cutlas black', 'constelation', 'omniskey iii cannon', 'kilshot rifle', 'pitamboo',
+        'hadenite', 'rangr', 'shift', 'xyz', 'abc', 'a', 'range of fire',
+      ];
+      for (final w in windows) {
+        expect(pool.match(w), fuzzyMatchByScan(names, w), reason: w);
+      }
+    });
+
+    test('a colour variant answers to its exact name only, and adds no alias', () {
+      final variants = EntityIndex.build([
+        EntityName(
+            id: 'jacket_base', name: 'Adrift Shirt', nameNorm: 'adrift shirt', kind: 'item'),
+        EntityName(
+            id: 'jacket_black',
+            name: 'Adrift Shirt Black',
+            nameNorm: 'adrift shirt black',
+            kind: 'item',
+            fuzzy: false),
+      ]);
+      expect(variants.resolve('adrift shirt black').first.ref.id, 'jacket_black');
+      expect(variants.resolve('adrift shirt blak').map((h) => h.ref.id), isNot(contains('jacket_black')));
+    });
+
+    test('an armor sub type is no family alias: "light" stays a word, "sniper rifle" '
+        'names the line', () {
+      final armor = EntityIndex.build([
+        EntityName(
+            id: 'helmet', name: 'ADP Helmet', nameNorm: 'adp helmet', kind: 'item',
+            family: 'CDS:Char_Armor_Helmet:Light'),
+        EntityName(
+            id: 'rifle', name: 'A03 Akuma', nameNorm: 'a03 akuma',
+            kind: 'item', family: 'GMNI:WeaponPersonal:SniperRifle'),
+      ]);
+      expect(armor.resolve('fastest light fighter'), isEmpty);
+      expect(armor.resolve('best sniper rifle').first.ref.id, 'WeaponPersonal:SniperRifle');
+    });
+  });
 }

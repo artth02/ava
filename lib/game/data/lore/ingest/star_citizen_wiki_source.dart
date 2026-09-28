@@ -11,6 +11,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../../core/text/normalize.dart';
@@ -72,11 +73,22 @@ class _Manufacturer {
   final String? name;
 }
 
+/// A row's maker: its code, else its uuid (some makers have no code, found
+/// on the full item list: Lightning Bolt Co.'s sniper rifles), and never
+/// one without a name — an answer would read the uuid aloud.
 _Manufacturer _manufacturer(dynamic v) {
   if (v is! Map) return const _Manufacturer(null, null);
-  final code = _text(v['code'] as String?);
-  final uuid = _text(v['uuid'] as String?);
-  return _Manufacturer(code ?? uuid, _text(v['name'] as String?));
+  final name = _text(v['name'] as String?);
+  if (name == null) return const _Manufacturer(null, null);
+  return _Manufacturer(_text(v['code'] as String?) ?? _text(v['uuid'] as String?), name);
+}
+
+/// The maker a row names, as (id, name), when it has both — what stage 1
+/// collects into `Manufacturers`, by the same rule [parseItem] and
+/// [parseVehicle] use for `manufacturerId`.
+({String id, String name})? manufacturerOf(Map<String, dynamic> row) {
+  final m = _manufacturer(row['manufacturer']);
+  return m.id == null || m.name == null ? null : (id: m.id!, name: m.name!);
 }
 
 /// `starmap_location {uuid, name, slug, type_name, parent_name,
@@ -221,42 +233,46 @@ final _lagrangePrefix = RegExp(r'^([A-Z]{2,4}\d?-L\d)\s');
   );
 }
 
-/// One `GET /api/items` row → an [ItemDraft], for a [kind] already known from
-/// which `filter[type]` fetched it (`corpus_manifest.dart`'s
-/// [kItemKindApiTypes]).
+/// One `GET /api/items` row → an [ItemDraft] of [kind] (`itemKindOf` its
+/// `type`).
 ///
 /// `sub_type` is too coarse to group weapon *lines* (every manufacturer's gun
 /// reports `sub_type: "Gun"` regardless of whether it's a laser repeater or a
 /// ballistic cannon) — `vehicle_weapon.type` ("Laser Repeater") is the field
 /// that actually distinguishes them, verified against a live Panther Repeater
-/// fetch, so it takes priority for weapons; non-weapon kinds fall back to
-/// `sub_type`.
+/// fetch, so it takes priority for weapons (`personal_weapon.type`, "Sniper
+/// Rifle", for a personal one); other kinds fall back to `sub_type`.
 ///
 /// Returns null for a debug/damage-state/unreleased stub — the API mixes
-/// those into every `filter[type]=` listing (found live: `RADR_Default` and
-/// `RADR_S02_Fake`, generic items literally named after their own type with
-/// an empty or `<= PLACEHOLDER =>` description; the same pattern already
-/// existed pre-Radar for some `Turret` entries). A real, player-facing item
-/// always carries real flavor text in this API — that's the one signal that
-/// held across every kind checked, not an ID/manufacturer guess (Vanduul
-/// weapons and ship-exclusive components legitimately have no separate
-/// manufacturer and must not be filtered out).
+/// those into every listing (found live: `RADR_Default` and `RADR_S02_Fake`,
+/// generic items literally named after their own type with an empty or
+/// `<= PLACEHOLDER =>` description). A real, player-facing item always
+/// carries real flavor text in this API — that's the one signal that held
+/// across every kind checked, not an ID/manufacturer guess (Vanduul weapons
+/// and ship-exclusive components legitimately have no separate manufacturer
+/// and must not be filtered out). One exception: a ship part with no
+/// description but a `resource_network` (a flight controller, a fuel tank)
+/// is real, ships hold it, and the loadout simulator needs what it draws —
+/// it comes back unlisted ([ItemDraft.listed] false: no name, no chunk).
 ///
-/// Its stats (mass, rarity; DPS/rate of fire/range for a weapon) come back
-/// as [AttributeDraft]s, each only when the API reported it, and the
-/// terminals that sell it (its row's `uex_prices`) as shops and inventory.
+/// Its stats (mass, rarity; DPS/rate of fire/range for a weapon; power and
+/// coolant draw for a ship part; temperature range for armor) come back as
+/// [AttributeDraft]s, each only when the API reported it, the terminals
+/// that sell it (its row's `uex_prices`) as shops and inventory, and — for
+/// a ship part that holds others ([kItemKindsWithPorts]) — its ports.
 ({
   ItemDraft item,
   List<AttributeDraft> attributes,
   List<ShopDraft> shops,
   List<ShopInventoryDraft> inventory,
   ImageDraft? image,
+  List<PortDraft> ports,
 })? parseItem(Map<String, dynamic> json,
     {required String kind}) {
   final description = _localized(json['description']) ?? '';
-  if (description.isEmpty || description.toUpperCase().contains('PLACEHOLDER')) {
-    return null;
-  }
+  final listed = description.isNotEmpty && !description.toUpperCase().contains('PLACEHOLDER');
+  final shipPart = kItemKindsWithPorts.contains(kind);
+  if (!listed && !(shipPart && json['resource_network'] is Map)) return null;
 
   final name = json['name'] as String? ?? json['class_name'] as String? ?? 'Unknown';
   final id = _text(json['class_name'] as String?) ?? json['uuid'] as String;
@@ -264,7 +280,12 @@ final _lagrangePrefix = RegExp(r'^([A-Z]{2,4}\d?-L\d)\s');
   final apiType = _text(json['type'] as String?) ?? kind;
   final subType = _text(json['sub_type'] as String?);
   final weapon = json['vehicle_weapon'];
-  final weaponLine = weapon is Map ? _text(weapon['type'] as String?) : null;
+  final personal = json['personal_weapon'];
+  final weaponLine = weapon is Map
+      ? _text(weapon['type'] as String?)
+      : personal is Map
+          ? _text(personal['type'] as String?)
+          : null;
   final familyDiscriminator = (weaponLine ?? subType ?? 'Generic').replaceAll(' ', '');
   final family = '${manufacturer.id ?? 'UNK'}:$apiType:$familyDiscriminator';
 
@@ -280,26 +301,41 @@ final _lagrangePrefix = RegExp(r'^([A-Z]{2,4}\d?-L\d)\s');
     grade: _text(json['grade'] as String?),
     manufacturerId: manufacturer.id,
     description: description,
+    listed: listed,
+    baseVariant: json['is_base_variant'] != false,
+    uuid: _text(json['uuid']),
   );
 
   AttributeDraft? number(Measure m, Object? raw) =>
       AttributeDraft.number(EntityKind.item, id, m, raw);
-  final modes = weapon is Map ? weapon['modes'] : null;
+  final gun = weapon is Map ? weapon : (personal is Map ? personal : null);
+  final modes = gun?['modes'];
   final firstMode = (modes is List && modes.isNotEmpty) ? modes.first : null;
   final missile = json['missile'];
   final jump = _at(json, 'quantum_drive.standard_jump');
-  final ammo = weapon is Map ? _num(weapon['capacity']) : null;
+  final ammo = gun == null ? null : _num(gun['capacity']);
+  final usage = _at(json, 'resource_network.usage');
+  final temperature = json['temperature_resistance'];
   final attributes = [
     ?number(Measure.mass, json['mass']),
     ?AttributeDraft.text(EntityKind.item, id, Measure.rarity, json['rarity']),
-    if (weapon is Map) ...[
+    if (gun != null) ...[
       ?number(Measure.dps, firstMode is Map ? firstMode['damage_per_second'] : null),
-      ?number(Measure.rateOfFire, weapon['rpm']),
-      ?number(Measure.range, weapon['range']),
-      ?number(Measure.alphaDamage, weapon['damage_per_shot']),
+      ?number(Measure.rateOfFire, gun['rpm']),
+      ?number(Measure.range, gun['range']),
+      ?number(Measure.alphaDamage, gun['damage_per_shot']),
       // Energy weapons draw from a capacitor: capacity 0, no magazine.
       if (ammo != null && ammo > 0) ?number(Measure.ammoCapacity, ammo),
     ],
+    if (temperature is Map) ...[
+      ?number(Measure.temperatureMin, temperature['min']),
+      ?number(Measure.temperatureMax, temperature['max']),
+    ],
+    ?number(Measure.powerDraw, _at(usage, 'power.max')),
+    ?number(Measure.powerDrawMin, _at(usage, 'power.min')),
+    ?number(Measure.coolantDraw, _at(usage, 'coolant.max')),
+    ?number(Measure.distortionMax, _at(json, 'distortion.max')),
+    ?number(Measure.componentHealth, _at(json, 'durability.health')),
     ?number(Measure.shieldHp, _at(json, 'shield.max_health')),
     ?number(Measure.shieldRegen, _at(json, 'shield.regen_rate')),
     ?number(Measure.powerOutput, _at(json, 'power_plant.power_segment_generation')),
@@ -322,13 +358,91 @@ final _lagrangePrefix = RegExp(r'^([A-Z]{2,4}\d?-L\d)\s');
     ?number(Measure.emissionEmMax, _at(json, 'emission.em_max')),
   ];
   final prices = _parseUexPrices(json, id);
+  final ports = <PortDraft>[];
+  if (shipPart) {
+    for (final port in ((json['ports'] as List?) ?? const []).whereType<Map>()) {
+      _collectPorts(EntityKind.item, id, port.cast<String, dynamic>(), into: ports);
+    }
+  }
   return (
     item: item,
     attributes: attributes,
     shops: prices.shops,
     inventory: prices.inventory,
-    image: _image(EntityKind.item, id, json['images']),
+    image: listed ? _image(EntityKind.item, id, json['images']) : null,
+    ports: ports,
   );
+}
+
+/// A port's `compatible_types` (`[{type, sub_types}]`) as rows: one per
+/// named sub type, or one with none when any fits. Repeats collapse.
+List<PortTypeDraft> _portTypes(Map<String, dynamic> port) {
+  final seen = <(String, String?)>{};
+  final out = <PortTypeDraft>[];
+  for (final c in ((port['compatible_types'] as List?) ?? const []).whereType<Map>()) {
+    final type = _text(c['type']);
+    if (type == null) continue;
+    final subs = [
+      for (final s in ((c['sub_types'] as List?) ?? const [])) ?_text(s),
+    ];
+    for (final sub in subs.isEmpty ? const <String?>[null] : subs) {
+      if (seen.add((type, sub))) out.add(PortTypeDraft(type, sub));
+    }
+  }
+  return out;
+}
+
+/// One port and its children as [PortDraft]s: every named port, kept or not
+/// by what it holds (the editor shows empty ones, the simulator needs the
+/// flight controller). What it holds is a class name on a ship's port
+/// (`equipped_item`), a uuid on an item's (`equipped_item_uuid`, resolved
+/// later by [resolvePortStock]).
+void _collectPorts(EntityKind ownerKind, String ownerId, Map<String, dynamic> port,
+    {required List<PortDraft> into, String? parentPath}) {
+  final name = _text(port['name']);
+  if (name == null) return;
+  final path = parentPath == null ? name : '$parentPath/$name';
+  final sizes = port['sizes'];
+  final equipped = port['equipped_item'];
+  into.add(PortDraft(
+    ownerKind: ownerKind,
+    ownerId: ownerId,
+    path: path,
+    parentPath: parentPath,
+    name: name,
+    category: _text(port['category_label']),
+    minSize: sizes is Map ? _num(sizes['min'])?.toInt() : null,
+    maxSize: sizes is Map ? _num(sizes['max'])?.toInt() : null,
+    editable: port['editable'] == true,
+    stockItemId: equipped is Map
+        ? (_text(equipped['class_name']) ?? _text(equipped['uuid']))
+        : null,
+    stockItemUuid: equipped is Map ? null : _text(port['equipped_item_uuid']),
+    types: _portTypes(port),
+  ));
+  for (final child in ((port['ports'] as List?) ?? const []).whereType<Map>()) {
+    _collectPorts(ownerKind, ownerId, child.cast<String, dynamic>(),
+        into: into, parentPath: path);
+  }
+}
+
+/// Points every item port that names its stock item by uuid at that item's
+/// id. Mutates [draft]'s ports; returns how many named an item the corpus
+/// doesn't have (their stock is left empty, and integrity counts them).
+int resolvePortStock(CorpusDraft draft) {
+  final idByUuid = {
+    for (final i in draft.items)
+      if (i.uuid != null) i.uuid!: i.id,
+  };
+  var unknown = 0;
+  for (var k = 0; k < draft.ports.length; k++) {
+    final uuid = draft.ports[k].stockItemUuid;
+    if (uuid == null) continue;
+    final id = idByUuid[uuid];
+    if (id == null) unknown++;
+    draft.ports[k] = draft.ports[k].withStock(id);
+  }
+  return unknown;
 }
 
 /// A port can itself have child ports (a gimbal mount's own `ports` list
@@ -377,6 +491,7 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
   List<ShopDraft> shops,
   List<ShopInventoryDraft> inventory,
   ImageDraft? image,
+  List<PortDraft> ports,
 }) parseVehicle(Map<String, dynamic> json) {
   final name = json['name'] as String? ?? json['class_name'] as String? ?? 'Unknown';
   final id = _text(json['class_name'] as String?) ?? json['uuid'] as String;
@@ -391,6 +506,7 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
       .whereType<Map>()
       .cast<Map<String, dynamic>>();
   final loadout = <ShipLoadoutDraft>[];
+  final shipPorts = <PortDraft>[];
   // A gun mount reports `category_label: "Turrets"` and the hardpoint's own
   // `sizes.max` whether or not a specific gun is currently equipped in it —
   // more reliable for "how many S3 gun mounts" than trusting the equipped
@@ -406,6 +522,7 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
       gunHardpointSizes.add(maxSize);
     }
     _collectLoadout(id, port, into: loadout);
+    _collectPorts(EntityKind.ship, id, port, into: shipPorts);
   }
   final hardpointCounts = <int, int>{};
   for (final size in gunHardpointSizes) {
@@ -460,6 +577,20 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
     ?number(Measure.cargoScu, json['cargo_capacity']),
     // As flown with its stock loadout (`mass_hull` + `mass_loadout`).
     ?number(Measure.mass, json['mass_total']),
+    // Stock totals, as the API computes them for the pilot's seat.
+    ?number(Measure.dps, _at(json, 'weaponry.pilot_dps')),
+    ?number(Measure.dpsSustained, _at(json, 'weaponry.pilot_sustained_dps')),
+    ?number(Measure.alphaDamage, _at(json, 'weaponry.pilot_alpha')),
+    ?number(Measure.powerSegments, _at(json, 'power.generation_segments')),
+    ?number(Measure.powerUsedShields, _at(json, 'power.used_segments_shields')),
+    ?number(Measure.powerUsedQuantum, _at(json, 'power.used_segments_quantum')),
+    ?number(Measure.coolingSegments, _at(json, 'cooling.generation_segments')),
+    ?number(Measure.coolingUsedShields, _at(json, 'cooling.used_segments_shields')),
+    ?number(Measure.coolingUsedQuantum, _at(json, 'cooling.used_segments_quantum')),
+    ?number(Measure.emShields, _at(json, 'signature.em_shields')),
+    ?number(Measure.emQuantum, _at(json, 'signature.em_quantum')),
+    ?number(Measure.irShields, _at(json, 'signature.ir_shields')),
+    ?number(Measure.irQuantum, _at(json, 'signature.ir_quantum')),
   ];
   final prices = _parseUexPrices(json, id);
   return (
@@ -469,6 +600,7 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
     shops: prices.shops,
     inventory: prices.inventory,
     image: _image(EntityKind.ship, id, json['images']),
+    ports: shipPorts,
   );
 }
 
@@ -572,10 +704,14 @@ const String _kGalactapediaPlaceholder = 'Pending review by the Ark research tea
 
 /// Points each blueprint at the ingested item it makes: its output class is
 /// an item id, compared without case ("amrs_lasercannon_s1" is
-/// `AMRS_LaserCannon_S1`). The rest (FPS gear, until every item is
-/// ingested) stand alone.
+/// `AMRS_LaserCannon_S1`). A listed item only: a blueprint is reached
+/// through its item, and an unlisted one has no name to reach it by. The
+/// rest stand alone.
 ({int joined, int standAlone}) joinBlueprintOutputs(CorpusDraft draft) {
-  final itemByClass = {for (final i in draft.items) i.id.toLowerCase(): i.id};
+  final itemByClass = {
+    for (final i in draft.items)
+      if (i.listed) i.id.toLowerCase(): i.id,
+  };
   var joined = 0;
   for (var k = 0; k < draft.blueprints.length; k++) {
     final itemId = itemByClass[draft.blueprints[k].outputClass];
@@ -648,6 +784,7 @@ class StarCitizenWikiClient {
     Uri? base,
     this.pacing = const Duration(milliseconds: 150),
     this.retryDelays = const [Duration(seconds: 2), Duration(seconds: 4), Duration(seconds: 8)],
+    this.cacheDir,
   })  : _client = client ?? http.Client(),
         _base = base ?? Uri.parse(kScWikiApiBase);
 
@@ -662,16 +799,47 @@ class StarCitizenWikiClient {
   /// as busy (429, 503); once they run out, the build fails loud.
   final List<Duration> retryDelays;
 
+  /// Where every response is kept, when set: a request made before is read
+  /// back from disk instead of the network (`fetch_sources.dart --cache`,
+  /// for iterating on the parsers; a release refresh never passes it, so it
+  /// always reads the API fresh).
+  final Directory? cacheDir;
+
+  /// Whether the last request went to the network (false: read from
+  /// [cacheDir]) — [pace] only waits after a real request.
+  bool _lastWasNetwork = false;
+
   static const _kBusy = {429, 503};
+
+  /// The courtesy delay between requests, skipped after a cache hit.
+  Future<void> pace() async {
+    if (_lastWasNetwork && pacing > Duration.zero) await Future<void>.delayed(pacing);
+  }
+
+  File? _cached(Uri uri) => cacheDir == null
+      ? null
+      : File('${cacheDir!.path}/${sha1.convert(utf8.encode(uri.toString()))}.json');
 
   /// GET [uri] as JSON, retrying a busy answer [retryDelays] times.
   Future<Map<String, dynamic>> _getJson(Uri uri) async {
+    final cached = _cached(uri);
+    if (cached != null && cached.existsSync()) {
+      _lastWasNetwork = false;
+      return jsonDecode(cached.readAsStringSync()) as Map<String, dynamic>;
+    }
+    _lastWasNetwork = true;
     for (var attempt = 0;; attempt++) {
       final res = await _client.get(uri, headers: {
         'Accept': 'application/json',
         'User-Agent': kScWikiUserAgent,
       });
-      if (res.statusCode == 200) return jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode == 200) {
+        if (cached != null) {
+          cached.parent.createSync(recursive: true);
+          cached.writeAsStringSync(res.body);
+        }
+        return jsonDecode(res.body) as Map<String, dynamic>;
+      }
       if (!_kBusy.contains(res.statusCode) || attempt >= retryDelays.length) {
         throw HttpException('${res.statusCode} fetching $uri'
             '${attempt > 0 ? ' (after $attempt retries)' : ''}');
@@ -706,13 +874,13 @@ class StarCitizenWikiClient {
       final last = lastPage is num ? lastPage.toInt() : page;
       if (page >= last || data.isEmpty) break;
       page++;
-      if (pacing > Duration.zero) await Future<void>.delayed(pacing);
+      await pace();
     }
     return results;
   }
 
-  Future<List<Map<String, dynamic>>> fetchItemsOfType(String apiType) =>
-      _fetchAllPages('items', query: {'filter[type]': apiType});
+  /// Every item the API has (12,331 on 2026-09-28), every type.
+  Future<List<Map<String, dynamic>>> fetchAllItems() => _fetchAllPages('items');
 
   /// Slugs only — enough to drive [fetchVehicleDetail] per ship. The list
   /// endpoint's own `ports` are missing the gun nested inside a gimbal mount

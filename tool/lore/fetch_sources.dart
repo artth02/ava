@@ -27,16 +27,19 @@ import 'package:http/http.dart' as http;
 
 void _log(String s) => stderr.writeln('[fetch_sources] $s');
 
-Map<String, dynamic> _manufacturerJson(dynamic v) =>
-    v is Map ? v.cast<String, dynamic>() : const {};
-
 Future<void> main(List<String> args) async {
   var outDir = 'tool/lore/out';
+  String? cacheDir;
   for (var i = 0; i < args.length - 1; i++) {
     if (args[i] == '--out') outDir = args[i + 1];
+    if (args[i] == '--cache') cacheDir = args[i + 1];
   }
 
-  final client = StarCitizenWikiClient();
+  // --cache <dir>: reuse responses saved by an earlier run (for working on
+  // the parsers). A release refresh never passes it.
+  if (cacheDir != null) _log('reusing cached responses in $cacheDir');
+  final client =
+      StarCitizenWikiClient(cacheDir: cacheDir == null ? null : Directory(cacheDir));
   final draft = CorpusDraft();
   final manufacturers = <String, String>{}; // id -> name
 
@@ -50,11 +53,9 @@ Future<void> main(List<String> args) async {
     }
   }
 
-  void noteManufacturer(dynamic json) {
-    final m = _manufacturerJson(json);
-    final code = m['code'] as String?;
-    final name = m['name'] as String?;
-    if (code != null && name != null) manufacturers[code] = name;
+  void noteManufacturer(Map<String, dynamic> row) {
+    final m = manufacturerOf(row);
+    if (m != null) manufacturers[m.id] = m.name;
   }
 
   try {
@@ -70,40 +71,65 @@ Future<void> main(List<String> args) async {
       final parsed = parseVehicle(v);
       draft.ships.add(parsed.ship);
       draft.shipLoadouts.addAll(parsed.loadout);
+      draft.ports.addAll(parsed.ports);
       noteImage(parsed.image, v['images']);
       draft.attributes.addAll(parsed.attributes);
       draft.shops.addAll(parsed.shops);
       draft.shopInventory.addAll(parsed.inventory);
-      noteManufacturer(v['manufacturer']);
+      noteManufacturer(v);
       if (i % 25 == 0) _log('  ...${i + 1}/${vehicleSummaries.length}');
-      await Future<void>.delayed(client.pacing);
+      await client.pace();
     }
     _log('  ${draft.ships.length} ships, ${draft.shipLoadouts.length} loadout rows, '
         '${draft.shopInventory.length} ship terminal listings');
     final shipListings = draft.shopInventory.length;
 
+    _log('items (every type)...');
+    final itemRows = await client.fetchAllItems();
     var skippedStubs = 0;
-    for (final entry in kItemKindApiTypes.entries) {
-      for (final apiType in entry.value) {
-        _log('items: filter[type]=$apiType (kind=${entry.key})...');
-        final items = await client.fetchItemsOfType(apiType);
-        for (final json in items) {
-          final parsed = parseItem(json, kind: entry.key);
-          if (parsed == null) {
-            skippedStubs++;
-            continue;
-          }
-          draft.items.add(parsed.item);
-          noteImage(parsed.image, json['images']);
-          draft.attributes.addAll(parsed.attributes);
-          draft.shops.addAll(parsed.shops);
-          draft.shopInventory.addAll(parsed.inventory);
-          noteManufacturer(json['manufacturer']);
-        }
+    var skippedTypes = 0;
+    final unmappedTypes = <String, int>{};
+    for (final json in itemRows) {
+      final type = json['type'] as String? ?? '';
+      if (kSkippedItemTypes.contains(type)) {
+        skippedTypes++;
+        continue;
       }
+      final kind = itemKindOf(type);
+      if (kind == null) unmappedTypes[type] = (unmappedTypes[type] ?? 0) + 1;
+      final parsed = parseItem(json, kind: kind ?? 'other');
+      if (parsed == null) {
+        skippedStubs++;
+        continue;
+      }
+      draft.items.add(parsed.item);
+      noteImage(parsed.image, json['images']);
+      draft.attributes.addAll(parsed.attributes);
+      draft.shops.addAll(parsed.shops);
+      draft.shopInventory.addAll(parsed.inventory);
+      draft.ports.addAll(parsed.ports);
+      noteManufacturer(json);
     }
-    _log('  ${draft.items.length} items total ($skippedStubs debug/stub entries skipped), '
+    final unknownStock = resolvePortStock(draft);
+    final pruned = pruneUnheldUnlistedItems(draft);
+    final byKind = <String, int>{};
+    for (final i in draft.items) {
+      if (i.listed) byKind[i.kind] = (byKind[i.kind] ?? 0) + 1;
+    }
+    final unlisted = draft.items.where((i) => !i.listed).length;
+    _log('  ${itemRows.length} rows: ${draft.items.length - unlisted} items, $unlisted '
+        'unlisted ship parts a stock port holds ($pruned more no port holds dropped), '
+        '$skippedStubs debug/stub entries and $skippedTypes crates '
+        '(${kSkippedItemTypes.join(', ')}) skipped, '
         '${draft.shopInventory.length - shipListings} item terminal listings');
+    _log('  by kind: ${(byKind.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => '${e.key} ${e.value}').join(', ')}');
+    if (unmappedTypes.isNotEmpty) {
+      _log('  types with no kind (stored as other): '
+          '${unmappedTypes.entries.map((e) => '${e.key} ${e.value}').join(', ')}');
+    }
+    _log('  ports: ${draft.ports.where((p) => p.ownerKind == EntityKind.ship).length} on ships, '
+        '${draft.ports.where((p) => p.ownerKind == EntityKind.item).length} on ship parts '
+        '($unknownStock item ports name an item the API list lacks)');
 
     _log('commodities...');
     final commodities = await client.fetchCommodities();
@@ -120,10 +146,12 @@ Future<void> main(List<String> args) async {
       draft.shops.addAll(parsed.shops);
       draft.shopInventory.addAll(parsed.inventory);
       if (i % 25 == 0) _log('  ...${i + 1}/${commodities.length}');
-      await Future<void>.delayed(client.pacing);
+      await client.pace();
     }
     _log('  ${draft.commodities.length} commodities, ${draft.shopInventory.length} '
         'terminal listings across ${draft.shops.map((s) => s.id).toSet().length} shops');
+    _log('  ${dropItemsNamedLikeCommodities(draft)} carryable items dropped: a commodity '
+        'has their exact name, and is what a pilot finds and sells');
 
     int imagesOf(EntityKind kind) => draft.images.where((i) => i.entityKind == kind).length;
     _log('images: ${imagesOf(EntityKind.item)} items, ${imagesOf(EntityKind.ship)} ships, '
@@ -150,7 +178,7 @@ Future<void> main(List<String> args) async {
       draft.missions.add(parsed.mission);
       draft.blueprintDrops.addAll(parsed.drops);
       if (i % 50 == 0) _log('  ...${i + 1}/${missionRows.length}');
-      await Future<void>.delayed(client.pacing);
+      await client.pace();
     }
     _log('  ${draft.blueprintDrops.length} blueprint drops');
 
@@ -245,7 +273,11 @@ Future<void> main(List<String> args) async {
   _log('integrity: every reference resolves; dropped ${integrity.droppedLoadouts} '
       'stock-loadout rows naming ${integrity.stubItemIds.length} never-ingested stub items, '
       '${integrity.droppedDrops} blueprint drops naming '
-      '${integrity.unknownBlueprintIds.length} blueprints the blueprint list lacks');
+      '${integrity.unknownBlueprintIds.length} blueprints the blueprint list lacks, '
+      '${integrity.emptiedPortStock} port stock items emptied '
+      '(${integrity.unknownStockItemIds.length} ids never ingested), '
+      '${integrity.droppedRepeatPorts} repeated and ${integrity.idlePorts} idle ports '
+      '(fixed, empty) dropped, ${draft.ports.length} ports kept');
 
   final dir = Directory(outDir)..createSync(recursive: true);
   final out = File('${dir.path}/normalized.json');
@@ -261,7 +293,7 @@ Future<void> main(List<String> args) async {
           'id': i.id, 'name': i.name, 'nameNorm': i.nameNorm, 'family': i.family,
           'kind': i.kind, 'type': i.type, 'subType': i.subType, 'size': i.size,
           'grade': i.grade, 'manufacturerId': i.manufacturerId,
-          'description': i.description,
+          'description': i.description, 'listed': i.listed, 'baseVariant': i.baseVariant,
         },
     ],
     'ships': [
@@ -317,6 +349,16 @@ Future<void> main(List<String> args) async {
     'shipLoadouts': [
       for (final l in draft.shipLoadouts)
         {'shipId': l.shipId, 'itemId': l.itemId, 'port': l.port},
+    ],
+    'ports': [
+      for (final p in draft.ports)
+        {
+          'ownerKind': p.ownerKind.name, 'ownerId': p.ownerId, 'path': p.path,
+          'parentPath': p.parentPath, 'name': p.name, 'category': p.category,
+          'minSize': p.minSize, 'maxSize': p.maxSize, 'editable': p.editable,
+          'stockItemId': p.stockItemId,
+          'types': [for (final t in p.types) [t.type, t.subType]],
+        },
     ],
     'locations': [
       for (final l in draft.locations)

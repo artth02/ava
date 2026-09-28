@@ -1118,4 +1118,14 @@ void main() {
       expect(listed, isNot(contains(startsWith('Strata'))));
     });
   });
+
+  test('item types read as nouns: named where a split would read wrong, split otherwise', () {
+    expect(itemTypeNoun('WeaponGun'), 'gun');
+    expect(itemTypeNoun('Char_Clothing_Legs'), 'pair of pants');
+    expect(itemTypeNoun('Char_Armor_Helmet'), 'helmet');
+    expect(itemTypeNoun('QuantumFuelTank'), 'quantum fuel tank');
+    expect(itemTypeNoun('PowerPlant'), 'power plant');
+    expect(itemTypeNoun('FPS_Consumable'), 'medical item');
+    expect(itemTypeNoun('Char_Head_Piercings'), 'head piercings');
+  });
 }

@@ -58,7 +58,35 @@ enum Measure {
   /// Meters — the wiki shows the Hornet Mk II's 98,749,177,090 as "98.7 Gm".
   quantumRange(unit: 'm'),
   armorHp(unit: 'HP'),
-  insuranceClaim(unit: 'min');
+  insuranceClaim(unit: 'min'),
+
+  // Personal armor: the temperatures it keeps its wearer alive in.
+  temperatureMin(unit: '°C'),
+  temperatureMax(unit: '°C'),
+
+  // What a component takes from and gives to the ship (the game's own
+  // power and coolant segments, no unit), from `resource_network.usage`.
+  powerDraw(),
+  powerDrawMin(),
+  coolantDraw(),
+  distortionMax(),
+  componentHealth(unit: 'HP'),
+
+  // A ship's stock totals as the API computes them (vehicle `weaponry`,
+  // `power`, `cooling`, `signature`): what a pilot flies out of the store
+  // with, and the numbers the loadout simulator is checked against. Its
+  // pilot DPS and alpha are [dps] and [alphaDamage].
+  dpsSustained(),
+  powerSegments(),
+  coolingSegments(),
+  powerUsedShields(),
+  powerUsedQuantum(),
+  coolingUsedShields(),
+  coolingUsedQuantum(),
+  emShields(),
+  emQuantum(),
+  irShields(),
+  irQuantum();
 
   const Measure({this.unit, this.isText = false});
 

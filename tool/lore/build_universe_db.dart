@@ -215,6 +215,8 @@ Future<void> _build(void Function(String) log) async {
               grade: Value(i['grade'] as String?),
               manufacturerId: Value(i['manufacturerId'] as String?),
               description: i['description'] as String,
+              listed: Value(i['listed'] as bool),
+              baseVariant: Value(i['baseVariant'] as bool),
             ),
         ],
         mode: InsertMode.insertOrReplace,
@@ -249,6 +251,32 @@ Future<void> _build(void Function(String) log) async {
         ],
         mode: InsertMode.insertOrReplace,
       );
+      batch.insertAll(db.ports, [
+        for (final p in listOf('ports'))
+          PortsCompanion.insert(
+            ownerKind: EntityKind.values.byName(p['ownerKind'] as String).name,
+            ownerId: p['ownerId'] as String,
+            path: p['path'] as String,
+            parentPath: Value(p['parentPath'] as String?),
+            name: p['name'] as String,
+            category: Value(p['category'] as String?),
+            minSize: Value(p['minSize'] as int?),
+            maxSize: Value(p['maxSize'] as int?),
+            editable: p['editable'] as bool,
+            stockItemId: Value(p['stockItemId'] as String?),
+          ),
+      ]);
+      batch.insertAll(db.portTypes, [
+        for (final p in listOf('ports'))
+          for (final t in (p['types'] as List).cast<List<dynamic>>())
+            PortTypesCompanion.insert(
+              ownerKind: p['ownerKind'] as String,
+              ownerId: p['ownerId'] as String,
+              path: p['path'] as String,
+              type: t[0] as String,
+              subType: (t[1] as String?) ?? '',
+            ),
+      ]);
       batch.insertAll(
         db.locations,
         [
@@ -414,6 +442,7 @@ Future<void> _build(void Function(String) log) async {
 
     log('wrote $dbPath (${chunks.length} chunks, '
         '${listOf('items').length} items, ${listOf('ships').length} ships, '
+        '${listOf('ports').length} ports, '
         '${listOf('attributes').length} attributes, '
         '${listOf('images').length} image links, '
         '${listOf('blueprints').length} blueprints, ${listOf('blueprintDrops').length} blueprint drops, '

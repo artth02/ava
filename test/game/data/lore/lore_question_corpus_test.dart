@@ -279,6 +279,10 @@ Future<void> _seedFixture(UniverseDatabase db) async {
 
   await putMeasures(db, EntityKind.ship, 'AEGS_Gladius', {
     Measure.mass: 55646,
+    // Stock totals the API computes for the pilot (live 4.10).
+    Measure.dps: 1944.5,
+    Measure.dpsSustained: 1186.9,
+    Measure.alphaDamage: 119.4,
     // Flight and ops (live 4.10).
     Measure.speedBoost: 520,
     Measure.agilityPitch: 68,

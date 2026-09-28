@@ -44,7 +44,7 @@ full comparison.
 |---|---|---|
 | `GET /api/vehicles` (list) | Ship roster + slugs | **Missing the gun nested inside a gimbal mount** — everything else (missile racks, shields, coolers, power plants, quantum drives) comes through fine from the list; only the gun doesn't. Fixed by fetching each ship's own detail endpoint too (below). |
 | `GET /api/vehicles/{slug}` (detail) | Full ship, `ports[]` complete including the gun; `uex_prices.purchase[]`/`rental[]` (where it's sold and rented, with prices); flight and ops stats (`speed.boost_forward`, `agility`, `fuel`, `quantum`, `armor`, `insurance`, `mass_total`) | One call per ship (297 total). This is *why* the builder is slow now — see budget below. A terminal can appear in both `purchase[]` and `rental[]`: one listing row, both prices. |
-| `GET /api/items?filter[type]=X` | Items of one kind, paginated, **with `uex_prices`** (where each item is sold) and each kind's own stat block (`shield`, `power_plant`, `cooler`, `quantum_drive.standard_jump`, `missile`, `vehicle_weapon`, `emission`) | `type`/`sub_type` don't distinguish weapon *lines* (a Klaus & Werner laser repeater and someone else's ballistic cannon both report `sub_type: "Gun"`). Use `vehicle_weapon.type` ("Laser Repeater") for the family grouping instead — see `kItemKindApiTypes` in `corpus_manifest.dart` for the kind→API-type map. Unlike commodities, item prices *are* on the list rows — no per-item detail call. |
+| `GET /api/items` | **Every item** (12,361 rows, ~100 `type`s on 2026-09-28), paginated, **with `uex_prices`** (where each item is sold) and each type's own blocks (`shield`, `power_plant`, `cooler`, `quantum_drive.standard_jump`, `missile`, `vehicle_weapon`, `personal_weapon`, `emission`, `resource_network`, `distortion`, `durability`, `temperature_resistance`, `ports`, `is_base_variant`) | `type`/`sub_type` don't distinguish weapon *lines* (a Klaus & Werner laser repeater and someone else's ballistic cannon both report `sub_type: "Gun"`). Use `vehicle_weapon.type` ("Laser Repeater", or `personal_weapon.type`: "Sniper Rifle") for the family grouping instead. `itemKindOf` (`corpus_manifest.dart`) maps each `type` to an `ItemKind`; a type it doesn't know is stored as `other` and named in the log. `Cargo` (commodity crates) is skipped. Unlike commodities, item prices *are* on the list rows — no per-item detail call. An item port names what it holds by uuid (`equipped_item_uuid`), not class name. |
 | `GET /api/commodities` (list) | Commodity roster | **`uex_prices` is always `null` on the list response**, even with `?include=locations`. Real terminal buy/sell data only appears on the single-resource endpoint. |
 | `GET /api/commodities/{slug}?include=locations` (detail) | `uex_prices.purchase[]` — real per-terminal prices, dated | One call per commodity (206 total). The API reports `0` for the direction a terminal doesn't do (buy-only vs. sell-only) — converted to `null` on our side, never both null. Each terminal also carries `starmap_location {name, slug, type_name, parent_name, star_system_name}` — its uuid is a starmap id no other source uses, so the shop is joined to `Locations` by name (`resolveShopLocations`, see "Data model" below). |
 | `GET /api/starsystems` | Official, multilingual system prose | Used directly from the list — no per-system detail call needed. |
@@ -53,11 +53,25 @@ full comparison.
 | `GET /api/missions?filter[has_blueprints]=true` | The missions that can award a blueprint (786) | The list names the blueprints but not the odds. |
 | `GET /api/missions/{uuid}` (detail) | `blueprints[{drop_chance, pool_uuid, items[{name, blueprint_link}]}]`: reward pools, one drop chance per pool | One call per mission (786). A pool shares one chance across its N blueprints and the pick within it isn't stated, so answers say "can drop from" and show the pool's chance, never a per-blueprint odds. An entry's `uuid` is the **item** it makes; the blueprint is the tail of `blueprint_link`. `star_systems` is empty, so missions have no location. |
 
-**Not sourced from anywhere yet** (schema has the tables; nothing writes to
-them): FPS armor/weapon items (`Char_Armor_*`, `WeaponPersonal` — ship-focused
-Q&A was the priority; the filter values exist in `kItemKindApiTypes` if this
-gets picked up later), `scunpacked-data` as a cross-check (deliberately
-deferred, not required for the corpus to work).
+**Not sourced from anywhere yet**: `scunpacked-data` as a cross-check
+(deliberately deferred, not required for the corpus to work).
+
+**Every item, and what is left out.** Of the 12,361 rows (2026-09-28): 8,148
+items, 946 unlisted ship parts, 1,586 stubs, 1,473 crates, 73 carryables.
+- A row with no description is a debug/unreleased stub and is skipped, except
+  a ship part that draws power or coolant (`resource_network`): a flight
+  controller, a fuel tank, life support. That one is kept **unlisted**
+  (`Items.listed` false) because a ship's stock port holds it and the loadout
+  simulator needs what it draws. It has no name to ask about, no chunk, and
+  is never a ranking's answer; one no port holds is dropped.
+- A carryable (`other`, `consumable`) named exactly like a commodity
+  ("Aphorite", "Blue Bilva", "SLAM") is dropped
+  (`dropItemsNamedLikeCommodities`): the commodity is what a pilot finds and
+  sells, and an item wins a tied name.
+- A colour/edition variant of a cosmetic kind (`kCosmeticItemKindNames`:
+  paint, flair, clothing, armor; the API's `is_base_variant` false) matches
+  its exact name only, never a misheard one, and has no chunk; twenty jackets
+  differing in colour would otherwise crowd every fuzzy and vector search.
 
 ## Source: `SeekND/Strata`, build-time only
 
@@ -112,7 +126,7 @@ feature, not a "what's the X of Y" lookup). Pick these up only if a real
 question demonstrates a real gap, same discipline as everything else in this
 file.
 
-## Data model (schema v7, corpus v6)
+## Data model (schema v8, corpus v7)
 
 `lib/game/data/db/database.dart`. Identity and facet columns stay on the
 entity tables (they filter and disambiguate); **every stat lives in one typed
@@ -124,14 +138,17 @@ indexed sort.
 ```
 Manufacturers     id PK · name
 Items             id PK · name · nameNorm · family · kind · type · subType · size · grade
-                  · manufacturerId → Manufacturers · description
+                  · manufacturerId → Manufacturers · description · listed · baseVariant
 Ships             id PK · name · nameNorm · manufacturerId → Manufacturers · role · career
                   · sizeClass · description · hardpointSummary
 Commodities       id PK · name · nameNorm · kind (mineral|trade)
 Locations         id PK · name · nameNorm · kind (free text) · parentId → Locations
 EntityAttributes  (entityKind, entityId, measure) PK · numValue REAL? · textValue TEXT?
                   CHECK exactly one value · index (measure, entityKind, numValue)
-ShipLoadouts      (shipId → Ships, itemId → Items, port) PK
+ShipLoadouts      (shipId → Ships, itemId → Items, port) PK (answer-facing stock summary)
+Ports             (ownerKind ship|item, ownerId → its owner, path) PK · parentPath? · name
+                  · category? · minSize? · maxSize? · editable · stockItemId? → Items
+PortTypes         (ownerKind, ownerId, path → Ports, type, subType ('' = any)) PK
 Shops             id PK · name · locationId → Locations
 ShopInventory     (shopId → Shops, itemId → Items|Commodities|Ships) PK
                   · priceBuy · priceSell · priceRent (ships)
@@ -164,6 +181,10 @@ stat = a new `Measure` value, the parser line that fills it, and the
 | quantum drive | `quantumSpeed` m/s, `quantumSpool` s | `quantum_drive.standard_jump.drive_speed/spool_up_time` |
 | missile | `missileDamage`, `lockTime` s, `lockRange` m, `missileSpeed` m/s, `range` m (flight), `missileTracking` (text: infrared / electromagnetic / cross-section) | `missile.*` |
 | ship | `speedScm`/`speedMax`/`speedBoost` m/s, `shieldHp` HP, `shieldRegen` HP/s, `hullHp`/`armorHp` HP, `quantumSpeed` m/s, `quantumSpool` s, `quantumRange` m (printed in Gm), `quantumFuel`, `hydrogenFuel`, `emission*`, `crossSection*`, `cargoScu` SCU, `crewMin`/`crewMax`, `mass` kg (`mass_total`: as flown with its stock loadout), `agilityPitch/Yaw/Roll` °/s, `insuranceClaim` min | vehicle detail |
+| ship, stock totals | `dps` (pilot) with `dpsSustained`, `alphaDamage`, `powerSegments`, `powerUsedShields`/`Quantum`, `coolingSegments`, `coolingUsedShields`/`Quantum`, `emShields`/`emQuantum`, `irShields`/`irQuantum` | vehicle detail `weaponry`, `power`, `cooling`, `signature`: the API's own totals for the stock loadout, what the loadout simulator is checked against |
+| personal weapon | `dps`, `rateOfFire`, `range`, `alphaDamage`, `ammoCapacity` | `personal_weapon.*` |
+| armor | `temperatureMin`/`temperatureMax` °C | `temperature_resistance` |
+| ship part | `powerDraw`/`powerDrawMin`, `coolantDraw` (segments), `distortionMax`, `componentHealth` HP | `resource_network.usage`, `distortion.max`, `durability.health` |
 | mineral | `scannerSignal`, `miningInstability`, `miningResistance`, `rarity` (text) | Strata |
 
 **Units are never guessed.** The fuel capacities print bare because neither
@@ -185,8 +206,8 @@ neighbourhood.
 **Blueprints.** A blueprint names the item it makes by class name
 (`output_class`); `joinBlueprintOutputs` points it at the ingested item with
 that id (case-insensitive), so "Omnisky III Cannon" stays one entity (the
-item) and its blueprint is reached through it. The rest (FPS gear, until
-every item is ingested) stand alone: `UniverseDatabase.allEntityNames` gives
+item) and its blueprint is reached through it (1,601 of 1,606 with every
+item ingested). The rest stand alone: `UniverseDatabase.allEntityNames` gives
 them a name of their own (`EntityKind.blueprint`, lowest priority). The
 integrity check fails on a drop in an unknown mission, an ingredient of an
 unknown blueprint, or a blueprint twice in one pool; a drop naming a blueprint
@@ -211,7 +232,13 @@ real figures.
 **Integrity check** (`corpus_integrity.dart`, run by stage 1 before writing):
 every `→` above is verified. Policy: a stock-loadout row naming an item that
 was never ingested (an unreleased/debug stub the item parser filters, such as
-`QDRV_WETK_S04_Idris_TEMP`) is dropped and counted in the log; **any other**
+`QDRV_WETK_S04_Idris_TEMP`, or an unlisted part) is dropped and counted in the
+log. **Ports**: every named port of a ship (vehicle detail, recursive) and of a
+ship part that holds others (`kItemKindsWithPorts`: a gun mount's gun, a
+rack's missiles) is walked; one that is fixed, empty and has nothing kept
+under it (lights, door panels: about 24,000) is dropped; a stock item that
+was never ingested empties the port and is counted; a path the API lists
+twice (the Javelin's dashboard displays) keeps its first row. **Any other**
 dangling reference, the same measure twice for one entity, the same terminal
 listing one entity twice, a listing whose id names no table (or more than
 one), or a loop in the location tree throws and the build fails. A broken
@@ -236,11 +263,14 @@ Runs both stages in order and stops on the first failure. Or run them
 separately:
 
 ```bash
-dart run tool/lore/fetch_sources.dart [--out tool/lore/out]
+dart run tool/lore/fetch_sources.dart [--out tool/lore/out] [--cache tool/lore/cache]
 ```
 
 Pure Dart (no Flutter, so no `path_provider` — matches every other `tool/`
-script). Writes `tool/lore/out/normalized.json` (gitignored). Then:
+script). Writes `tool/lore/out/normalized.json` (gitignored). `--cache <dir>`
+keeps every response on disk and reads a request made before back from it
+(gitignored `tool/lore/cache/`): for working on the parsers without another
+half-hour download. A release refresh doesn't pass it. Then:
 
 ```bash
 flutter run -d windows --release -t tool/lore/build_universe_db.dart
@@ -265,8 +295,9 @@ same schema is never overwritten (a user refresh wins), so picking up a new
 game patch with the same schema still means re-running the refresh (or an
 in-app updater, not built yet).
 
-**Request budget**, current corpus (2026-09-25, SC 4.10.x-LIVE): 299 vehicle
-detail calls + 9 paginated item-type fetches (947 items) + 206 commodity
+**Request budget**, current corpus (2026-09-25, SC 4.10.x-LIVE; items
+updated 2026-09-28): 299 vehicle detail calls + 62 item pages (every item,
+200 a page) + 206 commodity
 detail calls + a handful of starsystem/galactapedia pages (90 systems, 1480
 galactapedia articles) + one Strata `mining_data.json` ≈ 550 requests, a
 courtesy 150 ms pace between each → about 8 minutes end to end. The vehicle
@@ -350,7 +381,7 @@ had no mine site (Strata's spelling).
   (above); its Listings and Resolution sections name each one. An ore Strata
   spells its own way joins through the wiki id (`commodityJoinKeys`); stage 1
   names every Strata ore/location it still couldn't join.
-- New item/ship kinds needed → extend `kItemKindApiTypes`
+- A new API item type (named in the stage 1 log as "types with no kind") → add it to `kItemKindOfApiType`
   (`corpus_manifest.dart`) with the new `filter[type]` value(s); the API's
   `GET /api/items/filters` endpoint lists every valid `type`/`sub_type` with
   live counts if the exact string is unclear.

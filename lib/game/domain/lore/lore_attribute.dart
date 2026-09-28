@@ -96,6 +96,11 @@ enum LoreAttribute {
   insurance('claim time', 'claim time', ['claim time', 'insurance', 'claim'],
       measures: [Measure.insuranceClaim]),
 
+  // Personal armor.
+  temperature('temperature', 'temperature range',
+      ['temperature', 'temperatures', 'temperature range', 'how cold', 'how hot'],
+      measures: [Measure.temperatureMin, Measure.temperatureMax]),
+
   // Identity columns (Items.size/grade/manufacturerId), not measures.
   size('size', 'size', ['size', 'how big']),
   grade('grade', 'grade', ['grade']),
@@ -215,6 +220,16 @@ enum LoreAttribute {
       case quantumRange:
         final meters = values[Measure.quantumRange]?.number;
         return meters == null ? null : '${_gigameters(meters)} Gm';
+      case dps:
+        // A ship's stock total, with what it keeps up once the guns heat.
+        final burst = values[Measure.dps];
+        final sustained = values[Measure.dpsSustained];
+        if (burst == null) return null;
+        return sustained == null ? '$burst' : '$burst DPS ($sustained sustained)';
+      case temperature:
+        final min = values[Measure.temperatureMin];
+        final max = values[Measure.temperatureMax];
+        return min == null || max == null ? null : '$min to $max °C';
       default:
         if (measures.length != 1) return null;
         final measure = measures.single;

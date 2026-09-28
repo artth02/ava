@@ -318,6 +318,34 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _listedMeta = const VerificationMeta('listed');
+  @override
+  late final GeneratedColumn<bool> listed = GeneratedColumn<bool>(
+    'listed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("listed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _baseVariantMeta = const VerificationMeta(
+    'baseVariant',
+  );
+  @override
+  late final GeneratedColumn<bool> baseVariant = GeneratedColumn<bool>(
+    'base_variant',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("base_variant" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -331,6 +359,8 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     grade,
     manufacturerId,
     description,
+    listed,
+    baseVariant,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -427,6 +457,21 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     } else if (isInserting) {
       context.missing(_descriptionMeta);
     }
+    if (data.containsKey('listed')) {
+      context.handle(
+        _listedMeta,
+        listed.isAcceptableOrUnknown(data['listed']!, _listedMeta),
+      );
+    }
+    if (data.containsKey('base_variant')) {
+      context.handle(
+        _baseVariantMeta,
+        baseVariant.isAcceptableOrUnknown(
+          data['base_variant']!,
+          _baseVariantMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -480,6 +525,14 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         DriftSqlType.string,
         data['${effectivePrefix}description'],
       )!,
+      listed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}listed'],
+      )!,
+      baseVariant: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}base_variant'],
+      )!,
     );
   }
 
@@ -506,6 +559,16 @@ class Item extends DataClass implements Insertable<Item> {
   final String? grade;
   final String? manufacturerId;
   final String description;
+
+  /// False for a ship part the API sends without a description (a flight
+  /// controller, a fuel tank): kept only because a ship's stock ports hold
+  /// it and the loadout simulator needs what it draws. Never a name a pilot
+  /// can ask about, never a chunk.
+  final bool listed;
+
+  /// False for a colour/edition variant of another item (the API's
+  /// `is_base_variant`).
+  final bool baseVariant;
   const Item({
     required this.id,
     required this.name,
@@ -518,6 +581,8 @@ class Item extends DataClass implements Insertable<Item> {
     this.grade,
     this.manufacturerId,
     required this.description,
+    required this.listed,
+    required this.baseVariant,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -541,6 +606,8 @@ class Item extends DataClass implements Insertable<Item> {
       map['manufacturer_id'] = Variable<String>(manufacturerId);
     }
     map['description'] = Variable<String>(description);
+    map['listed'] = Variable<bool>(listed);
+    map['base_variant'] = Variable<bool>(baseVariant);
     return map;
   }
 
@@ -563,6 +630,8 @@ class Item extends DataClass implements Insertable<Item> {
           ? const Value.absent()
           : Value(manufacturerId),
       description: Value(description),
+      listed: Value(listed),
+      baseVariant: Value(baseVariant),
     );
   }
 
@@ -583,6 +652,8 @@ class Item extends DataClass implements Insertable<Item> {
       grade: serializer.fromJson<String?>(json['grade']),
       manufacturerId: serializer.fromJson<String?>(json['manufacturerId']),
       description: serializer.fromJson<String>(json['description']),
+      listed: serializer.fromJson<bool>(json['listed']),
+      baseVariant: serializer.fromJson<bool>(json['baseVariant']),
     );
   }
   @override
@@ -600,6 +671,8 @@ class Item extends DataClass implements Insertable<Item> {
       'grade': serializer.toJson<String?>(grade),
       'manufacturerId': serializer.toJson<String?>(manufacturerId),
       'description': serializer.toJson<String>(description),
+      'listed': serializer.toJson<bool>(listed),
+      'baseVariant': serializer.toJson<bool>(baseVariant),
     };
   }
 
@@ -615,6 +688,8 @@ class Item extends DataClass implements Insertable<Item> {
     Value<String?> grade = const Value.absent(),
     Value<String?> manufacturerId = const Value.absent(),
     String? description,
+    bool? listed,
+    bool? baseVariant,
   }) => Item(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -629,6 +704,8 @@ class Item extends DataClass implements Insertable<Item> {
         ? manufacturerId.value
         : this.manufacturerId,
     description: description ?? this.description,
+    listed: listed ?? this.listed,
+    baseVariant: baseVariant ?? this.baseVariant,
   );
   Item copyWithCompanion(ItemsCompanion data) {
     return Item(
@@ -647,6 +724,10 @@ class Item extends DataClass implements Insertable<Item> {
       description: data.description.present
           ? data.description.value
           : this.description,
+      listed: data.listed.present ? data.listed.value : this.listed,
+      baseVariant: data.baseVariant.present
+          ? data.baseVariant.value
+          : this.baseVariant,
     );
   }
 
@@ -663,7 +744,9 @@ class Item extends DataClass implements Insertable<Item> {
           ..write('size: $size, ')
           ..write('grade: $grade, ')
           ..write('manufacturerId: $manufacturerId, ')
-          ..write('description: $description')
+          ..write('description: $description, ')
+          ..write('listed: $listed, ')
+          ..write('baseVariant: $baseVariant')
           ..write(')'))
         .toString();
   }
@@ -681,6 +764,8 @@ class Item extends DataClass implements Insertable<Item> {
     grade,
     manufacturerId,
     description,
+    listed,
+    baseVariant,
   );
   @override
   bool operator ==(Object other) =>
@@ -696,7 +781,9 @@ class Item extends DataClass implements Insertable<Item> {
           other.size == this.size &&
           other.grade == this.grade &&
           other.manufacturerId == this.manufacturerId &&
-          other.description == this.description);
+          other.description == this.description &&
+          other.listed == this.listed &&
+          other.baseVariant == this.baseVariant);
 }
 
 class ItemsCompanion extends UpdateCompanion<Item> {
@@ -711,6 +798,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   final Value<String?> grade;
   final Value<String?> manufacturerId;
   final Value<String> description;
+  final Value<bool> listed;
+  final Value<bool> baseVariant;
   final Value<int> rowid;
   const ItemsCompanion({
     this.id = const Value.absent(),
@@ -724,6 +813,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.grade = const Value.absent(),
     this.manufacturerId = const Value.absent(),
     this.description = const Value.absent(),
+    this.listed = const Value.absent(),
+    this.baseVariant = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ItemsCompanion.insert({
@@ -738,6 +829,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.grade = const Value.absent(),
     this.manufacturerId = const Value.absent(),
     required String description,
+    this.listed = const Value.absent(),
+    this.baseVariant = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -758,6 +851,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Expression<String>? grade,
     Expression<String>? manufacturerId,
     Expression<String>? description,
+    Expression<bool>? listed,
+    Expression<bool>? baseVariant,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -772,6 +867,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       if (grade != null) 'grade': grade,
       if (manufacturerId != null) 'manufacturer_id': manufacturerId,
       if (description != null) 'description': description,
+      if (listed != null) 'listed': listed,
+      if (baseVariant != null) 'base_variant': baseVariant,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -788,6 +885,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Value<String?>? grade,
     Value<String?>? manufacturerId,
     Value<String>? description,
+    Value<bool>? listed,
+    Value<bool>? baseVariant,
     Value<int>? rowid,
   }) {
     return ItemsCompanion(
@@ -802,6 +901,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       grade: grade ?? this.grade,
       manufacturerId: manufacturerId ?? this.manufacturerId,
       description: description ?? this.description,
+      listed: listed ?? this.listed,
+      baseVariant: baseVariant ?? this.baseVariant,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -842,6 +943,12 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     if (description.present) {
       map['description'] = Variable<String>(description.value);
     }
+    if (listed.present) {
+      map['listed'] = Variable<bool>(listed.value);
+    }
+    if (baseVariant.present) {
+      map['base_variant'] = Variable<bool>(baseVariant.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -862,6 +969,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
           ..write('grade: $grade, ')
           ..write('manufacturerId: $manufacturerId, ')
           ..write('description: $description, ')
+          ..write('listed: $listed, ')
+          ..write('baseVariant: $baseVariant, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1695,6 +1804,1009 @@ class ShipLoadoutsCompanion extends UpdateCompanion<ShipLoadout> {
           ..write('shipId: $shipId, ')
           ..write('itemId: $itemId, ')
           ..write('port: $port, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PortsTable extends Ports with TableInfo<$PortsTable, PortRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PortsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerKindMeta = const VerificationMeta(
+    'ownerKind',
+  );
+  @override
+  late final GeneratedColumn<String> ownerKind = GeneratedColumn<String>(
+    'owner_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _parentPathMeta = const VerificationMeta(
+    'parentPath',
+  );
+  @override
+  late final GeneratedColumn<String> parentPath = GeneratedColumn<String>(
+    'parent_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _minSizeMeta = const VerificationMeta(
+    'minSize',
+  );
+  @override
+  late final GeneratedColumn<int> minSize = GeneratedColumn<int>(
+    'min_size',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _maxSizeMeta = const VerificationMeta(
+    'maxSize',
+  );
+  @override
+  late final GeneratedColumn<int> maxSize = GeneratedColumn<int>(
+    'max_size',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _editableMeta = const VerificationMeta(
+    'editable',
+  );
+  @override
+  late final GeneratedColumn<bool> editable = GeneratedColumn<bool>(
+    'editable',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("editable" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _stockItemIdMeta = const VerificationMeta(
+    'stockItemId',
+  );
+  @override
+  late final GeneratedColumn<String> stockItemId = GeneratedColumn<String>(
+    'stock_item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerKind,
+    ownerId,
+    path,
+    parentPath,
+    name,
+    category,
+    minSize,
+    maxSize,
+    editable,
+    stockItemId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ports';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PortRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_kind')) {
+      context.handle(
+        _ownerKindMeta,
+        ownerKind.isAcceptableOrUnknown(data['owner_kind']!, _ownerKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerKindMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('parent_path')) {
+      context.handle(
+        _parentPathMeta,
+        parentPath.isAcceptableOrUnknown(data['parent_path']!, _parentPathMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('min_size')) {
+      context.handle(
+        _minSizeMeta,
+        minSize.isAcceptableOrUnknown(data['min_size']!, _minSizeMeta),
+      );
+    }
+    if (data.containsKey('max_size')) {
+      context.handle(
+        _maxSizeMeta,
+        maxSize.isAcceptableOrUnknown(data['max_size']!, _maxSizeMeta),
+      );
+    }
+    if (data.containsKey('editable')) {
+      context.handle(
+        _editableMeta,
+        editable.isAcceptableOrUnknown(data['editable']!, _editableMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_editableMeta);
+    }
+    if (data.containsKey('stock_item_id')) {
+      context.handle(
+        _stockItemIdMeta,
+        stockItemId.isAcceptableOrUnknown(
+          data['stock_item_id']!,
+          _stockItemIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerKind, ownerId, path};
+  @override
+  PortRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PortRow(
+      ownerKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_kind'],
+      )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      )!,
+      parentPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_path'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      ),
+      minSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}min_size'],
+      ),
+      maxSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_size'],
+      ),
+      editable: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}editable'],
+      )!,
+      stockItemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stock_item_id'],
+      ),
+    );
+  }
+
+  @override
+  $PortsTable createAlias(String alias) {
+    return $PortsTable(attachedDatabase, alias);
+  }
+}
+
+class PortRow extends DataClass implements Insertable<PortRow> {
+  /// `ship|item` ([EntityKind.name]).
+  final String ownerKind;
+  final String ownerId;
+
+  /// Port names from the owner down, `/`-joined
+  /// (`hardpoint_gun_left_wing/hardpoint_class_2`).
+  final String path;
+  final String? parentPath;
+  final String name;
+
+  /// The API's `category_label` ("Turrets", "Shield Generators"), ships only.
+  final String? category;
+  final int? minSize;
+  final int? maxSize;
+  final bool editable;
+
+  /// The item it holds out of the store — null when empty, or when the API
+  /// names an item the corpus doesn't have (counted at build time).
+  final String? stockItemId;
+  const PortRow({
+    required this.ownerKind,
+    required this.ownerId,
+    required this.path,
+    this.parentPath,
+    required this.name,
+    this.category,
+    this.minSize,
+    this.maxSize,
+    required this.editable,
+    this.stockItemId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_kind'] = Variable<String>(ownerKind);
+    map['owner_id'] = Variable<String>(ownerId);
+    map['path'] = Variable<String>(path);
+    if (!nullToAbsent || parentPath != null) {
+      map['parent_path'] = Variable<String>(parentPath);
+    }
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || category != null) {
+      map['category'] = Variable<String>(category);
+    }
+    if (!nullToAbsent || minSize != null) {
+      map['min_size'] = Variable<int>(minSize);
+    }
+    if (!nullToAbsent || maxSize != null) {
+      map['max_size'] = Variable<int>(maxSize);
+    }
+    map['editable'] = Variable<bool>(editable);
+    if (!nullToAbsent || stockItemId != null) {
+      map['stock_item_id'] = Variable<String>(stockItemId);
+    }
+    return map;
+  }
+
+  PortsCompanion toCompanion(bool nullToAbsent) {
+    return PortsCompanion(
+      ownerKind: Value(ownerKind),
+      ownerId: Value(ownerId),
+      path: Value(path),
+      parentPath: parentPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentPath),
+      name: Value(name),
+      category: category == null && nullToAbsent
+          ? const Value.absent()
+          : Value(category),
+      minSize: minSize == null && nullToAbsent
+          ? const Value.absent()
+          : Value(minSize),
+      maxSize: maxSize == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxSize),
+      editable: Value(editable),
+      stockItemId: stockItemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stockItemId),
+    );
+  }
+
+  factory PortRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PortRow(
+      ownerKind: serializer.fromJson<String>(json['ownerKind']),
+      ownerId: serializer.fromJson<String>(json['ownerId']),
+      path: serializer.fromJson<String>(json['path']),
+      parentPath: serializer.fromJson<String?>(json['parentPath']),
+      name: serializer.fromJson<String>(json['name']),
+      category: serializer.fromJson<String?>(json['category']),
+      minSize: serializer.fromJson<int?>(json['minSize']),
+      maxSize: serializer.fromJson<int?>(json['maxSize']),
+      editable: serializer.fromJson<bool>(json['editable']),
+      stockItemId: serializer.fromJson<String?>(json['stockItemId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerKind': serializer.toJson<String>(ownerKind),
+      'ownerId': serializer.toJson<String>(ownerId),
+      'path': serializer.toJson<String>(path),
+      'parentPath': serializer.toJson<String?>(parentPath),
+      'name': serializer.toJson<String>(name),
+      'category': serializer.toJson<String?>(category),
+      'minSize': serializer.toJson<int?>(minSize),
+      'maxSize': serializer.toJson<int?>(maxSize),
+      'editable': serializer.toJson<bool>(editable),
+      'stockItemId': serializer.toJson<String?>(stockItemId),
+    };
+  }
+
+  PortRow copyWith({
+    String? ownerKind,
+    String? ownerId,
+    String? path,
+    Value<String?> parentPath = const Value.absent(),
+    String? name,
+    Value<String?> category = const Value.absent(),
+    Value<int?> minSize = const Value.absent(),
+    Value<int?> maxSize = const Value.absent(),
+    bool? editable,
+    Value<String?> stockItemId = const Value.absent(),
+  }) => PortRow(
+    ownerKind: ownerKind ?? this.ownerKind,
+    ownerId: ownerId ?? this.ownerId,
+    path: path ?? this.path,
+    parentPath: parentPath.present ? parentPath.value : this.parentPath,
+    name: name ?? this.name,
+    category: category.present ? category.value : this.category,
+    minSize: minSize.present ? minSize.value : this.minSize,
+    maxSize: maxSize.present ? maxSize.value : this.maxSize,
+    editable: editable ?? this.editable,
+    stockItemId: stockItemId.present ? stockItemId.value : this.stockItemId,
+  );
+  PortRow copyWithCompanion(PortsCompanion data) {
+    return PortRow(
+      ownerKind: data.ownerKind.present ? data.ownerKind.value : this.ownerKind,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      path: data.path.present ? data.path.value : this.path,
+      parentPath: data.parentPath.present
+          ? data.parentPath.value
+          : this.parentPath,
+      name: data.name.present ? data.name.value : this.name,
+      category: data.category.present ? data.category.value : this.category,
+      minSize: data.minSize.present ? data.minSize.value : this.minSize,
+      maxSize: data.maxSize.present ? data.maxSize.value : this.maxSize,
+      editable: data.editable.present ? data.editable.value : this.editable,
+      stockItemId: data.stockItemId.present
+          ? data.stockItemId.value
+          : this.stockItemId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PortRow(')
+          ..write('ownerKind: $ownerKind, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('path: $path, ')
+          ..write('parentPath: $parentPath, ')
+          ..write('name: $name, ')
+          ..write('category: $category, ')
+          ..write('minSize: $minSize, ')
+          ..write('maxSize: $maxSize, ')
+          ..write('editable: $editable, ')
+          ..write('stockItemId: $stockItemId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    ownerKind,
+    ownerId,
+    path,
+    parentPath,
+    name,
+    category,
+    minSize,
+    maxSize,
+    editable,
+    stockItemId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PortRow &&
+          other.ownerKind == this.ownerKind &&
+          other.ownerId == this.ownerId &&
+          other.path == this.path &&
+          other.parentPath == this.parentPath &&
+          other.name == this.name &&
+          other.category == this.category &&
+          other.minSize == this.minSize &&
+          other.maxSize == this.maxSize &&
+          other.editable == this.editable &&
+          other.stockItemId == this.stockItemId);
+}
+
+class PortsCompanion extends UpdateCompanion<PortRow> {
+  final Value<String> ownerKind;
+  final Value<String> ownerId;
+  final Value<String> path;
+  final Value<String?> parentPath;
+  final Value<String> name;
+  final Value<String?> category;
+  final Value<int?> minSize;
+  final Value<int?> maxSize;
+  final Value<bool> editable;
+  final Value<String?> stockItemId;
+  final Value<int> rowid;
+  const PortsCompanion({
+    this.ownerKind = const Value.absent(),
+    this.ownerId = const Value.absent(),
+    this.path = const Value.absent(),
+    this.parentPath = const Value.absent(),
+    this.name = const Value.absent(),
+    this.category = const Value.absent(),
+    this.minSize = const Value.absent(),
+    this.maxSize = const Value.absent(),
+    this.editable = const Value.absent(),
+    this.stockItemId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PortsCompanion.insert({
+    required String ownerKind,
+    required String ownerId,
+    required String path,
+    this.parentPath = const Value.absent(),
+    required String name,
+    this.category = const Value.absent(),
+    this.minSize = const Value.absent(),
+    this.maxSize = const Value.absent(),
+    required bool editable,
+    this.stockItemId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : ownerKind = Value(ownerKind),
+       ownerId = Value(ownerId),
+       path = Value(path),
+       name = Value(name),
+       editable = Value(editable);
+  static Insertable<PortRow> custom({
+    Expression<String>? ownerKind,
+    Expression<String>? ownerId,
+    Expression<String>? path,
+    Expression<String>? parentPath,
+    Expression<String>? name,
+    Expression<String>? category,
+    Expression<int>? minSize,
+    Expression<int>? maxSize,
+    Expression<bool>? editable,
+    Expression<String>? stockItemId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerKind != null) 'owner_kind': ownerKind,
+      if (ownerId != null) 'owner_id': ownerId,
+      if (path != null) 'path': path,
+      if (parentPath != null) 'parent_path': parentPath,
+      if (name != null) 'name': name,
+      if (category != null) 'category': category,
+      if (minSize != null) 'min_size': minSize,
+      if (maxSize != null) 'max_size': maxSize,
+      if (editable != null) 'editable': editable,
+      if (stockItemId != null) 'stock_item_id': stockItemId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PortsCompanion copyWith({
+    Value<String>? ownerKind,
+    Value<String>? ownerId,
+    Value<String>? path,
+    Value<String?>? parentPath,
+    Value<String>? name,
+    Value<String?>? category,
+    Value<int?>? minSize,
+    Value<int?>? maxSize,
+    Value<bool>? editable,
+    Value<String?>? stockItemId,
+    Value<int>? rowid,
+  }) {
+    return PortsCompanion(
+      ownerKind: ownerKind ?? this.ownerKind,
+      ownerId: ownerId ?? this.ownerId,
+      path: path ?? this.path,
+      parentPath: parentPath ?? this.parentPath,
+      name: name ?? this.name,
+      category: category ?? this.category,
+      minSize: minSize ?? this.minSize,
+      maxSize: maxSize ?? this.maxSize,
+      editable: editable ?? this.editable,
+      stockItemId: stockItemId ?? this.stockItemId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerKind.present) {
+      map['owner_kind'] = Variable<String>(ownerKind.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (parentPath.present) {
+      map['parent_path'] = Variable<String>(parentPath.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (minSize.present) {
+      map['min_size'] = Variable<int>(minSize.value);
+    }
+    if (maxSize.present) {
+      map['max_size'] = Variable<int>(maxSize.value);
+    }
+    if (editable.present) {
+      map['editable'] = Variable<bool>(editable.value);
+    }
+    if (stockItemId.present) {
+      map['stock_item_id'] = Variable<String>(stockItemId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PortsCompanion(')
+          ..write('ownerKind: $ownerKind, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('path: $path, ')
+          ..write('parentPath: $parentPath, ')
+          ..write('name: $name, ')
+          ..write('category: $category, ')
+          ..write('minSize: $minSize, ')
+          ..write('maxSize: $maxSize, ')
+          ..write('editable: $editable, ')
+          ..write('stockItemId: $stockItemId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PortTypesTable extends PortTypes
+    with TableInfo<$PortTypesTable, PortTypeRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PortTypesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerKindMeta = const VerificationMeta(
+    'ownerKind',
+  );
+  @override
+  late final GeneratedColumn<String> ownerKind = GeneratedColumn<String>(
+    'owner_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _subTypeMeta = const VerificationMeta(
+    'subType',
+  );
+  @override
+  late final GeneratedColumn<String> subType = GeneratedColumn<String>(
+    'sub_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerKind,
+    ownerId,
+    path,
+    type,
+    subType,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'port_types';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PortTypeRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_kind')) {
+      context.handle(
+        _ownerKindMeta,
+        ownerKind.isAcceptableOrUnknown(data['owner_kind']!, _ownerKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerKindMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('sub_type')) {
+      context.handle(
+        _subTypeMeta,
+        subType.isAcceptableOrUnknown(data['sub_type']!, _subTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_subTypeMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {
+    ownerKind,
+    ownerId,
+    path,
+    type,
+    subType,
+  };
+  @override
+  PortTypeRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PortTypeRow(
+      ownerKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_kind'],
+      )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      subType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sub_type'],
+      )!,
+    );
+  }
+
+  @override
+  $PortTypesTable createAlias(String alias) {
+    return $PortTypesTable(attachedDatabase, alias);
+  }
+}
+
+class PortTypeRow extends DataClass implements Insertable<PortTypeRow> {
+  final String ownerKind;
+  final String ownerId;
+  final String path;
+  final String type;
+
+  /// `''` when any sub type fits (a primary key column can't be null).
+  final String subType;
+  const PortTypeRow({
+    required this.ownerKind,
+    required this.ownerId,
+    required this.path,
+    required this.type,
+    required this.subType,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_kind'] = Variable<String>(ownerKind);
+    map['owner_id'] = Variable<String>(ownerId);
+    map['path'] = Variable<String>(path);
+    map['type'] = Variable<String>(type);
+    map['sub_type'] = Variable<String>(subType);
+    return map;
+  }
+
+  PortTypesCompanion toCompanion(bool nullToAbsent) {
+    return PortTypesCompanion(
+      ownerKind: Value(ownerKind),
+      ownerId: Value(ownerId),
+      path: Value(path),
+      type: Value(type),
+      subType: Value(subType),
+    );
+  }
+
+  factory PortTypeRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PortTypeRow(
+      ownerKind: serializer.fromJson<String>(json['ownerKind']),
+      ownerId: serializer.fromJson<String>(json['ownerId']),
+      path: serializer.fromJson<String>(json['path']),
+      type: serializer.fromJson<String>(json['type']),
+      subType: serializer.fromJson<String>(json['subType']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerKind': serializer.toJson<String>(ownerKind),
+      'ownerId': serializer.toJson<String>(ownerId),
+      'path': serializer.toJson<String>(path),
+      'type': serializer.toJson<String>(type),
+      'subType': serializer.toJson<String>(subType),
+    };
+  }
+
+  PortTypeRow copyWith({
+    String? ownerKind,
+    String? ownerId,
+    String? path,
+    String? type,
+    String? subType,
+  }) => PortTypeRow(
+    ownerKind: ownerKind ?? this.ownerKind,
+    ownerId: ownerId ?? this.ownerId,
+    path: path ?? this.path,
+    type: type ?? this.type,
+    subType: subType ?? this.subType,
+  );
+  PortTypeRow copyWithCompanion(PortTypesCompanion data) {
+    return PortTypeRow(
+      ownerKind: data.ownerKind.present ? data.ownerKind.value : this.ownerKind,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      path: data.path.present ? data.path.value : this.path,
+      type: data.type.present ? data.type.value : this.type,
+      subType: data.subType.present ? data.subType.value : this.subType,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PortTypeRow(')
+          ..write('ownerKind: $ownerKind, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('path: $path, ')
+          ..write('type: $type, ')
+          ..write('subType: $subType')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(ownerKind, ownerId, path, type, subType);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PortTypeRow &&
+          other.ownerKind == this.ownerKind &&
+          other.ownerId == this.ownerId &&
+          other.path == this.path &&
+          other.type == this.type &&
+          other.subType == this.subType);
+}
+
+class PortTypesCompanion extends UpdateCompanion<PortTypeRow> {
+  final Value<String> ownerKind;
+  final Value<String> ownerId;
+  final Value<String> path;
+  final Value<String> type;
+  final Value<String> subType;
+  final Value<int> rowid;
+  const PortTypesCompanion({
+    this.ownerKind = const Value.absent(),
+    this.ownerId = const Value.absent(),
+    this.path = const Value.absent(),
+    this.type = const Value.absent(),
+    this.subType = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PortTypesCompanion.insert({
+    required String ownerKind,
+    required String ownerId,
+    required String path,
+    required String type,
+    required String subType,
+    this.rowid = const Value.absent(),
+  }) : ownerKind = Value(ownerKind),
+       ownerId = Value(ownerId),
+       path = Value(path),
+       type = Value(type),
+       subType = Value(subType);
+  static Insertable<PortTypeRow> custom({
+    Expression<String>? ownerKind,
+    Expression<String>? ownerId,
+    Expression<String>? path,
+    Expression<String>? type,
+    Expression<String>? subType,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerKind != null) 'owner_kind': ownerKind,
+      if (ownerId != null) 'owner_id': ownerId,
+      if (path != null) 'path': path,
+      if (type != null) 'type': type,
+      if (subType != null) 'sub_type': subType,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PortTypesCompanion copyWith({
+    Value<String>? ownerKind,
+    Value<String>? ownerId,
+    Value<String>? path,
+    Value<String>? type,
+    Value<String>? subType,
+    Value<int>? rowid,
+  }) {
+    return PortTypesCompanion(
+      ownerKind: ownerKind ?? this.ownerKind,
+      ownerId: ownerId ?? this.ownerId,
+      path: path ?? this.path,
+      type: type ?? this.type,
+      subType: subType ?? this.subType,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerKind.present) {
+      map['owner_kind'] = Variable<String>(ownerKind.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (subType.present) {
+      map['sub_type'] = Variable<String>(subType.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PortTypesCompanion(')
+          ..write('ownerKind: $ownerKind, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('path: $path, ')
+          ..write('type: $type, ')
+          ..write('subType: $subType, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6445,6 +7557,8 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
   late final $ItemsTable items = $ItemsTable(this);
   late final $ShipsTable ships = $ShipsTable(this);
   late final $ShipLoadoutsTable shipLoadouts = $ShipLoadoutsTable(this);
+  late final $PortsTable ports = $PortsTable(this);
+  late final $PortTypesTable portTypes = $PortTypesTable(this);
   late final $LocationsTable locations = $LocationsTable(this);
   late final $ShopsTable shops = $ShopsTable(this);
   late final $ShopInventoryTable shopInventory = $ShopInventoryTable(this);
@@ -6474,6 +7588,10 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
   late final Index idxShipsNameNorm = Index(
     'idx_ships_name_norm',
     'CREATE INDEX idx_ships_name_norm ON ships (name_norm)',
+  );
+  late final Index idxPortsStockItem = Index(
+    'idx_ports_stock_item',
+    'CREATE INDEX idx_ports_stock_item ON ports (stock_item_id)',
   );
   late final Index idxLocationsNameNorm = Index(
     'idx_locations_name_norm',
@@ -6508,6 +7626,8 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     items,
     ships,
     shipLoadouts,
+    ports,
+    portTypes,
     locations,
     shops,
     shopInventory,
@@ -6524,6 +7644,7 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     idxItemsNameNorm,
     idxItemsFamily,
     idxShipsNameNorm,
+    idxPortsStockItem,
     idxLocationsNameNorm,
     idxShopInventoryItem,
     idxCommoditiesNameNorm,
@@ -6700,6 +7821,8 @@ typedef $$ItemsTableCreateCompanionBuilder =
       Value<String?> grade,
       Value<String?> manufacturerId,
       required String description,
+      Value<bool> listed,
+      Value<bool> baseVariant,
       Value<int> rowid,
     });
 typedef $$ItemsTableUpdateCompanionBuilder =
@@ -6715,6 +7838,8 @@ typedef $$ItemsTableUpdateCompanionBuilder =
       Value<String?> grade,
       Value<String?> manufacturerId,
       Value<String> description,
+      Value<bool> listed,
+      Value<bool> baseVariant,
       Value<int> rowid,
     });
 
@@ -6779,6 +7904,16 @@ class $$ItemsTableFilterComposer
 
   ColumnFilters<String> get description => $composableBuilder(
     column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get listed => $composableBuilder(
+    column: $table.listed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get baseVariant => $composableBuilder(
+    column: $table.baseVariant,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6846,6 +7981,16 @@ class $$ItemsTableOrderingComposer
     column: $table.description,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get listed => $composableBuilder(
+    column: $table.listed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get baseVariant => $composableBuilder(
+    column: $table.baseVariant,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ItemsTableAnnotationComposer
@@ -6893,6 +8038,14 @@ class $$ItemsTableAnnotationComposer
     column: $table.description,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get listed =>
+      $composableBuilder(column: $table.listed, builder: (column) => column);
+
+  GeneratedColumn<bool> get baseVariant => $composableBuilder(
+    column: $table.baseVariant,
+    builder: (column) => column,
+  );
 }
 
 class $$ItemsTableTableManager
@@ -6934,6 +8087,8 @@ class $$ItemsTableTableManager
                 Value<String?> grade = const Value.absent(),
                 Value<String?> manufacturerId = const Value.absent(),
                 Value<String> description = const Value.absent(),
+                Value<bool> listed = const Value.absent(),
+                Value<bool> baseVariant = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ItemsCompanion(
                 id: id,
@@ -6947,6 +8102,8 @@ class $$ItemsTableTableManager
                 grade: grade,
                 manufacturerId: manufacturerId,
                 description: description,
+                listed: listed,
+                baseVariant: baseVariant,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6962,6 +8119,8 @@ class $$ItemsTableTableManager
                 Value<String?> grade = const Value.absent(),
                 Value<String?> manufacturerId = const Value.absent(),
                 required String description,
+                Value<bool> listed = const Value.absent(),
+                Value<bool> baseVariant = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ItemsCompanion.insert(
                 id: id,
@@ -6975,6 +8134,8 @@ class $$ItemsTableTableManager
                 grade: grade,
                 manufacturerId: manufacturerId,
                 description: description,
+                listed: listed,
+                baseVariant: baseVariant,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -7464,6 +8625,517 @@ typedef $$ShipLoadoutsTableProcessedTableManager =
         BaseReferences<_$UniverseDatabase, $ShipLoadoutsTable, ShipLoadout>,
       ),
       ShipLoadout,
+      PrefetchHooks Function()
+    >;
+typedef $$PortsTableCreateCompanionBuilder =
+    PortsCompanion Function({
+      required String ownerKind,
+      required String ownerId,
+      required String path,
+      Value<String?> parentPath,
+      required String name,
+      Value<String?> category,
+      Value<int?> minSize,
+      Value<int?> maxSize,
+      required bool editable,
+      Value<String?> stockItemId,
+      Value<int> rowid,
+    });
+typedef $$PortsTableUpdateCompanionBuilder =
+    PortsCompanion Function({
+      Value<String> ownerKind,
+      Value<String> ownerId,
+      Value<String> path,
+      Value<String?> parentPath,
+      Value<String> name,
+      Value<String?> category,
+      Value<int?> minSize,
+      Value<int?> maxSize,
+      Value<bool> editable,
+      Value<String?> stockItemId,
+      Value<int> rowid,
+    });
+
+class $$PortsTableFilterComposer
+    extends Composer<_$UniverseDatabase, $PortsTable> {
+  $$PortsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerKind => $composableBuilder(
+    column: $table.ownerKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parentPath => $composableBuilder(
+    column: $table.parentPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minSize => $composableBuilder(
+    column: $table.minSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxSize => $composableBuilder(
+    column: $table.maxSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get editable => $composableBuilder(
+    column: $table.editable,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get stockItemId => $composableBuilder(
+    column: $table.stockItemId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PortsTableOrderingComposer
+    extends Composer<_$UniverseDatabase, $PortsTable> {
+  $$PortsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerKind => $composableBuilder(
+    column: $table.ownerKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parentPath => $composableBuilder(
+    column: $table.parentPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minSize => $composableBuilder(
+    column: $table.minSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxSize => $composableBuilder(
+    column: $table.maxSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get editable => $composableBuilder(
+    column: $table.editable,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get stockItemId => $composableBuilder(
+    column: $table.stockItemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PortsTableAnnotationComposer
+    extends Composer<_$UniverseDatabase, $PortsTable> {
+  $$PortsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerKind =>
+      $composableBuilder(column: $table.ownerKind, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<String> get parentPath => $composableBuilder(
+    column: $table.parentPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<int> get minSize =>
+      $composableBuilder(column: $table.minSize, builder: (column) => column);
+
+  GeneratedColumn<int> get maxSize =>
+      $composableBuilder(column: $table.maxSize, builder: (column) => column);
+
+  GeneratedColumn<bool> get editable =>
+      $composableBuilder(column: $table.editable, builder: (column) => column);
+
+  GeneratedColumn<String> get stockItemId => $composableBuilder(
+    column: $table.stockItemId,
+    builder: (column) => column,
+  );
+}
+
+class $$PortsTableTableManager
+    extends
+        RootTableManager<
+          _$UniverseDatabase,
+          $PortsTable,
+          PortRow,
+          $$PortsTableFilterComposer,
+          $$PortsTableOrderingComposer,
+          $$PortsTableAnnotationComposer,
+          $$PortsTableCreateCompanionBuilder,
+          $$PortsTableUpdateCompanionBuilder,
+          (PortRow, BaseReferences<_$UniverseDatabase, $PortsTable, PortRow>),
+          PortRow,
+          PrefetchHooks Function()
+        > {
+  $$PortsTableTableManager(_$UniverseDatabase db, $PortsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PortsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PortsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PortsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerKind = const Value.absent(),
+                Value<String> ownerId = const Value.absent(),
+                Value<String> path = const Value.absent(),
+                Value<String?> parentPath = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> category = const Value.absent(),
+                Value<int?> minSize = const Value.absent(),
+                Value<int?> maxSize = const Value.absent(),
+                Value<bool> editable = const Value.absent(),
+                Value<String?> stockItemId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PortsCompanion(
+                ownerKind: ownerKind,
+                ownerId: ownerId,
+                path: path,
+                parentPath: parentPath,
+                name: name,
+                category: category,
+                minSize: minSize,
+                maxSize: maxSize,
+                editable: editable,
+                stockItemId: stockItemId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerKind,
+                required String ownerId,
+                required String path,
+                Value<String?> parentPath = const Value.absent(),
+                required String name,
+                Value<String?> category = const Value.absent(),
+                Value<int?> minSize = const Value.absent(),
+                Value<int?> maxSize = const Value.absent(),
+                required bool editable,
+                Value<String?> stockItemId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PortsCompanion.insert(
+                ownerKind: ownerKind,
+                ownerId: ownerId,
+                path: path,
+                parentPath: parentPath,
+                name: name,
+                category: category,
+                minSize: minSize,
+                maxSize: maxSize,
+                editable: editable,
+                stockItemId: stockItemId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PortsTable, PortRow>(table),
+                  BaseReferences<_$UniverseDatabase, $PortsTable, PortRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PortsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UniverseDatabase,
+      $PortsTable,
+      PortRow,
+      $$PortsTableFilterComposer,
+      $$PortsTableOrderingComposer,
+      $$PortsTableAnnotationComposer,
+      $$PortsTableCreateCompanionBuilder,
+      $$PortsTableUpdateCompanionBuilder,
+      (PortRow, BaseReferences<_$UniverseDatabase, $PortsTable, PortRow>),
+      PortRow,
+      PrefetchHooks Function()
+    >;
+typedef $$PortTypesTableCreateCompanionBuilder =
+    PortTypesCompanion Function({
+      required String ownerKind,
+      required String ownerId,
+      required String path,
+      required String type,
+      required String subType,
+      Value<int> rowid,
+    });
+typedef $$PortTypesTableUpdateCompanionBuilder =
+    PortTypesCompanion Function({
+      Value<String> ownerKind,
+      Value<String> ownerId,
+      Value<String> path,
+      Value<String> type,
+      Value<String> subType,
+      Value<int> rowid,
+    });
+
+class $$PortTypesTableFilterComposer
+    extends Composer<_$UniverseDatabase, $PortTypesTable> {
+  $$PortTypesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerKind => $composableBuilder(
+    column: $table.ownerKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subType => $composableBuilder(
+    column: $table.subType,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PortTypesTableOrderingComposer
+    extends Composer<_$UniverseDatabase, $PortTypesTable> {
+  $$PortTypesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerKind => $composableBuilder(
+    column: $table.ownerKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get subType => $composableBuilder(
+    column: $table.subType,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PortTypesTableAnnotationComposer
+    extends Composer<_$UniverseDatabase, $PortTypesTable> {
+  $$PortTypesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerKind =>
+      $composableBuilder(column: $table.ownerKind, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get subType =>
+      $composableBuilder(column: $table.subType, builder: (column) => column);
+}
+
+class $$PortTypesTableTableManager
+    extends
+        RootTableManager<
+          _$UniverseDatabase,
+          $PortTypesTable,
+          PortTypeRow,
+          $$PortTypesTableFilterComposer,
+          $$PortTypesTableOrderingComposer,
+          $$PortTypesTableAnnotationComposer,
+          $$PortTypesTableCreateCompanionBuilder,
+          $$PortTypesTableUpdateCompanionBuilder,
+          (
+            PortTypeRow,
+            BaseReferences<_$UniverseDatabase, $PortTypesTable, PortTypeRow>,
+          ),
+          PortTypeRow,
+          PrefetchHooks Function()
+        > {
+  $$PortTypesTableTableManager(_$UniverseDatabase db, $PortTypesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PortTypesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PortTypesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PortTypesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerKind = const Value.absent(),
+                Value<String> ownerId = const Value.absent(),
+                Value<String> path = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> subType = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PortTypesCompanion(
+                ownerKind: ownerKind,
+                ownerId: ownerId,
+                path: path,
+                type: type,
+                subType: subType,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerKind,
+                required String ownerId,
+                required String path,
+                required String type,
+                required String subType,
+                Value<int> rowid = const Value.absent(),
+              }) => PortTypesCompanion.insert(
+                ownerKind: ownerKind,
+                ownerId: ownerId,
+                path: path,
+                type: type,
+                subType: subType,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PortTypesTable, PortTypeRow>(table),
+                  BaseReferences<
+                    _$UniverseDatabase,
+                    $PortTypesTable,
+                    PortTypeRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PortTypesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UniverseDatabase,
+      $PortTypesTable,
+      PortTypeRow,
+      $$PortTypesTableFilterComposer,
+      $$PortTypesTableOrderingComposer,
+      $$PortTypesTableAnnotationComposer,
+      $$PortTypesTableCreateCompanionBuilder,
+      $$PortTypesTableUpdateCompanionBuilder,
+      (
+        PortTypeRow,
+        BaseReferences<_$UniverseDatabase, $PortTypesTable, PortTypeRow>,
+      ),
+      PortTypeRow,
       PrefetchHooks Function()
     >;
 typedef $$LocationsTableCreateCompanionBuilder =
@@ -10256,6 +11928,10 @@ class $UniverseDatabaseManager {
       $$ShipsTableTableManager(_db, _db.ships);
   $$ShipLoadoutsTableTableManager get shipLoadouts =>
       $$ShipLoadoutsTableTableManager(_db, _db.shipLoadouts);
+  $$PortsTableTableManager get ports =>
+      $$PortsTableTableManager(_db, _db.ports);
+  $$PortTypesTableTableManager get portTypes =>
+      $$PortTypesTableTableManager(_db, _db.portTypes);
   $$LocationsTableTableManager get locations =>
       $$LocationsTableTableManager(_db, _db.locations);
   $$ShopsTableTableManager get shops =>

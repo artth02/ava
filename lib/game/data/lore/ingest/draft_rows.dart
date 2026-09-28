@@ -30,6 +30,9 @@ class ItemDraft {
     this.grade,
     this.manufacturerId,
     required this.description,
+    this.listed = true,
+    this.baseVariant = true,
+    this.uuid,
   });
 
   final String id;
@@ -45,6 +48,77 @@ class ItemDraft {
   final String? grade;
   final String? manufacturerId;
   final String description;
+
+  /// False for a ship part with no description, kept for the loadout
+  /// simulator only (`Items.listed`).
+  final bool listed;
+
+  /// False for a colour/edition variant (`is_base_variant`).
+  final bool baseVariant;
+
+  /// The API's uuid — how an item port names what it holds
+  /// (`equipped_item_uuid`). Build-time only, not stored.
+  final String? uuid;
+}
+
+/// What fits a port: an item `type`, narrowed to [subType] when the API
+/// names one.
+class PortTypeDraft {
+  const PortTypeDraft(this.type, [this.subType]);
+
+  final String type;
+  final String? subType;
+}
+
+/// One port of a ship or of a ship part (`Ports` + `PortTypes`).
+class PortDraft {
+  const PortDraft({
+    required this.ownerKind,
+    required this.ownerId,
+    required this.path,
+    this.parentPath,
+    required this.name,
+    this.category,
+    this.minSize,
+    this.maxSize,
+    required this.editable,
+    this.stockItemId,
+    this.stockItemUuid,
+    this.types = const [],
+  });
+
+  /// [EntityKind.ship] or [EntityKind.item].
+  final EntityKind ownerKind;
+  final String ownerId;
+  final String path;
+  final String? parentPath;
+  final String name;
+  final String? category;
+  final int? minSize;
+  final int? maxSize;
+  final bool editable;
+
+  /// What it ships with, by item id.
+  final String? stockItemId;
+
+  /// What it ships with, by API uuid — an item port names its item this
+  /// way; `resolvePortStock` turns it into [stockItemId].
+  final String? stockItemUuid;
+  final List<PortTypeDraft> types;
+
+  PortDraft withStock(String? itemId) => PortDraft(
+        ownerKind: ownerKind,
+        ownerId: ownerId,
+        path: path,
+        parentPath: parentPath,
+        name: name,
+        category: category,
+        minSize: minSize,
+        maxSize: maxSize,
+        editable: editable,
+        stockItemId: itemId,
+        types: types,
+      );
 }
 
 class ShipDraft {
@@ -407,6 +481,7 @@ class CorpusDraft {
     List<ItemDraft>? items,
     List<ShipDraft>? ships,
     List<ShipLoadoutDraft>? shipLoadouts,
+    List<PortDraft>? ports,
     List<LocationDraft>? locations,
     List<ShopDraft>? shops,
     List<ShopInventoryDraft>? shopInventory,
@@ -425,6 +500,7 @@ class CorpusDraft {
         items = [...?items],
         ships = [...?ships],
         shipLoadouts = [...?shipLoadouts],
+        ports = [...?ports],
         locations = [...?locations],
         shops = [...?shops],
         shopInventory = [...?shopInventory],
@@ -442,6 +518,7 @@ class CorpusDraft {
   final List<ItemDraft> items;
   final List<ShipDraft> ships;
   final List<ShipLoadoutDraft> shipLoadouts;
+  final List<PortDraft> ports;
   final List<LocationDraft> locations;
   final List<ShopDraft> shops;
   final List<ShopInventoryDraft> shopInventory;
@@ -460,6 +537,7 @@ class CorpusDraft {
     items.addAll(other.items);
     ships.addAll(other.ships);
     shipLoadouts.addAll(other.shipLoadouts);
+    ports.addAll(other.ports);
     locations.addAll(other.locations);
     shops.addAll(other.shops);
     shopInventory.addAll(other.shopInventory);

@@ -18,7 +18,7 @@ dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # tr
 dart run tool/kokoro_probe.dart      # one WAV per Kokoro voice + real-time factor (check voice ids by ear)
 
 powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1   # both lore corpus stages, in order; run before tool/release.sh windows to bundle a fresh corpus
-dart run tool/lore/fetch_sources.dart [--out tool/lore/out]   # lore corpus stage 1 alone: pulls api.star-citizen.wiki -> normalized.json (build-time only, see docs/lore-corpus-sources.md)
+dart run tool/lore/fetch_sources.dart [--out tool/lore/out] [--cache tool/lore/cache]   # lore corpus stage 1 alone: pulls api.star-citizen.wiki -> normalized.json (build-time only, see docs/lore-corpus-sources.md); --cache reuses saved responses while working on the parsers, never for a release
 flutter run -d windows --release -t tool/lore/build_universe_db.dart   # lore corpus stage 2 alone: embeds normalized.json -> <app-support>/universe/universe.sqlite (needs the embedding model already installed)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`)
 dart run tool/lore/audit_corpus.dart   # where the corpus is missing data or can't be understood: stat coverage per kind, spoken names that don't resolve, alias groups, listings (reads normalized.json; run after every refresh)
@@ -541,6 +541,25 @@ Stanton"), cheapest first. Stage 1 (`fetch_sources.dart`) runs
 counted, any other dangling reference fails the build. Schema, every stat's
 source field, and integrity policy: `docs/lore-corpus-sources.md` ("Data
 model").
+
+**Every wiki item, and ports** (schema 8). Stage 1 takes the whole `/items`
+list (~12,300 rows; `itemKindOf` in `corpus_manifest.dart` maps each API type
+to an `ItemKind`, an unknown one to `other` and the log). A ship part with no
+description but a `resource_network` is kept **unlisted** (`Items.listed`):
+simulator data, never a name, a chunk or a ranking's answer. A cosmetic
+colour variant (`kCosmeticItemKindNames`, `is_base_variant` false) is
+exact-match only (`EntityName.fuzzy`) with no chunk; a carryable named like a
+commodity is dropped (the commodity wins "where do I find Aphorite"). `Ports`/
+`PortTypes` hold every port of a ship and of a ship part that holds others
+(what fits, what it ships with) for the loadout editor and simulator;
+`ShipLoadouts` stays the answer-facing stock summary of the same walk. A
+ship's stock totals as the API computes them (`dps` with `dpsSustained`,
+power/cooling segments, EM/IR per mode) are measures too: "what's the Gladius
+DPS?" and the simulator's reference. With ~8,000 names, `EntityIndex`'s fuzzy
+pass (`FuzzyNamePool`) computes each name's phonetic key once and only looks
+at names within the edit budget's length; a family-type alias ("sniper
+rifle") is built only for `kFamilyAliasApiTypes` (an armor `sub_type` like
+"Light" would otherwise name a family and break "light fighter").
 
 ## Windows installer
 

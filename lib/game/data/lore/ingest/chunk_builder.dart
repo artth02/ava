@@ -34,6 +34,10 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
   final chunks = <ChunkDraft>[];
 
   for (final item in draft.items) {
+    // Simulator-only parts have no name to ask about; a colour variant of a
+    // jacket would be the base jacket's chunk twenty times over.
+    if (!item.listed) continue;
+    if (!item.baseVariant && kCosmeticItemKindNames.contains(item.kind)) continue;
     final manufacturer = item.manufacturerId == null
         ? null
         : manufacturersById[item.manufacturerId];

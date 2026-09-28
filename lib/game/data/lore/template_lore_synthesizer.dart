@@ -91,21 +91,66 @@ class _SeededPicker {
   }
 }
 
-/// Raw `items.type` values aren't prose ("WeaponGun", "QuantumDrive") — this
-/// is the whole finite set `kItemKindApiTypes` can produce, so a fixed map
-/// beats trying to humanize PascalCase generically.
+/// Raw `items.type` values aren't prose ("WeaponGun", "Char_Armor_Torso") —
+/// the ones a plain split would say wrong or awkwardly ("It's a pants")
+/// are named here; the rest read fine split ([itemTypeNoun]).
 const _kItemTypeNames = {
   'WeaponGun': 'gun',
-  'Missile': 'missile',
   'MissileLauncher': 'missile launcher',
   'Shield': 'shield generator',
-  'PowerPlant': 'power plant',
-  'Cooler': 'cooler',
-  'QuantumDrive': 'quantum drive',
-  'TractorBeam': 'tractor beam',
-  'Turret': 'turret',
-  'Radar': 'radar',
+  'WeaponPersonal': 'personal weapon',
+  'WeaponAttachment': 'weapon attachment',
+  'WeaponMining': 'mining laser',
+  'MiningModifier': 'mining module',
+  'SalvageModifier': 'salvage module',
+  'Gadget': 'mining gadget',
+  'Armor': 'ship armor',
+  'Paints': 'ship paint',
+  'Char_Armor_Helmet': 'helmet',
+  'Char_Armor_Torso': 'chest armor piece',
+  'Char_Armor_Arms': 'arm armor piece',
+  'Char_Armor_Legs': 'leg armor piece',
+  'Char_Armor_Undersuit': 'undersuit',
+  'Char_Armor_Backpack': 'backpack',
+  'Char_Clothing_Torso_0': 'shirt',
+  'Char_Clothing_Torso_1': 'jacket',
+  'Char_Clothing_Legs': 'pair of pants',
+  'Char_Clothing_Feet': 'pair of shoes',
+  'Char_Clothing_Hands': 'pair of gloves',
+  'Char_Clothing_Hat': 'hat',
+  'Char_Clothing_Backpack': 'backpack',
+  'Char_Accessory_Eyes': 'pair of glasses',
+  'FPS_Consumable': 'medical item',
+  'Food': 'food item',
+  'Flair_Surface': 'decoration',
+  'Flair_Wall': 'wall decoration',
+  'Flair_Floor': 'decoration',
+  'Flair_Cockpit': 'cockpit decoration',
+  'Misc': 'item',
+  'Usable': 'item',
 };
+
+/// An item's API type as said aloud: [_kItemTypeNames], else its words
+/// split ("QuantumFuelTank" -> "quantum fuel tank", "ExternalFuelTank" ->
+/// "external fuel tank").
+String itemTypeNoun(String type) {
+  final named = _kItemTypeNames[type];
+  if (named != null) return named;
+  final words = <String>[];
+  for (final part in type.split('_')) {
+    final buf = StringBuffer();
+    for (var i = 0; i < part.length; i++) {
+      final c = part[i];
+      if (i > 0 && c.toUpperCase() == c && c.toLowerCase() != c && buf.isNotEmpty) {
+        words.add(buf.toString());
+        buf.clear();
+      }
+      buf.write(c.toLowerCase());
+    }
+    if (buf.isNotEmpty) words.add(buf.toString());
+  }
+  return words.where((w) => w != 'char' && w != 'fps').join(' ');
+}
 
 /// How many mine sites / shop listings / ships a place answer names before
 /// summarising the rest as "plus N more".
@@ -171,7 +216,9 @@ String _predicate(LoreAttribute attr, String value) => switch (attr) {
       LoreAttribute.mass => 'weighs $value',
       LoreAttribute.range => 'has a range of $value',
       LoreAttribute.rateOfFire => 'fires at $value',
-      LoreAttribute.dps => 'deals $value DPS',
+      // A ship's total already says "DPS (… sustained)".
+      LoreAttribute.dps => value.endsWith(')') ? 'deals $value' : 'deals $value DPS',
+      LoreAttribute.temperature => 'keeps its wearer alive from $value',
       LoreAttribute.size => 'is size $value',
       LoreAttribute.grade => 'is grade $value',
       LoreAttribute.manufacturer => 'is made by $value',
@@ -1137,7 +1184,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         : '';
     switch (c.ref.kind) {
       case EntityKind.item:
-        final cls = f['class'] ?? _kItemTypeNames[f['type']] ?? f['type']?.toLowerCase() ?? 'item';
+        final cls = f['class'] ?? (f['type'] == null ? 'item' : itemTypeNoun(f['type']!));
         final size = f['size'] != null && !asked.contains(LoreAttribute.size)
             ? 'size ${f['size']} '
             : '';
@@ -1201,7 +1248,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
 
   String _itemLine(LoreCandidate c) {
     final f = c.facts;
-    final type = f['class'] ?? _kItemTypeNames[f['type']] ?? f['type']?.toLowerCase() ?? 'item';
+    final type = f['class'] ?? (f['type'] == null ? 'item' : itemTypeNoun(f['type']!));
     final specs = [
       if (f['size'] != null) 'size ${f['size']}',
       if (f['grade'] != null) 'grade ${f['grade']}',
@@ -1222,6 +1269,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       sentence.write(' Shield: ${f['shield']}${regen == null ? '' : ', regenerating $regen'}.');
     }
     if (f['power output'] != null) sentence.write(' Power output: ${f['power output']}.');
+    if (f['temperature'] != null) sentence.write(' Temperature range: ${f['temperature']}.');
     if (f['cooling rate'] != null) sentence.write(' Cooling rate: ${f['cooling rate']}.');
     if (f['quantum speed'] != null) {
       final spool = f['spool time'];

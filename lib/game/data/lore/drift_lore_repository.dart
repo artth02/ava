@@ -38,10 +38,13 @@ const _itemMeasureFacts = [
   LoreAttribute.missileSpeed,
   LoreAttribute.tracking,
   LoreAttribute.radarSignature,
+  LoreAttribute.temperature,
 ];
 const _shipCrewFacts = [LoreAttribute.crew, LoreAttribute.cargo];
 const _shipMeasureFacts = [
   LoreAttribute.speed,
+  LoreAttribute.dps,
+  LoreAttribute.alphaDamage,
   LoreAttribute.shield,
   LoreAttribute.shieldRegen,
   LoreAttribute.hull,
@@ -593,10 +596,11 @@ class DriftLoreRepository implements LoreRepository {
 
   /// "laser repeater" for a `KLWE:WeaponGun:LaserRepeater` gun — the weapon
   /// line `parseItem` keys the family on, which reads far better in an answer
-  /// than the API's generic `type` ("WeaponGun" -> "gun"). Weapons only: for
-  /// other kinds the family's last segment is a coarse `sub_type`.
+  /// than the API's generic `type` ("WeaponGun" -> "gun"). Weapons only (a
+  /// personal one's line is "sniper rifle"): for other kinds the family's
+  /// last segment is a coarse `sub_type`.
   static String? _weaponClass(Item i) {
-    if (i.kind != ItemKind.weaponGun.name) return null;
+    if (i.kind != ItemKind.weaponGun.name && i.kind != ItemKind.fpsWeapon.name) return null;
     final parts = i.family.split(':');
     if (parts.length < 3 || parts.last == 'Generic') return null;
     final camel = parts.last;

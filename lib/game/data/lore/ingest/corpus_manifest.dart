@@ -5,7 +5,7 @@
 library;
 
 /// Bumped on any ingest/schema shape change (not on a routine data refresh).
-const int kCorpusVersion = 6;
+const int kCorpusVersion = 7;
 
 /// Star Citizen LIVE version this corpus targets, for display and staleness
 /// checks. Best-effort — set to whatever `version`/`game_version` the API
@@ -55,16 +55,90 @@ const String kStrataMiningDataUrl =
 const String kStrataAttribution =
     'Strata (seeknd.github.io/Strata): community mining data, not affiliated with CIG';
 
-/// One `[ItemKind]` mapped to the API's `filter[type]` value(s) that make it
-/// up (verified against `GET /api/items/filters` — the API's `type` taxonomy
-/// doesn't line up 1:1 with ours, some kinds fold in more than one API type).
-const Map<String, List<String>> kItemKindApiTypes = {
-  'weaponGun': ['WeaponGun'],
-  'missile': ['Missile'],
-  'missileRack': ['MissileLauncher'],
-  'shield': ['Shield'],
-  'powerPlant': ['PowerPlant'],
-  'cooler': ['Cooler'],
-  'quantumDrive': ['QuantumDrive'],
-  'utility': ['TractorBeam', 'Turret', 'Radar'],
+/// The API's item `type` (every one `GET /api/items/filters` listed on
+/// 2026-09-28) → the `ItemKind` name it's stored as. The `Char_*` and
+/// `Flair_*` families are matched by prefix ([itemKindOf]).
+final Map<String, String> kItemKindOfApiType = {
+  'WeaponGun': 'weaponGun',
+  'Missile': 'missile',
+  'MissileLauncher': 'missileRack',
+  'Shield': 'shield',
+  'PowerPlant': 'powerPlant',
+  'Cooler': 'cooler',
+  'QuantumDrive': 'quantumDrive',
+  'TractorBeam': 'utility',
+  'Turret': 'utility',
+  'Radar': 'utility',
+  // Every other ship part.
+  for (final t in [
+    'FlightController', 'FuelTank', 'QuantumFuelTank', 'ExternalFuelTank', 'FuelIntake',
+    'LifeSupportGenerator', 'JumpDrive', 'EMP', 'QuantumInterdictionGenerator', 'SelfDestruct',
+    'TurretBase', 'UtilityTurret', 'WeaponDefensive', 'WeaponMount', 'BombLauncher',
+    'GroundVehicleMissileLauncher', 'Bomb', 'SpaceMine', 'ToolArm', 'TowingBeam', 'MainThruster',
+    'ManneuverThruster', 'Armor', 'Module', 'Relay', 'Battery', 'ShieldController',
+    'CoolerController', 'EnergyController', 'WeaponController', 'MissileController',
+    'WheeledController', 'LightController', 'CommsController', 'DoorController',
+    'TargetSelector', 'DockingCollar', 'DockingAnimator', 'AttachedPart', 'AIModule',
+    'SeatDashboard', 'Seat', 'SeatAccess', 'Display', 'Door', 'Elevator', 'ControlPanel',
+  ])
+    t: 'component',
+  for (final t in ['WeaponMining', 'MiningModifier', 'SalvageHead', 'SalvageModifier', 'Gadget'])
+    t: 'mining',
+  'WeaponPersonal': 'fpsWeapon',
+  'Grenade': 'fpsWeapon',
+  'WeaponAttachment': 'attachment',
+  'Suit': 'armor',
+  for (final t in ['Food', 'Drink', 'FPS_Consumable', 'Bottle']) t: 'consumable',
+  'Paints': 'paint',
+  for (final t in [
+    'Usable', 'Misc', 'RemovableChip', 'Container', 'InventoryContainer', 'MobiGlas',
+    'Currency', 'Crafter', 'SalvageFillerStation',
+  ])
+    t: 'other',
 };
+
+/// Item types never ingested: `Cargo` is commodity crates ("AcryliPlex
+/// Composite"), whose names are the commodities' own, and an item beats a
+/// commodity on a tied name, so every "where can I sell …" would have
+/// answered about a crate.
+const Set<String> kSkippedItemTypes = {'Cargo'};
+
+/// The `ItemKind` name for an API item [type], or null for a type this
+/// table doesn't know (stored as `other`, and counted by the caller so a
+/// new type is noticed).
+String? itemKindOf(String type) {
+  final known = kItemKindOfApiType[type];
+  if (known != null) return known;
+  if (type.startsWith('Char_Armor_')) return 'armor';
+  if (type.startsWith('Char_Clothing_') ||
+      type.startsWith('Char_Accessory_') ||
+      type.startsWith('Char_Head_')) {
+    return 'clothing';
+  }
+  if (type.startsWith('Flair_')) return 'flair';
+  return null;
+}
+
+/// The item kinds whose rows carry the ports the loadout editor rebuilds on
+/// a swap (a gun mount's gun slot, a rack's missiles). A helmet's ports
+/// (its visor, its flair) aren't a ship's loadout.
+const Set<String> kItemKindsWithPorts = {
+  'weaponGun', 'missileRack', 'shield', 'powerPlant', 'cooler', 'quantumDrive', 'utility',
+  'component', 'mining',
+};
+
+/// API item types whose family line is a phrase pilots say for the whole
+/// line ("laser repeater", "sniper rifle", "power plant"): `EntityIndex`
+/// makes a family alias of it. Any other type's line is a coarse `sub_type`
+/// ("Heavy", "Light", "Medium" on armor), which would have made "light
+/// fighter" and "how heavy" name a family of helmets.
+const Set<String> kFamilyAliasApiTypes = {
+  'WeaponGun', 'Missile', 'MissileLauncher', 'Shield', 'PowerPlant', 'Cooler', 'QuantumDrive',
+  'TractorBeam', 'Turret', 'Radar', 'WeaponPersonal',
+};
+
+/// The kinds a player owns as looks, not gear: their colour variants match
+/// by their exact name only (`EntityName.fuzzy`) and get no chunk of their
+/// own (only the base variant does) — twenty jackets differing only in
+/// colour would otherwise crowd every fuzzy and vector search.
+const Set<String> kCosmeticItemKindNames = {'paint', 'flair', 'clothing', 'armor'};

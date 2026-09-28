@@ -24,6 +24,7 @@ import 'dart:io';
 
 import 'package:ava/game/data/db/database.dart' show EntityName;
 import 'package:ava/game/data/lore/entity_index.dart';
+import 'package:ava/game/data/lore/ingest/corpus_manifest.dart' show kCosmeticItemKindNames;
 import 'package:ava/game/domain/lore/lore_entities.dart';
 
 const _defaultPath = 'tool/lore/out/normalized.json';
@@ -67,7 +68,10 @@ void main(List<String> args) {
       nameNorm: r['nameNorm'] as String,
       kind: kind,
       family: r['family'] as String?,
-      weight: weight[r['id']] ?? 0);
+      weight: weight[r['id']] ?? 0,
+      // As UniverseDatabase.allEntityNames: a cosmetic colour variant is
+      // exact-match only.
+      fuzzy: r['baseVariant'] != false || !kCosmeticItemKindNames.contains(r['kind']));
   final entities = <EntityName>[
     for (final (key, kind) in [
       ('items', 'item'),
@@ -75,7 +79,9 @@ void main(List<String> args) {
       ('commodities', 'commodity'),
       ('locations', 'location'),
     ])
-      for (final r in rows(key)) named(r, kind),
+      for (final r in rows(key))
+        // An unlisted ship part is simulator data, not a name.
+        if (r['listed'] != false) named(r, kind),
     // A blueprint for an item we have is reached through that item.
     for (final r in rows('blueprints'))
       if (r['outputItemId'] == null) named(r, 'blueprint'),
@@ -85,7 +91,14 @@ void main(List<String> args) {
       'built ${corpus['builtAt']})');
   _out('Entities: ${[for (final k in _kinds) '${totals[k]} ${_plural[k]}'].join(', ')}\n');
 
-  _coverage(rows('attributes'), totals);
+  final unlisted = {
+    for (final r in rows('items'))
+      if (r['listed'] == false) r['id'],
+  };
+  _coverage([
+    for (final a in rows('attributes'))
+      if (a['entityKind'] != 'item' || !unlisted.contains(a['entityId'])) a,
+  ], totals);
   final index = EntityIndex.build(entities);
   _resolution(index, entities);
   _aliases(index, entities);
@@ -94,6 +107,7 @@ void main(List<String> args) {
   _images(rows('images'), entities);
   _blueprints(rows('blueprints'), rows('blueprintIngredients'), rows('blueprintDrops'),
       rows('missions'));
+  _itemsAndPorts(rows('items'), rows('ports'), rows('attributes'));
 }
 
 /// "Closest spots" answers walk each place's parents: a moon or station
@@ -324,4 +338,74 @@ void _blueprints(List<Map<String, dynamic>> blueprints, List<Map<String, dynamic
   _out('   ${unawarded.length} neither start with a pilot nor drop from a known mission'
       '${unawarded.isEmpty ? '' : ': ${unawarded.take(_examples).join(', ')}'
           '${unawarded.length > _examples ? ', …' : ''}'}');
+}
+
+/// What the full item list and the ports hold: items per kind, simulator-only
+/// parts, the ports a loadout editor draws, and whether the parts the
+/// simulator needs are there on every ship.
+void _itemsAndPorts(List<Map<String, dynamic>> items, List<Map<String, dynamic>> ports,
+    List<Map<String, dynamic>> attributes) {
+  _out('\n== Items and ports');
+  final byKind = <String, int>{};
+  var unlisted = 0;
+  var variants = 0;
+  for (final i in items) {
+    if (i['listed'] == false) {
+      unlisted++;
+      continue;
+    }
+    byKind.update(i['kind'] as String, (n) => n + 1, ifAbsent: () => 1);
+    if (i['baseVariant'] == false) variants++;
+  }
+  final kinds = byKind.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+  _out('   ${items.length - unlisted} items ($variants colour/edition variants), '
+      '$unlisted unlisted ship parts kept for the simulator');
+  _out('   by kind: ${kinds.map((e) => '${e.key} ${e.value}').join(', ')}');
+
+  final measuresOf = <String, Set<String>>{};
+  for (final a in attributes) {
+    if (a['entityKind'] == 'item') {
+      (measuresOf[a['entityId'] as String] ??= {}).add(a['measure'] as String);
+    }
+  }
+  String share(String kind, String measure) {
+    final ofKind = [for (final i in items) if (i['kind'] == kind) i['id'] as String];
+    final have = ofKind.where((id) => measuresOf[id]?.contains(measure) ?? false).length;
+    return '$have/${ofKind.length}';
+  }
+
+  _out('   stats: fpsWeapon dps ${share('fpsWeapon', 'dps')}, armor temperature '
+      '${share('armor', 'temperatureMin')}, power draw: coolers ${share('cooler', 'powerDraw')}, '
+      'shields ${share('shield', 'powerDraw')}, quantum drives ${share('quantumDrive', 'powerDraw')}, '
+      'guns ${share('weaponGun', 'powerDraw')}, other ship parts ${share('component', 'powerDraw')}');
+
+  final shipPorts = <String, List<Map<String, dynamic>>>{};
+  var itemPorts = 0;
+  for (final p in ports) {
+    if (p['ownerKind'] == 'ship') {
+      (shipPorts[p['ownerId'] as String] ??= []).add(p);
+    } else {
+      itemPorts++;
+    }
+  }
+  final counts = [for (final l in shipPorts.values) l.length]..sort();
+  _out('   ports: ${ports.length - itemPorts} on ${shipPorts.length} ships '
+      '(median ${counts.isEmpty ? 0 : counts[counts.length ~/ 2]}, max ${counts.isEmpty ? 0 : counts.last}), '
+      '$itemPorts on ship parts');
+
+  // What the simulator can't do without: a ship with a power plant port
+  // whose stock is missing.
+  const needed = ['Power Plants', 'Coolers', 'Shields', 'Quantum Drives'];
+  for (final category in needed) {
+    final ships = [
+      for (final MapEntry(key: ship, value: list) in shipPorts.entries)
+        if (list.any((p) => p['category'] == category)) ship,
+    ];
+    final empty = [
+      for (final ship in ships)
+        if (shipPorts[ship]!.any((p) => p['category'] == category && p['stockItemId'] == null)) ship,
+    ];
+    _out('   $category: ${ships.length} ships have the port, ${empty.length} ship with one empty'
+        '${empty.isEmpty ? '' : ' (e.g. ${empty.take(_examples).join(', ')})'}');
+  }
 }

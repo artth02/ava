@@ -54,6 +54,8 @@ CorpusDraft _valid() => CorpusDraft(
     );
 
 void main() {
+  _portTests();
+
   test('a fully resolving corpus passes untouched', () {
     final draft = _valid();
     final report = enforceCorpusIntegrity(draft, chunks: const [
@@ -265,5 +267,113 @@ void main() {
       ]),
       throwsStateError,
     );
+  });
+}
+
+void _portTests() {
+  PortDraft port(String path,
+          {String owner = 'AEGS_Gladius',
+          EntityKind kind = EntityKind.ship,
+          bool editable = false,
+          String? stock}) =>
+      PortDraft(
+        ownerKind: kind,
+        ownerId: owner,
+        path: path,
+        parentPath: path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : null,
+        name: path.split('/').last,
+        editable: editable,
+        stockItemId: stock,
+      );
+
+  group('ports', () {
+    test('a port holding an ingested item keeps its parent chain; a fixed empty one '
+        'with nothing kept under it is dropped as idle', () {
+      final draft = _valid()
+        ..ports.addAll([
+          port('hardpoint_gun'),
+          port('hardpoint_gun/class_2', stock: 'KLWE_LaserRepeater_S3'),
+          port('hardpoint_light'),
+          port('hardpoint_paint', editable: true),
+        ]);
+      final report = enforceCorpusIntegrity(draft);
+      expect(draft.ports.map((p) => p.path),
+          ['hardpoint_gun', 'hardpoint_gun/class_2', 'hardpoint_paint']);
+      expect(report.idlePorts, 1);
+    });
+
+    test('a stock item never ingested empties the port, which is kept when editable', () {
+      final draft = _valid()..ports.add(port('hardpoint_seat', editable: true, stock: 'SEAT_Stub'));
+      final report = enforceCorpusIntegrity(draft);
+      expect(draft.ports.single.stockItemId, isNull);
+      expect(report.emptiedPortStock, 1);
+      expect(report.unknownStockItemIds, {'SEAT_Stub'});
+    });
+
+    test('a path listed twice keeps its first row (the Javelin\'s dashboards)', () {
+      final draft = _valid()
+        ..ports.addAll([
+          port('display', editable: true),
+          port('display', editable: true),
+        ]);
+      expect(enforceCorpusIntegrity(draft).droppedRepeatPorts, 1);
+      expect(draft.ports, hasLength(1));
+    });
+
+    test('a port of an owner that was never ingested fails the build', () {
+      final draft = _valid()..ports.add(port('gun', owner: 'NOPE', editable: true));
+      expect(() => enforceCorpusIntegrity(draft), throwsStateError);
+    });
+  });
+
+  group('unlisted ship parts', () {
+    const blade = ItemDraft(
+      id: 'Controller_Flight_Gladius',
+      name: 'Gladius Standard Flight Blade',
+      nameNorm: 'gladius standard flight blade',
+      family: 'UNK:FlightController:Generic',
+      kind: 'component',
+      type: 'FlightController',
+      description: '',
+      listed: false,
+    );
+
+    test('one no port holds is dropped with its stats; one a port holds stays', () {
+      final held = _valid()
+        ..items.add(blade)
+        ..attributes.add(AttributeDraft(
+            entityKind: EntityKind.item,
+            entityId: blade.id,
+            measure: Measure.powerDraw,
+            value: MeasureValue.number(6)))
+        ..ports.add(port('hardpoint_controller_flight', stock: blade.id));
+      expect(pruneUnheldUnlistedItems(held), 0);
+
+      final unheld = _valid()
+        ..items.add(blade)
+        ..attributes.add(AttributeDraft(
+            entityKind: EntityKind.item,
+            entityId: blade.id,
+            measure: Measure.powerDraw,
+            value: MeasureValue.number(6)));
+      expect(pruneUnheldUnlistedItems(unheld), 1);
+      expect(unheld.items.map((i) => i.id), isNot(contains(blade.id)));
+      expect(unheld.attributes.where((a) => a.entityId == blade.id), isEmpty);
+    });
+
+    test('a stock loadout drops an unlisted part like a stub: no answer names it', () {
+      final draft = _valid()
+        ..items.add(blade)
+        ..shipLoadouts.add(const ShipLoadoutDraft(
+            shipId: 'AEGS_Gladius', itemId: 'Controller_Flight_Gladius', port: 'blade'));
+      final report = enforceCorpusIntegrity(draft);
+      expect(report.stubItemIds, {'Controller_Flight_Gladius'});
+      expect(draft.shipLoadouts.map((l) => l.itemId), ['KLWE_LaserRepeater_S3']);
+    });
+
+    test('two items with one id fail the build', () {
+      final draft = _valid()..items.add(_valid().items.single);
+      expect(() => enforceCorpusIntegrity(draft), throwsStateError);
+    });
   });
 }
