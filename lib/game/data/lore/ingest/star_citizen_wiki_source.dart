@@ -39,6 +39,24 @@ String? _text(dynamic v) => (v is String && v.isNotEmpty) ? v : null;
 
 num? _num(dynamic v) => v is num ? v : null;
 
+/// [v] rounded to 2 decimals: 0.2 × 100 comes out of binary floating point
+/// as 20.000000000000004.
+double _round2(num v) => (v * 100).roundToDouble() / 100;
+
+/// A damage multiplier (0.8) as the reduction it gives (20); null when absent.
+double? _reduction(Object? multiplier) =>
+    multiplier is num ? _round2((1 - multiplier) * 100) : null;
+
+/// A fraction (−0.125) as a percentage (−12.5); null when absent.
+double? _percent(Object? fraction) => fraction is num ? _round2(fraction * 100) : null;
+
+/// SCU (0.005) as µSCU (5,000); null when absent.
+double? _microScu(Object? scu) => scu is num ? (scu * 1e6).roundToDouble() : null;
+
+/// A weapon attachment's multiplier, only when it changes something.
+AttributeDraft? _multiplier(String itemId, Measure m, Object? raw) =>
+    raw is num && raw != 1 ? AttributeDraft.number(EntityKind.item, itemId, m, raw) : null;
+
 /// The value at a dotted [path] ("shield.max_health") in nested maps, or
 /// null when any step is missing.
 Object? _at(Object? json, String path) {
@@ -423,10 +441,12 @@ const _kFoundAtNotes = {
 /// ([ItemDraft.listed] false: no name, no chunk).
 ///
 /// Its stats (mass, rarity; DPS/rate of fire/range for a weapon; power and
-/// coolant draw for a ship part; temperature range for armor) come back as
+/// coolant draw for a ship part; protection, g-force, temperature and radiation
+/// for armor; spread for a personal weapon; an attachment's modifiers) come back as
 /// [AttributeDraft]s, each only when the API reported it, the terminals
 /// that sell it (its row's `uex_prices`) as shops and inventory, and — for
-/// a ship part that holds others ([kItemKindsWithPorts]) — its ports.
+/// a ship part that holds others ([kItemKindsWithPorts]) or personal gear
+/// ([kPersonalKindsWithPorts]: armor slots, a weapon's attachments) — its ports.
 ({
   ItemDraft item,
   List<AttributeDraft> attributes,
@@ -486,6 +506,8 @@ const _kFoundAtNotes = {
   final ammo = gun == null ? null : _num(gun['capacity']);
   final usage = _at(json, 'resource_network.usage');
   final temperature = json['temperature_resistance'];
+  final protection = _at(json, 'clothing.damage_resistance_map') ?? _at(json, 'suit_armor.damage_resistance_map');
+  final modifier = json['weapon_modifier'];
   final attributes = [
     ?number(Measure.mass, json['mass']),
     ?AttributeDraft.text(EntityKind.item, id, Measure.rarity, json['rarity']),
@@ -505,6 +527,39 @@ const _kFoundAtNotes = {
     if (temperature is Map) ...[
       ?number(Measure.temperatureMin, temperature['min']),
       ?number(Measure.temperatureMax, temperature['max']),
+    ],
+    // Personal armor: what it takes off a hit, g-force, radiation, pockets.
+    ?number(Measure.damageReduction, _reduction(_at(protection, 'physical'))),
+    ?number(Measure.stunReduction, _reduction(_at(protection, 'stun'))),
+    ?number(Measure.gforceResistance, _percent(json['gforce_resistance'])),
+    ?number(Measure.radiationCapacity, _at(json, 'radiation_resistance.maximum_radiation_capacity')),
+    ?number(Measure.radiationScrub, _at(json, 'radiation_resistance.radiation_dissipation_rate')),
+    if (kind == 'armor' || kind == 'clothing')
+      ?number(Measure.carryCapacity, _microScu(_at(json, 'inventory.scu'))),
+    if (personal is Map) ...[
+      ?number(Measure.spreadMin, _at(personal, 'spread.min')),
+      ?number(Measure.spreadMax, _at(personal, 'spread.max')),
+      ?number(Measure.spreadPerShot, _at(personal, 'spread.per_attack')),
+      ?number(Measure.spreadRecovery, _at(personal, 'spread.decay')),
+      ?number(Measure.projectileSpeed, _at(personal, 'ammunition.speed')),
+      // Only a shot that loses damage with distance has a falloff start.
+      if ((_num(_at(personal, 'ammunition.damage_drop_per_meter.total')) ?? 0) > 0)
+        ?number(Measure.falloffStart, _at(personal, 'ammunition.damage_drop_min_distance.total')),
+    ],
+    // A magazine's rounds.
+    if (gun == null) ?number(Measure.ammoCapacity, _at(json, 'magazine.max_ammo_count')),
+    if (modifier is Map) ...[
+      ?_multiplier(id, Measure.recoilMultiplier, _at(modifier, 'recoil.multiplier')),
+      ?_multiplier(id, Measure.spreadMinMultiplier, _at(modifier, 'spread.min_multiplier')),
+      ?_multiplier(id, Measure.spreadMaxMultiplier, _at(modifier, 'spread.max_multiplier')),
+      ?_multiplier(id, Measure.damageMultiplier, modifier['damage_multiplier']),
+      ?_multiplier(id, Measure.fireRateMultiplier, modifier['fire_rate_multiplier']),
+      ?_multiplier(id, Measure.projectileSpeedMultiplier, modifier['projectile_speed_multiplier']),
+      if ((_num(_at(modifier, 'aim.zoom_scale')) ?? 0) > 1)
+        ?number(Measure.zoom, _at(modifier, 'aim.zoom_scale')),
+      if ((_num(_at(modifier, 'aim.second_zoom_scale')) ?? 0) >
+          (_num(_at(modifier, 'aim.zoom_scale')) ?? 0).clamp(1, double.infinity))
+        ?number(Measure.zoomMax, _at(modifier, 'aim.second_zoom_scale')),
     ],
     // As the network lists them: which of them a ship's totals count is the
     // simulator's business (docs/loadout-simulation.md).
@@ -544,7 +599,7 @@ const _kFoundAtNotes = {
   ];
   final prices = _parseUexPrices(json, id);
   final ports = <PortDraft>[];
-  if (shipPart) {
+  if (shipPart || kPersonalKindsWithPorts.contains(kind)) {
     for (final port in ((json['ports'] as List?) ?? const []).whereType<Map>()) {
       _collectPorts(EntityKind.item, id, port.cast<String, dynamic>(), into: ports);
     }

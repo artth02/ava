@@ -956,17 +956,193 @@ void main() {
       expect(draft.ports.first.stockItemId, 'KLWE_LaserRepeater_S3');
       expect(draft.ports.last.stockItemId, isNull);
 
-      // A helmet's ports (visor, flair) aren't a ship's loadout.
-      final helmet = parseItem(
+      // Clothing carries nothing a loadout reads.
+      final shirt = parseItem(
           row({
-            'class_name': 'helmet',
-            'type': 'Char_Armor_Helmet',
+            'class_name': 'shirt',
+            'type': 'Char_Clothing_Torso_1',
             'ports': [
-              {'name': 'visor', 'editable': true},
+              {'name': 'flair', 'editable': true},
+            ],
+          }),
+          kind: 'clothing')!;
+      expect(shirt.ports, isEmpty);
+    });
+
+    test('personal armor: protection, g-force, radiation, pockets and the slots it carries '
+        '(live TrueDef-Pro Core)', () {
+      final core = parseItem(
+          row({
+            'class_name': 'vgl_armor_light_core_01_01_06',
+            'type': 'Char_Armor_Torso',
+            'sub_type': 'Light',
+            'mass': 3,
+            'clothing': {
+              'damage_resistance_map': {
+                'impact': 0.9,
+                'physical': 0.8,
+                'energy': 0.8,
+                'thermal': 0.8,
+                'stun': 0.7,
+              },
+            },
+            'inventory': {'scu': 0.005},
+            'radiation_resistance': {'maximum_radiation_capacity': 26000, 'radiation_dissipation_rate': 145.8},
+            'temperature_resistance': {'min': -35, 'max': 65},
+            'gforce_resistance': -0.125,
+            'ports': [
+              {
+                'name': 'wep_stocked_3',
+                'display_name': 'Weapon (Primary)',
+                'sizes': {'min': 2, 'max': 5},
+                'editable': true,
+                'compatible_types': [
+                  {'type': 'WeaponPersonal', 'sub_types': ['Medium', 'Large']},
+                ],
+              },
+              {
+                'name': 'magazine_attach_1',
+                'sizes': {'min': 1, 'max': 1},
+                'editable': true,
+                'compatible_types': [
+                  {'type': 'WeaponAttachment', 'sub_types': ['Magazine']},
+                ],
+              },
             ],
           }),
           kind: 'armor')!;
-      expect(helmet.ports, isEmpty);
+      final s = _measures(core.attributes);
+      expect(s[Measure.damageReduction], MeasureValue.number(20));
+      expect(s[Measure.stunReduction], MeasureValue.number(30));
+      expect(s[Measure.gforceResistance], MeasureValue.number(-12.5));
+      expect(s[Measure.radiationCapacity], MeasureValue.number(26000));
+      expect(s[Measure.radiationScrub], MeasureValue.number(145.8));
+      expect(s[Measure.carryCapacity], MeasureValue.number(5000));
+      expect(core.ports.map((p) => p.path), ['wep_stocked_3', 'magazine_attach_1']);
+      expect(core.ports.first.types.map((t) => (t.type, t.subType)),
+          [('WeaponPersonal', 'Medium'), ('WeaponPersonal', 'Large')]);
+    });
+
+    test("a personal weapon's precision: spread, projectile speed, falloff; its "
+        'attachment slots with the stock magazine (live P4-AR)', () {
+      final rifle = parseItem(
+          row({
+            'class_name': 'behr_rifle_ballistic_01',
+            'type': 'WeaponPersonal',
+            'sub_type': 'Medium',
+            'personal_weapon': {
+              'type': 'Assault Rifle',
+              'rpm': 810,
+              'modes': [
+                {'damage_per_second': 162},
+              ],
+              'spread': {'min': 0.18, 'max': 5, 'first_attack': 1.35, 'per_attack': 1.25, 'decay': 6.5},
+              'ammunition': {
+                'speed': 550,
+                'damage_drop_min_distance': {'total': 40},
+                'damage_drop_per_meter': {'total': 0.05},
+              },
+            },
+            'ports': [
+              {
+                'name': 'magazine_attach',
+                'sizes': {'min': 1, 'max': 1},
+                'editable': true,
+                'compatible_types': [
+                  {'type': 'WeaponAttachment', 'sub_types': ['Magazine']},
+                ],
+                'equipped_item_uuid': 'u-behr_rifle_ballistic_01_mag',
+              },
+              {
+                'name': 'optics_attach',
+                'sizes': {'min': 1, 'max': 2},
+                'editable': true,
+                'compatible_types': [
+                  {'type': 'WeaponAttachment', 'sub_types': ['IronSight']},
+                ],
+              },
+            ],
+          }),
+          kind: 'fpsWeapon')!;
+      final s = _measures(rifle.attributes);
+      expect(s[Measure.spreadMin], MeasureValue.number(0.18));
+      expect(s[Measure.spreadMax], MeasureValue.number(5));
+      expect(s[Measure.spreadPerShot], MeasureValue.number(1.25));
+      expect(s[Measure.spreadRecovery], MeasureValue.number(6.5));
+      expect(s[Measure.projectileSpeed], MeasureValue.number(550));
+      expect(s[Measure.falloffStart], MeasureValue.number(40));
+      expect(rifle.ports.map((p) => p.path), ['magazine_attach', 'optics_attach']);
+      expect(rifle.ports.first.stockItemUuid, 'u-behr_rifle_ballistic_01_mag');
+
+      // An energy weapon that never loses damage has no falloff start.
+      final laser = parseItem(
+          row({
+            'class_name': 'klwe_rifle_energy_01',
+            'type': 'WeaponPersonal',
+            'personal_weapon': {
+              'ammunition': {
+                'damage_drop_min_distance': {'total': 0},
+                'damage_drop_per_meter': {'total': 0},
+              },
+            },
+          }),
+          kind: 'fpsWeapon')!;
+      expect(_measures(laser.attributes)[Measure.falloffStart], isNull);
+    });
+
+    test("an attachment's modifiers, only those that change something; a magazine's "
+        'rounds (live Emod Stabilizer1, Tracer Laser Pointer, TS-25 Basara)', () {
+      Map<Measure, MeasureValue> of(Map<String, dynamic> json) =>
+          _measures(parseItem(row(json), kind: 'attachment')!.attributes);
+      final barrel = of({
+        'class_name': 'barrel',
+        'type': 'WeaponAttachment',
+        'sub_type': 'Barrel',
+        'weapon_modifier': {
+          'recoil': {'multiplier': 0.7},
+          'fire_rate_multiplier': 1,
+          'damage_multiplier': 1,
+          'projectile_speed_multiplier': 1,
+        },
+      });
+      expect(barrel[Measure.recoilMultiplier], MeasureValue.number(0.7));
+      expect(barrel[Measure.damageMultiplier], isNull, reason: '1 changes nothing');
+      expect(barrel[Measure.zoom], isNull);
+      final laser = of({
+        'class_name': 'laser',
+        'type': 'WeaponAttachment',
+        'sub_type': 'BottomAttachment',
+        'weapon_modifier': {
+          'spread': {'min_multiplier': 0.885, 'max_multiplier': 0.885},
+        },
+      });
+      expect((laser[Measure.spreadMinMultiplier], laser[Measure.spreadMaxMultiplier]),
+          (MeasureValue.number(0.885), MeasureValue.number(0.885)));
+      final optic = of({
+        'class_name': 'optic',
+        'type': 'WeaponAttachment',
+        'sub_type': 'IronSight',
+        'weapon_modifier': {
+          'aim': {'zoom_scale': 2, 'second_zoom_scale': 5},
+        },
+      });
+      expect((optic[Measure.zoom], optic[Measure.zoomMax]), (MeasureValue.number(2), MeasureValue.number(5)));
+      final sight = of({
+        'class_name': 'sight',
+        'type': 'WeaponAttachment',
+        'sub_type': 'IronSight',
+        'weapon_modifier': {
+          'aim': {'zoom_scale': 16, 'second_zoom_scale': 1},
+        },
+      });
+      expect((sight[Measure.zoom], sight[Measure.zoomMax]), (MeasureValue.number(16), null));
+      final mag = of({
+        'class_name': 'mag',
+        'type': 'WeaponAttachment',
+        'sub_type': 'Magazine',
+        'magazine': {'initial_ammo_count': 40, 'max_ammo_count': 40},
+      });
+      expect(mag[Measure.ammoCapacity], MeasureValue.number(40));
     });
   });
 

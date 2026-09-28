@@ -183,8 +183,9 @@ stat = a new `Measure` value, the parser line that fills it, and the
 | missile | `missileDamage`, `lockTime` s, `lockRange` m, `missileSpeed` m/s, `range` m (flight), `missileTracking` (text: infrared / electromagnetic / cross-section) | `missile.*` |
 | ship | `speedScm`/`speedMax`/`speedBoost` m/s, `shieldHp` HP, `shieldRegen` HP/s, `hullHp`/`armorHp` HP, `quantumSpeed` m/s, `quantumSpool` s, `quantumRange` m (printed in Gm), `quantumFuel`, `hydrogenFuel`, `emission*`, `crossSection*`, `cargoScu` SCU, `crewMin`/`crewMax`, `mass` kg (`mass_total`: as flown with its stock loadout), `agilityPitch/Yaw/Roll` °/s, `insuranceClaim` min | vehicle detail |
 | ship, stock totals | `dps` (pilot) with `dpsSustained`, `alphaDamage`, `powerSegments`, `powerUsedShields`/`Quantum`, `coolingSegments`, `coolingUsedShields`/`Quantum`, `emShields`/`emQuantum`, `irShields`/`irQuantum` | vehicle detail `weaponry`, `power`, `cooling`, `signature`: the API's own totals for the stock loadout, what the loadout simulator is checked against |
-| personal weapon | `dps`, `rateOfFire`, `range`, `alphaDamage`, `ammoCapacity` | `personal_weapon.*` |
-| armor | `temperatureMin`/`temperatureMax` °C | `temperature_resistance` |
+| personal weapon | `dps`, `rateOfFire`, `range`, `alphaDamage`, `ammoCapacity`; `spreadMin`/`spreadMax`/`spreadPerShot` °, `spreadRecovery` °/s (hip fire), `projectileSpeed` m/s, `falloffStart` m (only a shot that loses damage with distance) | `personal_weapon.*`, `.spread`, `.ammunition.speed`, `.ammunition.damage_drop_min_distance.total` (when `damage_drop_per_meter.total` > 0). The description's "Effective Range" is hand-written and often stale: not used |
+| armor | `temperatureMin`/`temperatureMax` °C, `damageReduction`/`stunReduction` % (1 − the damage multiplier: physical, energy, thermal, distortion and biochemical are equal on all 2,393 armor rows checked 2026-09-28), `gforceResistance` % (the pieces add up: light, medium and heavy sets come to −25/−50/−100, a flight suit +90), `radiationCapacity` REM, `radiationScrub` REM/s, `carryCapacity` µSCU (armor and clothing) | `temperature_resistance`, `clothing.damage_resistance_map` (else `suit_armor.`), `gforce_resistance`, `radiation_resistance.*`, `inventory.scu` (the description's "Carrying Capacity" disagreed on 598 of 1,073 rows: hand-written, not used) |
+| weapon attachment | `recoilMultiplier`, `spreadMinMultiplier`/`spreadMaxMultiplier`, `damageMultiplier`, `fireRateMultiplier`, `projectileSpeedMultiplier` (only when not 1), `zoom`/`zoomMax` x (optic), `ammoCapacity` (magazine) | `weapon_modifier.*`, `.aim.zoom_scale`/`second_zoom_scale`, `magazine.max_ammo_count` |
 | ship part | `powerDraw`/`powerDrawMin`, `coolantDraw`/`coolantDrawMin` (segments), `powerGeneration`/`coolantGeneration`, `powerRanges` (text, "1:0.7 2:0.85 3:1": how it runs on fewer segments), `distortionMax`, `componentHealth` HP | `resource_network.usage`, `.generation`, first state's `power_ranges`, `distortion.max`, `durability.health` |
 | power plant | `emPerSegment` | `emission.em_per_segment` |
 | hull armor (a part, or the ship's own record) | `signalEm`, `signalIr`, `signalCrossSection` (multipliers) | `armor.signal_electromagnetic/infrared/cross_section` |
@@ -257,7 +258,9 @@ was never ingested (an unreleased/debug stub the item parser filters, such as
 `QDRV_WETK_S04_Idris_TEMP`, or an unlisted part) is dropped and counted in the
 log. **Ports**: every named port of a ship (vehicle detail, recursive) and of a
 ship part that holds others (`kItemKindsWithPorts`: a gun mount's gun, a
-rack's missiles) is walked; one that is fixed, empty and has nothing kept
+rack's missiles) and of personal gear (`kPersonalKindsWithPorts`: what an
+undersuit, core, legs or backpack carries, a weapon's optic, barrel,
+underbarrel and magazine; about 15,000 more, corpus v10) is walked; one that is fixed, empty and has nothing kept
 under it (lights, door panels: about 24,000) is dropped; a stock item that
 was never ingested empties the port and is counted; a path the API lists
 twice (the Javelin's dashboard displays) keeps its first row. **Any other**

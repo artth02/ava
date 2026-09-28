@@ -12,14 +12,24 @@ import '../db/database.dart';
 import '../lore/blueprint_infos.dart';
 import 'drift_profile_catalog.dart';
 
-/// The stat each kind of part is compared on in the picker.
-const _headlineOf = {
-  'WeaponGun': LoreAttribute.dps,
-  'Missile': LoreAttribute.missileDamage,
-  'Shield': LoreAttribute.shield,
-  'PowerPlant': LoreAttribute.powerOutput,
-  'Cooler': LoreAttribute.coolingRate,
-  'QuantumDrive': LoreAttribute.quantumSpeed,
+/// The stat each kind of part is compared on in the picker: the first of
+/// its attributes the part has (an optic has a zoom, a barrel modifiers).
+const Map<String, List<LoreAttribute>> _headlineOf = {
+  'WeaponGun': [LoreAttribute.dps],
+  'Missile': [LoreAttribute.missileDamage],
+  'Shield': [LoreAttribute.shield],
+  'PowerPlant': [LoreAttribute.powerOutput],
+  'Cooler': [LoreAttribute.coolingRate],
+  'QuantumDrive': [LoreAttribute.quantumSpeed],
+  // Personal gear, for the Loadout tab's picker.
+  'Char_Armor_Helmet': [LoreAttribute.damageReduction],
+  'Char_Armor_Torso': [LoreAttribute.damageReduction],
+  'Char_Armor_Arms': [LoreAttribute.damageReduction],
+  'Char_Armor_Legs': [LoreAttribute.damageReduction],
+  'Char_Armor_Undersuit': [LoreAttribute.gforce],
+  'Char_Armor_Backpack': [LoreAttribute.carryCapacity],
+  'WeaponPersonal': [LoreAttribute.dps],
+  'WeaponAttachment': [LoreAttribute.weaponModifiers, LoreAttribute.zoom, LoreAttribute.ammo],
 };
 
 /// Rows a name search reads before ranking: enough for any real query.
@@ -146,10 +156,15 @@ class DriftHangarCatalog extends DriftProfileCatalog implements HangarCatalog {
   }
 
   static String? _headline(String type, Map<Measure, MeasureValue>? values) {
-    final attribute = _headlineOf[type];
-    if (attribute == null || values == null) return null;
-    final value = attribute.format(values);
-    if (value == null) return null;
+    if (values == null) return null;
+    for (final attribute in _headlineOf[type] ?? const <LoreAttribute>[]) {
+      final value = attribute.format(values);
+      if (value != null) return _labelled(attribute, value);
+    }
+    return null;
+  }
+
+  static String _labelled(LoreAttribute attribute, String value) {
     final label = attribute.label;
     // "545.6 DPS (278.9 sustained)" names itself already.
     if (value.contains(label)) return value;

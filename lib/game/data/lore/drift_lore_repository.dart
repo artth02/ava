@@ -42,6 +42,14 @@ const _itemMeasureFacts = [
   LoreAttribute.tracking,
   LoreAttribute.radarSignature,
   LoreAttribute.temperature,
+  LoreAttribute.damageReduction,
+  LoreAttribute.gforce,
+  LoreAttribute.radiation,
+  LoreAttribute.carryCapacity,
+  LoreAttribute.precision,
+  LoreAttribute.projectileSpeed,
+  LoreAttribute.weaponModifiers,
+  LoreAttribute.zoom,
 ];
 const _shipCrewFacts = [LoreAttribute.crew, LoreAttribute.cargo];
 const _shipMeasureFacts = [

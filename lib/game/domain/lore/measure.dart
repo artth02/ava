@@ -64,6 +64,48 @@ enum Measure {
   temperatureMin(unit: '°C'),
   temperatureMax(unit: '°C'),
 
+  /// Personal armor: the share of a hit it takes off the body part it
+  /// covers (the API's damage multiplier 0.8 is 20). Physical, energy,
+  /// thermal, distortion and biochemical are the same on every armor row;
+  /// stun is its own.
+  damageReduction(unit: '%'),
+  stunReduction(unit: '%'),
+
+  /// Personal armor: how it changes the wearer's g-force tolerance (a flight
+  /// suit +90, heavy armor down to −50 for the core); the pieces add up.
+  gforceResistance(unit: '%'),
+  radiationCapacity(unit: 'REM'),
+  radiationScrub(unit: 'REM/s'),
+
+  /// Armor and clothing: what its own pockets hold (`inventory.scu`; the
+  /// description's "Carrying Capacity" text is often stale).
+  carryCapacity(unit: 'µSCU'),
+
+  /// A personal weapon's hip-fire cone, in degrees: its narrowest, its
+  /// widest, how much each shot opens it and how fast it closes again.
+  spreadMin(unit: '°'),
+  spreadMax(unit: '°'),
+  spreadPerShot(unit: '°'),
+  spreadRecovery(unit: '°/s'),
+  projectileSpeed(unit: 'm/s'),
+
+  /// A personal weapon's shot keeps its full damage out to here.
+  falloffStart(unit: 'm'),
+
+  /// A weapon attachment's effect, as the multiplier it applies (0.7: 30%
+  /// less recoil). Only stored when it changes something (not 1).
+  recoilMultiplier(),
+  spreadMinMultiplier(),
+  spreadMaxMultiplier(),
+  damageMultiplier(),
+  fireRateMultiplier(),
+  projectileSpeedMultiplier(),
+
+  /// An optic's magnification, and its second setting when that zooms
+  /// further.
+  zoom(unit: 'x'),
+  zoomMax(unit: 'x'),
+
   // What a component takes from and gives to the ship (the game's own
   // power and coolant segments, no unit), from its `resource_network`.
   powerDraw(),

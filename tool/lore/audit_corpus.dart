@@ -351,9 +351,18 @@ void _blueprints(List<Map<String, dynamic>> blueprints, List<Map<String, dynamic
           '${unawarded.length > _examples ? ', …' : ''}'}');
 }
 
+/// "12/68": items of [kind] with any of [measures].
+String _shareAny(List<Map<String, dynamic>> items, Map<String, Set<String>> measuresOf, String kind,
+    Set<String> measures) {
+  final ofKind = [for (final i in items) if (i['kind'] == kind) i['id'] as String];
+  final have = ofKind.where((id) => measuresOf[id]?.any(measures.contains) ?? false).length;
+  return '$have/${ofKind.length}';
+}
+
 /// What the full item list and the ports hold: items per kind, simulator-only
-/// parts, the ports a loadout editor draws, and whether the parts the
-/// simulator needs are there on every ship.
+/// parts, the ports a loadout editor draws (ships', ship parts', personal
+/// gear's), personal gear stats, and whether the parts the simulator needs
+/// are there on every ship.
 void _itemsAndPorts(List<Map<String, dynamic>> items, List<Map<String, dynamic>> ports,
     List<Map<String, dynamic>> attributes) {
   _out('\n== Items and ports');
@@ -390,19 +399,35 @@ void _itemsAndPorts(List<Map<String, dynamic>> items, List<Map<String, dynamic>>
       'shields ${share('shield', 'powerDraw')}, quantum drives ${share('quantumDrive', 'powerDraw')}, '
       'guns ${share('weaponGun', 'powerDraw')}, other ship parts ${share('component', 'powerDraw')}');
 
+  // Personal gear: what a loadout's stats read.
+  _out('   gear: armor damage reduction ${share('armor', 'damageReduction')}, g-force '
+      '${share('armor', 'gforceResistance')}, radiation ${share('armor', 'radiationCapacity')}, '
+      'pockets ${share('armor', 'carryCapacity')}; fpsWeapon spread ${share('fpsWeapon', 'spreadMin')}, '
+      'projectile speed ${share('fpsWeapon', 'projectileSpeed')}, falloff ${share('fpsWeapon', 'falloffStart')}; '
+      'attachments with a modifier or zoom '
+      '${_shareAny(items, measuresOf, 'attachment', const {'recoilMultiplier', 'spreadMinMultiplier', 'damageMultiplier', 'fireRateMultiplier', 'projectileSpeedMultiplier', 'zoom', 'ammoCapacity'})}');
+
+  final kindOf = {for (final i in items) i['id'] as String: i['kind'] as String};
   final shipPorts = <String, List<Map<String, dynamic>>>{};
-  var itemPorts = 0;
+  var partPorts = 0;
+  final gearPorts = <String, int>{};
   for (final p in ports) {
     if (p['ownerKind'] == 'ship') {
       (shipPorts[p['ownerId'] as String] ??= []).add(p);
     } else {
-      itemPorts++;
+      final kind = kindOf[p['ownerId']];
+      if (kind == 'armor' || kind == 'fpsWeapon') {
+        gearPorts.update(kind!, (n) => n + 1, ifAbsent: () => 1);
+      } else {
+        partPorts++;
+      }
     }
   }
   final counts = [for (final l in shipPorts.values) l.length]..sort();
-  _out('   ports: ${ports.length - itemPorts} on ${shipPorts.length} ships '
+  _out('   ports: ${shipPorts.values.fold(0, (n, l) => n + l.length)} on ${shipPorts.length} ships '
       '(median ${counts.isEmpty ? 0 : counts[counts.length ~/ 2]}, max ${counts.isEmpty ? 0 : counts.last}), '
-      '$itemPorts on ship parts');
+      '$partPorts on ship parts, ${gearPorts['armor'] ?? 0} on armor, ${gearPorts['fpsWeapon'] ?? 0} on '
+      'personal weapons');
 
   // What the simulator can't do without: a ship with a power plant port
   // whose stock is missing.

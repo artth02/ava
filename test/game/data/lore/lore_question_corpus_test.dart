@@ -233,6 +233,43 @@ Future<void> _seedFixture(UniverseDatabase db) async {
         description: 'Rely on the Ranger to guide you through the stars.',
       ));
 
+  // Personal gear, with the live 4.10 values.
+  await db.into(db.manufacturers).insert(ManufacturersCompanion.insert(id: 'BEHR', name: 'Behring'));
+  await db.into(db.items).insert(ItemsCompanion.insert(
+        id: 'rrs_armor_heavy_core_01',
+        name: 'Palatino Core',
+        nameNorm: 'palatino core',
+        family: 'RRS:Char_Armor_Torso:Heavy',
+        kind: ItemKind.armor.name,
+        type: 'Char_Armor_Torso',
+        subType: const Value('Heavy'),
+        description: 'Heavy body armor.',
+      ));
+  await putMeasures(db, EntityKind.item, 'rrs_armor_heavy_core_01', {
+    Measure.damageReduction: 40,
+    Measure.stunReduction: 60,
+    Measure.gforceResistance: -50,
+    Measure.temperatureMin: -70,
+    Measure.temperatureMax: 100,
+  });
+  await db.into(db.items).insert(ItemsCompanion.insert(
+        id: 'behr_rifle_ballistic_01',
+        name: 'P4-AR Rifle',
+        nameNorm: 'p4 ar rifle',
+        family: 'BEHR:WeaponPersonal:AssaultRifle',
+        kind: ItemKind.fpsWeapon.name,
+        type: 'WeaponPersonal',
+        subType: const Value('Medium'),
+        manufacturerId: const Value('BEHR'),
+        description: 'An assault rifle.',
+      ));
+  await putMeasures(db, EntityKind.item, 'behr_rifle_ballistic_01', {
+    Measure.dps: 162,
+    Measure.spreadMin: 0.18,
+    Measure.spreadMax: 5,
+    Measure.projectileSpeed: 550,
+  });
+
   await db.into(db.ships).insert(ShipsCompanion.insert(
         id: 'AEGS_Gladius',
         name: 'Gladius',

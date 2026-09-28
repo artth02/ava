@@ -664,7 +664,14 @@ DPS?" and the simulator's reference, as are what the simulator reads (corpus
 v9): a part's draw range, generation, `power_ranges` and a plant's EM per
 segment; a gun's sustained DPS; the armor's signal multipliers; a ship's power
 pools (`weaponPool`, `shieldsMax`) and the turrets its pilot can slave
-(`pilotTurrets`). With ~8,000 names, `EntityIndex`'s fuzzy
+(`pilotTurrets`). Personal gear too (corpus v10): armor's damage and stun
+reduction, g-force resistance, radiation and pockets, a personal weapon's
+spread, projectile speed and falloff start, an attachment's multipliers and
+zoom, each from the structured field, never the hand-written description
+(its "Carrying Capacity" and "Effective Range" are often stale); armor and
+personal weapons keep their ports (`kPersonalKindsWithPorts`: carry slots,
+attachment slots) for the Loadout tab, and "what's the damage reduction of
+the Palatino Core?" is an attribute question like any other. With ~8,000 names, `EntityIndex`'s fuzzy
 pass (`FuzzyNamePool`) computes each name's phonetic key once and only looks
 at names within the edit budget's length; a family-type alias ("sniper
 rifle") is built only for `kFamilyAliasApiTypes` (an armor `sub_type` like

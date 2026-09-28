@@ -2,6 +2,24 @@
   "_comment": "Real questions from live testing, run end to end (parser -> EntityIndex -> repository -> decide -> template) by test/game/data/lore/lore_question_corpus_test.dart: against a small fixture DB in every `flutter test`, and against the real corpus when AVA_LORE_DB points at a universe.sqlite. `about` = QuestionFrame.askedAbout labels; `contains`/`notContains` are checked against the reply text; `order` lists substrings that must appear in that order. Expectations are phrased so they hold for the fixture and the real corpus alike. `gap: true` = a known miss: reported, never fails; drop the flag once it passes.",
   "cases": [
     {
+      "ask": "What's the damage reduction of the Palatino Core?",
+      "about": ["damage reduction"],
+      "contains": ["The Palatino Core takes 40% (60% against stun) off each hit."],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What's the g-force resistance of the Palatino Core?",
+      "about": ["g-force resistance"],
+      "contains": ["The Palatino Core changes its wearer's g-force tolerance by -50%."],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "How accurate is the P4-AR Rifle?",
+      "about": ["spread"],
+      "contains": ["The P4-AR Rifle has a spread of 0.18-5°."],
+      "notContains": ["I don't have"]
+    },
+    {
       "ask": "What's the mass of the Panther Repeater?",
       "about": ["mass"],
       "contains": ["The CF-337 Panther Repeater weighs 200 kg."],

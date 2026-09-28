@@ -5,7 +5,7 @@
 library;
 
 /// Bumped on any ingest/schema shape change (not on a routine data refresh).
-const int kCorpusVersion = 9;
+const int kCorpusVersion = 10;
 
 /// Star Citizen LIVE version this corpus targets, for display and staleness
 /// checks. Best-effort — set to whatever `version`/`game_version` the API
@@ -126,6 +126,12 @@ const Set<String> kItemKindsWithPorts = {
   'weaponGun', 'missileRack', 'shield', 'powerPlant', 'cooler', 'quantumDrive', 'utility',
   'component', 'mining',
 };
+
+/// The personal gear whose ports make a pilot's own loadout: what an
+/// undersuit, core, legs or backpack carries (weapons, magazines, med pens,
+/// gadgets) and a weapon's attachment slots (optic, barrel, underbarrel,
+/// magazine).
+const Set<String> kPersonalKindsWithPorts = {'armor', 'fpsWeapon'};
 
 /// API item types whose family line is a phrase pilots say for the whole
 /// line ("laser repeater", "sniper rifle", "power plant"): `EntityIndex`

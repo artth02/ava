@@ -220,6 +220,12 @@ String _predicate(LoreAttribute attr, String value) => switch (attr) {
       // A ship's total already says "DPS (… sustained)".
       LoreAttribute.dps => value.endsWith(')') ? 'deals $value' : 'deals $value DPS',
       LoreAttribute.temperature => 'keeps its wearer alive from $value',
+      LoreAttribute.damageReduction => 'takes $value off each hit',
+      LoreAttribute.gforce => 'changes its wearer\'s g-force tolerance by $value',
+      LoreAttribute.radiation => 'holds off $value of radiation',
+      LoreAttribute.carryCapacity => 'carries $value',
+      LoreAttribute.weaponModifiers => 'changes $value',
+      LoreAttribute.zoom => 'zooms $value',
       LoreAttribute.size => 'is size $value',
       LoreAttribute.grade => 'is grade $value',
       LoreAttribute.manufacturer => 'is made by $value',

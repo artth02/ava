@@ -132,7 +132,7 @@ Future<void> main(List<String> args) async {
           '${unmappedTypes.entries.map((e) => '${e.key} ${e.value}').join(', ')}');
     }
     _log('  ports: ${draft.ports.where((p) => p.ownerKind == EntityKind.ship).length} on ships, '
-        '${draft.ports.where((p) => p.ownerKind == EntityKind.item).length} on ship parts '
+        '${draft.ports.where((p) => p.ownerKind == EntityKind.item).length} on items (ship parts, armor, personal weapons) '
         '($unknownStock item ports name an item the API list lacks)');
 
     _log('commodities...');
