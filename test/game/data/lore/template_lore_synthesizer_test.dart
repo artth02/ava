@@ -178,6 +178,20 @@ void main() {
         "Not sure I have exactly that. Here's what I know: Titanium is a trade commodity.");
   });
 
+  test('a gun with sustained DPS says DPS once in its stat line', () async {
+    final synth = TemplateLoreSynthesizer(random: Random(1));
+    const item = LoreCandidate(
+      ref: EntityRef(kind: EntityKind.item, id: 'p', name: 'CF-337 Panther Repeater'),
+      facts: {'type': 'WeaponGun', 'class': 'laser repeater', 'dps': '545.6 DPS (278.9 sustained)'},
+    );
+    final frame = QuestionFrame(rawText: 'tell me about the panther repeater', kind: QuestionKind.describe);
+    final reply = await synth.synthesize(
+        Answer(LoreContext(frame: frame, candidates: const [item])),
+        languageTag: 'en-US');
+    expect(reply.answer, contains('It deals 545.6 DPS (278.9 sustained).'));
+    expect(reply.answer, isNot(contains('sustained) DPS')));
+  });
+
   test('an attribute question answers that fact alone, in one sentence — no '
       'identity line, not the whole stat block (real feedback on "mass" and '
       '"range of the Panther Repeater")', () async {

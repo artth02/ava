@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/net/disk_image_cache.dart';
 import '../../game/data/profile/drift_hangar_catalog.dart';
 import '../../game/domain/loadout/loadout.dart';
+import '../../game/domain/loadout/loadout_simulator.dart';
 import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/profile/hangar_catalog.dart';
 import '../../game/domain/profile/pilot_profile.dart';
@@ -69,6 +70,58 @@ final shipLoadoutProvider = FutureProvider.family<ShipLoadoutView?, String>((
       if (s.itemId != null) s.itemId!,
   });
   return ShipLoadoutView(ship: ship, slots: slots, parts: parts);
+});
+
+/// Which power mode the editor's stats show (session state).
+final powerModeProvider = StateProvider<PowerMode>((_) => PowerMode.shields);
+
+/// The pips the pilot set, per owned ship and mode: draw path → segments
+/// (`simulateLoadout`'s allocation). Session state: a new launch starts at
+/// the stock totals' every-part-at-its-most.
+final pipsProvider =
+    StateProvider.family<Map<String, double>, ({String ownedShipId, PowerMode mode})>((_, _) => const {});
+
+/// What the simulator needs besides the port tree, fetched once per
+/// loadout (a pip only re-runs the simulation, never the queries).
+class SimInputs {
+  const SimInputs({required this.slots, required this.specs, required this.stats, required this.ship});
+
+  final List<LoadoutSlot> slots;
+  final Map<String, ItemSpec> specs;
+  final Map<String, Map<Measure, MeasureValue>> stats;
+  final Map<Measure, MeasureValue> ship;
+}
+
+final simInputsProvider = FutureProvider.family<SimInputs?, String>((ref, ownedShipId) async {
+  final view = await ref.watch(shipLoadoutProvider(ownedShipId).future);
+  final catalog = await ref.watch(hangarCatalogProvider.future);
+  if (view == null || catalog == null) return null;
+  final ids = {
+    for (final s in view.slots)
+      if (s.itemId != null) s.itemId!,
+  };
+  return SimInputs(
+    slots: view.slots,
+    specs: await catalog.items(ids),
+    stats: await catalog.partStats(ids),
+    ship: await catalog.shipStats(view.ship.shipId),
+  );
+});
+
+/// The owned ship's stats in the chosen mode with the pilot's pips; null
+/// until the inputs are in.
+final loadoutStatsProvider = Provider.family<LoadoutStats?, String>((ref, ownedShipId) {
+  final inputs = ref.watch(simInputsProvider(ownedShipId)).value;
+  if (inputs == null) return null;
+  final mode = ref.watch(powerModeProvider);
+  return simulateLoadout(
+    slots: inputs.slots,
+    specs: inputs.specs,
+    stats: inputs.stats,
+    ship: inputs.ship,
+    mode: mode,
+    allocation: ref.watch(pipsProvider((ownedShipId: ownedShipId, mode: mode))),
+  );
 });
 
 final showPicturesProvider = NotifierProvider<ShowPictures, bool>(ShowPictures.new);

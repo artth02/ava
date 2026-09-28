@@ -15,6 +15,7 @@ import '../../../domain/loadout/loadout.dart';
 import '../../../domain/lore/lore_entities.dart';
 import '../../../domain/profile/hangar_catalog.dart';
 import '../../../domain/profile/pilot_profile.dart';
+import 'hangar_stats_panel.dart';
 import 'hangar_widgets.dart';
 
 /// The part types a pilot swaps. A port is shown when it takes one of
@@ -275,6 +276,15 @@ class ShipEditor extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 12),
+        LoadoutStatsPanel(
+          ownedShipId: ship.id,
+          parts: v.parts,
+          labelOf: (path) {
+            final slot = v.slots.where((s) => s.port.path == path).firstOrNull;
+            return slot == null ? path : portLabel(slot.port);
+          },
+        ),
+        const SizedBox(height: 4),
         if (shown.isEmpty) HangarEmpty(l10n.hangarNoLoadout),
         for (final c in categories) ...[
           Padding(

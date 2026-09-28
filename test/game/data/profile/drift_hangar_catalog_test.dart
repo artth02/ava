@@ -45,6 +45,7 @@ void main() {
     await item('gimbal', 'VariPuck S3 Gimbal Mount', 'Turret', subType: 'GunTurret', size: 3);
     await item('allstop', 'AllStop', 'Shield', size: 1);
     await putMeasures(db, EntityKind.item, 'panther', {Measure.dps: 1193});
+    await putMeasures(db, EntityKind.item, 'badger', {Measure.dps: 400, Measure.dpsSustained: 210});
     await db.into(db.shops).insert(ShopsCompanion.insert(id: 'shop', name: 'Centermass'));
     await db.into(db.shopInventory).insert(ShopInventoryCompanion.insert(
         shopId: 'shop', itemId: 'panther', priceBuy: const Value(8379.0)));
@@ -75,6 +76,7 @@ void main() {
     expect(panther.headline, 'DPS 1,193');
     expect(panther.price, 7900.0, reason: 'the cheapest terminal');
     expect(parts.last.price, isNull);
+    expect(parts.last.headline, '400 DPS (210 sustained)', reason: 'DPS said once');
   });
 
   test('a port with no type takes nothing', () async {

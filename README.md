@@ -74,6 +74,10 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   it sells for, items, blueprints with their mission drops, and a history with Undo.
   What you say aloud shows up there at once. Pictures are opt-in (fetched once, kept
   on disk)
+- ✅ Loadout simulation in the Hangar: power, cooling, EM and IR signature, pilot DPS,
+  missiles, shields and quantum for your fit, in shields or quantum mode, with power
+  pips. A stock ship adds up to the wiki's own published numbers (checked across all
+  290 ships, see [docs/loadout-simulation.md](docs/loadout-simulation.md))
 - ✅ Logs tab beside the chat: per-command trace and the keys a recognised-but-disabled
   command *would* have pressed; a compact view keeps just the voice bars and the latest
   exchange

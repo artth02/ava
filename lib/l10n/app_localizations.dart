@@ -1398,6 +1398,138 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Hangar'**
   String get hangarSourceManual;
+
+  /// Power mode: shields on, quantum drive off.
+  ///
+  /// In en, this message translates to:
+  /// **'Shields up'**
+  String get hangarModeShields;
+
+  /// Power mode: quantum drive on, shields off.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum travel'**
+  String get hangarModeQuantum;
+
+  /// No description provided for @hangarStatPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Power'**
+  String get hangarStatPower;
+
+  /// No description provided for @hangarStatCooling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooling'**
+  String get hangarStatCooling;
+
+  /// No description provided for @hangarStatEm.
+  ///
+  /// In en, this message translates to:
+  /// **'EM'**
+  String get hangarStatEm;
+
+  /// No description provided for @hangarStatIr.
+  ///
+  /// In en, this message translates to:
+  /// **'IR'**
+  String get hangarStatIr;
+
+  /// No description provided for @hangarStatDps.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot DPS'**
+  String get hangarStatDps;
+
+  /// No description provided for @hangarStatAlpha.
+  ///
+  /// In en, this message translates to:
+  /// **'Alpha'**
+  String get hangarStatAlpha;
+
+  /// No description provided for @hangarStatMissiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Missiles'**
+  String get hangarStatMissiles;
+
+  /// No description provided for @hangarStatShields.
+  ///
+  /// In en, this message translates to:
+  /// **'Shields'**
+  String get hangarStatShields;
+
+  /// No description provided for @hangarStatQuantum.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum'**
+  String get hangarStatQuantum;
+
+  /// No description provided for @hangarUsedOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {total}'**
+  String hangarUsedOf(String used, String total);
+
+  /// No description provided for @hangarSustained.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} sustained'**
+  String hangarSustained(String value);
+
+  /// No description provided for @hangarMissileDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}, {damage} damage'**
+  String hangarMissileDamage(int count, String damage);
+
+  /// No description provided for @hangarShieldValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{hp} HP, {regen}/s'**
+  String hangarShieldValue(String hp, String regen);
+
+  /// Shield stat in quantum travel, when the shields are off.
+  ///
+  /// In en, this message translates to:
+  /// **'off'**
+  String get hangarShieldsOff;
+
+  /// No description provided for @hangarPips.
+  ///
+  /// In en, this message translates to:
+  /// **'POWER PIPS'**
+  String get hangarPips;
+
+  /// Button: every part back to its most power segments.
+  ///
+  /// In en, this message translates to:
+  /// **'All at most'**
+  String get hangarPipsReset;
+
+  /// The guns' shared power pool, one pip row.
+  ///
+  /// In en, this message translates to:
+  /// **'Weapons'**
+  String get hangarWeaponsPool;
+
+  /// No description provided for @hangarOverPower.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} segments more than the plant makes: take pips off something.'**
+  String hangarOverPower(String amount);
+
+  /// No description provided for @hangarOverCooling.
+  ///
+  /// In en, this message translates to:
+  /// **'More heat than the coolers carry off.'**
+  String get hangarOverCooling;
+
+  /// No description provided for @hangarUnknownParts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 part isn\'t in the data: its draw is missing.} other{{count} parts aren\'t in the data: their draw is missing.}}'**
+  String hangarUnknownParts(int count);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

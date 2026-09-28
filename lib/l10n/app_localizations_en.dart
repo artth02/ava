@@ -733,4 +733,88 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get hangarSourceManual => 'Hangar';
+
+  @override
+  String get hangarModeShields => 'Shields up';
+
+  @override
+  String get hangarModeQuantum => 'Quantum travel';
+
+  @override
+  String get hangarStatPower => 'Power';
+
+  @override
+  String get hangarStatCooling => 'Cooling';
+
+  @override
+  String get hangarStatEm => 'EM';
+
+  @override
+  String get hangarStatIr => 'IR';
+
+  @override
+  String get hangarStatDps => 'Pilot DPS';
+
+  @override
+  String get hangarStatAlpha => 'Alpha';
+
+  @override
+  String get hangarStatMissiles => 'Missiles';
+
+  @override
+  String get hangarStatShields => 'Shields';
+
+  @override
+  String get hangarStatQuantum => 'Quantum';
+
+  @override
+  String hangarUsedOf(String used, String total) {
+    return '$used of $total';
+  }
+
+  @override
+  String hangarSustained(String value) {
+    return '$value sustained';
+  }
+
+  @override
+  String hangarMissileDamage(int count, String damage) {
+    return '$count, $damage damage';
+  }
+
+  @override
+  String hangarShieldValue(String hp, String regen) {
+    return '$hp HP, $regen/s';
+  }
+
+  @override
+  String get hangarShieldsOff => 'off';
+
+  @override
+  String get hangarPips => 'POWER PIPS';
+
+  @override
+  String get hangarPipsReset => 'All at most';
+
+  @override
+  String get hangarWeaponsPool => 'Weapons';
+
+  @override
+  String hangarOverPower(String amount) {
+    return '$amount segments more than the plant makes: take pips off something.';
+  }
+
+  @override
+  String get hangarOverCooling => 'More heat than the coolers carry off.';
+
+  @override
+  String hangarUnknownParts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parts aren\'t in the data: their draw is missing.',
+      one: '1 part isn\'t in the data: its draw is missing.',
+    );
+    return '$_temp0';
+  }
 }

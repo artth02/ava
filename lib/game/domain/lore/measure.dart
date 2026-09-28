@@ -65,12 +65,37 @@ enum Measure {
   temperatureMax(unit: '°C'),
 
   // What a component takes from and gives to the ship (the game's own
-  // power and coolant segments, no unit), from `resource_network.usage`.
+  // power and coolant segments, no unit), from its `resource_network`.
   powerDraw(),
   powerDrawMin(),
   coolantDraw(),
+  coolantDrawMin(),
+  powerGeneration(),
+  coolantGeneration(),
   distortionMax(),
   componentHealth(unit: 'HP'),
+
+  /// A power plant's EM per power segment the ship uses.
+  emPerSegment(),
+
+  /// How well a part works on fewer power segments than its most:
+  /// `start:modifier` pairs from its first state's `power_ranges` ("1:0.7
+  /// 2:0.85 3:1": a shield on one segment runs at 70%).
+  powerRanges(isText: true),
+
+  /// A ship armor's signature multipliers (1.13: 13% louder).
+  signalEm(),
+  signalIr(),
+  signalCrossSection(),
+
+  /// A ship's power pools (`power_pools`): the segments all its guns share,
+  /// and how many shield generators can be on at once.
+  weaponPool(),
+  shieldsMax(),
+
+  /// A ship's turrets the pilot can slave (their top-level port names,
+  /// space-separated): their guns count as the pilot's DPS.
+  pilotTurrets(isText: true),
 
   // A ship's stock totals as the API computes them (vehicle `weaponry`,
   // `power`, `cooling`, `signature`): what a pilot flies out of the store

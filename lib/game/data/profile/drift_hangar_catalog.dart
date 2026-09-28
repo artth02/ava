@@ -150,6 +150,8 @@ class DriftHangarCatalog extends DriftProfileCatalog implements HangarCatalog {
     final value = attribute.format(values);
     if (value == null) return null;
     final label = attribute.label;
+    // "545.6 DPS (278.9 sustained)" names itself already.
+    if (value.contains(label)) return value;
     return '${label[0].toUpperCase()}${label.substring(1)} $value';
   }
 
@@ -185,6 +187,14 @@ class DriftHangarCatalog extends DriftProfileCatalog implements HangarCatalog {
   @override
   Future<BlueprintInfo?> blueprint(String id) async =>
       (await loadBlueprintInfos(_db, await _db.blueprintsByIds([id]))).firstOrNull;
+
+  @override
+  Future<Map<String, Map<Measure, MeasureValue>>> partStats(Iterable<String> ids) =>
+      _db.attributesOf(EntityKind.item, ids.toSet());
+
+  @override
+  Future<Map<Measure, MeasureValue>> shipStats(String shipId) async =>
+      (await _db.attributesOf(EntityKind.ship, [shipId]))[shipId] ?? const {};
 
   @override
   Future<Map<String, String>> pictures(EntityKind kind, Iterable<String> ids) async {

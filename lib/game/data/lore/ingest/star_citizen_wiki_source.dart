@@ -49,6 +49,44 @@ Object? _at(Object? json, String path) {
   return node;
 }
 
+/// The first state's `power_ranges` as "start:modifier" pairs ("1:0.7 2:0.85
+/// 3:1"); null when there are none, or all run at full whatever the power
+/// (a power plant's).
+String? _powerRanges(Map json) {
+  final states = _at(json, 'resource_network.states');
+  if (states is! List || states.isEmpty || states.first is! Map) return null;
+  final ranges = (states.first as Map)['power_ranges'];
+  if (ranges is! List) return null;
+  final pairs = <String>[];
+  var any = false;
+  for (final r in ranges.whereType<Map>()) {
+    final start = _num(r['start']);
+    final modifier = _num(r['modifier']);
+    if (start == null || modifier == null) continue;
+    if (modifier != 1) any = true;
+    pairs.add('${_plain(start)}:${_plain(modifier)}');
+  }
+  return any ? pairs.join(' ') : null;
+}
+
+/// The top-level ports of the turrets a pilot can slave, from a vehicle's
+/// `turrets` (`{manned: [...], remote: [...], ...}`, each with
+/// `hardpoint_name` and `is_pilot_slaveable`), space-separated; null for
+/// none.
+String? _pilotTurrets(Object? turrets) {
+  if (turrets is! Map) return null;
+  final ports = <String>{
+    for (final group in turrets.values)
+      if (group is List)
+        for (final t in group.whereType<Map>())
+          if (t['is_pilot_slaveable'] == true && t['hardpoint_name'] is String) t['hardpoint_name'] as String,
+  };
+  return ports.isEmpty ? null : (ports.toList()..sort()).join(' ');
+}
+
+/// 3, not 3.0; 0.85 as is.
+String _plain(num v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
+
 /// A missile's `signal_type` as said aloud: "CrossSection" ->
 /// "cross-section", "Infrared" -> "infrared". Null for anything else, never
 /// guessed.
@@ -380,8 +418,9 @@ const _kFoundAtNotes = {
 /// and ship-exclusive components legitimately have no separate manufacturer
 /// and must not be filtered out). One exception: a ship part with no
 /// description but a `resource_network` (a flight controller, a fuel tank)
-/// is real, ships hold it, and the loadout simulator needs what it draws —
-/// it comes back unlisted ([ItemDraft.listed] false: no name, no chunk).
+/// or an `armor` block (the hull armor's signal multipliers) is real, ships
+/// hold it, and the loadout simulator needs it — it comes back unlisted
+/// ([ItemDraft.listed] false: no name, no chunk).
 ///
 /// Its stats (mass, rarity; DPS/rate of fire/range for a weapon; power and
 /// coolant draw for a ship part; temperature range for armor) come back as
@@ -400,7 +439,10 @@ const _kFoundAtNotes = {
   final description = _localized(json['description']) ?? '';
   final listed = description.isNotEmpty && !description.toUpperCase().contains('PLACEHOLDER');
   final shipPart = kItemKindsWithPorts.contains(kind);
-  if (!listed && !(shipPart && json['resource_network'] is Map)) return null;
+  // A ship's hull armor draws nothing, but its signal multipliers scale the
+  // whole ship's signature.
+  final simulated = json['resource_network'] is Map || json['armor'] is Map;
+  if (!listed && !(shipPart && simulated)) return null;
 
   final name = json['name'] as String? ?? json['class_name'] as String? ?? 'Unknown';
   final id = _text(json['class_name'] as String?) ?? json['uuid'] as String;
@@ -448,10 +490,15 @@ const _kFoundAtNotes = {
     ?number(Measure.mass, json['mass']),
     ?AttributeDraft.text(EntityKind.item, id, Measure.rarity, json['rarity']),
     if (gun != null) ...[
-      ?number(Measure.dps, firstMode is Map ? firstMode['damage_per_second'] : null),
+      // The API's own totals first (what a ship's pilot DPS adds up), the
+      // first fire mode's for a gun without them.
+      ?number(Measure.dps,
+          _at(gun, 'damage.burst') ?? (firstMode is Map ? firstMode['damage_per_second'] : null)),
       ?number(Measure.rateOfFire, gun['rpm']),
       ?number(Measure.range, gun['range']),
-      ?number(Measure.alphaDamage, gun['damage_per_shot']),
+      ?number(Measure.alphaDamage, _at(gun, 'damage.alpha_total') ?? gun['damage_per_shot']),
+      // What it keeps up over a minute once heat or the capacitor bites.
+      ?number(Measure.dpsSustained, _at(gun, 'damage.sustained_60s')),
       // Energy weapons draw from a capacitor: capacity 0, no magazine.
       if (ammo != null && ammo > 0) ?number(Measure.ammoCapacity, ammo),
     ],
@@ -459,9 +506,19 @@ const _kFoundAtNotes = {
       ?number(Measure.temperatureMin, temperature['min']),
       ?number(Measure.temperatureMax, temperature['max']),
     ],
+    // As the network lists them: which of them a ship's totals count is the
+    // simulator's business (docs/loadout-simulation.md).
     ?number(Measure.powerDraw, _at(usage, 'power.max')),
     ?number(Measure.powerDrawMin, _at(usage, 'power.min')),
     ?number(Measure.coolantDraw, _at(usage, 'coolant.max')),
+    ?number(Measure.coolantDrawMin, _at(usage, 'coolant.min')),
+    ?number(Measure.powerGeneration, _at(json, 'resource_network.generation.power')),
+    ?number(Measure.coolantGeneration, _at(json, 'resource_network.generation.coolant')),
+    ?number(Measure.emPerSegment, _at(json, 'emission.em_per_segment')),
+    ?AttributeDraft.text(EntityKind.item, id, Measure.powerRanges, _powerRanges(json)),
+    ?number(Measure.signalEm, _at(json, 'armor.signal_electromagnetic')),
+    ?number(Measure.signalIr, _at(json, 'armor.signal_infrared')),
+    ?number(Measure.signalCrossSection, _at(json, 'armor.signal_cross_section')),
     ?number(Measure.distortionMax, _at(json, 'distortion.max')),
     ?number(Measure.componentHealth, _at(json, 'durability.health')),
     ?number(Measure.shieldHp, _at(json, 'shield.max_health')),
@@ -691,6 +748,11 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
     ?number(Measure.agilityRoll, field(json['agility'], 'roll')),
     ?number(Measure.hydrogenFuel, field(json['fuel'], 'capacity')),
     ?number(Measure.armorHp, field(json['armor'], 'health')),
+    // The hull armor's signal multipliers, here even when no port holds an
+    // armor part (ground vehicles).
+    ?number(Measure.signalEm, field(json['armor'], 'signal_electromagnetic')),
+    ?number(Measure.signalIr, field(json['armor'], 'signal_infrared')),
+    ?number(Measure.signalCrossSection, field(json['armor'], 'signal_cross_section')),
     ?number(Measure.insuranceClaim, field(json['insurance'], 'claim_time')),
     // Radar detectability — real per-ship numbers, verified against the
     // live API (docs/lore-corpus-sources.md).
@@ -709,6 +771,9 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
     ?number(Measure.dps, _at(json, 'weaponry.pilot_dps')),
     ?number(Measure.dpsSustained, _at(json, 'weaponry.pilot_sustained_dps')),
     ?number(Measure.alphaDamage, _at(json, 'weaponry.pilot_alpha')),
+    ?AttributeDraft.text(EntityKind.ship, id, Measure.pilotTurrets, _pilotTurrets(json['turrets'])),
+    ?number(Measure.weaponPool, _at(json, 'power_pools.WeaponGun.size')),
+    ?number(Measure.shieldsMax, _at(json, 'power_pools.Shield.size')),
     ?number(Measure.powerSegments, _at(json, 'power.generation_segments')),
     ?number(Measure.powerUsedShields, _at(json, 'power.used_segments_shields')),
     ?number(Measure.powerUsedQuantum, _at(json, 'power.used_segments_quantum')),

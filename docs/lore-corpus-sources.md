@@ -176,7 +176,7 @@ stat = a new `Measure` value, the parser line that fills it, and the
 | Entity | Measures (unit) | Source field |
 |---|---|---|
 | any item | `mass` kg, `rarity` (text), `emissionIr`/`emissionEmIdle`/`emissionEmMax` | `mass`, `rarity`, `emission.ir/em_min/em_max` |
-| gun | `dps`, `rateOfFire` rpm, `range` m, `alphaDamage`, `ammoCapacity` rounds (only when > 0; an energy gun has a capacitor) | `vehicle_weapon.*` |
+| gun | `dps`, `dpsSustained` (over a minute), `rateOfFire` rpm, `range` m, `alphaDamage`, `ammoCapacity` rounds (only when > 0; an energy gun has a capacitor) | `vehicle_weapon.*` (`damage.burst`, `damage.sustained_60s`, `damage.alpha_total`, else the first fire mode) |
 | shield | `shieldHp` HP, `shieldRegen` HP/s | `shield.max_health`, `shield.regen_rate` |
 | power plant / cooler | `powerOutput`, `coolingRate` (the game's segment counts, no unit) | `power_plant.power_segment_generation`, `cooler.coolant_segment_generation` |
 | quantum drive | `quantumSpeed` m/s, `quantumSpool` s | `quantum_drive.standard_jump.drive_speed/spool_up_time` |
@@ -185,7 +185,10 @@ stat = a new `Measure` value, the parser line that fills it, and the
 | ship, stock totals | `dps` (pilot) with `dpsSustained`, `alphaDamage`, `powerSegments`, `powerUsedShields`/`Quantum`, `coolingSegments`, `coolingUsedShields`/`Quantum`, `emShields`/`emQuantum`, `irShields`/`irQuantum` | vehicle detail `weaponry`, `power`, `cooling`, `signature`: the API's own totals for the stock loadout, what the loadout simulator is checked against |
 | personal weapon | `dps`, `rateOfFire`, `range`, `alphaDamage`, `ammoCapacity` | `personal_weapon.*` |
 | armor | `temperatureMin`/`temperatureMax` °C | `temperature_resistance` |
-| ship part | `powerDraw`/`powerDrawMin`, `coolantDraw` (segments), `distortionMax`, `componentHealth` HP | `resource_network.usage`, `distortion.max`, `durability.health` |
+| ship part | `powerDraw`/`powerDrawMin`, `coolantDraw`/`coolantDrawMin` (segments), `powerGeneration`/`coolantGeneration`, `powerRanges` (text, "1:0.7 2:0.85 3:1": how it runs on fewer segments), `distortionMax`, `componentHealth` HP | `resource_network.usage`, `.generation`, first state's `power_ranges`, `distortion.max`, `durability.health` |
+| power plant | `emPerSegment` | `emission.em_per_segment` |
+| hull armor (a part, or the ship's own record) | `signalEm`, `signalIr`, `signalCrossSection` (multipliers) | `armor.signal_electromagnetic/infrared/cross_section` |
+| ship, for the simulator | `weaponPool` (segments all guns share; -1 is none), `shieldsMax` (generators that can be on), `pilotTurrets` (text: the turret ports the pilot can slave) | vehicle detail `power_pools.WeaponGun/Shield.size`, `turrets[].is_pilot_slaveable` |
 | mineral | `scannerSignal`, `miningInstability`, `miningResistance`, `rarity` (text) | Strata |
 
 **Units are never guessed.** The fuel capacities print bare because neither

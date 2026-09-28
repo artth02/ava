@@ -5,7 +5,7 @@
 library;
 
 /// Bumped on any ingest/schema shape change (not on a routine data refresh).
-const int kCorpusVersion = 8;
+const int kCorpusVersion = 9;
 
 /// Star Citizen LIVE version this corpus targets, for display and staleness
 /// checks. Best-effort — set to whatever `version`/`game_version` the API

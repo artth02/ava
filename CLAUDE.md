@@ -22,6 +22,7 @@ dart run tool/lore/fetch_sources.dart [--out tool/lore/out] [--cache tool/lore/c
 flutter run -d windows --release -t tool/lore/build_universe_db.dart   # lore corpus stage 2 alone: embeds normalized.json -> <app-support>/universe/universe.sqlite (needs the embedding model already installed)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`)
 dart run tool/lore/audit_corpus.dart   # where the corpus is missing data or can't be understood: stat coverage per kind, spoken names that don't resolve, alias groups, listings (reads normalized.json; run after every refresh)
+dart run tool/lore/sim_check.dart [--ship AEGS_Gladius] [--misses "pilot DPS"]   # the loadout simulator on every ship's stock loadout vs the API's published totals (power, cooling, EM, IR, pilot DPS): per-stat match counts, worst misses, named ships in full (reads normalized.json; run after a refresh or a simulator change)
 flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus (follow-up turns too) through the FULL pipeline with the installed LLM tier: question -> draft -> polished (or which guard kept the draft), time by stage per turn and the mean per stage; `AVA_LORE_MODEL=quality` for the 1.7B tier, `AVA_LLAMA_THREADS=N` to compare llama-server thread counts, `AVA_LORE_MODEL_FILE=<abs .gguf>` to try any model, `AVA_LORE_LANG=<tag>` for another reply language (each read from the environment, else `--dart-define`, so one `flutter build windows --release -t tool/lore/eval_lore.dart` runs any number of comparisons from the project root). Writes reports/eval_lore.txt and reports/eval_lore.json (changed / identical / rejected polishes, polish ms, token rates, every turn). Runs its own llama-server on :8179 (a running app keeps :8178). Overwrites build/windows Release ava.exe, like build_universe_db
 
 # Performance guard rails — run before/after any STT / parser / pipeline change
@@ -464,6 +465,23 @@ takes all ~980 paints) grouped by the API's category; the picker
 (`HangarCatalog.partsFor`) lists the listed parts whose type, sub type and
 size fit, with a headline stat and the cheapest terminal price.
 
+**Loadout simulation** (`simulateLoadout`,
+`lib/game/domain/loadout/loadout_simulator.dart`; model, sources and known
+misses in `docs/loadout-simulation.md`): the editor's stats panel (power,
+cooling, EM, IR, pilot DPS, missiles, shields, quantum) for the ship as the
+pilot has it, in shields or quantum mode, with power pips (session state,
+`pipsProvider`). At full power the rules are ScDataDumper's, the code behind
+the API's published stock totals (multi-plant power, the weapon pool cap,
+shields up to the shield pool, the quantum drive counted as heat, a part's
+draw as heat for radars and life support, EM per segment, IR by cooling
+share), so a stock ship simulates to the wiki's numbers:
+`tool/lore/sim_check.dart` checks all 290 (282-290 per power, cooling, EM and
+IR stat; Javelin and the Idris hold parts the item list lacks). The one
+deliberate difference: quantum-mode EM prices the power plant at the power
+drawn in that mode. Pips scale a part's draw, EM and coolant linearly between
+its least and most, and its output by its `power_ranges` modifier. A miss is
+documented, never tuned away.
+
 **Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
 (`chat_view.dart`): CHAT | LOGS | HANGAR tabs over `ChatView`, the unchanged
 `ConsoleLogView` or the Hangar (above), with `AskField` under all three. The chat is `chatLogProvider`
@@ -596,8 +614,9 @@ model").
 **Every wiki item, and ports** (schema 8). Stage 1 takes the whole `/items`
 list (~12,300 rows; `itemKindOf` in `corpus_manifest.dart` maps each API type
 to an `ItemKind`, an unknown one to `other` and the log). A ship part with no
-description but a `resource_network` is kept **unlisted** (`Items.listed`):
-simulator data, never a name, a chunk or a ranking's answer. A cosmetic
+description but a `resource_network` or an `armor` block (the hull armor's
+signal multipliers) is kept **unlisted** (`Items.listed`): simulator data,
+never a name, a chunk or a ranking's answer. A cosmetic
 colour variant (`kCosmeticItemKindNames`, `is_base_variant` false) is
 exact-match only (`EntityName.fuzzy`) with no chunk; a carryable named like a
 commodity is dropped (the commodity wins "where do I find Aphorite"). `Ports`/
@@ -606,7 +625,11 @@ commodity is dropped (the commodity wins "where do I find Aphorite"). `Ports`/
 `ShipLoadouts` stays the answer-facing stock summary of the same walk. A
 ship's stock totals as the API computes them (`dps` with `dpsSustained`,
 power/cooling segments, EM/IR per mode) are measures too: "what's the Gladius
-DPS?" and the simulator's reference. With ~8,000 names, `EntityIndex`'s fuzzy
+DPS?" and the simulator's reference, as are what the simulator reads (corpus
+v9): a part's draw range, generation, `power_ranges` and a plant's EM per
+segment; a gun's sustained DPS; the armor's signal multipliers; a ship's power
+pools (`weaponPool`, `shieldsMax`) and the turrets its pilot can slave
+(`pilotTurrets`). With ~8,000 names, `EntityIndex`'s fuzzy
 pass (`FuzzyNamePool`) computes each name's phonetic key once and only looks
 at names within the edit budget's length; a family-type alias ("sniper
 rifle") is built only for `kFamilyAliasApiTypes` (an armor `sub_type` like

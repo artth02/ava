@@ -478,5 +478,61 @@
   "hangarSourceTyped": "typed",
   "@hangarSourceTyped": {},
   "hangarSourceManual": "Hangar",
-  "@hangarSourceManual": {}
+  "@hangarSourceManual": {},
+  "hangarModeShields": "Shields up",
+  "@hangarModeShields": {"description": "Power mode: shields on, quantum drive off."},
+  "hangarModeQuantum": "Quantum travel",
+  "@hangarModeQuantum": {"description": "Power mode: quantum drive on, shields off."},
+  "hangarStatPower": "Power",
+  "@hangarStatPower": {},
+  "hangarStatCooling": "Cooling",
+  "@hangarStatCooling": {},
+  "hangarStatEm": "EM",
+  "@hangarStatEm": {},
+  "hangarStatIr": "IR",
+  "@hangarStatIr": {},
+  "hangarStatDps": "Pilot DPS",
+  "@hangarStatDps": {},
+  "hangarStatAlpha": "Alpha",
+  "@hangarStatAlpha": {},
+  "hangarStatMissiles": "Missiles",
+  "@hangarStatMissiles": {},
+  "hangarStatShields": "Shields",
+  "@hangarStatShields": {},
+  "hangarStatQuantum": "Quantum",
+  "@hangarStatQuantum": {},
+  "hangarUsedOf": "{used} of {total}",
+  "@hangarUsedOf": {
+    "placeholders": { "used": { "type": "String" }, "total": { "type": "String" } }
+  },
+  "hangarSustained": "{value} sustained",
+  "@hangarSustained": {
+    "placeholders": { "value": { "type": "String" } }
+  },
+  "hangarMissileDamage": "{count}, {damage} damage",
+  "@hangarMissileDamage": {
+    "placeholders": { "count": { "type": "int" }, "damage": { "type": "String" } }
+  },
+  "hangarShieldValue": "{hp} HP, {regen}/s",
+  "@hangarShieldValue": {
+    "placeholders": { "hp": { "type": "String" }, "regen": { "type": "String" } }
+  },
+  "hangarShieldsOff": "off",
+  "@hangarShieldsOff": {"description": "Shield stat in quantum travel, when the shields are off."},
+  "hangarPips": "POWER PIPS",
+  "@hangarPips": {},
+  "hangarPipsReset": "All at most",
+  "@hangarPipsReset": {"description": "Button: every part back to its most power segments."},
+  "hangarWeaponsPool": "Weapons",
+  "@hangarWeaponsPool": {"description": "The guns' shared power pool, one pip row."},
+  "hangarOverPower": "{amount} segments more than the plant makes: take pips off something.",
+  "@hangarOverPower": {
+    "placeholders": { "amount": { "type": "String" } }
+  },
+  "hangarOverCooling": "More heat than the coolers carry off.",
+  "@hangarOverCooling": {},
+  "hangarUnknownParts": "{count, plural, =1{1 part isn't in the data: its draw is missing.} other{{count} parts aren't in the data: their draw is missing.}}",
+  "@hangarUnknownParts": {
+    "placeholders": { "count": { "type": "int" } }
+  }
 }

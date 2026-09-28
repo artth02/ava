@@ -4,6 +4,7 @@ import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/net/disk_image_cache.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/game/domain/loadout/loadout.dart';
+import 'package:ava/game/presentation/screens/hangar/hangar_stats_panel.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/profile/hangar_catalog.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
@@ -122,6 +123,28 @@ class _Catalog implements HangarCatalog {
 
   @override
   Future<({double price, String where})?> bestSellPrice(String commodityId) async => null;
+
+  /// What the stats panel simulates: a shield on 1-3 segments, a gun.
+  @override
+  Future<Map<String, Map<Measure, MeasureValue>>> partStats(Iterable<String> ids) async => {
+        for (final id in ids)
+          if (id == 'AllStop' || id == 'Bulwark')
+            id: {
+              Measure.powerDraw: MeasureValue.number(3),
+              Measure.powerDrawMin: MeasureValue.number(1),
+              Measure.coolantDraw: MeasureValue.number(3),
+              Measure.emissionEmMax: MeasureValue.number(1240),
+              Measure.shieldHp: MeasureValue.number(3960),
+              Measure.shieldRegen: MeasureValue.number(600),
+              Measure.powerRanges: MeasureValue.text('1:0.7 2:0.85 3:1'),
+            }
+          else if (id == 'Gatling_S3')
+            id: {Measure.powerDraw: MeasureValue.number(0.1), Measure.dps: MeasureValue.number(853.3)},
+      };
+
+  @override
+  Future<Map<Measure, MeasureValue>> shipStats(String shipId) async =>
+      {Measure.shieldsMax: MeasureValue.number(2), Measure.weaponPool: MeasureValue.number(4)};
 }
 
 class _Repo implements PilotProfileRepository {
@@ -199,7 +222,7 @@ void main() {
         ]),
       );
       expect(find.text('TURRETS'), findsOneWidget);
-      expect(find.text('SHIELDS'), findsOneWidget);
+      expect(find.text('SHIELDS'), findsNWidgets(2), reason: 'the category, and the stats panel\'s tile');
       expect(find.text('PAINTS'), findsNothing);
       expect(find.text('VariPuck S3 Gimbal Mount'), findsOneWidget);
       expect(find.text('Mantis GT-220 Gatling'), findsOneWidget);
@@ -260,6 +283,33 @@ void main() {
       await tester.pumpAndSettle();
       final clear = edits.single.$1.single as ClearFittings;
       expect(clear.portPaths, ['shield']);
+    });
+
+    testWidgets('the stats panel: pips re-run the simulation, the mode switches shields off',
+        (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      expect(find.text('3,960 HP, 600/s'), findsOneWidget);
+      expect(find.text('PILOT DPS'), findsOneWidget);
+      expect(find.text('853.3'), findsOneWidget);
+      final shieldPips = find.byWidgetPredicate((w) => w is PipRow && w.label == 'AllStop');
+      expect(shieldPips, findsOneWidget);
+      expect(find.descendant(of: shieldPips, matching: find.text('3 / 3')), findsOneWidget);
+
+      // The top box on turns it off: 2 of 3 segments, 85% regen.
+      final boxes = find.descendant(of: shieldPips, matching: find.byType(InkWell));
+      await tester.tap(boxes.last);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: shieldPips, matching: find.text('2 / 3')), findsOneWidget);
+      expect(find.text('3,960 HP, 510/s'), findsOneWidget);
+
+      await tester.tap(find.text('All at most'));
+      await tester.pumpAndSettle();
+      expect(find.text('3,960 HP, 600/s'), findsOneWidget);
+
+      await tester.tap(find.text('Quantum travel'));
+      await tester.pumpAndSettle();
+      expect(find.text('off'), findsOneWidget);
+      expect(shieldPips, findsNothing, reason: 'the shields draw nothing in quantum travel');
     });
 
     testWidgets('no ships: says how to add one', (tester) async {

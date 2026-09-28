@@ -234,7 +234,14 @@ void main() {
           'used_segments_quantum': 30.1,
         },
         'signature': {'em_shields': 22078, 'em_quantum': 40520, 'ir_shields': 8711, 'ir_quantum': 7263},
+        'power_pools': {
+          'Shield': {'type': null, 'item_type': 'Shield', 'size': 2},
+          'WeaponGun': {'type': null, 'item_type': 'WeaponGun', 'size': 4},
+          'TowingBeam': {'type': null, 'item_type': 'TowingBeam', 'size': -1},
+        },
       }).attributes);
+      expect(s[Measure.weaponPool], MeasureValue.number(4));
+      expect(s[Measure.shieldsMax], MeasureValue.number(2));
       expect(LoreAttribute.dps.format(s), '1,944.5 DPS (1,186.9 sustained)');
       expect(s[Measure.alphaDamage], MeasureValue.number(119.4));
       expect(s[Measure.powerSegments], MeasureValue.number(16));
@@ -761,9 +768,17 @@ void main() {
             'class_name': 'COOL_AbsoluteZero',
             'type': 'Cooler',
             'resource_network': {
+              'states': [
+                {
+                  'name': 'Online',
+                  'deltas': [
+                    {'type': 'Conversion', 'resource': 'Power', 'rate': 3, 'generated_resource': 'Coolant'},
+                  ],
+                },
+              ],
               'usage': {
-                'power': {'min': 3, 'max': 3},
-                'coolant': {'min': 3, 'max': 3},
+                'power': {'min': 1, 'max': 3},
+                'coolant': {'min': 0.7, 'max': 3},
               },
             },
             'distortion': {'max': 1800},
@@ -772,10 +787,91 @@ void main() {
           kind: 'cooler')!;
       final s = _measures(cooler.attributes);
       expect(s[Measure.powerDraw], MeasureValue.number(3));
-      expect(s[Measure.powerDrawMin], MeasureValue.number(3));
+      expect(s[Measure.powerDrawMin], MeasureValue.number(1));
       expect(s[Measure.coolantDraw], MeasureValue.number(3));
+      expect(s[Measure.coolantDrawMin], MeasureValue.number(0.7));
       expect(s[Measure.distortionMax], MeasureValue.number(1800));
       expect(s[Measure.componentHealth], MeasureValue.number(210));
+    });
+
+    test('simulator data: a radar\'s draw range, a plant\'s EM per segment, armor signals, '
+        'sustained DPS (live Gladius parts)', () {
+      Map<Measure, MeasureValue> of(Map<String, dynamic> json, String kind) =>
+          _measures(parseItem(row(json), kind: kind)!.attributes);
+      final radar = of({
+        'class_name': 'RADR_GRNP_S01_Ecouter',
+        'type': 'Radar',
+        'resource_network': {
+          'states': [
+            {
+              'deltas': [
+                {'type': 'Consumption', 'resource': 'Power', 'rate': 5},
+                {'type': 'Consumption', 'resource': 'Coolant', 'rate': 0},
+              ],
+            },
+          ],
+          'usage': {
+            'power': {'min': 2, 'max': 5},
+            'coolant': {'min': 2, 'max': 5},
+          },
+        },
+      }, 'radar');
+      expect((radar[Measure.powerDraw], radar[Measure.coolantDraw], radar[Measure.coolantDrawMin]),
+          (MeasureValue.number(5), MeasureValue.number(5), MeasureValue.number(2)));
+      final plant = of({
+        'class_name': 'POWR_AEGS_S01_Regulus_SCItem',
+        'type': 'PowerPlant',
+        'emission': {'ir': 0, 'em_min': 0, 'em_max': 7920, 'em_per_segment': 495},
+        'resource_network': {
+          'states': [
+            {
+              'power_ranges': [
+                {'start': 0, 'modifier': 1},
+              ],
+            },
+          ],
+          'generation': {'power': 16, 'coolant': null},
+        },
+      }, 'powerPlant');
+      expect(plant[Measure.emPerSegment], MeasureValue.number(495));
+      expect(plant[Measure.powerGeneration], MeasureValue.number(16));
+      expect(plant[Measure.powerRanges], isNull, reason: 'full power whatever the segments');
+      final shield = of({
+        'class_name': 'SHLD_GODI_S01_AllStop_SCItem',
+        'type': 'Shield',
+        'resource_network': {
+          'states': [
+            {
+              'power_ranges': [
+                {'start': 1, 'modifier': 0.7},
+                {'start': 2, 'modifier': 0.85},
+                {'start': 3, 'modifier': 1},
+              ],
+            },
+          ],
+        },
+      }, 'shield');
+      expect(shield[Measure.powerRanges], MeasureValue.text('1:0.7 2:0.85 3:1'));
+      final armor = of({
+        'class_name': 'ARMR_AEGS_Gladius',
+        'type': 'Armor',
+        'armor': {'signal_infrared': 1.13, 'signal_electromagnetic': 1.13, 'signal_cross_section': 1.13},
+      }, 'other');
+      expect((armor[Measure.signalEm], armor[Measure.signalIr], armor[Measure.signalCrossSection]),
+          (MeasureValue.number(1.13), MeasureValue.number(1.13), MeasureValue.number(1.13)));
+      final gun = of({
+        'class_name': 'KLWE_LaserRepeater_S3',
+        'type': 'WeaponGun',
+        'vehicle_weapon': {
+          'damage_per_shot': 43.7,
+          'modes': [
+            {'damage_per_second': 545.6},
+          ],
+          'damage': {'sustained_60s': 278.9, 'burst': 545.6},
+        },
+      }, 'weaponGun');
+      expect((gun[Measure.dps], gun[Measure.dpsSustained], gun[Measure.alphaDamage]),
+          (MeasureValue.number(545.6), MeasureValue.number(278.9), MeasureValue.number(43.7)));
     });
 
     test('no description: a ship part that draws power is kept unlisted, anything '

@@ -42,4 +42,12 @@ abstract interface class HangarCatalog implements ProfileCatalog {
 
   /// Picture link per id of [kind]: the thumbnail, else the full picture.
   Future<Map<String, String>> pictures(EntityKind kind, Iterable<String> ids);
+
+  /// Every stored measure of the parts [ids] (unlisted ones too: the
+  /// simulator needs what a flight controller draws).
+  Future<Map<String, Map<Measure, MeasureValue>>> partStats(Iterable<String> ids);
+
+  /// A ship's own measures: its power pools, armor multipliers, the turrets
+  /// its pilot can slave, and its published stock totals.
+  Future<Map<Measure, MeasureValue>> shipStats(String shipId);
 }

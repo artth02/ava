@@ -1258,7 +1258,10 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     final spec = specs.isEmpty ? '' : ' (${specs.join(', ')})';
     final maker = f['manufacturer'] != null ? ' from ${f['manufacturer']}' : '';
     final sentence = StringBuffer('${c.ref.name} is ${_article(type)} $type$spec$maker.');
-    if (f['dps'] != null) sentence.write(' It deals ${f['dps']} DPS.');
+    // "545.6 DPS (278.9 sustained)" already says DPS; a bare burst doesn't.
+    if (f['dps'] case final dps?) {
+      sentence.write(dps.endsWith(')') ? ' It deals $dps.' : ' It deals $dps DPS.');
+    }
     if (f['rate of fire'] != null) sentence.write(' Rate of fire: ${f['rate of fire']}.');
     if (f['range'] != null) sentence.write(' Range: ${f['range']}.');
     if (f['mass'] != null) sentence.write(' Mass: ${f['mass']}.');
