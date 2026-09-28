@@ -4,6 +4,8 @@
 /// template) synthesizer downstream never picks the facts, only the words.
 library;
 
+import '../../../core/text/normalize.dart';
+import 'exploration.dart';
 import 'lore_entities.dart';
 import 'lore_reply.dart';
 import 'question_parser.dart';
@@ -51,6 +53,19 @@ class AwaitingLocation extends LoreSessionState {
   final DateTime askedAt;
   final int attempts;
   final bool optional;
+}
+
+/// A list answer ([LoreContext.list]) is showing: "more" pages on, and
+/// naming one of its types, makers, givers… (or a place) narrows it. Optional,
+/// like a closest-spots offer: anything else drops it.
+class Browsing extends LoreSessionState {
+  const Browsing({required this.frame, required this.context, required this.askedAt});
+
+  final QuestionFrame frame;
+
+  /// The list and the page just shown.
+  final LoreContext context;
+  final DateTime askedAt;
 }
 
 class Answered extends LoreSessionState {
@@ -156,6 +171,20 @@ class Affirmed extends SessionStep {
   final LoreContext context;
 }
 
+/// "More" while [Browsing]: the next page of the same list ([context]'s page
+/// moved on).
+class ListPaged extends SessionStep {
+  const ListPaged(this.context);
+  final LoreContext context;
+}
+
+/// A follow-up named something the list can narrow by ("helmets", "from
+/// Vaughn", "in Pyro"): [frame] carries the narrowed query.
+class ListNarrowed extends SessionStep {
+  const ListNarrowed(this.frame);
+  final QuestionFrame frame;
+}
+
 /// The utterance has nothing to do with the pending offer — the offer is
 /// dropped and the utterance handled as if nothing were pending.
 class NotForMe extends SessionStep {
@@ -171,6 +200,29 @@ final _affirmPattern = RegExp(
   r'^\W*(?:yes|yeah|yep|yup|sure|ok|okay|affirmative|please)\b',
   caseSensitive: false,
 );
+
+/// "More", "next", "what else", "keep going", "show me more": the next page.
+final _morePattern = RegExp(
+  r'^\W*(?:(?:yes|yeah|sure|ok|okay)\W+)?(?:(?:show|give|tell|list)(?: me)? )?'
+  r'(?:more|next|what else|keep going|go on|continue|the rest|others|the others|another \w+)\b',
+  caseSensitive: false,
+);
+
+/// The narrowing a follow-up names while [Browsing]: one of the list's own
+/// phrases ([ListResult.narrowers], longest first), else a place, when the
+/// list can be narrowed by one. Null for anything else.
+FacetValue? listNarrowing(String utterance, List<EntityHit> hits, ListResult list) {
+  final text = ' ${singularWords(normalizeName(utterance))} ';
+  final phrases = list.narrowers.keys.toList()
+    ..sort((a, b) => b.split(' ').length.compareTo(a.split(' ').length));
+  for (final p in phrases) {
+    if (text.contains(' $p ')) return list.narrowers[p];
+  }
+  final place = hits.where((h) => h.ref.kind == EntityKind.location).firstOrNull;
+  final facet = list.placeFacet;
+  if (place != null && facet != null) return FacetValue(facet, {place.ref.id}, place.ref.name);
+  return null;
+}
 
 /// English explainers for [Teach] — read out (or shown) when the pilot says
 /// they don't know a facet rather than picking one.
@@ -290,6 +342,12 @@ String understandingOf(LoreDecision decision) {
     AskLocation() => ' · asked: pilot location',
     _ => '',
   };
+  if (ctx?.list case final list?) {
+    final sort = list.query.sortKey == null ? '' : ' · sort: ${list.query.sortKey}';
+    final page = list.paging ? ' · page from ${list.from + 1}' : '';
+    return 'intent: list · set: ${list.namesNothing ? 'nothing named' : '${list.total} ${list.label}'}'
+        '$sort$page$also';
+  }
   return 'about: $about · entity: $entity$also · intent: ${frame.kind.name}$carried$rank$scope$near$only$follow';
 }
 
@@ -334,13 +392,14 @@ class LoreSession {
   }
   bool get isPending {
     final s = _expireIfNeeded();
-    return s is AwaitingSlot || s is AwaitingLocation;
+    return s is AwaitingSlot || s is AwaitingLocation || s is Browsing;
   }
 
-  /// A "closest spots" offer is waiting — optional, unlike a slot ask.
+  /// An optional offer is waiting (closest spots, or more of a list) —
+  /// unlike a slot ask, anything that isn't for it drops it.
   bool get hasOffer {
     final s = _expireIfNeeded();
-    return s is AwaitingLocation && s.optional;
+    return (s is AwaitingLocation && s.optional) || s is Browsing;
   }
 
   EntityRef? get pilotLocation => _pilotLocation;
@@ -362,6 +421,7 @@ class LoreSession {
     final askedAt = switch (s) {
       AwaitingSlot(:final askedAt) => askedAt,
       AwaitingLocation(:final askedAt) => askedAt,
+      Browsing(:final askedAt) => askedAt,
       _ => null,
     };
     if (askedAt != null && _now().difference(askedAt) > timeout) {
@@ -384,6 +444,10 @@ class LoreSession {
           isCancelWord(utterance) ||
           _declinePattern.hasMatch(utterance) ||
           _affirmPattern.hasMatch(utterance),
+      Browsing(:final context) => _morePattern.hasMatch(utterance) ||
+          listNarrowing(utterance, hits, context.list!) != null ||
+          isCancelWord(utterance) ||
+          _declinePattern.hasMatch(utterance),
       _ => false,
     };
   }
@@ -398,15 +462,17 @@ class LoreSession {
       AwaitingSlot(:final facet, :final options) =>
         _matchOption(utterance, facet, options) != null,
       AwaitingLocation() => hits.any((h) => h.ref.kind == EntityKind.location),
+      Browsing(:final context) =>
+        _morePattern.hasMatch(utterance) || listNarrowing(utterance, hits, context.list!) != null,
       _ => false,
     };
   }
 
   /// Pure decision over [frame]/[ctx] — see the table in `docs/lore-rag-plan.md` §4.
   LoreDecision decide(QuestionFrame frame, LoreContext ctx) {
-    // A ranking is its own answer — even an empty one says honestly what
-    // it couldn't rank, instead of a generic "nothing on that".
-    if (frame.ranking != null) return Answer(ctx);
+    // A ranking or a list is its own answer — even an empty one says
+    // honestly what it couldn't find, instead of a generic "nothing on that".
+    if (frame.ranking != null || ctx.list != null) return Answer(ctx);
     if (ctx.isEmpty) return NotFound(frame);
     // "Closest place to mine iron" can't be answered without knowing where
     // the pilot is.
@@ -444,6 +510,7 @@ class LoreSession {
       {List<EntityHit> hits = const []}) {
     final s = _expireIfNeeded();
     if (s is AwaitingLocation) return _acceptLocation(s, utterance, hits);
+    if (s is Browsing) return _acceptBrowsing(s, utterance, hits);
     if (s is! AwaitingSlot) {
       return Unparsed(0);
     }
@@ -510,6 +577,22 @@ class LoreSession {
     return Unparsed(attempts);
   }
 
+  SessionStep _acceptBrowsing(Browsing s, String utterance, List<EntityHit> hits) {
+    final list = s.context.list!;
+    _state = const Idle();
+    if (isCancelWord(utterance) || _declinePattern.hasMatch(utterance)) return const Declined();
+    if (_morePattern.hasMatch(utterance)) return ListPaged(s.context.withListPage(list.nextFrom));
+    if (listNarrowing(utterance, hits, list) case final value?) {
+      return ListNarrowed(QuestionFrame(
+        rawText: utterance,
+        kind: s.frame.kind,
+        listing: ListRequest(query: list.query.narrowed(value)),
+      ));
+    }
+    if (isQuestionShaped(utterance)) return NewQuestion(utterance);
+    return NotForMe(utterance);
+  }
+
   /// A bare answer ("three", "S3", "3") carries no "size"/"grade" keyword of
   /// its own for [QuestionParser]'s slot regex to anchor on — prefixing the
   /// facet's keyword lets the same regex resolve it without a second parser.
@@ -536,6 +619,17 @@ class LoreSession {
     final now = _now();
     switch (decision) {
       case Answer(:final context, :final offer):
+        final list = context.list;
+        if (list != null) {
+          // A list has no one subject; it stays open for "more" or a
+          // narrowing while there's either left.
+          final open = list.total > 0 && (list.nextFrom < list.total || list.narrowers.isNotEmpty);
+          _state = open
+              ? Browsing(frame: context.frame, context: context, askedAt: now)
+              : Answered(frame: context.frame, context: context, at: now);
+          _asksForCurrentQuestion = 0;
+          break;
+        }
         // What it was about: the subject named (or carried), else the top
         // of a ranking ("fastest light fighter", then "what's its mass?").
         final named = context.frame.entityHits

@@ -62,6 +62,10 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   answers, follow-up questions, and command feedback (green when injected, yellow when
   withheld, an S·I·K·J·R pipeline timeline, a Details trace, the key(s) pressed shown
   as keycaps)
+- ✅ Explore by asking for lists: "list me some blueprints", "what ships does Drake make?",
+  "what can I mine in Pyro?", "blueprints that need Hadanite". A big list starts as an
+  overview (how it breaks down, what to narrow by), then "more" pages on and naming a
+  type, maker, mission giver or place narrows it; examples come strongest first
 - ✅ Ask out loud without the call word: a spoken question about something in the game
   ("where can I mine iron?") is answered, and for two minutes after, so are replies and
   follow-ups ("I'm in Nyx", "where can I find it?"). Commands always need the call word

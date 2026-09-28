@@ -290,6 +290,41 @@ trace dialog. **To extend it**: add the failing real question to
 `test/fixtures/lore_question_corpus.json`, run it against the real corpus
 (command above), then fix the lexicon/pipeline — not a one-off alias.
 
+**Exploration: list questions** ("list me some blueprints", "what ships does
+Drake make?", "what can I mine in Pyro?", "blueprints that need Hadanite",
+"what moons does Hurston have?"). `QuestionParser` sets
+`QuestionFrame.listing` (`ListRequest`) for a list cue ("list", "show me",
+"which kinds of", "are there", "what can I mine/buy/sell/craft", "what does X
+make", a phrase that opens on a plural list noun) plus something that names
+a set (a kind noun, a category, a ship role word, a family or group hit); a
+superlative stays a ranking, one named item or ship stays about that thing,
+and "list some" with nothing named asks what to list. The set comes from
+`ExplorationIndex` (`lib/game/domain/lore/exploration.dart`, pure): every
+item, ship, commodity, blueprint, place, mission, terminal and maker with
+its facets (type, family, size, grade, maker, role, place, method, where
+sold/bought, mission giver, ingredient, starter…) and sort values, built by
+`exploration_loader.dart` on the first list question (~0.5 s, then cached)
+along with the phrases that filter each kind (categories in
+`kListCategories`, makers by full name, first word or code, roles and role
+heads, givers, weapon lines like "laser repeater"). `DriftLoreRepository`
+resolves the request into a `ListQuery` (its first kind noun wins, else the
+verb, else a family hit, else whichever kind's phrases it uses; places,
+slots and ingredients become filters) and returns a `ListResult`: every
+match once per name, strongest first on the kind's key stat (a weapon's DPS,
+a shield's HP, a fighter's DPS, a freighter's cargo, other ships' speed, an
+ore's yield in the place asked, a trade good's price; "… by speed"
+overrides), a breakdown, and the phrases that narrow it. The answer
+(`listReply` in the template, never polished) is broad then narrow: a big
+mixed list gives its breakdown and an offer ("There are 1,593 blueprints:
+218 helmets, … Want a type, a mission giver or the 8 you start with?"), a
+list with one key stat gives the five strongest with the stat and "more",
+five or fewer are all named, nothing is "I don't have any …" plus what the
+wider list has. The session then sits in `Browsing` (optional, like a
+closest-spots offer): "more" pages on, a narrowing phrase or a place narrows
+the same list (`ListNarrowed`), anything else drops it. A spoken list
+question counts as naming game data, so it's answered without the call word
+(`isListRequest`), and "more" within the conversation window too.
+
 **Rankings** ("fastest light fighter", "heaviest size 3 laser repeater",
 "best place to mine iron", "where to sell Agricium for the most"):
 `QuestionParser` turns a superlative into `QuestionFrame.ranking` — one that

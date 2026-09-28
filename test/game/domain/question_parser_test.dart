@@ -1,3 +1,4 @@
+import 'package:ava/game/domain/lore/exploration.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/lore/question_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -559,6 +560,67 @@ void main() {
     test('without a system noun a place ranking stays per place', () {
       final r = parser.parse('Best place to mine iron?', entityHits: const [iron]).ranking!;
       expect(r.level, PlaceLevel.site);
+    });
+  });
+
+  group('list questions', () {
+    const parser = QuestionParser();
+    EntityHit hit(EntityKind kind, String id, String name, {String? family, String? said}) =>
+        EntityHit(
+            ref: EntityRef(kind: kind, id: id, name: name),
+            family: family,
+            score: 1,
+            matchedText: said ?? name.toLowerCase());
+    final pyro = hit(EntityKind.location, 'PYRO', 'Pyro');
+    final gladius = hit(EntityKind.ship, 'AEGS_Gladius', 'Gladius');
+    final hornets = hit(EntityKind.ship, 'group:ship:hornet', 'Hornet',
+        family: 'group:ship:hornet', said: 'hornets');
+
+    ListRequest? listing(String text, [List<EntityHit> hits = const []]) =>
+        parser.parse(text, entityHits: hits).listing;
+
+    test('a list cue and something that names a set', () {
+      expect(listing('Can you list me some blueprints?')?.kind, ListKind.blueprint);
+      expect(listing('show me grade A coolers')?.kind, ListKind.item);
+      expect(listing('which blueprints drop from Vaughn missions?')?.kind, ListKind.blueprint);
+      expect(listing('what moons does Hurston have?')?.kind, ListKind.location);
+      expect(listing('blueprints that need Hadanite')?.kind, ListKind.blueprint,
+          reason: 'noun-led: a phrase that opens on its list noun');
+      expect(listing('list the Hornets', [hornets]), isNotNull, reason: 'a group names a set');
+      final drake = listing('What ships does Drake make?')!;
+      expect((drake.kind, drake.verb), (ListKind.ship, ListVerb.make));
+      final mine = listing('what can I mine in Pyro?', [pyro])!;
+      expect(mine.verb, ListVerb.mine);
+      expect(mine.words, isNot(contains('pyro')), reason: 'a place is a filter, not a word');
+      expect(listing('what kinds of ships are there?')!.kinds, isTrue);
+      expect(listing('list the light fighters by speed')!.sortKey, 'speedMax');
+    });
+
+    test('"list some" with nothing named is still a list request: the answer asks what', () {
+      final r = listing('list some')!;
+      expect(r.kind, isNull);
+    });
+
+    test('rankings, one named thing, where-to questions and commands are not lists', () {
+      expect(listing("what's the fastest ship?"), isNull);
+      expect(parser.parse("what's the fastest ship?").ranking, isNotNull);
+      expect(listing('What components does the Gladius have?', [gladius]), isNull);
+      expect(listing('show me the Gladius', [gladius]), isNull);
+      expect(listing('where can I mine iron?', [hit(EntityKind.commodity, 'Iron', 'Iron')]), isNull);
+      expect(listing('tell me about the Hornet', [hornets]), isNull);
+      expect(listing('I bought some ships'), isNull);
+    });
+
+    test('a list request is question-shaped; "can you" before a command is not', () {
+      expect(isQuestionShaped('list the blueprints'), isTrue);
+      expect(isQuestionShaped('can you show me some ships'), isTrue);
+      expect(isQuestionShaped('can you lower the landing gear'), isFalse);
+      expect(isQuestionShaped('list the landing lights'), isFalse, reason: 'nothing listable named');
+    });
+
+    test('game vocabulary counts as naming game data, for speech with no call word', () {
+      expect(isListRequest('list some blueprints', const []), isTrue);
+      expect(isListRequest('what are you doing tonight', const []), isFalse);
     });
   });
 }

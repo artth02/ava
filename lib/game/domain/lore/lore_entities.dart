@@ -4,8 +4,10 @@
 library;
 
 import '../../../core/trace/command_trace.dart';
+import 'exploration.dart';
 import 'lore_attribute.dart';
 
+export 'exploration.dart' show ListRequest, ListResult, ListQuery, ListKind;
 export 'lore_attribute.dart';
 
 enum EntityKind { item, ship, commodity, location, blueprint }
@@ -213,9 +215,15 @@ class QuestionFrame {
     this.followsUp = false,
     this.carried = false,
     this.onlyIn,
+    this.listing,
   });
 
   final String rawText;
+
+  /// Set for a list question ("list me some blueprints", "what ships does
+  /// Drake make?"): the answer is an overview of a set, not facts about one
+  /// thing.
+  final ListRequest? listing;
 
   /// "Can I only mine it in Pyro?": a yes/no question about whether every
   /// place is inside this one — answered "Yes, … only …" or "No, … also …".
@@ -289,8 +297,10 @@ class QuestionFrame {
     List<EntityHit>? entityHits,
     Map<Facet, String>? slots,
     EntityRef? near,
+    ListRequest? listing,
   }) =>
       QuestionFrame(
+        listing: listing ?? this.listing,
         rawText: rawText,
         kind: kind,
         entityHits: entityHits ?? this.entityHits,
@@ -433,7 +443,12 @@ class LoreContext {
     this.blueprintOverview,
     this.rankScope,
     this.origin,
+    this.list,
   });
+
+  /// A list question's set ([QuestionFrame.listing]): what matched, in
+  /// order, and how it breaks down.
+  final ListResult? list;
 
   /// Where [QuestionFrame.near] is, resolved — what place answers are
   /// ordered by (closest first). Null when the answer has no reference place.
@@ -460,12 +475,16 @@ class LoreContext {
   final String? rankScope;
 
   bool get isEmpty =>
+      list == null &&
       candidates.isEmpty &&
       passages.isEmpty &&
       listings.isEmpty &&
       mineSites.isEmpty &&
       blueprints.isEmpty &&
       blueprintOverview == null;
+
+  /// The same list, showing the page from [from] ("more").
+  LoreContext withListPage(int from) => LoreContext(frame: frame, list: list!.atPage(from));
 
   /// The same retrieved facts answered relative to another place: [frame]
   /// names it ([QuestionFrame.near]) and [origin] is where it sits.
@@ -481,6 +500,7 @@ class LoreContext {
         blueprintOverview: blueprintOverview,
         rankScope: rankScope,
         origin: origin,
+        list: list,
       );
 }
 

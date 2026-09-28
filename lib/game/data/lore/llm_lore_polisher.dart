@@ -134,6 +134,8 @@ class LlmLorePolisher implements LoreAnswerSynthesizer {
     if (decision.context.origin != null) {
       return draft.withStage(polishSkipped('ordered around a place'));
     }
+    // A list's counts, order and paging are the answer.
+    if (decision.context.list != null) return draft.withStage(polishSkipped('a list'));
 
     // The closing offer is fixed wording — only what comes before it is
     // reworded, and it's appended back unchanged.

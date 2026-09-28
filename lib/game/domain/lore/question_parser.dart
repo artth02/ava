@@ -6,6 +6,7 @@
 library;
 
 import '../../../core/text/normalize.dart';
+import 'exploration.dart';
 import 'lore_entities.dart';
 
 const _leadingFillers = [
@@ -95,19 +96,156 @@ bool isCancelWord(String text) => _cancelPattern.hasMatch(text);
 bool hasUnknownMarker(String text) => _unknownPattern.hasMatch(text);
 
 /// After skipping leading fillers, true if [text] opens with a question word
-/// or phrase, or ends with '?'.
+/// or phrase, or a request to list something ("list the blueprints", "can
+/// you show me some ships"), or ends with '?'.
 bool isQuestionShaped(String text) {
   final trimmed = text.trim();
   if (trimmed.isEmpty) return false;
   if (trimmed.endsWith('?')) return true;
 
-  var n = normalizeName(trimmed);
-  var words = n.split(' ');
+  final rest = _withoutFillers(normalizeName(trimmed));
+  return _questionOpeners.any((o) => rest == o || rest.startsWith('$o ')) ||
+      (_listStart.hasMatch(rest) && namesListNoun(rest));
+}
+
+String _withoutFillers(String normalized) {
+  var words = normalized.split(' ');
   while (words.isNotEmpty && _leadingFillers.contains(words.first)) {
     words = words.skip(1).toList();
   }
-  final rest = words.join(' ');
-  return _questionOpeners.any((o) => rest == o || rest.startsWith('$o '));
+  return words.join(' ');
+}
+
+// ---- list questions ---------------------------------------------------------
+
+/// A request to list, opening the sentence: "list …", "show me …", "give
+/// me …", "name some …", "find me …", "search for …", "can you list …".
+/// "Can you" counts only before one of these, so "can you lower the gear"
+/// stays a command.
+final _listStart = RegExp(
+    r'^(?:(?:can|could|would|will) you )?(?:please )?(?:list|show|give|name|find|search|look|browse)\b');
+
+/// A list request anywhere: "which kinds of …", "examples of …", "are
+/// there any …".
+final _listAnywhere = RegExp(r'\b(?:list|lists|listing)\b|'
+    r'\b(?:what|which) (?:kind|kinds|type|types|sort|sorts) of\b|'
+    r'\bexamples? of\b|\bare there\b|\bis there any\b');
+
+/// "What ships does Drake make?", "what does Anvil build?".
+final _whatDoesMake =
+    RegExp(r'^(?:what|which)\b.*\b(?:does|do)\b.*\b(?:make|build|produce|manufacture)\b');
+
+/// "What can I mine in Pyro?", "what can I buy at Lorville?", "what can I
+/// craft?".
+final _whatCanI = RegExp(
+    r'^(?:what|which)\b.*\bcan (?:i|we) (mine|harvest|collect|gather|find|buy|purchase|sell|craft|make|build)\b');
+
+/// "Which blueprints drop from …", "what moons does Hurston have": the
+/// word after "what"/"which" is a plural list noun.
+final _whPlural = RegExp(r'^(?:what|which) (?:are the |are )?([a-z]+s)\b');
+
+ListVerb? _listVerbOf(String? verb) => switch (verb) {
+      'mine' || 'harvest' || 'collect' || 'gather' || 'find' => ListVerb.mine,
+      'buy' || 'purchase' => ListVerb.buy,
+      'sell' => ListVerb.sell,
+      'craft' || 'make' || 'build' => ListVerb.craft,
+      _ => null,
+    };
+
+/// A list question's [ListRequest], or null when [normalized] (entity
+/// names already cut out) isn't one: it needs a list cue and something that
+/// names a set — a list noun, a family or group hit, or a verb that implies
+/// one ("what can I mine in Pyro"). One named item or ship with no list
+/// noun is about that thing ("show me the Gladius").
+ListRequest? _extractList(
+  String text,
+  List<EntityHit> allHits,
+  Set<LoreAttribute> attributes,
+) {
+  // A name that is itself a list word ("coolers" is also a commodity,
+  // "terminals" sounds like Terminus) is the list word here.
+  final hits = listHits(allHits);
+  final n = _withoutFillers(normalizeName(_stripEntities(text, hits)));
+  final canI = _whatCanI.firstMatch(n);
+  final makes = _whatDoesMake.hasMatch(n);
+  final plural = _whPlural.firstMatch(n)?.group(1);
+  final explicit = _listStart.hasMatch(n) || RegExp(r'\blist\b').hasMatch(n);
+  final cue = explicit ||
+      _listAnywhere.hasMatch(n) ||
+      makes ||
+      canI != null ||
+      (plural != null && firstListNoun(plural) != null) ||
+      _nounLed(n);
+  if (!cue) return null;
+
+  final noun = firstListNoun(n);
+  bool isSet(EntityHit h) => h.family != null && h.ref.id == h.family;
+  final namesSet = hits.any(isSet);
+  final verb = makes && canI == null ? ListVerb.make : _listVerbOf(canI?.group(1));
+  final kinds = RegExp(r'\b(?:what|which) (?:kind|kinds|type|types|sort|sorts) of\b').hasMatch(n);
+  if (noun == null && !namesSet && verb == null) {
+    // "List some": a list asked for with nothing named — the answer asks
+    // what. "What size 3 laser repeaters are there?": a plural the corpus
+    // may know as a family — the repository tries.
+    final strong = explicit || _listAnywhere.hasMatch(n);
+    final plural = n.split(' ').any((w) => w.length > 3 && w.endsWith('s') && !kListFillerWords.contains(w));
+    return strong && hits.isEmpty && (explicit || plural) ? ListRequest(words: n, kinds: kinds) : null;
+  }
+  // One named item or ship makes it a question about that thing: "what
+  // components does the Gladius have?" is its loadout, not a list.
+  final specific = hits.any((h) =>
+      !isSet(h) && (h.ref.kind == EntityKind.item || h.ref.kind == EntityKind.ship));
+  if (specific && verb != ListVerb.make) return null;
+
+  final sort = LoreAttribute.values
+      .where((a) => attributes.contains(a) && a.rankMeasure != null)
+      .firstOrNull
+      ?.rankMeasure;
+  return ListRequest(
+    words: n.replaceAll(_sizeSlot, ' ').replaceAll(_gradeSlot, ' ').replaceAll(RegExp(r'\s+'), ' ').trim(),
+    kind: noun?.kind,
+    sortKey: sort?.name,
+    verb: verb,
+    kinds: kinds,
+  );
+}
+
+/// Words a noun-led list request can't open on: a statement or a question
+/// of another shape.
+const _notNounLed = {
+  'i', 'we', 'my', 'our', 'is', 'are', 'do', 'does', 'can', 'how', 'why', 'where', 'when', 'who',
+  'what', 'which', 'the', 'it', 'its', 'you', 'your', 'tell', 'describe',
+};
+
+/// "Blueprints that need Hadanite", "Drake ships", "ores in Pyro": a plural
+/// list noun among the first three words of a phrase that doesn't open like
+/// a statement or another question.
+bool _nounLed(String n) {
+  final words = n.split(' ');
+  if (words.isEmpty || _notNounLed.contains(words.first)) return false;
+  for (final w in words.take(3)) {
+    if (w.length > 3 && w.endsWith('s') && firstListNoun(w) != null) return true;
+  }
+  return false;
+}
+
+/// The hits a list request takes as filters: not a name that is itself a
+/// list word ("coolers" is also a commodity) or list talk ("kinds").
+List<EntityHit> listHits(List<EntityHit> hits) => [
+      for (final h in hits)
+        if (firstListNoun(normalizeName(h.matchedText)) == null &&
+            !normalizeName(h.matchedText).split(' ').every(
+                (w) => kListFillerWords.contains(singularWord(w)) || kListFillerWords.contains(w)))
+          h,
+    ];
+
+/// True when [text] is a list request that names something listable by a
+/// common noun ("list some blueprints", "what can I mine in Pyro") — game
+/// vocabulary, so it's answered without the call word like a question that
+/// names a ship.
+bool isListRequest(String text, List<EntityHit> hits) {
+  final frame = const QuestionParser().parse(text, entityHits: hits);
+  return frame.listing != null;
 }
 
 Map<Facet, String> _extractSlots(String text) {
@@ -473,7 +611,16 @@ class QuestionParser {
     final attributes = kind == QuestionKind.identifyShip
         ? const <LoreAttribute>{}
         : {...matched.attributes, ?ranking?.attribute};
+    // A superlative ranks; a where-to question about one thing is about
+    // that thing ("find me a place to mine iron"); anything else with a
+    // list cue and a set lists.
+    final aboutOne = subjects.isNotEmpty &&
+        (kind == QuestionKind.whereToMine || kind == QuestionKind.howToGet);
+    final listing = ranking != null || aboutOne
+        ? null
+        : _extractList(text, [...hits, ?nearHit], matched.attributes);
     return QuestionFrame(
+      listing: listing,
       rawText: text,
       kind: kind,
       entityHits: hits,

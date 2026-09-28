@@ -295,6 +295,23 @@ void main() {
             contains('No call word, but a game question'));
       });
 
+      test('a list question is game vocabulary: answered, and "more" pages on', () async {
+        final injector = FakeInputInjector();
+        final c = await _boot(injector, ConsoleLog(), loreDb: await _seedLoreDb());
+        addTearDown(c.dispose);
+        await enableAllCommands(c);
+
+        await say(c, 'what moons are there?');
+        final first = (c.read(chatLogProvider).last as AvaAnswer).reply.answer;
+        expect(first, contains('6 moons'));
+        expect(first, contains('and 1 more'));
+
+        await say(c, 'more');
+        final second = (c.read(chatLogProvider).last as AvaAnswer).reply.answer;
+        expect(second, startsWith('6-6 of 6:'));
+        expect(injector.events, isEmpty);
+      });
+
       test('a command, chatter, or a question about nothing in the game is ignored',
           () async {
         final injector = FakeInputInjector();

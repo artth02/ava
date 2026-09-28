@@ -765,7 +765,9 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
         detail: describeHits);
     final route = routeUnaddressed(
       questionShaped: questionShaped,
-      namesGameData: hits.isNotEmpty,
+      // "List some blueprints" names no one thing, but its nouns are game
+      // vocabulary.
+      namesGameData: hits.isNotEmpty || isListRequest(text, hits),
       inConversation: inConversation,
       sessionTakes: session.claimsUnaddressed(text, hits),
       locationStatement: isLocationStatement(text, hits),

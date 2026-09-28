@@ -406,6 +406,39 @@
       "ask": "How do I craft the Omnisky III Cannon?",
       "contains": ["The Omnisky III Cannon blueprint", "SCU of Agricium"],
       "notContains": ["I don't have a blueprint"]
+    },
+    {
+      "ask": "Can you list me some blueprints?",
+      "contains": ["blueprints"],
+      "notContains": ["Name one", "I don't have"]
+    },
+    {
+      "ask": "which blueprints drop from Vaughn missions?",
+      "contains": ["from Vaughn missions"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "blueprints that need Hadanite",
+      "contains": ["that need Hadanite"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "what moons does Hurston have?",
+      "contains": ["moons in Hurston", "Aberdeen", "Magda"]
+    },
+    {
+      "ask": "list the Klaus & Werner weapons",
+      "contains": ["Klaus & Werner weapons"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "what can I mine in Pyro?",
+      "contains": ["in Pyro"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "list some",
+      "contains": ["What should I list?"]
     }
   ]
 }

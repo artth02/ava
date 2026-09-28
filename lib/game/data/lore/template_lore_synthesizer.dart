@@ -15,6 +15,7 @@ import 'dart:math';
 import '../../../core/text/natural_join.dart';
 import '../../../core/text/normalize.dart';
 import '../../../core/trace/command_trace.dart';
+import '../../domain/lore/exploration.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../../domain/lore/lore_reply.dart';
 import '../../domain/lore/lore_session.dart';
@@ -239,6 +240,156 @@ String _predicate(LoreAttribute attr, String value) => switch (attr) {
       _ => 'has ${_article(attr.label)} ${attr.label} of $value',
     };
 
+// ---- lists: "list me some blueprints" ------------------------------------------
+
+/// Role words that read as a plural noun ("light fighters"); any other role
+/// reads as `<role> ships` ("medium freight ships").
+const _countableRoles = {
+  'fighter', 'bomber', 'gunship', 'dropship', 'interceptor', 'corvette', 'frigate', 'destroyer',
+  'tank', 'carrier', 'pathfinder',
+};
+
+/// Nouns with no plural of their own.
+const _uncountable = {'armor', 'remains', 'food', 'clothing', 'equipment', 'gear', 'ammo'};
+
+/// [noun] for [count] of it: "helmet" / "helmets", "torso armor", "pair of
+/// pants" / "pairs of pants", "FPS weapons".
+String _countNoun(String noun, int count) {
+  if (count == 1) return noun;
+  if (noun.startsWith('pair of ')) return 'pairs of ${noun.substring(8)}';
+  final last = noun.split(' ').last;
+  if (_uncountable.contains(last.toLowerCase())) return noun;
+  if (RegExp(r'(?:s|sh|ch|x)$').hasMatch(noun)) return '${noun}es';
+  if (RegExp(r'[^aeiou]y$').hasMatch(noun)) return '${noun.substring(0, noun.length - 1)}ies';
+  return '${noun}s';
+}
+
+String _rolePlural(String role, int count) {
+  if (count == 1) return role;
+  return _countableRoles.contains(role.split(' ').last) ? '${role}s' : '$role ships';
+}
+
+/// "219 helmets", "158 from Headhunters", "24 heavy fighters", "12 by Drake".
+String _breakdownRow(ListFacet facet, String label, int count) {
+  final n = formatMeasureNumber(count.toDouble());
+  return switch (facet) {
+    ListFacet.type => '$n ${_countNoun(label, count)}',
+    ListFacet.role => '$n ${_rolePlural(label, count)}',
+    ListFacet.maker => '$n by $label',
+    ListFacet.giver => '$n from $label',
+    ListFacet.makes => '$n making ${_countNoun(label, 2)}',
+    _ => '$n $label',
+  };
+}
+
+/// "a type", "a mission giver" — what the offer invites narrowing by.
+String _facetChoice(ListFacet facet) => switch (facet) {
+      ListFacet.type => 'a type',
+      ListFacet.maker => 'a maker',
+      ListFacet.size => 'a size',
+      ListFacet.grade => 'a grade',
+      ListFacet.role => 'a role',
+      ListFacet.giver => 'a mission giver',
+      ListFacet.method => "how it's gathered",
+      ListFacet.illegal => 'legal or illegal',
+      ListFacet.makes => 'what they make',
+      _ => 'a ${facet.name}',
+    };
+
+/// "a, b or c".
+String _orJoin(List<String> parts) => parts.length <= 1
+    ? parts.join()
+    : '${parts.sublist(0, parts.length - 1).join(', ')} or ${parts.last}';
+
+/// A list answer's words: an overview of a big mixed list (how it breaks
+/// down, and what to narrow by), a page of examples strongest first (and
+/// "more"), everything when it's short, or what it couldn't find. [hedged]
+/// marks the replies that open on their own words.
+({String text, String? followUp, List<String> used, bool hedged}) listReply(ListResult r) {
+  String n(int v) => formatMeasureNumber(v.toDouble());
+  String entry(ListEntry e) => e.keyText == null ? e.name : '${e.name} (${e.keyText})';
+
+  if (r.namesNothing) {
+    return (
+      text: 'What should I list? Blueprints, ships, weapons, armor, ores, places, missions or terminals.',
+      followUp: null,
+      used: const [],
+      hedged: true,
+    );
+  }
+  final note = r.unmatched.isEmpty ? '' : 'I don\'t know "${r.unmatched.join(' ')}". ';
+  if (r.total == 0) {
+    final b = r.broader;
+    return (
+      text: "${note}I don't have any ${r.label}."
+          '${b == null || b.total == 0 ? '' : ' There are ${n(b.total)} ${b.label}.'}',
+      followUp: null,
+      used: const [],
+      hedged: true,
+    );
+  }
+
+  final page = r.page;
+  final used = [for (final e in page) e.name];
+  final left = r.total - r.nextFrom;
+  final nextCount = left < kMaxListed ? left : kMaxListed;
+  if (r.paging) {
+    if (page.isEmpty) {
+      return (text: "That's all ${n(r.total)} ${r.label}.", followUp: null, used: used, hedged: true);
+    }
+    return (
+      text: '${n(r.from + 1)}-${n(r.nextFrom)} of ${n(r.total)}: ${naturalJoin([for (final e in page) entry(e)])}.',
+      followUp: left > 0 ? 'Say "more" for the next ${n(nextCount)}.' : "That's all of them.",
+      used: used,
+      hedged: true,
+    );
+  }
+
+  final choices = [
+    for (final f in [?r.breakdownFacet, ...r.nextFacets.where((f) => f != r.breakdownFacet)])
+      _facetChoice(f),
+    if (r.startCount case final s?) 'the ${n(s)} you start with',
+  ];
+  if (r.total == 1) {
+    return (
+      text: '$note${_capitalize(r.label)}: only ${entry(page.single)}.',
+      followUp: null,
+      used: used,
+      hedged: note.isNotEmpty,
+    );
+  }
+  if (r.total <= kMaxListed) {
+    return (
+      text: '$note${_capitalize('${n(r.total)} ${r.label}')}: ${naturalJoin([for (final e in page) entry(e)])}.',
+      followUp: null,
+      used: used,
+      hedged: note.isNotEmpty,
+    );
+  }
+  if (!r.showsEntries) {
+    final shownCount = r.breakdown.fold<int>(0, (a, b) => a + b.count);
+    final others = r.total - shownCount;
+    final rows = [
+      for (final b in r.breakdown) _breakdownRow(r.breakdownFacet!, b.label, b.count),
+    ];
+    final breakdown = others > 0 ? '${rows.join(', ')} and ${n(others)} others' : naturalJoin(rows);
+    return (
+      text: '${note}There are ${n(r.total)} ${r.label}: $breakdown.',
+      followUp: choices.isEmpty ? null : 'Want ${_orJoin(choices)}?',
+      used: [for (final b in r.breakdown) '${b.count} ${b.label}'],
+      hedged: note.isNotEmpty,
+    );
+  }
+  return (
+    text: '$note${_capitalize('${n(r.total)} ${r.label}')}. ${r.sortHeading ?? 'For example'}: '
+        '${[for (final e in page) entry(e)].join(', ')} and ${n(r.total - page.length)} more.',
+    followUp: 'Say "more" for the next ${n(nextCount)}'
+        '${choices.isEmpty ? '' : ', or narrow it by ${_orJoin(choices)}'}.',
+    used: used,
+    hedged: note.isNotEmpty,
+  );
+}
+
 /// The body of an [Answer], whether it already opens with its own honest
 /// caveat ([hedged] — no cheerful opener in front of it), and the fact
 /// values it actually drew on (the trace dialog's "Facts used").
@@ -282,6 +433,15 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     var hedged = false;
     String? followUp;
     switch (decision) {
+      case Answer(:final context) when context.list != null:
+        final list = listReply(context.list!);
+        // Pages and admissions open on their own words.
+        final text = list.hedged || !withOpeners ? list.text : '${_answer.next()} ${list.text}';
+        followUp = list.followUp;
+        answer = followUp == null ? text : '$text $followUp';
+        used = list.used;
+        hedged = list.hedged;
+        outcome = LoreOutcome.answered;
       case Answer(:final context, :final offer):
         final body = _answerBody(context);
         // A "found it" opener right before an admission that it didn't find
@@ -1398,6 +1558,19 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       NotFound() || Noted() => null,
     };
     if (ctx == null) return const [];
+    if (ctx.list case final list?) {
+      final q = list.query;
+      return [
+        kGameDataCredit,
+        if ((q.sortKey?.startsWith('yield@') ?? false) || q.filters.containsKey(ListFacet.place) &&
+            q.kind == ListKind.commodity)
+          kStrataAttribution,
+        if (q.sortKey == kSortSellPrice ||
+            q.filters.containsKey(ListFacet.soldAt) ||
+            q.filters.containsKey(ListFacet.boughtAt))
+          kUexCredit,
+      ];
+    }
     // Nothing structured matched: the answer is the top passage alone.
     if (ctx.candidates.isEmpty && ctx.passages.isNotEmpty) {
       return [passageCredit(ctx.passages.first)];

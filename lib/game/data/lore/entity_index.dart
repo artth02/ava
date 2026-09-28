@@ -80,6 +80,10 @@ const _conversational = {
   'closest', 'nearest', 'near', 'nearby', 'around', 'close', 'here', 'now',
   'currently', 'im', 'am', 'we', 're', 'yes', 'yeah', 'yep', 'no', 'nope',
   'spot', 'spots', 'orbiting', 'parked', 'docked', 'landed',
+  // Asking for a list, or more of one: "more" fuzzy-matched the MOLE,
+  // "kinds" the Kins outpost.
+  'more', 'next', 'else', 'list', 'show', 'kind', 'kinds', 'type', 'types', 'sort', 'sorts',
+  'example', 'examples',
 };
 
 /// A window can't start or end on one of these, nor be one alone.
@@ -260,8 +264,13 @@ class EntityIndex {
       // the weapon. Nobody nicknames an item by a bare size number, so this
       // loses nothing real.
       final words = e.nameNorm.split(' ');
-      if (words.length > 2 && !RegExp(r'^\d+$').hasMatch(words.last)) {
-        alias(words.sublist(words.length - 2).join(' '), e);
+      final pair = words.length > 2 ? words.sublist(words.length - 2).join(' ') : '';
+      // Nor a grade: "Irradiated Valakkar Pearl (Grade A)" aliased to "grade
+      // a", which "show me grade A coolers" contains.
+      if (words.length > 2 &&
+          !RegExp(r'^\d+$').hasMatch(words.last) &&
+          !RegExp(r'^grade [a-d]$').hasMatch(pair)) {
+        alias(pair, e);
       }
     }
 

@@ -126,6 +126,14 @@ class AskLore {
       case Affirmed(:final context):
         return _run(AskLocation(context), turn, languageTag: languageTag, turnSeed: turnSeed);
 
+      case ListPaged(:final context):
+        return _run(Answer(context), turn, languageTag: languageTag, turnSeed: turnSeed);
+
+      case ListNarrowed(:final frame):
+        final ctx = await repository.retrieve(frame, trace: turn.trace);
+        return _run(_decide(frame, ctx, turn.trace), turn,
+            languageTag: languageTag, turnSeed: turnSeed);
+
       case Declined():
         return _fixed('Okay.', turn, languageTag);
 
