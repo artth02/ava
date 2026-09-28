@@ -1126,7 +1126,7 @@ abstract class AppL10n {
   /// No description provided for @loreShowPicturesSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer.'**
+  /// **'Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer. Without one, an item shows an icon of its type (icons by game-icons.net, CC BY 3.0).'**
   String get loreShowPicturesSubtitle;
 
   /// Main page tab beside Chat and Logs: the pilot's ships, cargo, items and blueprints.

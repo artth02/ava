@@ -379,7 +379,7 @@
   },
   "loreShowPicturesTitle": "Show pictures",
   "@loreShowPicturesTitle": {},
-  "loreShowPicturesSubtitle": "Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer.",
+  "loreShowPicturesSubtitle": "Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer. Without one, an item shows an icon of its type (icons by game-icons.net, CC BY 3.0).",
   "@loreShowPicturesSubtitle": {},
   "hangarTab": "Hangar",
   "@hangarTab": {"description": "Main page tab beside Chat and Logs: the pilot's ships, cargo, items and blueprints."},

@@ -9,14 +9,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../presentation/providers/hangar_providers.dart';
 import '../../../../presentation/theme/ava_theme.dart';
+import '../../../domain/lore/item_glyph.dart';
 import '../../../domain/lore/lore_entities.dart';
+import '../../widgets/item_glyph_icon.dart';
 
 /// "1,408,000" — aUEC and SCU as the Hangar prints them.
 String hangarNumber(double v) =>
     formatMeasureNumber(v == v.roundToDouble() ? v : double.parse(v.toStringAsFixed(2)));
 
 /// An entity's picture when pictures are on and it has one, else a quiet
-/// box with the kind's icon. Never waits on the network to lay out.
+/// box with its icon: an item's type (a sniper rifle, a helmet, a cooler),
+/// anything else its kind's. Never waits on the network to lay out.
 class EntityPicture extends ConsumerWidget {
   const EntityPicture({
     super.key,
@@ -42,24 +45,25 @@ class EntityPicture extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final file = ref.watch(entityPictureProvider((kind: kind, id: id))).value;
+    ItemGlyph? glyph;
+    if (kind == EntityKind.item) glyph = ref.watch(itemGlyphsProvider).value?[id];
+    final size = height * 0.62;
+    final icon = ColoredBox(
+      color: AvaTheme.surfaceHi,
+      child: Center(
+        child: glyph == null
+            ? Icon(iconOf(kind), size: height * 0.5, color: AvaTheme.textDim)
+            : ItemGlyphIcon(glyph, size: size, color: AvaTheme.textDim),
+      ),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(6),
       child: SizedBox(
         width: width,
         height: height,
         child: file == null
-            ? ColoredBox(
-                color: AvaTheme.surfaceHi,
-                child: Icon(iconOf(kind), size: height * 0.5, color: AvaTheme.textDim),
-              )
-            : Image.file(
-                file,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => ColoredBox(
-                  color: AvaTheme.surfaceHi,
-                  child: Icon(iconOf(kind), size: height * 0.5, color: AvaTheme.textDim),
-                ),
-              ),
+            ? icon
+            : Image.file(file, fit: BoxFit.cover, errorBuilder: (_, _, _) => icon),
       ),
     );
   }

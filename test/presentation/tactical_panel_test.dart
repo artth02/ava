@@ -77,7 +77,7 @@ void main() {
     expect(find.byType(LastExchange), findsNothing);
   });
 
-  testWidgets('the LOG tab shows the log stream and keeps the ask field',
+  testWidgets('the LOG tab shows the log stream, and the ask field is on CHAT only',
       (tester) async {
     await _pump(tester, chatShown: true);
 
@@ -86,11 +86,12 @@ void main() {
 
     expect(find.byType(ConsoleLogView), findsOneWidget);
     expect(find.byType(ChatView), findsNothing);
-    expect(find.byType(AskField), findsOneWidget);
+    expect(find.byType(AskField), findsNothing);
 
     await tester.tap(find.text('CHAT'));
     await tester.pump();
     expect(find.byType(ChatView), findsOneWidget);
+    expect(find.byType(AskField), findsOneWidget);
   });
 
   testWidgets('the HANGAR tab shows the Hangar under the tabs, without the wordmark or bars',
@@ -104,7 +105,8 @@ void main() {
 
     expect(find.byType(HangarView), findsOneWidget);
     expect(find.text('Ships'), findsOneWidget);
-    expect(find.byType(AskField), findsOneWidget, reason: 'the ask field stays under every tab');
+    expect(find.byType(AskField), findsNothing, reason: 'typing belongs to the CHAT tab');
+    expect(find.byType(LastExchange), findsOneWidget, reason: 'the reply to a statement shows here');
     expect(find.byType(AvaStateLogo), findsNothing);
     expect(find.byType(AvaVoiceBars), findsNothing);
 

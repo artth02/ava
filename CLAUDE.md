@@ -482,7 +482,7 @@ is the seam). Where the pilot is stays session memory (`LoreSession`).
 **Hangar** (`lib/game/presentation/screens/hangar/`, `HangarView`): the
 profile as the main page's third tab, CHAT | LOGS | HANGAR
 (`ConversationTab.hangar`). On it the wordmark and voice bars step aside so
-the editor gets the height; the ask field stays under it, and the last
+the editor gets the height; the ask field is on CHAT only (typing belongs to the conversation), and the last
 exchange shows at its foot. Sections: Ships (the loadout editor), Cargo (with what a terminal pays),
 Items, Blueprints (search any, see drops and ingredients, add or remove),
 History (every change, Undo on each). Every tab watches the profile, so a
@@ -519,7 +519,7 @@ documented, never tuned away.
 
 **Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
 (`chat_view.dart`): CHAT | LOGS | HANGAR tabs over `ChatView`, the unchanged
-`ConsoleLogView` or the Hangar (above), with `AskField` under all three. The chat is `chatLogProvider`
+`ConsoleLogView` or the Hangar (above), with `AskField` under the chat only. The chat is `chatLogProvider`
 (`lib/presentation/providers/chat_providers.dart`, session memory, newest
 200): `PilotMessage` (typed text shows the moment it's sent; spoken text only
 once its call word matched, so background speech never enters the chat),
@@ -614,7 +614,7 @@ item's and commodity's image **link** (starcitizen.tools, credit
 pictures" on (Configuration, Lore; `SettingsStore.showPictures`, default
 off) the Hangar fetches each picture it shows once over https into
 `<app-support>/images/` (`DiskImageCache`, `lib/core/net/`) and reads the
-file from then on; off, or a failed fetch, is the kind's icon, and no
+file from then on; off, or a failed fetch, is its icon (an item's type: `itemGlyphOf`, `lib/game/domain/lore/item_glyph.dart`, from its kind, type and weapon line, drawn from the bundled game-icons.net SVGs in `assets/game/glyphs/`, CC BY 3.0, authors in its CREDITS.md; any other entity its kind's), and no
 layout ever waits on the network. **Credits:** the API states no
 data license (nothing here is CC BY-SA); the game data and text are Cloud
 Imperium's, used as non-commercial fan content. A reply's `sources` credit

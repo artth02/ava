@@ -412,6 +412,12 @@ class PortRow extends StatelessWidget {
               child: Text(_size(slot.port),
                   style: TextStyle(color: AvaTheme.textDim, fontSize: 12, fontWeight: FontWeight.w600)),
             ),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: slot.itemId == null
+                  ? const SizedBox(width: 32, height: 24)
+                  : EntityPicture(kind: EntityKind.item, id: slot.itemId!, width: 32, height: 24),
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

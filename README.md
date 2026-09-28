@@ -77,7 +77,9 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   mounts included, a picker of the parts that fit with stats and prices), cargo with what
   it sells for, items, blueprints with their mission drops, and a history with Undo.
   What you say aloud shows up there at once. Pictures are opt-in (fetched once, kept
-  on disk)
+  on disk); without one, every item shows an icon of its type (a sniper rifle, a helmet,
+  a cooler…; icons by [game-icons.net](https://game-icons.net), CC BY 3.0, authors in
+  `assets/game/glyphs/CREDITS.md`)
 - ✅ Loadout simulation in the Hangar: power, cooling, EM and IR signature, pilot DPS,
   missiles, shields and quantum for your fit, in shields or quantum mode, with power
   pips. A stock ship adds up to the wiki's own published numbers (checked across all

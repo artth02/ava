@@ -583,7 +583,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loreShowPicturesSubtitle =>
-      'Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer.';
+      'Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer. Without one, an item shows an icon of its type (icons by game-icons.net, CC BY 3.0).';
 
   @override
   String get hangarTab => 'Hangar';

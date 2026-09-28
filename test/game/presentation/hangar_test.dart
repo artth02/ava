@@ -5,12 +5,14 @@ import 'package:ava/core/net/disk_image_cache.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/game/domain/loadout/loadout.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_stats_panel.dart';
+import 'package:ava/game/domain/lore/item_glyph.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/profile/hangar_catalog.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_lists.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_ships_tab.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_widgets.dart';
+import 'package:ava/game/presentation/widgets/item_glyph_icon.dart';
 import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/hangar_providers.dart';
@@ -117,6 +119,12 @@ class _Catalog implements HangarCatalog {
   @override
   Future<Map<String, String>> pictures(EntityKind kind, Iterable<String> ids) async =>
       {for (final id in ids) id: ?pictureLinks[id]};
+
+  @override
+  Future<Map<String, ItemGlyph>> itemGlyphs() async => {
+        for (final s in _all)
+          s.id: itemGlyphOf(kind: 'component', type: s.type, subType: s.subType, line: 'LaserRepeater'),
+      };
 
   @override
   Future<List<({String id, String name})>> blueprintsFor(EntityRef target) async => const [];
@@ -400,6 +408,13 @@ void main() {
       await pumpPicture(tester, on: true, fetcher: fetcher);
       expect(fetcher.asked, ['https://x.test/gladius.png']);
       expect(find.byType(Image), findsOneWidget);
+    });
+
+    testWidgets('an item with no picture shows its type\'s icon', (tester) async {
+      await pump(tester, const EntityPicture(kind: EntityKind.item, id: 'Panther_S3'));
+      final icon = tester.widget<ItemGlyphIcon>(find.byType(ItemGlyphIcon));
+      expect(icon.glyph, ItemGlyph.repeater);
+      expect(find.byIcon(Icons.memory_outlined), findsNothing);
     });
 
     testWidgets('a failed fetch keeps the icon', (tester) async {

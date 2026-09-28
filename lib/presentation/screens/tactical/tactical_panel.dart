@@ -12,13 +12,15 @@ import 'chat_view.dart';
 
 /// Right-hand host panel for the active profile (spec §5): the wordmark, the
 /// voice bars and the conversation with A.V.A — the chat (the pilot's
-/// messages, A.V.A's answers and command feedback) or the log stream, with
-/// the ask field under both. Game configuration opens from the game's row in
-/// the sidebar; voice settings from the sidebar's Settings row.
+/// messages, A.V.A's answers and command feedback), the log stream or the
+/// Hangar, with the ask field under the chat only. Game configuration opens
+/// from the game's row in the sidebar; voice settings from the sidebar's
+/// Settings row.
 ///
 /// The voice bars move with the compact switch:
-///  - chat shown: wordmark · compact bars · CHAT | LOG | HANGAR · ask field
-///    (on the Hangar tab, no wordmark or bars: the editor gets the height)
+///  - chat shown: wordmark · compact bars · CHAT | LOG | HANGAR (· ask field
+///    on CHAT; on the Hangar tab, no wordmark or bars: the editor gets the
+///    height)
 ///  - compact:    wordmark · [latest exchange · bars], the pair sitting low in
 ///    the space below — so there is a wide gap between the wordmark and the
 ///    exchange, and only a small one between it and the bars
@@ -28,9 +30,10 @@ class TacticalPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final showChat = ref.watch(logPanelVisibleProvider);
+    final tab = ref.watch(conversationTabProvider);
     // The Hangar needs the height: the wordmark and the bars step aside (the
     // sidebar still shows what the mic is doing).
-    final hangar = showChat && ref.watch(conversationTabProvider) == ConversationTab.hangar;
+    final hangar = showChat && tab == ConversationTab.hangar;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -44,11 +47,15 @@ class TacticalPanel extends ConsumerWidget {
           // air above and below its resting dots.
           if (!hangar) const Center(child: AvaVoiceBars.compact(size: _kLogoSize)),
           const Expanded(child: ConversationPanel()),
-          Divider(height: 1, color: AvaTheme.dividerLow),
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: AskField(),
-          ),
+          // Typing belongs to the conversation: the other tabs show what a
+          // typed or spoken statement changed, not a second place to type.
+          if (tab == ConversationTab.chat) ...[
+            Divider(height: 1, color: AvaTheme.dividerLow),
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: AskField(),
+            ),
+          ],
         ] else
           // The exchange and the bars travel as one group, sitting low in
           // what is left below the wordmark (a wide gap above, a narrow one

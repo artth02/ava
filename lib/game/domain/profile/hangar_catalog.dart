@@ -5,6 +5,7 @@
 library;
 
 import '../loadout/loadout.dart';
+import '../lore/item_glyph.dart';
 import '../lore/lore_entities.dart';
 import 'profile_catalog.dart';
 
@@ -42,6 +43,9 @@ abstract interface class HangarCatalog implements ProfileCatalog {
 
   /// Picture link per id of [kind]: the thumbnail, else the full picture.
   Future<Map<String, String>> pictures(EntityKind kind, Iterable<String> ids);
+
+  /// The icon of every item (listed or not), for when it has no picture.
+  Future<Map<String, ItemGlyph>> itemGlyphs();
 
   /// Every stored measure of the parts [ids] (unlisted ones too: the
   /// simulator needs what a flight controller draws).

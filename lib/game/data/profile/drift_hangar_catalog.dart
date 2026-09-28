@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/text/normalize.dart';
 import '../../domain/loadout/loadout.dart';
+import '../../domain/lore/item_glyph.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../../domain/profile/hangar_catalog.dart';
 import '../db/database.dart';
@@ -195,6 +196,22 @@ class DriftHangarCatalog extends DriftProfileCatalog implements HangarCatalog {
   @override
   Future<Map<Measure, MeasureValue>> shipStats(String shipId) async =>
       (await _db.attributesOf(EntityKind.ship, [shipId]))[shipId] ?? const {};
+
+  @override
+  Future<Map<String, ItemGlyph>> itemGlyphs() async {
+    final t = _db.items;
+    final rows = await (_db.selectOnly(t)..addColumns([t.id, t.kind, t.type, t.subType, t.family]))
+        .get();
+    return {
+      for (final r in rows)
+        r.read(t.id)!: itemGlyphOf(
+          kind: r.read(t.kind)!,
+          type: r.read(t.type)!,
+          subType: r.read(t.subType),
+          line: familyLine(r.read(t.family)),
+        ),
+    };
+  }
 
   @override
   Future<Map<String, String>> pictures(EntityKind kind, Iterable<String> ids) async {

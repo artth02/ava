@@ -14,6 +14,7 @@ import '../../core/net/disk_image_cache.dart';
 import '../../game/data/profile/drift_hangar_catalog.dart';
 import '../../game/domain/loadout/loadout.dart';
 import '../../game/domain/loadout/loadout_simulator.dart';
+import '../../game/domain/lore/item_glyph.dart';
 import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/profile/hangar_catalog.dart';
 import '../../game/domain/profile/pilot_profile.dart';
@@ -145,6 +146,13 @@ final diskImageCacheProvider = FutureProvider<DiskImageCache>((ref) async {
     dir: Directory(p.join(dir, 'images')),
     fetcher: ref.watch(imageFetcherProvider),
   );
+});
+
+/// Every item's icon by id, read once per corpus (a single query over
+/// ~9,000 rows); empty without a corpus.
+final itemGlyphsProvider = FutureProvider<Map<String, ItemGlyph>>((ref) async {
+  final catalog = await ref.watch(hangarCatalogProvider.future);
+  return catalog == null ? const {} : catalog.itemGlyphs();
 });
 
 /// An entity's picture on disk; null while pictures are off, when the
