@@ -76,8 +76,8 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 - ✅ Hangar tab beside the chat and logs: your ships with an Erkul-style loadout editor (every swappable port,
   mounts included, a picker of the parts that fit with stats and prices), cargo with what
   it sells for, items, blueprints with their mission drops, and a history with Undo.
-  What you say aloud shows up there at once. Pictures are opt-in (fetched once, kept
-  on disk); without one, every item shows an icon of its type (a sniper rifle, a helmet,
+  What you say aloud shows up there at once. Real pictures (starcitizen.tools) show by default (fetched once, kept
+  on disk; switch off in Configuration); without one, every item shows an icon of its type (a sniper rifle, a helmet,
   a cooler…; icons by [game-icons.net](https://game-icons.net), CC BY 3.0, authors in
   `assets/game/glyphs/CREDITS.md`)
 - ✅ Loadout simulation in the Hangar: power, cooling, EM and IR signature, pilot DPS,

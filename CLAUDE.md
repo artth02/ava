@@ -640,10 +640,10 @@ the only thing the running app reads; missing is not an error, just "corpus
 not installed." Pictures are the same: `EntityImages` stores each ship's,
 item's and commodity's image **link** (starcitizen.tools, credit
 `kImageAttribution`), never the bytes (see "Images" in
-`docs/lore-corpus-sources.md`). **The one exception is opt-in:** with "Show
+`docs/lore-corpus-sources.md`). **The one exception** (on by default since 1.60.0, the pilot's choice; they can turn it off): with "Show
 pictures" on (Configuration, Lore; `SettingsStore.showPictures`, default
-off) the Hangar fetches each picture it shows once over https into
-`<app-support>/images/` (`DiskImageCache`, `lib/core/net/`) and reads the
+on) the Hangar and the Loadout fetch each picture they show once over https into
+`<app-support>/images/` (`DiskImageCache`, `lib/core/net/`) and read the
 file from then on; off, or a failed fetch, is its icon (an item's type: `itemGlyphOf`, `lib/game/domain/lore/item_glyph.dart`, from its kind, type and weapon line, drawn from the bundled game-icons.net SVGs in `assets/game/glyphs/`, CC BY 3.0, authors in its CREDITS.md; any other entity its kind's), and no
 layout ever waits on the network. **Credits:** the API states no
 data license (nothing here is CC BY-SA); the game data and text are Cloud

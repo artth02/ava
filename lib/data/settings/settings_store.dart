@@ -235,10 +235,12 @@ class SettingsStore {
     return _prefs.setString(_kReplyLanguage, tag);
   }
 
-  /// Hangar pictures, fetched from the web the first time each is shown and
-  /// kept on disk: the app's one runtime download that isn't asked for by
-  /// a button, so off until the pilot turns it on.
-  bool get showPictures => _prefs.getBool(_kShowPictures) ?? false;
+  /// Item and ship pictures in the Hangar and the Loadout, fetched from the
+  /// web the first time each is shown and kept on disk: the app's one
+  /// runtime download that isn't asked for by a button. On unless the pilot
+  /// turned it off (the pilot chose real pictures by default, 2026-09-28);
+  /// without a picture a part shows its type's icon.
+  bool get showPictures => _prefs.getBool(_kShowPictures) ?? true;
 
   Future<void> setShowPictures(bool on) => _prefs.setBool(_kShowPictures, on);
 

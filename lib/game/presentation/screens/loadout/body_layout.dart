@@ -273,7 +273,13 @@ class GearTile extends StatelessWidget {
       alignment: Alignment.center,
       child: item == null
           ? Icon(Icons.add, size: small ? 16 : 20, color: AvaTheme.textDim)
-          : EntityPicture(kind: EntityKind.item, id: item, width: size - 10, height: size - 10),
+          : EntityPicture(
+              kind: EntityKind.item,
+              id: item,
+              width: size - 6,
+              height: size - 6,
+              fit: BoxFit.contain,
+            ),
     );
     final body = small
         ? SizedBox(

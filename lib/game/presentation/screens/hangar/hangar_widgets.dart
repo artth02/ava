@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../presentation/providers/hangar_providers.dart';
+import '../../../../presentation/providers/lore_providers.dart';
 import '../../../../presentation/theme/ava_theme.dart';
 import '../../../domain/lore/item_glyph.dart';
 import '../../../domain/lore/lore_entities.dart';
@@ -27,12 +28,17 @@ class EntityPicture extends ConsumerWidget {
     required this.id,
     this.width = 44,
     this.height = 30,
+    this.fit = BoxFit.cover,
   });
 
   final EntityKind kind;
   final String id;
   final double width;
   final double height;
+
+  /// How the picture fills the box: a ship's photo covers it; a Loadout
+  /// tile shows the whole item (many are cutouts on transparent ground).
+  final BoxFit fit;
 
   static IconData iconOf(EntityKind kind) => switch (kind) {
         EntityKind.ship => Icons.rocket_launch_outlined,
@@ -63,8 +69,30 @@ class EntityPicture extends ConsumerWidget {
         height: height,
         child: file == null
             ? icon
-            : Image.file(file, fit: BoxFit.cover, errorBuilder: (_, _, _) => icon),
+            : ColoredBox(
+                color: AvaTheme.surfaceHi,
+                child: Image.file(file, fit: fit, errorBuilder: (_, _, _) => icon),
+              ),
       ),
+    );
+  }
+}
+
+/// Where the pictures come from, while they're shown (the Hangar's ship
+/// list, the Loadout's stats).
+class PictureCredit extends ConsumerWidget {
+  const PictureCredit({super.key, this.padding = EdgeInsets.zero});
+
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(showPicturesProvider)) return const SizedBox.shrink();
+    final credit = ref.watch(corpusMetaProvider).value?['imageAttribution'];
+    if (credit == null) return const SizedBox.shrink();
+    return Padding(
+      padding: padding,
+      child: Text(credit, style: TextStyle(color: AvaTheme.textDim, fontSize: 10.5)),
     );
   }
 }

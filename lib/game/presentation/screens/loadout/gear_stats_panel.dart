@@ -78,6 +78,7 @@ class GearStatsPanel extends ConsumerWidget {
         ],
         const SizedBox(height: 14),
         _Dim(l10n.loadoutHeightNote),
+        const PictureCredit(padding: EdgeInsets.only(top: 8)),
       ],
     );
   }
@@ -168,7 +169,7 @@ class _WeaponCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              EntityPicture(kind: EntityKind.item, id: w.itemId, width: 36, height: 26),
+              EntityPicture(kind: EntityKind.item, id: w.itemId, width: 64, height: 40, fit: BoxFit.contain),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(part?.spec.name ?? w.itemId,

@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../presentation/providers/hangar_providers.dart';
-import '../../../../presentation/providers/lore_providers.dart';
 import '../../../../presentation/providers/profile_providers.dart';
 import '../../../../presentation/theme/ava_theme.dart';
 import '../../../domain/loadout/loadout.dart';
@@ -96,7 +95,7 @@ class HangarShipsTab extends ConsumerWidget {
                         ],
                       ),
               ),
-              const _PictureCredit(),
+              const PictureCredit(padding: EdgeInsets.all(12)),
             ],
           ),
         ),
@@ -173,22 +172,6 @@ class _ShipTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Where the pictures come from, while they're shown.
-class _PictureCredit extends ConsumerWidget {
-  const _PictureCredit();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(showPicturesProvider)) return const SizedBox.shrink();
-    final credit = ref.watch(corpusMetaProvider).value?['imageAttribution'];
-    if (credit == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Text(credit, style: TextStyle(color: AvaTheme.textDim, fontSize: 10.5)),
     );
   }
 }

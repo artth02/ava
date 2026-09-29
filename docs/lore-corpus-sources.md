@@ -243,7 +243,7 @@ original_height, …}]`; the first entry with an https `original_url` becomes on
 `EntityImages` row (`ImageDraft` refuses anything but an absolute https link;
 a row whose images had none is counted in the stage 1 log). **Only the links
 are stored, never the pictures.** The Hangar shows them only when the pilot
-turns on "Show pictures" (off by default): each is fetched once, the
+keeps "Show pictures" on (the default since 1.60.0): each is fetched once, the
 thumbnail when there is one, into `<app-support>/images/`
 (`DiskImageCache`) and read from disk after that. The
 pictures are hosted by starcitizen.tools and are Cloud Imperium game art:
