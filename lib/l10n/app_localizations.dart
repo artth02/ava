@@ -1896,6 +1896,18 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Height isn\'t in the game data: every character is the same size.'**
   String get loadoutHeightNote;
+
+  /// Shows a loadout as the body with its slots around it.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get loadoutLayout;
+
+  /// Shows a loadout as a grouped list of slots.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get loadoutList;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

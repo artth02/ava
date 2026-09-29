@@ -482,8 +482,8 @@ is the seam). Where the pilot is stays session memory (`LoreSession`).
 **Hangar** (`lib/game/presentation/screens/hangar/`, `HangarView`): the
 profile as the main page's third tab, CHAT | LOGS | HANGAR | LOADOUT
 (`ConversationTab.hangar`). On it the wordmark and voice bars step aside so
-the editor gets the height; the ask field is on CHAT only (typing belongs to the conversation), and the last
-exchange shows at its foot. Sections: Ships (the loadout editor), Cargo (with what a terminal pays),
+the editor gets the height; the ask field and the conversation are on CHAT only (A.V.A's reply to a statement is in the chat).
+Sections: Ships (the loadout editor), Cargo (with what a terminal pays),
 Items, Blueprints (search any, see drops and ingredients, add or remove),
 History (every change, Undo on each). Every tab watches the profile, so a
 statement said aloud shows at once, and a hand edit is a `ChangeSource.manual`
@@ -535,6 +535,17 @@ adds it up: protection per body area (undersuit × piece), g-force (the pieces
 add up), temperature and radiation (what every worn armor piece covers, a
 stated model: the game doesn't publish its rule), pockets, weight, and each
 weapon with its attachments' multipliers. Height is in no source: not shown.
+**It shows like Star Citizen's inventory** (`BodyLayout`, `body_layout.dart`):
+a drawn figure (`BodyFigurePainter`, `body_figure.dart`) whose head, torso,
+arms and legs are tinted by their damage reduction, the armor tiles on its
+left at the height of the part each covers with a line to it, the backpack
+and the weapons (each with its attachment tiles) on its right, and the belt
+(utility, throwables, consumables, spare magazines) below. The canvas has
+fixed coordinates scaled down as a whole (`FittedBox`), so the lines stay
+straight. A tile or the figure's part opens the picker (`pickGear`, shared
+with the list); hovering a tile lights its part. LAYOUT | LIST
+(`loadoutViewModeProvider`) keeps the grouped list, which also shows
+whenever the tab is under `kBodyLayoutMinWidth` (640 px).
 
 **Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
 (`chat_view.dart`): CHAT | LOGS | HANGAR | LOADOUT tabs over `ChatView`, the unchanged

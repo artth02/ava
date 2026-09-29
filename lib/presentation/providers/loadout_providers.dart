@@ -16,6 +16,13 @@ import 'profile_providers.dart';
 /// The personal loadout open in the tab (its id); null for the first one.
 final selectedLoadoutProvider = StateProvider<String?>((_) => null);
 
+/// How the tab shows a loadout: the body with its slots around it, or the
+/// grouped list.
+enum LoadoutViewMode { layout, list }
+
+/// Session state; a narrow tab shows the list whatever this says.
+final loadoutViewModeProvider = StateProvider<LoadoutViewMode>((_) => LoadoutViewMode.layout);
+
 /// One personal loadout as the tab shows it.
 class GearView {
   const GearView({required this.loadout, required this.slots, required this.parts});

@@ -2,8 +2,8 @@
 /// log: what A.V.A has learned about their ships (and what's fitted on
 /// them), cargo, items and blueprints, editable by hand, and the history of
 /// every change with Undo. A statement said aloud ("I bought a Gladius")
-/// shows here at once: every section watches the profile, and A.V.A's reply
-/// shows under it.
+/// shows here at once: every section watches the profile (A.V.A's reply is in
+/// the chat).
 library;
 
 import 'package:flutter/material.dart';
@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../presentation/providers/hangar_providers.dart';
-import '../../../../presentation/screens/tactical/chat_view.dart';
 import '../../../../presentation/theme/ava_theme.dart';
 import 'hangar_lists.dart';
 import 'hangar_ships_tab.dart';
@@ -68,13 +67,6 @@ class HangarView extends ConsumerWidget {
                           HangarTab.history => const HangarHistoryTab(),
                         },
                 ),
-        ),
-        Divider(height: 1, color: AvaTheme.dividerLow),
-        // What A.V.A said last ("Noted: you own an Arrow."), without leaving
-        // the Hangar for the chat.
-        const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: LastExchange(showExpand: false, maxHeight: 96),
         ),
       ],
     );

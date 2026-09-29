@@ -672,5 +672,9 @@
   "loadoutWeaponVelocity": "Projectile speed",
   "@loadoutWeaponVelocity": {},
   "loadoutHeightNote": "Height isn't in the game data: every character is the same size.",
-  "@loadoutHeightNote": {}
+  "@loadoutHeightNote": {},
+  "loadoutLayout": "Layout",
+  "@loadoutLayout": {"description": "Shows a loadout as the body with its slots around it."},
+  "loadoutList": "List",
+  "@loadoutList": {"description": "Shows a loadout as a grouped list of slots."}
 }

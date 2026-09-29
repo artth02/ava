@@ -1,8 +1,10 @@
 /// The main page's fourth tab: the pilot's personal loadouts, as many as
 /// they like, each the armor they wear and what it lets them carry, with
 /// what it adds up to (protection per body area, g-force tolerance,
-/// temperature, weapons as their attachments change them). Any item in the
-/// game can go in; the ones in the Hangar's inventory are listed first.
+/// temperature, weapons as their attachments change them). Shown as the
+/// body with its slots around it ([BodyLayout]) or as a grouped list. Any
+/// item in the game can go in; the ones in the Hangar's inventory are
+/// listed first.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,13 +15,13 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../presentation/providers/hangar_providers.dart';
 import '../../../../presentation/providers/loadout_providers.dart';
 import '../../../../presentation/providers/profile_providers.dart';
-import '../../../../presentation/screens/tactical/chat_view.dart';
 import '../../../../presentation/theme/ava_theme.dart';
 import '../../../domain/loadout/loadout.dart';
 import '../../../domain/loadout/personal_loadout.dart';
 import '../../../domain/profile/pilot_profile.dart';
 import '../hangar/hangar_ships_tab.dart';
 import '../hangar/hangar_widgets.dart';
+import 'body_layout.dart';
 import 'gear_stats_panel.dart';
 
 class LoadoutView extends ConsumerWidget {
@@ -69,12 +71,6 @@ class LoadoutView extends ConsumerWidget {
                     ? HangarEmpty(l10n.loadoutEmpty)
                     : GearEditor(key: ValueKey(open), loadoutId: open),
           ),
-        ),
-        Divider(height: 1, color: AvaTheme.dividerLow),
-        // What A.V.A said last, without leaving the tab for the chat.
-        const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: LastExchange(showExpand: false, maxHeight: 96),
         ),
       ],
     );
@@ -243,82 +239,124 @@ class GearEditor extends ConsumerWidget {
               label: gearSlotLabel(l10n, s.port),
               markYours: false,
               badge: s.itemId != null && owned.contains(s.itemId) ? l10n.loadoutOwned : null,
-              onTap: () => _pick(context, ref, v, s, owned),
+              onTap: () => pickGear(context, ref, v, s, owned),
             ),
         ],
     ];
     final stats = GearStatsPanel(loadoutId: loadoutId, parts: v.parts);
+    final mode = ref.watch(loadoutViewModeProvider);
 
     return LayoutBuilder(
       builder: (context, box) {
-        if (box.maxWidth < 900) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            children: [header, const SizedBox(height: 12), stats, ...slots],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        // The scaled body would be unreadable this narrow: the list instead.
+        final narrow = box.maxWidth < kBodyLayoutMinWidth;
+        final top = Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 12, 20),
-                children: [header, ...slots],
-              ),
-            ),
-            VerticalDivider(width: 1, color: AvaTheme.dividerLow),
-            SizedBox(
-              width: 360,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                children: [stats],
-              ),
-            ),
+            Expanded(child: header),
+            if (!narrow) _ModeSwitch(mode: mode),
           ],
         );
+        Widget twoColumns(List<Widget> left) => Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 12, 20), children: left),
+                ),
+                VerticalDivider(width: 1, color: AvaTheme.dividerLow),
+                SizedBox(
+                  width: 360,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                    children: [stats],
+                  ),
+                ),
+              ],
+            );
+        if (narrow || mode == LoadoutViewMode.list) {
+          if (box.maxWidth < 900) {
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              children: [top, const SizedBox(height: 12), stats, ...slots],
+            );
+          }
+          return twoColumns([top, ...slots]);
+        }
+        final body = BodyLayout(view: v, owned: owned);
+        if (box.maxWidth < 1200) {
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            children: [top, const SizedBox(height: 16), body, const SizedBox(height: 20), stats],
+          );
+        }
+        return twoColumns([top, const SizedBox(height: 16), body]);
       },
     );
   }
+}
 
-  Future<void> _pick(
-    BuildContext context,
-    WidgetRef ref,
-    GearView v,
-    LoadoutSlot slot,
-    Set<String> owned,
-  ) async {
+/// LAYOUT | LIST: the body with its slots around it, or the grouped list.
+class _ModeSwitch extends ConsumerWidget {
+  const _ModeSwitch({required this.mode});
+
+  final LoadoutViewMode mode;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
-    final label = gearSlotLabel(l10n, slot.port);
-    // A weapon's own magazine goes back to it; any other slot empties.
-    final stock = slot.port.stockItemId;
-    final choice = await showDialog<PartChoice>(
-      context: context,
-      builder: (_) => PartPickerDialog(
-        slot: slot,
-        title: label,
-        stock: slot.fitted ? (stock == null ? '' : (v.parts[stock]?.spec.name ?? stock)) : null,
-        clearLabel: stock == null ? l10n.loadoutClearSlot : null,
-        ownedIds: owned,
-      ),
+    return SegmentedButton<LoadoutViewMode>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      segments: [
+        ButtonSegment(value: LoadoutViewMode.layout, label: Text(l10n.loadoutLayout)),
+        ButtonSegment(value: LoadoutViewMode.list, label: Text(l10n.loadoutList)),
+      ],
+      selected: {mode},
+      onSelectionChanged: (s) => ref.read(loadoutViewModeProvider.notifier).state = s.single,
     );
-    if (choice == null) return;
-    final edit = ref.read(hangarEditProvider);
-    final name = v.loadout.name;
-    switch (choice) {
-      case StockChoice():
-        await edit([ClearGear(loadoutId: v.loadout.id, slotPaths: [slot.port.path])],
-            '$label emptied in $name');
-      case PickedPart(:final part):
-        await edit(
-          [
-            FitGear(
-              loadoutId: v.loadout.id,
-              parts: [(slotPath: slot.port.path, itemId: part.spec.id, itemName: part.spec.name)],
-            ),
-          ],
-          '${part.spec.name} as $name\'s ${label.toLowerCase()}',
-        );
-    }
+  }
+}
+
+/// The picker for one of loadout [v]'s slots, and the edit it makes: the
+/// item picked into the slot, or the slot emptied (a weapon's own magazine
+/// back to it). Both views call it.
+Future<void> pickGear(
+  BuildContext context,
+  WidgetRef ref,
+  GearView v,
+  LoadoutSlot slot,
+  Set<String> owned,
+) async {
+  final l10n = AppL10n.of(context);
+  final label = gearSlotLabel(l10n, slot.port);
+  final stock = slot.port.stockItemId;
+  final choice = await showDialog<PartChoice>(
+    context: context,
+    builder: (_) => PartPickerDialog(
+      slot: slot,
+      title: label,
+      stock: slot.fitted ? (stock == null ? '' : (v.parts[stock]?.spec.name ?? stock)) : null,
+      clearLabel: stock == null ? l10n.loadoutClearSlot : null,
+      ownedIds: owned,
+    ),
+  );
+  if (choice == null) return;
+  final edit = ref.read(hangarEditProvider);
+  final name = v.loadout.name;
+  switch (choice) {
+    case StockChoice():
+      await edit([ClearGear(loadoutId: v.loadout.id, slotPaths: [slot.port.path])],
+          '$label emptied in $name');
+    case PickedPart(:final part):
+      await edit(
+        [
+          FitGear(
+            loadoutId: v.loadout.id,
+            parts: [(slotPath: slot.port.path, itemId: part.spec.id, itemName: part.spec.name)],
+          ),
+        ],
+        '${part.spec.name} as $name\'s ${label.toLowerCase()}',
+      );
   }
 }
 

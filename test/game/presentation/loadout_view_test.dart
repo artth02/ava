@@ -6,6 +6,9 @@ import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/profile/hangar_catalog.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_ships_tab.dart';
+import 'package:ava/game/domain/loadout/personal_loadout.dart';
+import 'package:ava/game/presentation/screens/loadout/body_figure.dart';
+import 'package:ava/game/presentation/screens/loadout/body_layout.dart';
 import 'package:ava/game/presentation/screens/loadout/loadout_view.dart';
 import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
@@ -115,8 +118,9 @@ void main() {
   late List<(List<ProfileEdit>, String)> edits;
   setUp(() => edits = []);
 
-  Future<void> pump(WidgetTester tester, {PilotSnapshot pilot = PilotSnapshot.empty}) async {
-    tester.view.physicalSize = const Size(1300, 1000);
+  Future<void> pump(WidgetTester tester,
+      {PilotSnapshot pilot = PilotSnapshot.empty, Size size = const Size(1300, 1000)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
@@ -153,18 +157,73 @@ void main() {
     expect(add.copyOf, isNull);
   });
 
-  testWidgets('a loadout: its armor and the slots it brings, a weapon with its attachments, '
+  final dressed = PilotSnapshot(loadouts: [
+    _bounty,
+  ], gear: const [
+    GearFitting(loadoutId: 'L1', slotPath: 'undersuit', itemId: 'suit', itemName: 'Inmate Worksuit'),
+    GearFitting(loadoutId: 'L1', slotPath: 'core', itemId: 'core', itemName: 'Palatino Core'),
+    GearFitting(loadoutId: 'L1', slotPath: 'wep_stocked_3', itemId: 'rifle', itemName: 'P4-AR Rifle'),
+    GearFitting(loadoutId: 'L1', slotPath: 'wep_stocked_3/optics_attach', itemId: 'scope', itemName: 'TS-25'),
+  ]);
+
+  testWidgets('the body layout: armor tiles around the figure, the weapon with its attachment '
+      'tiles, the figure tinted by protection', (tester) async {
+    await pump(tester, pilot: dressed);
+    expect(find.byType(BodyLayout), findsOneWidget);
+    for (final label in ['HELMET', 'CORE (TORSO)', 'ARMS', 'LEGS', 'UNDERSUIT', 'BACKPACK', 'PRIMARY WEAPON']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.text('Optic'), findsOneWidget, reason: 'the rifle brings its optic slot');
+    expect(find.text('Palatino Core'), findsOneWidget);
+    expect(find.text('P4-AR Rifle'), findsNWidgets(2), reason: 'its tile, and its stats card');
+    final figure = tester.widget<CustomPaint>(
+        find.byWidgetPredicate((w) => w is CustomPaint && w.painter is BodyFigurePainter));
+    final painter = figure.painter! as BodyFigurePainter;
+    expect(painter.protection[BodyArea.torso], 43);
+    expect(painter.protection[BodyArea.head], 5, reason: 'the undersuit alone');
+    expect(painter.backpack, isFalse);
+    expect(find.descendant(of: find.byType(LoadoutView), matching: find.byType(Tooltip)), findsNothing);
+  });
+
+  testWidgets('a tile opens its slot\'s picker; the figure\'s torso opens the core\'s', (tester) async {
+    await pump(tester, pilot: dressed);
+    await tester.tap(find.text('HELMET'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a part · Helmet'), findsOneWidget);
+    await tester.tap(find.text('Argus Helmet'));
+    await tester.pumpAndSettle();
+    expect((edits.last.$1.single as FitGear).parts.single.slotPath, 'helmet');
+
+    final figure = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is BodyFigurePainter);
+    await tester.tapAt(tester.getTopLeft(figure) + const Offset(110, 160));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a part · Core (torso)'), findsOneWidget);
+  });
+
+  testWidgets('LIST shows the grouped list; a narrow tab shows it whatever the switch says',
+      (tester) async {
+    await pump(tester, pilot: dressed);
+    await tester.tap(find.text('List'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BodyLayout), findsNothing);
+    expect(find.text('ARMOR'), findsOneWidget);
+    expect(find.text('Primary weapon'), findsOneWidget);
+
+    await tester.tap(find.text('Layout'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BodyLayout), findsOneWidget);
+
+    await pump(tester, pilot: dressed, size: const Size(600, 1000));
+    expect(find.byType(BodyLayout), findsNothing);
+    expect(find.text('Layout'), findsNothing, reason: 'no switch when only the list fits');
+    expect(find.text('Primary weapon'), findsOneWidget);
+  });
+
+  testWidgets('the list: its armor and the slots it brings, a weapon with its attachments, '
       'and what it adds up to', (tester) async {
-    await pump(tester,
-        pilot: PilotSnapshot(loadouts: [
-          _bounty,
-        ], gear: const [
-          GearFitting(loadoutId: 'L1', slotPath: 'undersuit', itemId: 'suit', itemName: 'Inmate Worksuit'),
-          GearFitting(loadoutId: 'L1', slotPath: 'core', itemId: 'core', itemName: 'Palatino Core'),
-          GearFitting(loadoutId: 'L1', slotPath: 'wep_stocked_3', itemId: 'rifle', itemName: 'P4-AR Rifle'),
-          GearFitting(
-              loadoutId: 'L1', slotPath: 'wep_stocked_3/optics_attach', itemId: 'scope', itemName: 'TS-25'),
-        ]));
+    await pump(tester, pilot: dressed);
+    await tester.tap(find.text('List'));
+    await tester.pumpAndSettle();
     expect(find.text('ARMOR'), findsOneWidget);
     expect(find.text('WEAPONS'), findsOneWidget);
     expect(find.text('Core (torso)'), findsOneWidget);
@@ -190,7 +249,7 @@ void main() {
           loadouts: [_bounty],
           inventory: const [InventoryItem(itemId: 'helmB', name: 'Palatino Helmet', quantity: 1)],
         ));
-    await tester.tap(find.text('Helmet'));
+    await tester.tap(find.text('HELMET'));
     await tester.pumpAndSettle();
     final picker = find.byType(PartPickerDialog);
     expect(picker, findsOneWidget);

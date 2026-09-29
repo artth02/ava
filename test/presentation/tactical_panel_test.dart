@@ -95,7 +95,7 @@ void main() {
     expect(find.byType(AskField), findsOneWidget);
   });
 
-  testWidgets('the HANGAR tab shows the Hangar under the tabs, without the wordmark or bars',
+  testWidgets('the HANGAR tab shows the Hangar under the tabs, without the wordmark, bars or chat',
       (tester) async {
     await _pump(tester, chatShown: true);
     expect(find.byType(AvaStateLogo), findsOneWidget);
@@ -107,7 +107,7 @@ void main() {
     expect(find.byType(HangarView), findsOneWidget);
     expect(find.text('Ships'), findsOneWidget);
     expect(find.byType(AskField), findsNothing, reason: 'typing belongs to the CHAT tab');
-    expect(find.byType(LastExchange), findsOneWidget, reason: 'the reply to a statement shows here');
+    expect(find.byType(LastExchange), findsNothing, reason: 'the conversation is on the CHAT tab only');
     expect(find.byType(AvaStateLogo), findsNothing);
     expect(find.byType(AvaVoiceBars), findsNothing);
 
@@ -116,7 +116,7 @@ void main() {
     expect(find.byType(AvaStateLogo), findsOneWidget);
   });
 
-  testWidgets('the LOADOUT tab: full height like the Hangar, no ask field', (tester) async {
+  testWidgets('the LOADOUT tab: full height like the Hangar, no ask field or chat', (tester) async {
     await _pump(tester, chatShown: true);
 
     await tester.tap(find.text('LOADOUT'));
@@ -125,7 +125,7 @@ void main() {
 
     expect(find.byType(LoadoutView), findsOneWidget);
     expect(find.byType(AskField), findsNothing);
-    expect(find.byType(LastExchange), findsOneWidget);
+    expect(find.byType(LastExchange), findsNothing);
     expect(find.byType(AvaStateLogo), findsNothing);
     expect(find.byType(AvaVoiceBars), findsNothing);
   });

@@ -1024,4 +1024,10 @@ class AppL10nEn extends AppL10n {
   @override
   String get loadoutHeightNote =>
       'Height isn\'t in the game data: every character is the same size.';
+
+  @override
+  String get loadoutLayout => 'Layout';
+
+  @override
+  String get loadoutList => 'List';
 }
