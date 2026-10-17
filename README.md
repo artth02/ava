@@ -104,16 +104,15 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 - ✅ In-app downloads for Kokoro, whisper.cpp, sherpa-onnx and the on-device embedding
   classifier, with progress, cancel and resume
 - ✅ Windows installer (`Setup.exe`, per-user, no admin) alongside the portable zip
-- 🚧 Universe lore RAG: ask A.V.A about ships, weapons, components and "where do I buy or
+- ✅ Universe lore RAG: ask A.V.A about ships, weapons, components and "where do I buy or
   find X", answered from a local corpus (`api.star-citizen.wiki`-sourced, Drift/SQLite,
   chunk embeddings as blobs, brute-force cosine in Dart) instead of the keybind pipeline —
   a bare typed question or a call-worded voice question routes to lore, a command still
   routes to the injector, and a misheard question gets a second look at lore before it's
-  counted as a failed command. Answers phrase from a local `llama-server` (Qwen3, two
-  download-button tiers) when installed, falling back to a template synthesizer otherwise —
-  either way the LLM only ever phrases retrieved facts, never invents them. Missing: a
-  shipped/downloadable corpus (build it yourself via `tool/lore/fetch_sources.dart` +
-  `tool/lore/build_universe_db.dart`, see `docs/lore-corpus-sources.md`). Full design in
+  counted as a failed command. English answers come from a template built on the
+  retrieved facts, with no LLM; the local `llama-server` (Qwen3) is kept, switched off,
+  for other reply languages. The Windows installer bundles the corpus (refresh it with
+  `tool/lore/refresh_corpus.ps1`, see `docs/lore-corpus-sources.md`). Full design in
   `docs/lore-rag-plan.md`
 
 ## Roadmap: efficiency and precision
