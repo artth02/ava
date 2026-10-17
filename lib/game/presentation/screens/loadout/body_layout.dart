@@ -113,6 +113,7 @@ ItemGlyph _slotGlyph(LoadoutSlot s) {
   if (BodySlot.ofPath(s.port.path) case final body?) return _bodyGlyph(body);
   final n = s.port.name.toLowerCase();
   if (n == 'wep_sidearm') return ItemGlyph.pistol;
+  if (n == 'utility_attach_2') return ItemGlyph.knife;
   if (n.startsWith('optics')) return ItemGlyph.optic;
   if (n.startsWith('barrel')) return ItemGlyph.barrel;
   if (n.startsWith('underbarrel')) return ItemGlyph.underbarrel;

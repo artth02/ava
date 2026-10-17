@@ -1693,6 +1693,12 @@ abstract class AppL10n {
   /// **'Utility {number}'**
   String loadoutSlotUtility(int number);
 
+  /// The second utility clip, where the game puts the knife.
+  ///
+  /// In en, this message translates to:
+  /// **'Melee'**
+  String get loadoutSlotMelee;
+
   /// No description provided for @loadoutSlotGadget.
   ///
   /// In en, this message translates to:

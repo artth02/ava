@@ -601,6 +601,8 @@
   "@loadoutSlotUtility": {
     "placeholders": { "number": { "type": "int" } }
   },
+  "loadoutSlotMelee": "Melee",
+  "@loadoutSlotMelee": {"description": "The second utility clip, where the game puts the knife."},
   "loadoutSlotGadget": "Gadget {number}",
   "@loadoutSlotGadget": {
     "placeholders": { "number": { "type": "int" } }

@@ -49,6 +49,7 @@ class _Catalog implements HangarCatalog {
                 editable: true,
                 fits: [PortFit('WeaponAttachment', 'Magazine')]),
             PortSpec(path: 'gadget_attach_1', name: 'gadget_attach_1', editable: true, fits: [PortFit('Gadget')]),
+            PortSpec(path: 'utility_attach_2', name: 'utility_attach_2', editable: true, fits: [PortFit('Gadget')]),
             PortSpec(path: 'medPen_attach_1', name: 'medPen_attach_1', editable: true, fits: [PortFit('FPS_Consumable')]),
             PortSpec(path: 'oxyPen_attach_1', name: 'oxyPen_attach_1', editable: true, fits: [PortFit('FPS_Consumable')]),
           ],
@@ -227,8 +228,8 @@ void main() {
       expect(find.text(title), findsOneWidget, reason: title);
     }
     expect(find.text('THROWABLES'), findsNothing, reason: 'this core has no grenade pouch');
-    expect(find.text('0/2'), findsNWidgets(2), reason: 'two magazine pouches, two pens, none filled');
-    expect(find.text('0/1'), findsOneWidget, reason: 'one gadget slot');
+    expect(find.text('0/2'), findsNWidgets(3), reason: 'two magazine pouches, two utility slots, two pens, none filled');
+    expect(find.text('MELEE'), findsOneWidget, reason: 'the second utility clip holds the knife');
     expect(find.text('2'), findsOneWidget, reason: 'a magazine tile shows its number only');
     expect(find.text('GADGET 1'), findsOneWidget);
     expect(find.text('MED PEN 1'), findsOneWidget);

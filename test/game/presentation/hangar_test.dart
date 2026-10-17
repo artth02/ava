@@ -389,8 +389,9 @@ void main() {
         ],
       );
       // The fetch and the file write are real I/O: give it real time, and
-      // frames to pick the result up, a few rounds at most.
-      for (var i = 0; i < 20 && find.byType(Image).evaluate().isEmpty; i++) {
+      // frames to pick the result up. Up to ~2 s: a loaded machine (the full
+      // suite in parallel) overran 400 ms; the loop leaves as soon as it shows.
+      for (var i = 0; i < 100 && find.byType(Image).evaluate().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump();
       }

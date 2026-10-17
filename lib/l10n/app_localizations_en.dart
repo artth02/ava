@@ -912,6 +912,9 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
+  String get loadoutSlotMelee => 'Melee';
+
+  @override
   String loadoutSlotGadget(int number) {
     return 'Gadget $number';
   }

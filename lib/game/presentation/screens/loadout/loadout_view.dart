@@ -153,6 +153,8 @@ String gearSlotLabel(AppL10n l10n, PortSpec p) {
   if (n.startsWith('grenade_')) return l10n.loadoutSlotThrowable(number);
   if (n.startsWith('medpen_')) return l10n.loadoutSlotMedPen(number);
   if (n.startsWith('oxypen_')) return l10n.loadoutSlotOxyPen(number);
+  // The second utility clip is where the game puts the knife.
+  if (n == 'utility_attach_2') return l10n.loadoutSlotMelee;
   if (n.startsWith('utility_')) return l10n.loadoutSlotUtility(number);
   if (n.startsWith('gadget_')) return l10n.loadoutSlotGadget(number);
   return portLabel(p);
