@@ -579,13 +579,6 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
-  String get loreShowPicturesTitle => 'Show pictures';
-
-  @override
-  String get loreShowPicturesSubtitle =>
-      'Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer. Without one, an item shows an icon of its type (icons by game-icons.net, CC BY 3.0).';
-
-  @override
   String get hangarTab => 'Hangar';
 
   @override
@@ -843,9 +836,6 @@ class AppL10nEn extends AppL10n {
   String get loadoutDelete => 'Delete';
 
   @override
-  String get loadoutWearing => 'WEARING';
-
-  @override
   String get loadoutWearThis => 'I\'m wearing this';
 
   @override
@@ -856,24 +846,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loadoutClearSlot => 'Empty this slot';
-
-  @override
-  String get loadoutGroupArmor => 'Armor';
-
-  @override
-  String get loadoutGroupWeapons => 'Weapons';
-
-  @override
-  String get loadoutGroupUtility => 'Utility';
-
-  @override
-  String get loadoutGroupThrowables => 'Throwables';
-
-  @override
-  String get loadoutGroupConsumables => 'Consumables';
-
-  @override
-  String get loadoutGroupMagazines => 'Spare magazines';
 
   @override
   String get loadoutSlotUndersuit => 'Undersuit';
@@ -931,12 +903,17 @@ class AppL10nEn extends AppL10n {
 
   @override
   String loadoutSlotOxyPen(int number) {
-    return 'Oxygen pen $number';
+    return 'Pen $number';
   }
 
   @override
   String loadoutSlotUtility(int number) {
     return 'Utility $number';
+  }
+
+  @override
+  String loadoutSlotGadget(int number) {
+    return 'Gadget $number';
   }
 
   @override
@@ -953,15 +930,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loadoutAreaLegs => 'Legs';
-
-  @override
-  String get loadoutDamage => 'Damage';
-
-  @override
-  String get loadoutStun => 'Stun';
-
-  @override
-  String get loadoutNoProtection => 'Nothing worn protects yet.';
 
   @override
   String get loadoutGforce => 'G-force tolerance';
@@ -982,61 +950,14 @@ class AppL10nEn extends AppL10n {
   String get loadoutCarried => 'Carried';
 
   @override
-  String get loadoutEquipment => 'Equipment';
+  String get loadoutBeltMagazines => 'Magazines';
 
   @override
-  String get loadoutFilterAll => 'All';
+  String get loadoutBeltUtility => 'Utility';
 
   @override
-  String loadoutLimitedBy(String names) {
-    return 'limited by $names';
-  }
+  String get loadoutBeltThrowables => 'Throwables';
 
   @override
-  String loadoutSpareMagazines(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count spare magazines',
-      one: '1 spare magazine',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get loadoutWeaponAlpha => 'Per shot';
-
-  @override
-  String get loadoutWeaponRpm => 'Rate';
-
-  @override
-  String get loadoutWeaponMagazine => 'Magazine';
-
-  @override
-  String get loadoutWeaponRange => 'Range';
-
-  @override
-  String get loadoutWeaponFalloff => 'Full damage to';
-
-  @override
-  String get loadoutWeaponSpread => 'Spread (hip)';
-
-  @override
-  String get loadoutWeaponRecoil => 'Recoil';
-
-  @override
-  String get loadoutWeaponZoom => 'Zoom';
-
-  @override
-  String get loadoutWeaponVelocity => 'Projectile speed';
-
-  @override
-  String get loadoutHeightNote =>
-      'Height isn\'t in the game data: every character is the same size.';
-
-  @override
-  String get loadoutLayout => 'Layout';
-
-  @override
-  String get loadoutList => 'List';
+  String get loadoutBeltMedical => 'Medical';
 }

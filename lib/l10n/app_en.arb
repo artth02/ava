@@ -377,10 +377,6 @@
   "@loreLatencyMs": {
     "placeholders": { "ms": { "type": "int" } }
   },
-  "loreShowPicturesTitle": "Show pictures",
-  "@loreShowPicturesTitle": {},
-  "loreShowPicturesSubtitle": "Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer. Without one, an item shows an icon of its type (icons by game-icons.net, CC BY 3.0).",
-  "@loreShowPicturesSubtitle": {},
   "hangarTab": "Hangar",
   "@hangarTab": {"description": "Main page tab beside Chat and Logs: the pilot's ships, cargo, items and blueprints."},
   "hangarTabShips": "Ships",
@@ -551,8 +547,6 @@
   "@loadoutDuplicate": {},
   "loadoutDelete": "Delete",
   "@loadoutDelete": {},
-  "loadoutWearing": "WEARING",
-  "@loadoutWearing": {"description": "Badge on the loadout the pilot says they wear now."},
   "loadoutWearThis": "I'm wearing this",
   "@loadoutWearThis": {},
   "loadoutOwned": "OWNED",
@@ -561,18 +555,6 @@
   "@loadoutOwnedOnly": {},
   "loadoutClearSlot": "Empty this slot",
   "@loadoutClearSlot": {},
-  "loadoutGroupArmor": "Armor",
-  "@loadoutGroupArmor": {},
-  "loadoutGroupWeapons": "Weapons",
-  "@loadoutGroupWeapons": {},
-  "loadoutGroupUtility": "Utility",
-  "@loadoutGroupUtility": {},
-  "loadoutGroupThrowables": "Throwables",
-  "@loadoutGroupThrowables": {},
-  "loadoutGroupConsumables": "Consumables",
-  "@loadoutGroupConsumables": {},
-  "loadoutGroupMagazines": "Spare magazines",
-  "@loadoutGroupMagazines": {},
   "loadoutSlotUndersuit": "Undersuit",
   "@loadoutSlotUndersuit": {},
   "loadoutSlotHelmet": "Helmet",
@@ -611,12 +593,16 @@
   "@loadoutSlotMedPen": {
     "placeholders": { "number": { "type": "int" } }
   },
-  "loadoutSlotOxyPen": "Oxygen pen {number}",
+  "loadoutSlotOxyPen": "Pen {number}",
   "@loadoutSlotOxyPen": {
     "placeholders": { "number": { "type": "int" } }
   },
   "loadoutSlotUtility": "Utility {number}",
   "@loadoutSlotUtility": {
+    "placeholders": { "number": { "type": "int" } }
+  },
+  "loadoutSlotGadget": "Gadget {number}",
+  "@loadoutSlotGadget": {
     "placeholders": { "number": { "type": "int" } }
   },
   "loadoutProtection": "Protection",
@@ -629,12 +615,6 @@
   "@loadoutAreaArms": {},
   "loadoutAreaLegs": "Legs",
   "@loadoutAreaLegs": {},
-  "loadoutDamage": "Damage",
-  "@loadoutDamage": {},
-  "loadoutStun": "Stun",
-  "@loadoutStun": {},
-  "loadoutNoProtection": "Nothing worn protects yet.",
-  "@loadoutNoProtection": {},
   "loadoutGforce": "G-force tolerance",
   "@loadoutGforce": {},
   "loadoutTemperature": "Temperature",
@@ -647,40 +627,12 @@
   "@loadoutWeight": {},
   "loadoutCarried": "Carried",
   "@loadoutCarried": {"description": "Header over the belt slots (utility, throwables, consumables, magazines) in the Loadout layout."},
-  "loadoutEquipment": "Equipment",
-  "@loadoutEquipment": {"description": "Header over the weapon slots in the Loadout layout."},
-  "loadoutFilterAll": "All",
-  "@loadoutFilterAll": {"description": "Filter showing every carried slot."},
-  "loadoutLimitedBy": "limited by {names}",
-  "@loadoutLimitedBy": {
-    "placeholders": { "names": { "type": "String" } }
-  },
-  "loadoutSpareMagazines": "{count, plural, =1{1 spare magazine} other{{count} spare magazines}}",
-  "@loadoutSpareMagazines": {
-    "placeholders": { "count": { "type": "int" } }
-  },
-  "loadoutWeaponAlpha": "Per shot",
-  "@loadoutWeaponAlpha": {},
-  "loadoutWeaponRpm": "Rate",
-  "@loadoutWeaponRpm": {},
-  "loadoutWeaponMagazine": "Magazine",
-  "@loadoutWeaponMagazine": {},
-  "loadoutWeaponRange": "Range",
-  "@loadoutWeaponRange": {},
-  "loadoutWeaponFalloff": "Full damage to",
-  "@loadoutWeaponFalloff": {},
-  "loadoutWeaponSpread": "Spread (hip)",
-  "@loadoutWeaponSpread": {},
-  "loadoutWeaponRecoil": "Recoil",
-  "@loadoutWeaponRecoil": {},
-  "loadoutWeaponZoom": "Zoom",
-  "@loadoutWeaponZoom": {},
-  "loadoutWeaponVelocity": "Projectile speed",
-  "@loadoutWeaponVelocity": {},
-  "loadoutHeightNote": "Height isn't in the game data: every character is the same size.",
-  "@loadoutHeightNote": {},
-  "loadoutLayout": "Layout",
-  "@loadoutLayout": {"description": "Shows a loadout as the body with its slots around it."},
-  "loadoutList": "List",
-  "@loadoutList": {"description": "Shows a loadout as a grouped list of slots."}
+  "loadoutBeltMagazines": "Magazines",
+  "@loadoutBeltMagazines": {"description": "Belt group: spare magazine pouches."},
+  "loadoutBeltUtility": "Utility",
+  "@loadoutBeltUtility": {"description": "Belt group: utility and gadget slots (multi-tool, tractor beam...)."},
+  "loadoutBeltThrowables": "Throwables",
+  "@loadoutBeltThrowables": {"description": "Belt group: grenade slots."},
+  "loadoutBeltMedical": "Medical",
+  "@loadoutBeltMedical": {"description": "Belt group: med pen and oxygen pen slots."}
 }

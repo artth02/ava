@@ -29,6 +29,7 @@ class EntityPicture extends ConsumerWidget {
     this.width = 44,
     this.height = 30,
     this.fit = BoxFit.cover,
+    this.background,
   });
 
   final EntityKind kind;
@@ -39,6 +40,10 @@ class EntityPicture extends ConsumerWidget {
   /// How the picture fills the box: a ship's photo covers it; a Loadout
   /// tile shows the whole item (many are cutouts on transparent ground).
   final BoxFit fit;
+
+  /// Behind the icon; the Hangar's card colour unless given. A tile that
+  /// ripples on tap passes [Colors.transparent], or the box hides the ink.
+  final Color? background;
 
   static IconData iconOf(EntityKind kind) => switch (kind) {
         EntityKind.ship => Icons.rocket_launch_outlined,
@@ -54,8 +59,9 @@ class EntityPicture extends ConsumerWidget {
     ItemGlyph? glyph;
     if (kind == EntityKind.item) glyph = ref.watch(itemGlyphsProvider).value?[id];
     final size = height * 0.62;
+    final ground = background ?? AvaTheme.surfaceHi;
     final icon = ColoredBox(
-      color: AvaTheme.surfaceHi,
+      color: ground,
       child: Center(
         child: glyph == null
             ? Icon(iconOf(kind), size: height * 0.5, color: AvaTheme.textDim)
@@ -70,7 +76,7 @@ class EntityPicture extends ConsumerWidget {
         child: file == null
             ? icon
             : ColoredBox(
-                color: AvaTheme.surfaceHi,
+                color: ground,
                 child: Image.file(file, fit: fit, errorBuilder: (_, _, _) => icon),
               ),
       ),

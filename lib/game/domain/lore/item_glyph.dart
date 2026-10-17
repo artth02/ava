@@ -158,7 +158,7 @@ ItemGlyph? _byType(String type, String? subType, String? line) {
     case 'FPS_Consumable':
       return switch (subType) {
         'Hacking' => ItemGlyph.hackingChip,
-        'OxygenCap' => ItemGlyph.oxygen,
+        // An oxygen pen is a pen like a med pen.
         _ => ItemGlyph.medPen,
       };
     case 'Missile':

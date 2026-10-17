@@ -85,7 +85,8 @@ GearGroup? gearGroupOf(PortSpec p) {
   if (!p.fits.any((f) => _carried.contains(f.type))) return null;
   final n = p.name.toLowerCase();
   if (n.startsWith('wep_')) return GearGroup.weapons;
-  if (n.startsWith('magazine_')) return GearGroup.magazines;
+  // A few pieces name their magazine pouches `magAttach_N`.
+  if (n.startsWith('magazine_') || n.startsWith('magattach')) return GearGroup.magazines;
   if (n.startsWith('grenade_')) return GearGroup.throwables;
   if (n.startsWith('medpen_') || n.startsWith('oxypen_')) return GearGroup.consumables;
   if (n.startsWith('utility_') || n.startsWith('gadget_')) return GearGroup.utility;

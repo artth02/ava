@@ -76,19 +76,18 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 - ✅ Hangar tab beside the chat and logs: your ships with an Erkul-style loadout editor (every swappable port,
   mounts included, a picker of the parts that fit with stats and prices), cargo with what
   it sells for, items, blueprints with their mission drops, and a history with Undo.
-  What you say aloud shows up there at once. Real pictures (starcitizen.tools) show by default (fetched once, kept
-  on disk; switch off in Configuration); without one, every item shows an icon of its type (a sniper rifle, a helmet,
-  a cooler…; icons by [game-icons.net](https://game-icons.net), CC BY 3.0, authors in
-  `assets/game/glyphs/CREDITS.md`)
+  What you say aloud shows up there at once. Every item shows an icon of its type (a sniper
+  rifle, a helmet, a cooler…; personal gear drawn for A.V.A, the rest by
+  [game-icons.net](https://game-icons.net), CC BY 3.0, authors in `assets/game/glyphs/CREDITS.md`)
 - ✅ Loadout simulation in the Hangar: power, cooling, EM and IR signature, pilot DPS,
   missiles, shields and quantum for your fit, in shields or quantum mode, with power
   pips. A stock ship adds up to the wiki's own published numbers (checked across all
   290 ships, see [docs/loadout-simulation.md](docs/loadout-simulation.md))
 - ✅ Loadout tab: as many personal gear loadouts as you like, in the look of Star
-  Citizen's own inventory screen: a glass panel with what you carry and your numbered
-  weapons (optic, barrel, underbarrel, magazine under each), a body in the middle under
-  the loadout's name, tinted by how well each part is armored, and round armor slots
-  beside it (or as a plain list), from any item in the game, yours listed first. Shows
+  Citizen's character screen: the pilot in the middle, tinted by how well each part is
+  armored, the armor as tiles in a ring beside it wired to the part each covers, the
+  numbered weapons on the other side (optic, barrel, underbarrel, magazine under each)
+  and the belt below, from any item in the game, yours listed first. Shows
   protection per body area, g-force tolerance, temperature
   and radiation, pockets, weight and each weapon's DPS, spread, recoil and zoom as its
   attachments change them (see [docs/personal-loadout.md](docs/personal-loadout.md))

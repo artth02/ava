@@ -382,8 +382,9 @@ void main() {
         tester,
         const EntityPicture(kind: EntityKind.ship, id: 'AEGS_Gladius'),
         catalog: catalog,
-        prefs: {'hangar.showPictures': on},
         overrides: [
+          // Pictures are off in the app; the path that shows them is kept.
+          showPicturesProvider.overrideWithValue(on),
           diskImageCacheProvider.overrideWith((ref) async => DiskImageCache(dir: dir, fetcher: fetcher)),
         ],
       );

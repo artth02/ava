@@ -1,8 +1,8 @@
 /// The main page's fourth tab: the pilot's personal loadouts, as many as
 /// they like, each the armor they wear and what it lets them carry, with
 /// what it adds up to (protection per body area, g-force tolerance,
-/// temperature, weapons as their attachments change them). Shown as the
-/// body with its slots around it ([BodyLayout]) or as a grouped list. Any
+/// temperature, weapons as their attachments change them), shown as the
+/// pilot with the slots in a ring around it ([BodyLayout]). Any
 /// item in the game can go in; the ones in the Hangar's inventory are
 /// listed first.
 library;
@@ -22,7 +22,6 @@ import '../../../domain/profile/pilot_profile.dart';
 import '../hangar/hangar_ships_tab.dart';
 import '../hangar/hangar_widgets.dart';
 import 'body_layout.dart';
-import 'gear_stats_panel.dart';
 
 class LoadoutView extends ConsumerWidget {
   const LoadoutView({super.key});
@@ -150,22 +149,15 @@ String gearSlotLabel(AppL10n l10n, PortSpec p) {
   if (n.startsWith('barrel')) return l10n.loadoutSlotBarrel;
   if (n.startsWith('underbarrel')) return l10n.loadoutSlotUnderbarrel;
   if (n == 'magazine_attach') return l10n.loadoutSlotMagazine;
-  if (n.startsWith('magazine_')) return l10n.loadoutSlotSpareMagazine(number);
+  if (n.startsWith('magazine_') || n.startsWith('magattach')) return l10n.loadoutSlotSpareMagazine(number);
   if (n.startsWith('grenade_')) return l10n.loadoutSlotThrowable(number);
   if (n.startsWith('medpen_')) return l10n.loadoutSlotMedPen(number);
   if (n.startsWith('oxypen_')) return l10n.loadoutSlotOxyPen(number);
-  if (n.startsWith('utility_') || n.startsWith('gadget_')) return l10n.loadoutSlotUtility(number);
+  if (n.startsWith('utility_')) return l10n.loadoutSlotUtility(number);
+  if (n.startsWith('gadget_')) return l10n.loadoutSlotGadget(number);
   return portLabel(p);
 }
 
-String gearGroupLabel(AppL10n l10n, GearGroup g) => switch (g) {
-      GearGroup.armor => l10n.loadoutGroupArmor,
-      GearGroup.weapons => l10n.loadoutGroupWeapons,
-      GearGroup.utility => l10n.loadoutGroupUtility,
-      GearGroup.throwables => l10n.loadoutGroupThrowables,
-      GearGroup.consumables => l10n.loadoutGroupConsumables,
-      GearGroup.magazines => l10n.loadoutGroupMagazines,
-    };
 
 /// One loadout: its name, whether it's worn, its slots and its stats.
 class GearEditor extends ConsumerWidget {
@@ -224,101 +216,38 @@ class GearEditor extends ConsumerWidget {
       ],
     );
 
-    final slots = [
-      for (final g in GearGroup.values)
-        if (v.slots.any((s) => s.category == g.name)) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 14, bottom: 4),
-            child: Text(gearGroupLabel(l10n, g).toUpperCase(),
-                style: TextStyle(color: AvaTheme.textDim, fontSize: 11, letterSpacing: 1.5)),
-          ),
-          for (final s in v.slots.where((s) => s.category == g.name))
-            PortRow(
-              slot: s,
-              part: v.parts[s.itemId],
-              label: gearSlotLabel(l10n, s.port),
-              markYours: false,
-              badge: s.itemId != null && owned.contains(s.itemId) ? l10n.loadoutOwned : null,
-              onTap: () => pickGear(context, ref, v, s, owned),
+    // The layout lands on the tab itself: a glow behind the pilot fading out
+    // to the tab's edges, and the layout scaled to the room it has.
+    return Stack(
+      children: [
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                radius: 0.85,
+                colors: [Color(0xFF1F3A44), Color(0x8013222B), Color(0x000C0F13)],
+                stops: [0, 0.5, 1],
+              ),
             ),
-        ],
-    ];
-    final stats = GearStatsPanel(loadoutId: loadoutId, parts: v.parts);
-    final mode = ref.watch(loadoutViewModeProvider);
-
-    return LayoutBuilder(
-      builder: (context, box) {
-        // The scaled body would be unreadable this narrow: the list instead.
-        final narrow = box.maxWidth < kBodyLayoutMinWidth;
-        final top = Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: header),
-            if (!narrow) _ModeSwitch(mode: mode),
+            Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 8), child: header),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: FittedBox(fit: BoxFit.contain, child: BodyLayout(view: v, owned: owned)),
+              ),
+            ),
           ],
-        );
-        Widget twoColumns(List<Widget> left) => Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 12, 20), children: left),
-                ),
-                VerticalDivider(width: 1, color: AvaTheme.dividerLow),
-                SizedBox(
-                  width: 360,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                    children: [stats],
-                  ),
-                ),
-              ],
-            );
-        if (narrow || mode == LoadoutViewMode.list) {
-          if (box.maxWidth < 900) {
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              children: [top, const SizedBox(height: 12), stats, ...slots],
-            );
-          }
-          return twoColumns([top, ...slots]);
-        }
-        // The layout carries its own stats (protection along the bottom, each
-        // weapon's numbers in its row); the full panel is the list's.
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          children: [
-            top,
-            const SizedBox(height: 16),
-            BodyLayout(view: v, owned: owned),
-            const PictureCredit(padding: EdgeInsets.only(top: 8)),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// LAYOUT | LIST: the body with its slots around it, or the grouped list.
-class _ModeSwitch extends ConsumerWidget {
-  const _ModeSwitch({required this.mode});
-
-  final LoadoutViewMode mode;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-    return SegmentedButton<LoadoutViewMode>(
-      showSelectedIcon: false,
-      style: const ButtonStyle(visualDensity: VisualDensity.compact),
-      segments: [
-        ButtonSegment(value: LoadoutViewMode.layout, label: Text(l10n.loadoutLayout)),
-        ButtonSegment(value: LoadoutViewMode.list, label: Text(l10n.loadoutList)),
+        ),
       ],
-      selected: {mode},
-      onSelectionChanged: (s) => ref.read(loadoutViewModeProvider.notifier).state = s.single,
     );
   }
 }
+
 
 /// The picker for one of loadout [v]'s slots, and the edit it makes: the
 /// item picked into the slot, or the slot emptied (a weapon's own magazine

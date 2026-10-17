@@ -1117,18 +1117,6 @@ abstract class AppL10n {
   /// **'{ms} ms'**
   String loreLatencyMs(int ms);
 
-  /// No description provided for @loreShowPicturesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Show pictures'**
-  String get loreShowPicturesTitle;
-
-  /// No description provided for @loreShowPicturesSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer. Without one, an item shows an icon of its type (icons by game-icons.net, CC BY 3.0).'**
-  String get loreShowPicturesSubtitle;
-
   /// Main page tab beside Chat and Logs: the pilot's ships, cargo, items and blueprints.
   ///
   /// In en, this message translates to:
@@ -1573,12 +1561,6 @@ abstract class AppL10n {
   /// **'Delete'**
   String get loadoutDelete;
 
-  /// Badge on the loadout the pilot says they wear now.
-  ///
-  /// In en, this message translates to:
-  /// **'WEARING'**
-  String get loadoutWearing;
-
   /// No description provided for @loadoutWearThis.
   ///
   /// In en, this message translates to:
@@ -1602,42 +1584,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Empty this slot'**
   String get loadoutClearSlot;
-
-  /// No description provided for @loadoutGroupArmor.
-  ///
-  /// In en, this message translates to:
-  /// **'Armor'**
-  String get loadoutGroupArmor;
-
-  /// No description provided for @loadoutGroupWeapons.
-  ///
-  /// In en, this message translates to:
-  /// **'Weapons'**
-  String get loadoutGroupWeapons;
-
-  /// No description provided for @loadoutGroupUtility.
-  ///
-  /// In en, this message translates to:
-  /// **'Utility'**
-  String get loadoutGroupUtility;
-
-  /// No description provided for @loadoutGroupThrowables.
-  ///
-  /// In en, this message translates to:
-  /// **'Throwables'**
-  String get loadoutGroupThrowables;
-
-  /// No description provided for @loadoutGroupConsumables.
-  ///
-  /// In en, this message translates to:
-  /// **'Consumables'**
-  String get loadoutGroupConsumables;
-
-  /// No description provided for @loadoutGroupMagazines.
-  ///
-  /// In en, this message translates to:
-  /// **'Spare magazines'**
-  String get loadoutGroupMagazines;
 
   /// No description provided for @loadoutSlotUndersuit.
   ///
@@ -1738,7 +1684,7 @@ abstract class AppL10n {
   /// No description provided for @loadoutSlotOxyPen.
   ///
   /// In en, this message translates to:
-  /// **'Oxygen pen {number}'**
+  /// **'Pen {number}'**
   String loadoutSlotOxyPen(int number);
 
   /// No description provided for @loadoutSlotUtility.
@@ -1746,6 +1692,12 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Utility {number}'**
   String loadoutSlotUtility(int number);
+
+  /// No description provided for @loadoutSlotGadget.
+  ///
+  /// In en, this message translates to:
+  /// **'Gadget {number}'**
+  String loadoutSlotGadget(int number);
 
   /// No description provided for @loadoutProtection.
   ///
@@ -1776,24 +1728,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Legs'**
   String get loadoutAreaLegs;
-
-  /// No description provided for @loadoutDamage.
-  ///
-  /// In en, this message translates to:
-  /// **'Damage'**
-  String get loadoutDamage;
-
-  /// No description provided for @loadoutStun.
-  ///
-  /// In en, this message translates to:
-  /// **'Stun'**
-  String get loadoutStun;
-
-  /// No description provided for @loadoutNoProtection.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing worn protects yet.'**
-  String get loadoutNoProtection;
 
   /// No description provided for @loadoutGforce.
   ///
@@ -1831,101 +1765,29 @@ abstract class AppL10n {
   /// **'Carried'**
   String get loadoutCarried;
 
-  /// Header over the weapon slots in the Loadout layout.
+  /// Belt group: spare magazine pouches.
   ///
   /// In en, this message translates to:
-  /// **'Equipment'**
-  String get loadoutEquipment;
+  /// **'Magazines'**
+  String get loadoutBeltMagazines;
 
-  /// Filter showing every carried slot.
+  /// Belt group: utility and gadget slots (multi-tool, tractor beam...).
   ///
   /// In en, this message translates to:
-  /// **'All'**
-  String get loadoutFilterAll;
+  /// **'Utility'**
+  String get loadoutBeltUtility;
 
-  /// No description provided for @loadoutLimitedBy.
+  /// Belt group: grenade slots.
   ///
   /// In en, this message translates to:
-  /// **'limited by {names}'**
-  String loadoutLimitedBy(String names);
+  /// **'Throwables'**
+  String get loadoutBeltThrowables;
 
-  /// No description provided for @loadoutSpareMagazines.
+  /// Belt group: med pen and oxygen pen slots.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 spare magazine} other{{count} spare magazines}}'**
-  String loadoutSpareMagazines(int count);
-
-  /// No description provided for @loadoutWeaponAlpha.
-  ///
-  /// In en, this message translates to:
-  /// **'Per shot'**
-  String get loadoutWeaponAlpha;
-
-  /// No description provided for @loadoutWeaponRpm.
-  ///
-  /// In en, this message translates to:
-  /// **'Rate'**
-  String get loadoutWeaponRpm;
-
-  /// No description provided for @loadoutWeaponMagazine.
-  ///
-  /// In en, this message translates to:
-  /// **'Magazine'**
-  String get loadoutWeaponMagazine;
-
-  /// No description provided for @loadoutWeaponRange.
-  ///
-  /// In en, this message translates to:
-  /// **'Range'**
-  String get loadoutWeaponRange;
-
-  /// No description provided for @loadoutWeaponFalloff.
-  ///
-  /// In en, this message translates to:
-  /// **'Full damage to'**
-  String get loadoutWeaponFalloff;
-
-  /// No description provided for @loadoutWeaponSpread.
-  ///
-  /// In en, this message translates to:
-  /// **'Spread (hip)'**
-  String get loadoutWeaponSpread;
-
-  /// No description provided for @loadoutWeaponRecoil.
-  ///
-  /// In en, this message translates to:
-  /// **'Recoil'**
-  String get loadoutWeaponRecoil;
-
-  /// No description provided for @loadoutWeaponZoom.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom'**
-  String get loadoutWeaponZoom;
-
-  /// No description provided for @loadoutWeaponVelocity.
-  ///
-  /// In en, this message translates to:
-  /// **'Projectile speed'**
-  String get loadoutWeaponVelocity;
-
-  /// No description provided for @loadoutHeightNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Height isn\'t in the game data: every character is the same size.'**
-  String get loadoutHeightNote;
-
-  /// Shows a loadout as the body with its slots around it.
-  ///
-  /// In en, this message translates to:
-  /// **'Layout'**
-  String get loadoutLayout;
-
-  /// Shows a loadout as a grouped list of slots.
-  ///
-  /// In en, this message translates to:
-  /// **'List'**
-  String get loadoutList;
+  /// **'Medical'**
+  String get loadoutBeltMedical;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

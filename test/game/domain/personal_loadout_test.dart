@@ -241,6 +241,8 @@ void main() {
     expect(gearGroupOf(_port('utility_attach_1', const [PortFit('WeaponPersonal', 'Gadget')])),
         GearGroup.utility);
     expect(gearGroupOf(_port('oxyPen_attach_1', const [PortFit('FPS_Consumable')])), GearGroup.consumables);
+    expect(gearGroupOf(_port('magAttach_3', const [PortFit('WeaponAttachment', 'Magazine')])), GearGroup.magazines,
+        reason: 'a few pieces name their magazine pouches this way');
     expect(gearGroupOf(_port('odd_slot', const [PortFit('WeaponPersonal', 'Medium')])), GearGroup.weapons);
     expect(gearGroupOf(_port('radar', const [PortFit('FPS_Radar')])), isNull);
     expect(gearGroupOf(_port('backpack', const [PortFit('Char_Armor_Backpack')])), isNull);

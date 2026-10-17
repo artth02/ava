@@ -18,7 +18,6 @@ import '../../game/domain/lore/item_glyph.dart';
 import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/profile/hangar_catalog.dart';
 import '../../game/domain/profile/pilot_profile.dart';
-import 'app_providers.dart';
 import 'lore_providers.dart';
 import 'profile_providers.dart';
 
@@ -125,17 +124,12 @@ final loadoutStatsProvider = Provider.family<LoadoutStats?, String>((ref, ownedS
   );
 });
 
-final showPicturesProvider = NotifierProvider<ShowPictures, bool>(ShowPictures.new);
-
-class ShowPictures extends Notifier<bool> {
-  @override
-  bool build() => ref.watch(settingsStoreProvider).showPictures;
-
-  Future<void> set(bool on) async {
-    await ref.read(settingsStoreProvider).setShowPictures(on);
-    state = on;
-  }
-}
+/// Whether the Hangar and the Loadout show real pictures. Off for good
+/// (decided 2026-10-17): every entity shows its icon. The links in the
+/// corpus, the disk cache and `SettingsStore.showPictures` are kept, so
+/// bringing pictures back is this provider reading the setting again and
+/// the Lore card's toggle coming back (git history, 1.62.0).
+final showPicturesProvider = Provider<bool>((_) => false);
 
 final imageFetcherProvider = Provider<ImageFetcher>((_) => HttpImageFetcher());
 

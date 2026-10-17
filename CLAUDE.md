@@ -535,28 +535,36 @@ adds it up: protection per body area (undersuit × piece), g-force (the pieces
 add up), temperature and radiation (what every worn armor piece covers, a
 stated model: the game doesn't publish its rule), pockets, weight, and each
 weapon with its attachments' multipliers. Height is in no source: not shown.
-**It looks like Star Citizen's inventory** (`BodyLayout`, `body_layout.dart`;
-the look is drawn here, original glyphs and frames, never the game's art):
-a glass panel on the left (cut corner, green edge, hatched headers) with
-the carried belt (utility, throwables, consumables, spare magazines) as a
-filterable grid and EQUIPMENT, each weapon a numbered row with its DPS,
-rpm and range and its attachment cells under it; in the middle the
-loadout's name as a backdrop title, the drawn figure (`BodyFigurePainter`,
+**It looks like Star Citizen's character screen** (`BodyLayout`,
+`body_layout.dart`, "slot ring"; the look is drawn here, original frames,
+never the game's art): square cut-corner tiles (`_SlotTile`) in a ring
+round the pilot: helmet, core, arms and legs beside the body, each wired
+(`_WirePainter`) to the part it covers (`_hotspot`), undersuit and backpack
+outside them; the weapons on the other side, each a wide numbered tile with
+its DPS, rpm and range and its attachment tiles under it; below, the
+carried belt (utility, throwables, consumables, spare magazines) as small
+tiles and a panel with protection gauges per area and the totals. The
+figure is the drawn pilot (`BodyFigurePainter`,
 `body_figure.dart`: the pilot drawing `assets/game/figure/pilot.png`, cut
 out of `tool/figure/pilot_source.png` by `flutter test
 tool/figure/cut_pilot.dart` (the author's own art, see the folder's
 CREDITS.md), with hand-fitted head/torso/arms/legs outlines over it that
 are both what's tinted and what a tap hits; the tint maps the suit's black
 toward the accent and keeps its white linework; `bodyAreaOutline` lets the
-glyph preview draw them over the picture to check the fit) tinted by damage reduction, and a strip of protection
-per area and the totals; the armor as round slots on the right. Type is
-Rajdhani with Share Tech Mono numbers (bundled, OFL), this tab only. The
-canvas has fixed coordinates scaled down as a whole (`FittedBox`). A slot,
-cell or the figure's part opens the picker (`pickGear`, shared with the
-list); hovering a round slot lights its part. The full stats panel
-(`GearStatsPanel`) is the list's. LAYOUT | LIST
-(`loadoutViewModeProvider`) keeps the grouped list, which also shows
-whenever the tab is under `kBodyLayoutMinWidth` (640 px).
+glyph preview draw them over the picture to check the fit) tinted by damage
+reduction. Type is Rajdhani with Share Tech Mono numbers (bundled, OFL),
+this tab only. The canvas has fixed coordinates scaled down as a whole
+(`FittedBox`). A tile or the figure's part opens the picker (`pickGear`,
+shared with the list); hovering a tile lights its part and wire, hovering
+the body lights the tile. It is the only view (the grouped list and its
+stats panel were removed in 1.63.0): `GearEditor` puts the header over it
+and scales it to fit the rest of the tab (`FittedBox` contain), on a glow
+that fades from the centre to the tab's edges. Each weapon tile carries its
+handling (spread, zoom, recoil) under its DPS, rpm and range. Oxygen pens
+are "Pen N" with the pen icon. The belt (CARRIED) is grouped like the
+game's: Magazines (incl. the few `magAttach_N` pouches), Utility (utility
+and gadget slots, "Gadget N"), Throwables, Medical, each with a filled/total
+count; magazine and grenade tiles show just their number.
 
 **Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
 (`chat_view.dart`): CHAT | LOGS | HANGAR | LOADOUT tabs over `ChatView`, the unchanged
@@ -651,11 +659,14 @@ the only thing the running app reads; missing is not an error, just "corpus
 not installed." Pictures are the same: `EntityImages` stores each ship's,
 item's and commodity's image **link** (starcitizen.tools, credit
 `kImageAttribution`), never the bytes (see "Images" in
-`docs/lore-corpus-sources.md`). **The one exception** (on by default since 1.60.0, the pilot's choice; they can turn it off): with "Show
-pictures" on (Configuration, Lore; `SettingsStore.showPictures`, default
-on) the Hangar and the Loadout fetch each picture they show once over https into
-`<app-support>/images/` (`DiskImageCache`, `lib/core/net/`) and read the
-file from then on; off, or a failed fetch, is its icon (an item's type: `itemGlyphOf`, `lib/game/domain/lore/item_glyph.dart`, from its kind, type and weapon line, drawn from the bundled SVGs in `assets/game/glyphs/`: the personal-gear ones (armor, personal weapons, attachments, belt items) are our own silhouettes written by `tool/glyphs/draw_gear_glyphs.dart`, except helmet, core, arms, legs (from the Loadout figure's drawing; arms is the left arm and its mirror, a frontal pair), multi-tool and undersuit (from the author's own drawings in `tool/figure/`), PNGs that `tool/figure/cut_pilot.dart` cuts (`ItemGlyphIcon` tints either kind; `tool/figure/grid.dart` shows a source region with a pixel grid for reading cut outlines off) (preview: `flutter test tool/glyphs/preview_glyphs.dart` → `reports/glyph_preview.png`), the rest game-icons.net, CC BY 3.0, authors in its CREDITS.md; any other entity its kind's), and no
+`docs/lore-corpus-sources.md`). **Pictures are off for good** (decided
+2026-10-17, 1.63.0): `showPicturesProvider` is fixed to false and the
+Lore card's "Show pictures" toggle is gone, so nothing is fetched and every
+entity shows its icon. The pieces stay so they can come back: with pictures
+on, the Hangar and the Loadout fetch each picture once over https into
+`<app-support>/images/` (`DiskImageCache`, `lib/core/net/`;
+`SettingsStore.showPictures` still holds the old choice) and read the file
+from then on. The icon (an item's type: `itemGlyphOf`, `lib/game/domain/lore/item_glyph.dart`, from its kind, type and weapon line, drawn from the bundled SVGs in `assets/game/glyphs/`: the personal-gear ones (armor, personal weapons, attachments, belt items) are our own silhouettes written by `tool/glyphs/draw_gear_glyphs.dart`, except helmet, core, arms, legs (from the Loadout figure's drawing; arms is the left arm and its mirror, a frontal pair), multi-tool and undersuit (from the author's own drawings in `tool/figure/`), PNGs that `tool/figure/cut_pilot.dart` cuts (`ItemGlyphIcon` tints either kind; `tool/figure/grid.dart` shows a source region with a pixel grid for reading cut outlines off) (preview: `flutter test tool/glyphs/preview_glyphs.dart` → `reports/glyph_preview.png`), the rest game-icons.net, CC BY 3.0, authors in its CREDITS.md; any other entity its kind's), and no
 layout ever waits on the network. **Credits:** the API states no
 data license (nothing here is CC BY-SA); the game data and text are Cloud
 Imperium's, used as non-commercial fan content. A reply's `sources` credit

@@ -6,6 +6,7 @@ import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/profile/hangar_catalog.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_ships_tab.dart';
+import 'package:ava/game/presentation/screens/hangar/hangar_widgets.dart';
 import 'package:ava/game/domain/loadout/personal_loadout.dart';
 import 'package:ava/game/presentation/screens/loadout/body_figure.dart';
 import 'package:ava/game/presentation/screens/loadout/body_layout.dart';
@@ -41,6 +42,15 @@ class _Catalog implements HangarCatalog {
                 minSize: 2,
                 maxSize: 5,
                 fits: [PortFit('WeaponPersonal', 'Medium')]),
+            PortSpec(path: 'magAttach_1', name: 'magAttach_1', editable: true, fits: [PortFit('WeaponAttachment', 'Magazine')]),
+            PortSpec(
+                path: 'magazine_attach_2',
+                name: 'magazine_attach_2',
+                editable: true,
+                fits: [PortFit('WeaponAttachment', 'Magazine')]),
+            PortSpec(path: 'gadget_attach_1', name: 'gadget_attach_1', editable: true, fits: [PortFit('Gadget')]),
+            PortSpec(path: 'medPen_attach_1', name: 'medPen_attach_1', editable: true, fits: [PortFit('FPS_Consumable')]),
+            PortSpec(path: 'oxyPen_attach_1', name: 'oxyPen_attach_1', editable: true, fits: [PortFit('FPS_Consumable')]),
           ],
         'rifle' => const [
             PortSpec(
@@ -166,8 +176,8 @@ void main() {
     GearFitting(loadoutId: 'L1', slotPath: 'wep_stocked_3/optics_attach', itemId: 'scope', itemName: 'TS-25'),
   ]);
 
-  testWidgets('the body layout: round armor slots, the weapon numbered with its attachment '
-      'cells and its numbers, protection along the bottom, the figure tinted', (tester) async {
+  testWidgets('the body layout: armor tiles round the pilot, the weapon numbered with its '
+      'attachment tiles and its numbers, the protection panel, the figure tinted', (tester) async {
     await pump(tester, pilot: dressed);
     expect(find.byType(BodyLayout), findsOneWidget);
     for (final label in ['HELMET', 'CORE (TORSO)', 'UNDERSUIT', 'BACKPACK', 'PRIMARY WEAPON']) {
@@ -180,8 +190,12 @@ void main() {
     expect(find.text('Palatino Core'), findsOneWidget);
     expect(find.text('P4-AR Rifle'), findsOneWidget, reason: 'its equipment row');
     expect(find.text('162 DPS'), findsOneWidget);
-    expect(find.text('BOUNTY RUN'), findsOneWidget, reason: 'the name behind the body');
-    expect(find.text('43%'), findsOneWidget, reason: 'torso protection on the strip');
+    expect(find.text('43%'), findsOneWidget, reason: 'torso protection in the panel');
+    final pictures = tester.widgetList<EntityPicture>(
+        find.descendant(of: find.byType(BodyLayout), matching: find.byType(EntityPicture)));
+    expect(pictures, isNotEmpty);
+    expect(pictures.map((p) => p.background).toSet(), {Colors.transparent},
+        reason: 'an opaque box behind an icon hides the tile\'s ripple');
     final figure = tester.widget<CustomPaint>(
         find.byWidgetPredicate((w) => w is CustomPaint && w.painter is BodyFigurePainter));
     final painter = figure.painter! as BodyFigurePainter;
@@ -206,47 +220,41 @@ void main() {
     expect(find.text('Choose a part · Core (torso)'), findsOneWidget);
   });
 
-  testWidgets('LIST shows the grouped list; a narrow tab shows it whatever the switch says',
-      (tester) async {
+  testWidgets('the belt is grouped like the game\'s: magazines (magAttach ones too), utility, '
+      'medical, each with how many are filled', (tester) async {
     await pump(tester, pilot: dressed);
-    await tester.tap(find.text('List'));
-    await tester.pumpAndSettle();
-    expect(find.byType(BodyLayout), findsNothing);
-    expect(find.text('ARMOR'), findsOneWidget);
-    expect(find.text('Primary weapon'), findsOneWidget);
-
-    await tester.tap(find.text('Layout'));
-    await tester.pumpAndSettle();
-    expect(find.byType(BodyLayout), findsOneWidget);
-
-    await pump(tester, pilot: dressed, size: const Size(600, 1000));
-    expect(find.byType(BodyLayout), findsNothing);
-    expect(find.text('Layout'), findsNothing, reason: 'no switch when only the list fits');
-    expect(find.text('Primary weapon'), findsOneWidget);
+    for (final title in ['MAGAZINES', 'UTILITY', 'MEDICAL']) {
+      expect(find.text(title), findsOneWidget, reason: title);
+    }
+    expect(find.text('THROWABLES'), findsNothing, reason: 'this core has no grenade pouch');
+    expect(find.text('0/2'), findsNWidgets(2), reason: 'two magazine pouches, two pens, none filled');
+    expect(find.text('0/1'), findsOneWidget, reason: 'one gadget slot');
+    expect(find.text('2'), findsOneWidget, reason: 'a magazine tile shows its number only');
+    expect(find.text('GADGET 1'), findsOneWidget);
+    expect(find.text('MED PEN 1'), findsOneWidget);
+    expect(find.text('PEN 1'), findsOneWidget);
+    expect(find.textContaining('MAGATTACH'), findsNothing);
   });
 
-  testWidgets('the list: its armor and the slots it brings, a weapon with its attachments, '
-      'and what it adds up to', (tester) async {
+  testWidgets('there is no list: a narrow tab shows the layout too, scaled to fit', (tester) async {
+    await pump(tester, pilot: dressed, size: const Size(600, 1000));
+    expect(find.byType(BodyLayout), findsOneWidget);
+    expect(find.text('List'), findsNothing);
+    expect(find.text('Layout'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('what it adds up to: the weapon tile with its handling, the panel with the totals',
+      (tester) async {
     await pump(tester, pilot: dressed);
-    await tester.tap(find.text('List'));
-    await tester.pumpAndSettle();
-    expect(find.text('ARMOR'), findsOneWidget);
-    expect(find.text('WEAPONS'), findsOneWidget);
-    expect(find.text('Core (torso)'), findsOneWidget);
-    expect(find.text('Primary weapon'), findsOneWidget);
-    expect(find.text('Optic'), findsOneWidget);
-    expect(find.text('Palatino Core'), findsOneWidget);
-    expect(find.text('P4-AR Rifle'), findsNWidgets(2), reason: 'its slot, and its card');
-    // Protection: torso 1 - 0.95 x 0.6.
-    expect(find.text('43%'), findsOneWidget);
+    expect(find.text('0.18-5°'), findsOneWidget, reason: 'the rifle\'s spread');
+    expect(find.text('2x / 5x'), findsOneWidget, reason: 'its optic\'s zoom');
     expect(find.text('+40%'), findsOneWidget, reason: 'g-force: +90 and -50');
-    expect(find.text('-70 to 100 °C'), findsOneWidget);
-    expect(find.text('0.18-5°'), findsOneWidget);
-    expect(find.text('2x / 5x'), findsOneWidget);
-    expect(find.textContaining('Height'), findsOneWidget);
+    expect(find.text('-70/100°C'), findsOneWidget);
     expect(find.descendant(of: find.byType(LoadoutView), matching: find.byType(Tooltip)), findsNothing,
         reason: 'no tooltip in a list on Windows (AXTree)');
   });
+
 
   testWidgets('the picker lists what fits, owned first and tagged, "Owned only" narrows it; '
       'a pick fits the slot', (tester) async {
