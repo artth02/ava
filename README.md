@@ -116,6 +116,19 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   `tool/lore/build_universe_db.dart`, see `docs/lore-corpus-sources.md`). Full design in
   `docs/lore-rag-plan.md`
 
+## Roadmap: efficiency and precision
+
+- Voice commands: lower speech-to-text latency, better transcription and intent accuracy
+  (`tool/bench/pipeline_bench.dart`, `test/fixtures/intent_corpus.json`)
+- Game questions: faster name resolution and turns, more questions understood
+  (`tool/bench/lore_bench.dart`, `test/fixtures/lore_question_corpus.json`)
+- Loadout simulator: personal gear stats checked against the game (protection, g-force,
+  temperature, radiation, weapon stats)
+- Ship loadout simulation: close the remaining misses (pilot DPS on 28 ships from turret
+  control and beam weapons, Javelin and Idris parts) and spot-check against erkul.games
+- App footprint: lower CPU and RAM of the app and its `whisper-server`/`llama-server`
+  children (`tool/measure_footprint.ps1`), idle stays at 0 fps
+
 ## Install (Windows)
 
 Download `ava-<version>-windows-x64-setup.exe` from the
