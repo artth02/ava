@@ -84,11 +84,11 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   missiles, shields and quantum for your fit, in shields or quantum mode, with power
   pips. A stock ship adds up to the wiki's own published numbers (checked across all
   290 ships, see [docs/loadout-simulation.md](docs/loadout-simulation.md))
-- ✅ Loadout tab: as many personal gear loadouts as you like, laid out like Star
-  Citizen's inventory: a body in the middle tinted by how well each part is armored,
-  the undersuit, helmet, core, arms, legs and backpack around it, the weapons with
-  their optic, barrel and underbarrel, the magazines, med pens and gadgets they let you
-  carry (or as a plain list), from any item in the game, yours listed first. Shows
+- ✅ Loadout tab: as many personal gear loadouts as you like, in the look of Star
+  Citizen's own inventory screen: a glass panel with what you carry and your numbered
+  weapons (optic, barrel, underbarrel, magazine under each), a body in the middle under
+  the loadout's name, tinted by how well each part is armored, and round armor slots
+  beside it (or as a plain list), from any item in the game, yours listed first. Shows
   protection per body area, g-force tolerance, temperature
   and radiation, pockets, weight and each weapon's DPS, spread, recoil and zoom as its
   attachments change them (see [docs/personal-loadout.md](docs/personal-loadout.md))

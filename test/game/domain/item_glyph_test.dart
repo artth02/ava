@@ -98,7 +98,7 @@ void main() {
     final credits = File('assets/game/glyphs/CREDITS.md').readAsStringSync();
     for (final f in Directory('assets/game/glyphs').listSync().whereType<File>()) {
       final name = f.uri.pathSegments.last;
-      if (!name.endsWith('.svg')) continue;
+      if (!name.endsWith('.svg') && !name.endsWith('.png')) continue;
       expect(used, contains(name), reason: 'unused picture');
       expect(credits, contains('`$name`'), reason: 'uncredited picture');
     }

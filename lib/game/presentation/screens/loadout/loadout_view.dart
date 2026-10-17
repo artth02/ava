@@ -282,14 +282,17 @@ class GearEditor extends ConsumerWidget {
           }
           return twoColumns([top, ...slots]);
         }
-        final body = BodyLayout(view: v, owned: owned);
-        if (box.maxWidth < 1200) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            children: [top, const SizedBox(height: 16), body, const SizedBox(height: 20), stats],
-          );
-        }
-        return twoColumns([top, const SizedBox(height: 16), body]);
+        // The layout carries its own stats (protection along the bottom, each
+        // weapon's numbers in its row); the full panel is the list's.
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          children: [
+            top,
+            const SizedBox(height: 16),
+            BodyLayout(view: v, owned: owned),
+            const PictureCredit(padding: EdgeInsets.only(top: 8)),
+          ],
+        );
       },
     );
   }

@@ -166,16 +166,22 @@ void main() {
     GearFitting(loadoutId: 'L1', slotPath: 'wep_stocked_3/optics_attach', itemId: 'scope', itemName: 'TS-25'),
   ]);
 
-  testWidgets('the body layout: armor tiles around the figure, the weapon with its attachment '
-      'tiles, the figure tinted by protection', (tester) async {
+  testWidgets('the body layout: round armor slots, the weapon numbered with its attachment '
+      'cells and its numbers, protection along the bottom, the figure tinted', (tester) async {
     await pump(tester, pilot: dressed);
     expect(find.byType(BodyLayout), findsOneWidget);
-    for (final label in ['HELMET', 'CORE (TORSO)', 'ARMS', 'LEGS', 'UNDERSUIT', 'BACKPACK', 'PRIMARY WEAPON']) {
+    for (final label in ['HELMET', 'CORE (TORSO)', 'UNDERSUIT', 'BACKPACK', 'PRIMARY WEAPON']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
-    expect(find.text('Optic'), findsOneWidget, reason: 'the rifle brings its optic slot');
+    for (final label in ['ARMS', 'LEGS']) {
+      expect(find.text(label), findsNWidgets(2), reason: '$label: its slot, and its protection');
+    }
+    expect(find.text('OPTIC'), findsOneWidget, reason: 'the rifle brings its optic slot');
     expect(find.text('Palatino Core'), findsOneWidget);
-    expect(find.text('P4-AR Rifle'), findsNWidgets(2), reason: 'its tile, and its stats card');
+    expect(find.text('P4-AR Rifle'), findsOneWidget, reason: 'its equipment row');
+    expect(find.text('162 DPS'), findsOneWidget);
+    expect(find.text('BOUNTY RUN'), findsOneWidget, reason: 'the name behind the body');
+    expect(find.text('43%'), findsOneWidget, reason: 'torso protection on the strip');
     final figure = tester.widget<CustomPaint>(
         find.byWidgetPredicate((w) => w is CustomPaint && w.painter is BodyFigurePainter));
     final painter = figure.painter! as BodyFigurePainter;

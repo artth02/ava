@@ -979,6 +979,15 @@ class AppL10nEn extends AppL10n {
   String get loadoutWeight => 'Weight';
 
   @override
+  String get loadoutCarried => 'Carried';
+
+  @override
+  String get loadoutEquipment => 'Equipment';
+
+  @override
+  String get loadoutFilterAll => 'All';
+
+  @override
   String loadoutLimitedBy(String names) {
     return 'limited by $names';
   }

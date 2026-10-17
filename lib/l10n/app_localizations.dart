@@ -1825,6 +1825,24 @@ abstract class AppL10n {
   /// **'Weight'**
   String get loadoutWeight;
 
+  /// Header over the belt slots (utility, throwables, consumables, magazines) in the Loadout layout.
+  ///
+  /// In en, this message translates to:
+  /// **'Carried'**
+  String get loadoutCarried;
+
+  /// Header over the weapon slots in the Loadout layout.
+  ///
+  /// In en, this message translates to:
+  /// **'Equipment'**
+  String get loadoutEquipment;
+
+  /// Filter showing every carried slot.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get loadoutFilterAll;
+
   /// No description provided for @loadoutLimitedBy.
   ///
   /// In en, this message translates to:

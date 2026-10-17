@@ -645,6 +645,12 @@
   "@loadoutPockets": {},
   "loadoutWeight": "Weight",
   "@loadoutWeight": {},
+  "loadoutCarried": "Carried",
+  "@loadoutCarried": {"description": "Header over the belt slots (utility, throwables, consumables, magazines) in the Loadout layout."},
+  "loadoutEquipment": "Equipment",
+  "@loadoutEquipment": {"description": "Header over the weapon slots in the Loadout layout."},
+  "loadoutFilterAll": "All",
+  "@loadoutFilterAll": {"description": "Filter showing every carried slot."},
   "loadoutLimitedBy": "limited by {names}",
   "@loadoutLimitedBy": {
     "placeholders": { "names": { "type": "String" } }
