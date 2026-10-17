@@ -31,6 +31,10 @@ const List<ReplyLanguage> kReplyLanguages = [
 
 const String kDefaultReplyLanguageTag = 'en-US';
 
+/// True for any English tag (`en`, `en-US`, `en-GB`): the language the
+/// response builder already writes in, so no LLM is needed to reply.
+bool isEnglishReply(String tag) => tag.split('-').first.toLowerCase() == 'en';
+
 /// Display name for [tag], or English when [tag] isn't in [kReplyLanguages].
 String replyLanguageName(String tag) => kReplyLanguages
     .firstWhere((l) => l.tag == tag, orElse: () => kReplyLanguages.first)

@@ -3,11 +3,14 @@
 /// is unit-testable against plain values.
 library;
 
+import '../../../core/trace/command_trace.dart';
+import 'exploration.dart';
 import 'lore_attribute.dart';
 
+export 'exploration.dart' show ListRequest, ListResult, ListQuery, ListKind;
 export 'lore_attribute.dart';
 
-enum EntityKind { item, ship, commodity, location }
+enum EntityKind { item, ship, commodity, location, blueprint }
 
 /// A slot a multi-candidate answer can be disambiguated on.
 enum Facet { size, grade, variant, ship }
@@ -19,10 +22,85 @@ enum QuestionKind {
   loadout,
   identifyShip,
   whereToMine,
+
+  /// Not a question: the pilot saying where they are ("I'm at Lorville") —
+  /// [QuestionFrame.near] is the place.
+  statesLocation,
   unknown,
 }
 
+/// How many mine sites an answer names before it summarises them instead —
+/// past this, an overview ("in Pyro, Stanton and Nyx, on moons…") and an
+/// offer to find the closest beat a list of names.
+const int kMaxPlacesNamed = 5;
+
+/// Terminals quoted per price side — spoken, three places is plenty.
+const int kMaxTerminalsNamed = 3;
+
+/// Blueprints told per answer (an item family can have many), and the
+/// missions named per blueprint before "plus N more".
+const int kMaxBlueprintsNamed = 3;
+const int kMaxMissionsNamed = 5;
+
+/// One step of a [PlacePath]: a `Locations` row as the answer needs it.
+class PlaceNode {
+  const PlaceNode({required this.id, required this.name, this.kind = ''});
+
+  final String id;
+  final String name;
+
+  /// `Locations.kind` (`moon`, `asteroid_belt`, `station`, …); empty when
+  /// unknown.
+  final String kind;
+}
+
+/// Where something is: the place itself, then each parent up to its star
+/// system, nearest first ("Magda", "Hurston", "Stanton").
+class PlacePath {
+  const PlacePath(List<PlaceNode> nodes)
+      : _nodes = nodes,
+        _names = null;
+
+  /// Names only, for tests and hand-built contexts — the ids are the names,
+  /// the kinds unknown.
+  const PlacePath.named(List<String> names)
+      : _nodes = const [],
+        _names = names;
+
+  static const none = PlacePath([]);
+
+  final List<PlaceNode> _nodes;
+  final List<String>? _names;
+
+  List<PlaceNode> get nodes {
+    final names = _names;
+    return names == null ? _nodes : [for (final n in names) PlaceNode(id: n, name: n)];
+  }
+
+  bool get isEmpty => (_names ?? _nodes).isEmpty;
+  List<String> get ids => [for (final n in nodes) n.id];
+  List<String> get names => _names ?? [for (final n in _nodes) n.name];
+
+  /// The place itself.
+  PlaceNode? get place => nodes.firstOrNull;
+
+  /// The root — a star system when the tree is complete.
+  PlaceNode? get system => nodes.lastOrNull;
+}
+
+/// How a commodity is got at a site. Only [ship] has a yield share today
+/// (Strata); the others come from the wiki's resource tables.
+enum SiteMethod { ship, roc, hand, harvest, remains }
+
+/// What a "closest spots" follow-up offers to narrow down, worded per
+/// activity ("Heading out to mine it?" / "…the closest terminal").
+enum OfferActivity { mine, collect, buy, sell, rent }
+
 enum RankOrder { highest, lowest }
+
+/// How coarse a place ranking is: single places ("best place to mine iron")
+/// or whole star systems ("best system to mine iron").
+enum PlaceLevel { site, system }
 
 /// How many entries a ranked answer lists — a short, speakable top three.
 const int kMaxRanked = 3;
@@ -47,6 +125,7 @@ class Ranking {
     this.implied = false,
     this.side,
     this.scopeWords = '',
+    this.level = PlaceLevel.site,
   });
 
   final LoreAttribute attribute;
@@ -68,12 +147,17 @@ class Ranking {
   /// hit (a family) or nothing at all scopes it.
   final String scopeWords;
 
-  /// "highest speed", "highest sell price", "highest yield" — for the trace.
+  /// For a place ranking ([LoreAttribute.location] or [LoreAttribute.price]):
+  /// single places, or whole systems ("best system to mine iron").
+  final PlaceLevel level;
+
+  /// "highest speed", "highest sell price", "highest yield by system" — for
+  /// the trace.
   String get describe => '${order.name} ${switch (attribute) {
         LoreAttribute.price => '${side!.name} price',
         LoreAttribute.location => 'yield',
         _ => attribute.label,
-      }}';
+      }}${level == PlaceLevel.system ? ' by system' : ''}';
 }
 
 class EntityRef {
@@ -126,9 +210,42 @@ class QuestionFrame {
     this.attributes = const {},
     this.ranking,
     this.priceSide,
+    this.near,
+    this.wantsNearest = false,
+    this.followsUp = false,
+    this.carried = false,
+    this.onlyIn,
+    this.listing,
   });
 
   final String rawText;
+
+  /// Set for a list question ("list me some blueprints", "what ships does
+  /// Drake make?"): the answer is an overview of a set, not facts about one
+  /// thing.
+  final ListRequest? listing;
+
+  /// "Can I only mine it in Pyro?": a yes/no question about whether every
+  /// place is inside this one — answered "Yes, … only …" or "No, … also …".
+  final EntityRef? onlyIn;
+
+  /// The question names nothing to answer about but reads as a follow-up
+  /// ("What's the best system then?", "what's its mass?"): it's about the
+  /// conversation's last subject, when there is one.
+  final bool followsUp;
+
+  /// The subject in [entityHits] wasn't said: it was carried over from
+  /// earlier in the conversation ([followsUp]).
+  final bool carried;
+
+  /// The place a place answer is relative to: named in the question ("mine
+  /// iron near Hurston"), else where the pilot said they are. Answers list
+  /// the closest places first and say so ("Closest to Lorville: …").
+  final EntityRef? near;
+
+  /// The question asked for the closest place ("closest", "nearest", "near
+  /// me") — without [near] that needs the pilot's location first.
+  final bool wantsNearest;
   final QuestionKind kind;
   final List<EntityHit> entityHits;
 
@@ -179,8 +296,11 @@ class QuestionFrame {
   QuestionFrame copyWith({
     List<EntityHit>? entityHits,
     Map<Facet, String>? slots,
+    EntityRef? near,
+    ListRequest? listing,
   }) =>
       QuestionFrame(
+        listing: listing ?? this.listing,
         rawText: rawText,
         kind: kind,
         entityHits: entityHits ?? this.entityHits,
@@ -191,7 +311,19 @@ class QuestionFrame {
         attributes: attributes,
         ranking: ranking,
         priceSide: priceSide,
+        near: near ?? this.near,
+        wantsNearest: wantsNearest,
+        followsUp: followsUp,
+        carried: carried,
+        onlyIn: onlyIn,
       );
+
+  /// The answer lists places (mine sites, terminals) — the only answers a
+  /// pilot's location reorders.
+  bool get asksAboutPlaces =>
+      wantsNearest ||
+      askedAbout.contains(LoreAttribute.location) ||
+      askedAbout.contains(LoreAttribute.price);
 }
 
 class LoreCandidate {
@@ -248,14 +380,16 @@ class LorePassage {
 class ShopListing {
   const ShopListing({
     required this.shopName,
-    this.locationChain = const [],
+    this.path = PlacePath.none,
     this.priceBuy,
     this.priceSell,
     this.priceRent,
   });
 
   final String shopName;
-  final List<String> locationChain;
+
+  /// Where the terminal is ("Lorville", "Hurston", "Stanton").
+  final PlacePath path;
   final double? priceBuy;
   final double? priceSell;
   final double? priceRent;
@@ -269,10 +403,27 @@ class ShopListing {
 }
 
 class MineSite {
-  const MineSite({this.locationChain = const [], required this.note, this.relativeYield});
+  const MineSite({
+    this.path = PlacePath.none,
+    required this.note,
+    this.relativeYield,
+    this.method,
+    this.alsoBy = const {},
+  });
 
-  final List<String> locationChain;
+  /// The site and its parents ("Magda", "Hurston", "Stanton").
+  final PlacePath path;
   final String note;
+
+  /// How it's got there; null when the source didn't say.
+  final SiteMethod? method;
+
+  /// Other ways it's got at the same place (a belt mined by ship and by
+  /// ROC is one place, listed once).
+  final Set<SiteMethod> alsoBy;
+
+  /// [method] and [alsoBy].
+  Set<SiteMethod> get methods => {?method, ...alsoBy};
 
   /// Percent share of this ore among the site's rocks, when the source gives
   /// one — the answer lists the richest sites first.
@@ -288,8 +439,20 @@ class LoreContext {
     this.listings = const [],
     this.mineSites = const [],
     this.stockOnShips = const [],
+    this.blueprints = const [],
+    this.blueprintOverview,
     this.rankScope,
+    this.origin,
+    this.list,
   });
+
+  /// A list question's set ([QuestionFrame.listing]): what matched, in
+  /// order, and how it breaks down.
+  final ListResult? list;
+
+  /// Where [QuestionFrame.near] is, resolved — what place answers are
+  /// ordered by (closest first). Null when the answer has no reference place.
+  final PlacePath? origin;
 
   final QuestionFrame frame;
   final List<LoreCandidate> candidates;
@@ -299,13 +462,113 @@ class LoreContext {
   final List<MineSite> mineSites;
   final List<String> stockOnShips;
 
+  /// The blueprints that make the candidates (or are the candidates).
+  final List<BlueprintInfo> blueprints;
+
+  /// How many blueprints there are, for a blueprint question that named
+  /// none.
+  final BlueprintOverview? blueprintOverview;
+
   /// What a ranked answer ranked across ("light fighter", "size 3 laser
   /// repeater", "ship") — null when the question wasn't a ranking, or ranked
   /// one entity's places (mine sites, listings).
   final String? rankScope;
 
   bool get isEmpty =>
-      candidates.isEmpty && passages.isEmpty && listings.isEmpty && mineSites.isEmpty;
+      list == null &&
+      candidates.isEmpty &&
+      passages.isEmpty &&
+      listings.isEmpty &&
+      mineSites.isEmpty &&
+      blueprints.isEmpty &&
+      blueprintOverview == null;
+
+  /// The same list, showing the page from [from] ("more").
+  LoreContext withListPage(int from) => LoreContext(frame: frame, list: list!.atPage(from));
+
+  /// The same retrieved facts answered relative to another place: [frame]
+  /// names it ([QuestionFrame.near]) and [origin] is where it sits.
+  LoreContext withOrigin(QuestionFrame frame, PlacePath origin) => LoreContext(
+        frame: frame,
+        candidates: candidates,
+        missingFacets: missingFacets,
+        passages: passages,
+        listings: listings,
+        mineSites: mineSites,
+        stockOnShips: stockOnShips,
+        blueprints: blueprints,
+        blueprintOverview: blueprintOverview,
+        rankScope: rankScope,
+        origin: origin,
+        list: list,
+      );
+}
+
+/// A crafting blueprint, as an answer tells it: what it makes, whether a
+/// pilot starts with it, the missions that can award it, and what crafting
+/// takes.
+class BlueprintInfo {
+  const BlueprintInfo({
+    required this.id,
+    required this.name,
+    required this.outputType,
+    this.grade,
+    this.outputItemId,
+    this.craftSeconds,
+    required this.defaultAvailable,
+    this.ingredients = const [],
+    this.drops = const [],
+  });
+
+  final String id;
+
+  /// What it makes ("Killshot Rifle").
+  final String name;
+  final String outputType;
+  final String? grade;
+  final String? outputItemId;
+  final int? craftSeconds;
+  final bool defaultAvailable;
+  final List<BlueprintIngredient> ingredients;
+
+  /// Best chance first.
+  final List<BlueprintDrop> drops;
+}
+
+/// What crafting takes: [quantityScu] of a resource, or [quantity] of an
+/// item (exactly one is set).
+class BlueprintIngredient {
+  const BlueprintIngredient({required this.name, this.quantity, this.quantityScu});
+
+  final String name;
+  final int? quantity;
+  final double? quantityScu;
+}
+
+/// A mission whose reward pool holds the blueprint. [dropChance] (0-1) is
+/// the pool's, shared by its [poolSize] blueprints.
+class BlueprintDrop {
+  const BlueprintDrop({
+    required this.missionTitle,
+    this.giver,
+    required this.illegal,
+    required this.dropChance,
+    required this.poolSize,
+  });
+
+  final String missionTitle;
+  final String? giver;
+  final bool illegal;
+  final double dropChance;
+  final int poolSize;
+}
+
+/// How many blueprints the corpus holds, and how many a pilot starts with.
+class BlueprintOverview {
+  const BlueprintOverview({required this.total, required this.defaultCount});
+
+  final int total;
+  final int defaultCount;
 }
 
 abstract interface class LoreRepository {
@@ -318,5 +581,11 @@ abstract interface class LoreRepository {
   /// Sync, in-memory — resolves entity/family mentions in [text].
   List<EntityHit> resolveEntities(String text, {int limit = 5});
 
-  Future<LoreContext> retrieve(QuestionFrame frame);
+  /// Sync, in-memory — [locationId] and its parents, nearest first; empty
+  /// for an unknown id.
+  PlacePath placeOf(String locationId);
+
+  /// [trace], when given, gets one step per part of the lookup (candidates,
+  /// question embedding, vector search, places) so a turn's cost is visible.
+  Future<LoreContext> retrieve(QuestionFrame frame, {TraceRecorder? trace});
 }

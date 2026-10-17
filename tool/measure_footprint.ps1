@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Samples CPU and memory of a running A.V.A (and its whisper-server child).
+  Samples CPU and memory of a running A.V.A (and its whisper-server and llama-server children).
 
 .DESCRIPTION
   Read-only: it only reads process counters. Start the app, put it in the state
@@ -15,7 +15,7 @@
 param(
   [int]$Seconds = 30,
   [int]$IntervalMs = 500,
-  [string[]]$Names = @('ava', 'whisper-server'),
+  [string[]]$Names = @('ava', 'whisper-server', 'llama-server'),
   [string]$Json = 'reports/footprint.json'
 )
 

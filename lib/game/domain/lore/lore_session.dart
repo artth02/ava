@@ -4,6 +4,8 @@
 /// template) synthesizer downstream never picks the facts, only the words.
 library;
 
+import '../../../core/text/normalize.dart';
+import 'exploration.dart';
 import 'lore_entities.dart';
 import 'lore_reply.dart';
 import 'question_parser.dart';
@@ -34,6 +36,38 @@ class AwaitingSlot extends LoreSessionState {
   final int attempts;
 }
 
+/// Waiting for the pilot to say where they are — after an [Answer] that
+/// offered the closest spots ([optional]: the pilot may just move on), or
+/// before answering a "closest" question that can't be answered without it.
+class AwaitingLocation extends LoreSessionState {
+  const AwaitingLocation({
+    required this.frame,
+    required this.context,
+    required this.askedAt,
+    required this.attempts,
+    required this.optional,
+  });
+
+  final QuestionFrame frame;
+  final LoreContext context;
+  final DateTime askedAt;
+  final int attempts;
+  final bool optional;
+}
+
+/// A list answer ([LoreContext.list]) is showing: "more" pages on, and
+/// naming one of its types, makers, givers… (or a place) narrows it. Optional,
+/// like a closest-spots offer: anything else drops it.
+class Browsing extends LoreSessionState {
+  const Browsing({required this.frame, required this.context, required this.askedAt});
+
+  final QuestionFrame frame;
+
+  /// The list and the page just shown.
+  final LoreContext context;
+  final DateTime askedAt;
+}
+
 class Answered extends LoreSessionState {
   const Answered({required this.frame, required this.context, required this.at});
 
@@ -47,8 +81,27 @@ sealed class LoreDecision {
 }
 
 class Answer extends LoreDecision {
-  const Answer(this.context);
+  const Answer(this.context, {this.offer});
   final LoreContext context;
+
+  /// Set when the answer summarised more places than it named: it ends by
+  /// offering the closest ones once the pilot says where they are.
+  final OfferActivity? offer;
+}
+
+/// "Where are you?" — a "closest" question with no known location.
+class AskLocation extends LoreDecision {
+  const AskLocation(this.context);
+  final LoreContext context;
+}
+
+/// The pilot said where they are ("I'm at Lorville") — acknowledged, and
+/// remembered for later place answers.
+class Noted extends LoreDecision {
+  const Noted(this.frame, this.location, this.path);
+  final QuestionFrame frame;
+  final EntityRef location;
+  final PlacePath path;
 }
 
 class Ask extends LoreDecision {
@@ -97,6 +150,80 @@ class Unparsed extends SessionStep {
   final int attempts;
 }
 
+/// The pilot named a place while [AwaitingLocation] — answer [frame] again,
+/// relative to [location], from the [context] already retrieved for it
+/// (only the reference place changes, so nothing is looked up twice).
+class LocationGiven extends SessionStep {
+  const LocationGiven(this.frame, this.location, this.context);
+  final QuestionFrame frame;
+  final EntityRef location;
+  final LoreContext context;
+}
+
+/// "No" / "not now" to a location offer or ask.
+class Declined extends SessionStep {
+  const Declined();
+}
+
+/// "Yes" with no place — the offer becomes a plain "where are you?".
+class Affirmed extends SessionStep {
+  const Affirmed(this.context);
+  final LoreContext context;
+}
+
+/// "More" while [Browsing]: the next page of the same list ([context]'s page
+/// moved on).
+class ListPaged extends SessionStep {
+  const ListPaged(this.context);
+  final LoreContext context;
+}
+
+/// A follow-up named something the list can narrow by ("helmets", "from
+/// Vaughn", "in Pyro"): [frame] carries the narrowed query.
+class ListNarrowed extends SessionStep {
+  const ListNarrowed(this.frame);
+  final QuestionFrame frame;
+}
+
+/// The utterance has nothing to do with the pending offer — the offer is
+/// dropped and the utterance handled as if nothing were pending.
+class NotForMe extends SessionStep {
+  const NotForMe(this.text);
+  final String text;
+}
+
+final _declinePattern = RegExp(
+  r"^\W*(?:no|nope|nah|not now|not really|no thanks|no thank you|i'?m (?:good|fine))\b",
+  caseSensitive: false,
+);
+final _affirmPattern = RegExp(
+  r'^\W*(?:yes|yeah|yep|yup|sure|ok|okay|affirmative|please)\b',
+  caseSensitive: false,
+);
+
+/// "More", "next", "what else", "keep going", "show me more": the next page.
+final _morePattern = RegExp(
+  r'^\W*(?:(?:yes|yeah|sure|ok|okay)\W+)?(?:(?:show|give|tell|list)(?: me)? )?'
+  r'(?:more|next|what else|keep going|go on|continue|the rest|others|the others|another \w+)\b',
+  caseSensitive: false,
+);
+
+/// The narrowing a follow-up names while [Browsing]: one of the list's own
+/// phrases ([ListResult.narrowers], longest first), else a place, when the
+/// list can be narrowed by one. Null for anything else.
+FacetValue? listNarrowing(String utterance, List<EntityHit> hits, ListResult list) {
+  final text = ' ${singularWords(normalizeName(utterance))} ';
+  final phrases = list.narrowers.keys.toList()
+    ..sort((a, b) => b.split(' ').length.compareTo(a.split(' ').length));
+  for (final p in phrases) {
+    if (text.contains(' $p ')) return list.narrowers[p];
+  }
+  final place = hits.where((h) => h.ref.kind == EntityKind.location).firstOrNull;
+  final facet = list.placeFacet;
+  if (place != null && facet != null) return FacetValue(facet, {place.ref.id}, place.ref.name);
+  return null;
+}
+
 /// English explainers for [Teach] — read out (or shown) when the pilot says
 /// they don't know a facet rather than picking one.
 const Map<Facet, String> kFacetExplainers = {
@@ -114,6 +241,14 @@ const Map<Facet, String> kFacetExplainers = {
 /// answer stops being a short comparison and asking "which size?" is better.
 const int kMaxComparisonGroups = 6;
 
+/// How long an answer's subject stays the one a follow-up that names
+/// nothing is about ("What's the best system then?").
+const Duration kSubjectMemory = Duration(minutes: 10);
+
+/// How long after a lore turn the pilot can reply or follow up without the
+/// call word ("I'm in Nyx", "where can I find it?").
+const Duration kUnaddressedWindow = Duration(minutes: 2);
+
 /// True when [frame] asks for a specific fact and that fact's values across
 /// [LoreContext.candidates] collapse to a short list ("mass of a laser
 /// repeater" -> six sizes, six weights) — answering all of them beats making
@@ -129,16 +264,53 @@ bool answersAcrossVariants(QuestionFrame frame, LoreContext ctx) {
   return true;
 }
 
+/// The activity a "closest spots" offer is about, or null when [ctx]'s
+/// answer names every place it has (nothing to narrow), [frame] already has
+/// a reference place, or the places have no location tree to compare.
+/// Mirrors what the answer shows: mine sites for a where question, else the
+/// asked price side's terminals.
+OfferActivity? offerFor(QuestionFrame frame, LoreContext ctx) {
+  if (frame.near != null || frame.ranking != null) return null;
+  final asked = frame.askedAbout;
+  if (asked.contains(LoreAttribute.location) && ctx.mineSites.isNotEmpty) {
+    if (ctx.mineSites.length <= kMaxPlacesNamed) return null;
+    if (ctx.mineSites.every((m) => m.path.isEmpty)) return null;
+    const gathered = {SiteMethod.harvest, SiteMethod.remains};
+    return ctx.mineSites.every((m) => m.methods.isNotEmpty && m.methods.every(gathered.contains))
+        ? OfferActivity.collect
+        : OfferActivity.mine;
+  }
+  if (!asked.contains(LoreAttribute.price) && !asked.contains(LoreAttribute.location)) {
+    return null;
+  }
+  final side = frame.priceSide ?? PriceSide.buy;
+  final places = {
+    for (final l in ctx.listings)
+      if (l.priceOn(side) != null && !l.path.isEmpty) l.path.ids.first,
+  };
+  if (places.length <= kMaxTerminalsNamed) return null;
+  return switch (side) {
+    PriceSide.buy => OfferActivity.buy,
+    PriceSide.sell => OfferActivity.sell,
+    PriceSide.rent => OfferActivity.rent,
+  };
+}
+
 /// One-line "what the pipeline understood" for the trace dialog —
 /// `about: mass · entity: CF-337 Panther Repeater (item) · intent: describe`,
 /// plus `· also matched: …` for every further entity hit and `· rank:
 /// highest speed · scope: light fighters` for a ranking.
 String understandingOf(LoreDecision decision) {
+  if (decision case Noted(:final location)) {
+    return 'about: pilot location · noted: ${location.name}';
+  }
   final (frame, ctx) = switch (decision) {
     Answer(:final context) => (context.frame, context),
     Ask(:final context) => (context.frame, context),
+    AskLocation(:final context) => (context.frame, context),
     Teach(:final context) => (context.frame, context),
     NotFound(:final frame) => (frame, null),
+    Noted(:final frame) => (frame, null),
   };
   final candidates = ctx?.candidates ?? const <LoreCandidate>[];
   final asked = frame.askedAbout;
@@ -162,7 +334,21 @@ String understandingOf(LoreDecision decision) {
   final ranking = frame.ranking;
   final rank = ranking == null ? '' : ' · rank: ${ranking.describe}';
   final scope = ctx?.rankScope == null ? '' : ' · scope: ${ctx!.rankScope}';
-  return 'about: $about · entity: $entity$also · intent: ${frame.kind.name}$rank$scope';
+  final near = frame.near == null ? '' : ' · near: ${frame.near!.name}';
+  final only = frame.onlyIn == null ? '' : ' · only in: ${frame.onlyIn!.name}';
+  final carried = frame.carried && top != null ? ' · carried: ${top.ref.name} (from earlier)' : '';
+  final follow = switch (decision) {
+    Answer(offer: final _?) => ' · follow-up: closest spots',
+    AskLocation() => ' · asked: pilot location',
+    _ => '',
+  };
+  if (ctx?.list case final list?) {
+    final sort = list.query.sortKey == null ? '' : ' · sort: ${list.query.sortKey}';
+    final page = list.paging ? ' · page from ${list.from + 1}' : '';
+    return 'intent: list · set: ${list.namesNothing ? 'nothing named' : '${list.total} ${list.label}'}'
+        '$sort$page$also';
+  }
+  return 'about: $about · entity: $entity$also · intent: ${frame.kind.name}$carried$rank$scope$near$only$follow';
 }
 
 class LoreSession {
@@ -185,26 +371,118 @@ class LoreSession {
   /// pending question — reset whenever a fresh [decide] starts a new ask.
   int _asksForCurrentQuestion = 0;
 
+  /// Where the pilot last said they are — kept for the app session until
+  /// they name another place, and named in every answer it reorders
+  /// ("Closest to Lorville: …"), so a stale one is obvious.
+  EntityRef? _pilotLocation;
+
+  /// What the conversation is about: the last answer's subject, for a
+  /// follow-up that names none ("What's the best system then?").
+  EntityHit? _lastSubject;
+  DateTime? _lastSubjectAt;
+
   LoreSessionState get state => _expireIfNeeded();
-  bool get isPending => _expireIfNeeded() is AwaitingSlot;
+
+  /// The last answer's subject while it's fresh ([kSubjectMemory]); null
+  /// after that, so a question from much later isn't read against it.
+  EntityHit? get lastSubject {
+    final at = _lastSubjectAt;
+    if (at == null || _now().difference(at) > kSubjectMemory) return null;
+    return _lastSubject;
+  }
+  bool get isPending {
+    final s = _expireIfNeeded();
+    return s is AwaitingSlot || s is AwaitingLocation || s is Browsing;
+  }
+
+  /// An optional offer is waiting (closest spots, or more of a list) —
+  /// unlike a slot ask, anything that isn't for it drops it.
+  bool get hasOffer {
+    final s = _expireIfNeeded();
+    return (s is AwaitingLocation && s.optional) || s is Browsing;
+  }
+
+  EntityRef? get pilotLocation => _pilotLocation;
   List<LoreTurn> get history => List.unmodifiable(_history);
+
+  /// The last turn was at most [window] ago: a conversation is going on.
+  bool talkedWithin(Duration window) =>
+      _history.isNotEmpty && _now().difference(_history.last.at) <= window;
+
+  void rememberLocation(EntityRef location) {
+    if (location.kind != EntityKind.location) {
+      throw ArgumentError.value(location, 'location', 'not a location');
+    }
+    _pilotLocation = location;
+  }
 
   LoreSessionState _expireIfNeeded() {
     final s = _state;
-    if (s is AwaitingSlot && _now().difference(s.askedAt) > timeout) {
+    final askedAt = switch (s) {
+      AwaitingSlot(:final askedAt) => askedAt,
+      AwaitingLocation(:final askedAt) => askedAt,
+      Browsing(:final askedAt) => askedAt,
+      _ => null,
+    };
+    if (askedAt != null && _now().difference(askedAt) > timeout) {
       _state = const Idle();
     }
     return _state;
   }
 
+  /// Whether a pending clarification takes [utterance] — routing asks this
+  /// before anything else runs. A slot ask or a required "where are you?"
+  /// takes every utterance (the existing re-prompt logic handles noise); an
+  /// optional offer only takes a place, a yes/no or a cancel, so "landing
+  /// gear down" after an offer still runs the command.
+  bool claims(String utterance, List<EntityHit> hits) {
+    final s = _expireIfNeeded();
+    return switch (s) {
+      AwaitingSlot() => true,
+      AwaitingLocation(optional: false) => true,
+      AwaitingLocation() => hits.any((h) => h.ref.kind == EntityKind.location) ||
+          isCancelWord(utterance) ||
+          _declinePattern.hasMatch(utterance) ||
+          _affirmPattern.hasMatch(utterance),
+      Browsing(:final context) => _morePattern.hasMatch(utterance) ||
+          listNarrowing(utterance, hits, context.list!) != null ||
+          isCancelWord(utterance) ||
+          _declinePattern.hasMatch(utterance),
+      _ => false,
+    };
+  }
+
+  /// [claims] for speech with no call word, which may be meant for someone
+  /// else: a pending ask only takes what actually answers it (one of a slot
+  /// ask's options, a place for a "where are you?"), never chatter, and a
+  /// spoken yes/no/cancel needs the call word.
+  bool claimsUnaddressed(String utterance, List<EntityHit> hits) {
+    final s = _expireIfNeeded();
+    return switch (s) {
+      AwaitingSlot(:final facet, :final options) =>
+        _matchOption(utterance, facet, options) != null,
+      AwaitingLocation() => hits.any((h) => h.ref.kind == EntityKind.location),
+      Browsing(:final context) =>
+        _morePattern.hasMatch(utterance) || listNarrowing(utterance, hits, context.list!) != null,
+      _ => false,
+    };
+  }
+
   /// Pure decision over [frame]/[ctx] — see the table in `docs/lore-rag-plan.md` §4.
   LoreDecision decide(QuestionFrame frame, LoreContext ctx) {
-    // A ranking is its own answer — even an empty one says honestly what
-    // it couldn't rank, instead of a generic "nothing on that".
-    if (frame.ranking != null) return Answer(ctx);
+    // A ranking or a list is its own answer — even an empty one says
+    // honestly what it couldn't find, instead of a generic "nothing on that".
+    if (frame.ranking != null || ctx.list != null) return Answer(ctx);
     if (ctx.isEmpty) return NotFound(frame);
-    if (ctx.candidates.length <= 1) return Answer(ctx);
-    if (ctx.missingFacets.isEmpty) return Answer(ctx);
+    // "Closest place to mine iron" can't be answered without knowing where
+    // the pilot is.
+    if (frame.wantsNearest &&
+        frame.near == null &&
+        (ctx.mineSites.isNotEmpty || ctx.listings.isNotEmpty)) {
+      return AskLocation(ctx);
+    }
+    if (ctx.candidates.length <= 1) return Answer(ctx, offer: offerFor(frame, ctx));
+    if (ctx.missingFacets.isEmpty) return Answer(ctx, offer: offerFor(frame, ctx));
     if (answersAcrossVariants(frame, ctx)) return Answer(ctx);
 
     final facet = ctx.missingFacets.first;
@@ -225,9 +503,14 @@ class LoreSession {
   }
 
   /// Only meaningful while [isPending]. Classifies [utterance] against the
-  /// pending [AwaitingSlot] and advances local ask-count bookkeeping.
-  SessionStep accept(String utterance, QuestionParser parser) {
+  /// pending clarification and advances local ask-count bookkeeping. [hits]
+  /// are [utterance]'s resolved entities — a location among them answers a
+  /// pending "where are you?".
+  SessionStep accept(String utterance, QuestionParser parser,
+      {List<EntityHit> hits = const []}) {
     final s = _expireIfNeeded();
+    if (s is AwaitingLocation) return _acceptLocation(s, utterance, hits);
+    if (s is Browsing) return _acceptBrowsing(s, utterance, hits);
     if (s is! AwaitingSlot) {
       return Unparsed(0);
     }
@@ -264,6 +547,52 @@ class LoreSession {
     return Unparsed(attempts);
   }
 
+  SessionStep _acceptLocation(AwaitingLocation s, String utterance, List<EntityHit> hits) {
+    final place = hits.where((h) => h.ref.kind == EntityKind.location).firstOrNull;
+    if (place != null) {
+      _state = const Idle();
+      return LocationGiven(s.frame, place.ref, s.context);
+    }
+    if (isCancelWord(utterance) || _declinePattern.hasMatch(utterance)) {
+      _state = const Idle();
+      return const Declined();
+    }
+    if (_affirmPattern.hasMatch(utterance)) return Affirmed(s.context);
+    if (isQuestionShaped(utterance)) {
+      _state = const Idle();
+      return NewQuestion(utterance);
+    }
+    if (s.optional) {
+      _state = const Idle();
+      return NotForMe(utterance);
+    }
+    final attempts = s.attempts + 1;
+    _state = AwaitingLocation(
+      frame: s.frame,
+      context: s.context,
+      askedAt: s.askedAt,
+      attempts: attempts,
+      optional: false,
+    );
+    return Unparsed(attempts);
+  }
+
+  SessionStep _acceptBrowsing(Browsing s, String utterance, List<EntityHit> hits) {
+    final list = s.context.list!;
+    _state = const Idle();
+    if (isCancelWord(utterance) || _declinePattern.hasMatch(utterance)) return const Declined();
+    if (_morePattern.hasMatch(utterance)) return ListPaged(s.context.withListPage(list.nextFrom));
+    if (listNarrowing(utterance, hits, list) case final value?) {
+      return ListNarrowed(QuestionFrame(
+        rawText: utterance,
+        kind: s.frame.kind,
+        listing: ListRequest(query: list.query.narrowed(value)),
+      ));
+    }
+    if (isQuestionShaped(utterance)) return NewQuestion(utterance);
+    return NotForMe(utterance);
+  }
+
   /// A bare answer ("three", "S3", "3") carries no "size"/"grade" keyword of
   /// its own for [QuestionParser]'s slot regex to anchor on — prefixing the
   /// facet's keyword lets the same regex resolve it without a second parser.
@@ -289,8 +618,50 @@ class LoreSession {
   void commit(LoreDecision decision, LoreReply reply) {
     final now = _now();
     switch (decision) {
-      case Answer(:final context):
-        _state = Answered(frame: context.frame, context: context, at: now);
+      case Answer(:final context, :final offer):
+        final list = context.list;
+        if (list != null) {
+          // A list has no one subject; it stays open for "more" or a
+          // narrowing while there's either left.
+          final open = list.total > 0 && (list.nextFrom < list.total || list.narrowers.isNotEmpty);
+          _state = open
+              ? Browsing(frame: context.frame, context: context, askedAt: now)
+              : Answered(frame: context.frame, context: context, at: now);
+          _asksForCurrentQuestion = 0;
+          break;
+        }
+        // What it was about: the subject named (or carried), else the top
+        // of a ranking ("fastest light fighter", then "what's its mass?").
+        final named = context.frame.entityHits
+            .where((h) => h.ref.kind != EntityKind.location)
+            .firstOrNull;
+        final ranked = context.frame.ranking == null ? null : context.candidates.firstOrNull;
+        final subject = named ??
+            (ranked == null ? null : EntityHit(ref: ranked.ref, score: 1, matchedText: ''));
+        if (subject != null) {
+          _lastSubject = subject;
+          _lastSubjectAt = now;
+        }
+        _state = offer == null
+            ? Answered(frame: context.frame, context: context, at: now)
+            : AwaitingLocation(
+                frame: context.frame,
+                context: context,
+                askedAt: now,
+                attempts: 0,
+                optional: true,
+              );
+        _asksForCurrentQuestion = 0;
+      case AskLocation(:final context):
+        _state = AwaitingLocation(
+          frame: context.frame,
+          context: context,
+          askedAt: now,
+          attempts: 0,
+          optional: false,
+        );
+      case Noted():
+        _state = const Idle();
         _asksForCurrentQuestion = 0;
       case Ask(:final facet, :final options, :final context):
         _asksForCurrentQuestion++;
@@ -314,8 +685,10 @@ class LoreSession {
     final question = switch (decision) {
       Answer(:final context) => context.frame.rawText,
       Ask(:final context) => context.frame.rawText,
+      AskLocation(:final context) => context.frame.rawText,
       Teach(:final context) => context.frame.rawText,
       NotFound(:final frame) => frame.rawText,
+      Noted(:final frame) => frame.rawText,
     };
     _history.add(LoreTurn(question: question, reply: reply, at: now));
     while (_history.length > historyLength) {
@@ -332,5 +705,8 @@ class LoreSession {
     _state = const Idle();
     _asksForCurrentQuestion = 0;
     _history.clear();
+    _pilotLocation = null;
+    _lastSubject = null;
+    _lastSubjectAt = null;
   }
 }

@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart';
 
-import '../../domain/lore/lore_entities.dart' show EntityKind;
+import '../../domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 import '../../domain/lore/measure.dart';
+import '../lore/ingest/corpus_manifest.dart' show kCosmeticItemKindNames;
 
 part 'database.g.dart';
 
-/// Item taxonomy for [Items.kind] (ADR-06 §1). Stored as [ItemKind.name].
+/// Item taxonomy for [Items.kind] (ADR-06 §1). Stored as [ItemKind.name];
+/// `corpus_manifest.dart`'s `itemKindOf` maps the API's item types onto it.
 enum ItemKind {
   weaponGun,
   missile,
@@ -14,9 +16,27 @@ enum ItemKind {
   powerPlant,
   cooler,
   quantumDrive,
-  fpsWeapon,
-  armor,
   utility,
+
+  /// Every other ship part: flight controllers, fuel tanks, life support,
+  /// mounts, bomb racks, ship armor…
+  component,
+
+  /// Mining and salvage heads, their modules, mining gadgets.
+  mining,
+  fpsWeapon,
+
+  /// Scopes, magazines, barrels — what goes on a personal weapon.
+  attachment,
+
+  /// Personal armor and flight suits.
+  armor,
+  clothing,
+
+  /// Food, drink, medical pens.
+  consumable,
+  paint,
+  flair,
   other,
 }
 
@@ -49,8 +69,65 @@ class Items extends Table {
   TextColumn get manufacturerId => text().nullable()();
   TextColumn get description => text()();
 
+  /// False for a ship part the API sends without a description (a flight
+  /// controller, a fuel tank): kept only because a ship's stock ports hold
+  /// it and the loadout simulator needs what it draws. Never a name a pilot
+  /// can ask about, never a chunk.
+  BoolColumn get listed => boolean().withDefault(const Constant(true))();
+
+  /// False for a colour/edition variant of another item (the API's
+  /// `is_base_variant`).
+  BoolColumn get baseVariant => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Every port of a ship (vehicle detail) or of a ship part that holds other
+/// parts (a gun mount, a missile rack): what fits it ([PortTypes], sizes)
+/// and what it ships with. The loadout editor and simulator read these;
+/// [ShipLoadouts] stays the answer-facing summary of the same walk.
+@TableIndex(name: 'idx_ports_stock_item', columns: {#stockItemId})
+@DataClassName('PortRow')
+class Ports extends Table {
+  /// `ship|item` ([EntityKind.name]).
+  TextColumn get ownerKind => text()();
+  TextColumn get ownerId => text()();
+
+  /// Port names from the owner down, `/`-joined
+  /// (`hardpoint_gun_left_wing/hardpoint_class_2`).
+  TextColumn get path => text()();
+  TextColumn get parentPath => text().nullable()();
+  TextColumn get name => text()();
+
+  /// The API's `category_label` ("Turrets", "Shield Generators"), ships only.
+  TextColumn get category => text().nullable()();
+  IntColumn get minSize => integer().nullable()();
+  IntColumn get maxSize => integer().nullable()();
+  BoolColumn get editable => boolean()();
+
+  /// The item it holds out of the store — null when empty, or when the API
+  /// names an item the corpus doesn't have (counted at build time).
+  TextColumn get stockItemId => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {ownerKind, ownerId, path};
+}
+
+/// What fits a [Ports] row: an item `type`, narrowed to a `sub_type` when
+/// the API names one (a port that takes any sub type has one row with none).
+@DataClassName('PortTypeRow')
+class PortTypes extends Table {
+  TextColumn get ownerKind => text()();
+  TextColumn get ownerId => text()();
+  TextColumn get path => text()();
+  TextColumn get type => text()();
+
+  /// `''` when any sub type fits (a primary key column can't be null).
+  TextColumn get subType => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {ownerKind, ownerId, path, type, subType};
 }
 
 @TableIndex(name: 'idx_ships_name_norm', columns: {#nameNorm})
@@ -130,11 +207,103 @@ class Commodities extends Table {
   TextColumn get name => text()();
   TextColumn get nameNorm => text()();
 
-  /// `mineral|gas|harvestable|trade`.
+  /// `mineral|gas|harvestable|remains|trade`.
   TextColumn get kind => text()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// A crafting blueprint: what it makes ([outputItemId] when that item is in
+/// the corpus), how long crafting takes, and whether a pilot starts with it.
+@DataClassName('BlueprintRow')
+class Blueprints extends Table {
+  TextColumn get id => text()();
+
+  /// What it makes ("Killshot Rifle").
+  TextColumn get name => text()();
+  TextColumn get nameNorm => text()();
+  TextColumn get outputItemId => text().nullable()();
+
+  /// The made item's type, as the API labels it ("Weapon Gun").
+  TextColumn get outputType => text()();
+  TextColumn get grade => text().nullable()();
+  IntColumn get craftSeconds => integer().nullable()();
+  BoolColumn get defaultAvailable => boolean()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// What crafting a blueprint takes: SCU of a resource, or a count of an
+/// item (exactly one).
+@DataClassName('BlueprintIngredientRow')
+class BlueprintIngredients extends Table {
+  TextColumn get blueprintId => text()();
+  TextColumn get name => text()();
+
+  /// `resource|item`.
+  TextColumn get kind => text()();
+  IntColumn get quantity => integer().nullable()();
+  RealColumn get quantityScu => real().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {blueprintId, name};
+
+  @override
+  List<String> get customConstraints =>
+      const ['CHECK ((quantity IS NULL) <> (quantity_scu IS NULL))'];
+}
+
+/// A mission that can award blueprints.
+@DataClassName('MissionRow')
+class Missions extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  TextColumn get giver => text().nullable()();
+  BoolColumn get illegal => boolean()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// A blueprint in one of a mission's reward pools: the pool's [dropChance]
+/// (0-1) is shared by its [poolSize] blueprints.
+@TableIndex(name: 'idx_blueprint_drops_blueprint', columns: {#blueprintId})
+@DataClassName('BlueprintDropRow')
+class BlueprintDrops extends Table {
+  TextColumn get blueprintId => text()();
+  TextColumn get missionId => text()();
+  TextColumn get poolId => text()();
+  RealColumn get dropChance => real()();
+  IntColumn get poolSize => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {blueprintId, missionId, poolId};
+}
+
+/// Where an entity's picture lives, one per entity: links only (the corpus
+/// never holds image bytes, and the running app never fetches them yet).
+/// Credit: `CorpusMetaTable` key `imageAttribution`.
+@DataClassName('EntityImage')
+class EntityImages extends Table {
+  /// [EntityKind.name] — `item|ship|commodity`.
+  TextColumn get entityKind => text()();
+  TextColumn get entityId => text()();
+
+  /// The full-size picture (https).
+  TextColumn get url => text()();
+
+  /// A smaller rendition of it (https), when the source has one.
+  TextColumn get thumbnailUrl => text().nullable()();
+  IntColumn get width => integer().nullable()();
+  IntColumn get height => integer().nullable()();
+
+  /// Who hosts it ("starcitizen.tools").
+  TextColumn get source => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {entityKind, entityId};
 }
 
 /// Every numeric/text stat of every entity, one row per (entity, [Measure]) —
@@ -163,13 +332,24 @@ class EntityAttributes extends Table {
       const ['CHECK ((num_value IS NULL) <> (text_value IS NULL))'];
 }
 
+/// Where a commodity is got, and how: one row per (commodity, place, method)
+/// — ship, ROC and hand mining from Strata (with a yield); hand, ROC,
+/// harvesting and remains from the wiki's commodity detail (no yield: its
+/// number is a spawn weight, not a share of the rocks).
 class MineableSites extends Table {
   TextColumn get commodityId => text()();
   TextColumn get locationId => text()();
+
+  /// [SiteMethod.name].
+  TextColumn get method => text()();
+
+  /// This ore's share of the rocks there, in percent (Strata's relative
+  /// yield); null when the source gives none.
+  RealColumn get yieldPercent => real().nullable()();
   TextColumn get note => text()();
 
   @override
-  Set<Column<Object>> get primaryKey => {commodityId, locationId};
+  Set<Column<Object>> get primaryKey => {commodityId, locationId, method};
 }
 
 @TableIndex(name: 'idx_lore_chunks_entity_ref', columns: {#entityRef})
@@ -184,7 +364,8 @@ class LoreChunks extends Table {
   TextColumn get body => text()();
   TextColumn get sourceRef => text()();
 
-  /// `game-data|CC-BY-SA-4.0`.
+  /// What the text is (`kLicenseGameData`: our lines from game data;
+  /// `kLicenseCigText`: Cloud Imperium's own words, reused as fan content).
   TextColumn get license => text()();
 
   /// 384 × float32, little-endian.
@@ -217,6 +398,7 @@ class EntityName {
     required this.kind,
     this.family,
     this.weight = 0,
+    this.fuzzy = true,
   });
 
   final String id;
@@ -231,6 +413,10 @@ class EntityName {
   /// it + stats. Picks between entities sharing one full name (the Cutlass
   /// Black over its Best In Show edition, which no terminal sells or rents).
   final int weight;
+
+  /// False: matched by its exact name only, never a misheard one, and it
+  /// adds no aliases (a cosmetic colour variant, `kCosmeticItemKindNames`).
+  final bool fuzzy;
 }
 
 /// One shop's listing for an item, joined with the shop's location id.
@@ -270,11 +456,15 @@ class MineableSiteRow {
   const MineableSiteRow({
     required this.commodityId,
     required this.locationId,
+    required this.method,
+    this.yieldPercent,
     required this.note,
   });
 
   final String commodityId;
   final String locationId;
+  final SiteMethod method;
+  final double? yieldPercent;
   final String note;
 }
 
@@ -299,11 +489,18 @@ class ChunkVectorRow {
   Items,
   Ships,
   ShipLoadouts,
+  Ports,
+  PortTypes,
   Locations,
   Shops,
   ShopInventory,
   Commodities,
   EntityAttributes,
+  EntityImages,
+  Blueprints,
+  BlueprintIngredients,
+  Missions,
+  BlueprintDrops,
   MineableSites,
   LoreChunks,
   CorpusMetaTable,
@@ -316,7 +513,7 @@ class UniverseDatabase extends _$UniverseDatabase {
   /// Written into SQLite's `user_version` by Drift on create; the locator
   /// reads it back from the file header (`corpusSchemaVersion`) to tell an
   /// old corpus apart before ever opening it.
-  static const int kSchemaVersion = 5;
+  static const int kSchemaVersion = 9;
 
   @override
   int get schemaVersion => kSchemaVersion;
@@ -353,7 +550,8 @@ class UniverseDatabase extends _$UniverseDatabase {
   }
 
   Future<List<EntityName>> allEntityNames() async {
-    final itemRows = await select(items).get();
+    // An unlisted ship part is simulator data, not a name to answer to.
+    final itemRows = await (select(items)..where((t) => t.listed.equals(true))).get();
     final shipRows = await select(ships).get();
     final commodityRows = await select(commodities).get();
     final locationRows = await select(locations).get();
@@ -371,15 +569,30 @@ class UniverseDatabase extends _$UniverseDatabase {
     await count('SELECT item_id AS id, COUNT(*) AS n FROM shop_inventory GROUP BY item_id');
     await count('SELECT item_id AS id, COUNT(*) AS n FROM ship_loadouts GROUP BY item_id');
     await count('SELECT entity_id AS id, COUNT(*) AS n FROM entity_attributes GROUP BY entity_id');
+    await count('SELECT blueprint_id AS id, COUNT(*) AS n FROM blueprint_drops GROUP BY blueprint_id');
+    // A blueprint for an item the corpus has is reached through that item;
+    // only the rest are names of their own ("Killshot Rifle").
+    final standAlone =
+        await (select(blueprints)..where((t) => t.outputItemId.isNull())).get();
 
-    EntityName named(String id, String name, String nameNorm, String kind, {String? family}) =>
+    EntityName named(String id, String name, String nameNorm, String kind,
+            {String? family, bool fuzzy = true}) =>
         EntityName(
-            id: id, name: name, nameNorm: nameNorm, kind: kind, family: family, weight: weight[id] ?? 0);
+            id: id,
+            name: name,
+            nameNorm: nameNorm,
+            kind: kind,
+            family: family,
+            weight: weight[id] ?? 0,
+            fuzzy: fuzzy);
     return [
-      for (final r in itemRows) named(r.id, r.name, r.nameNorm, 'item', family: r.family),
+      for (final r in itemRows)
+        named(r.id, r.name, r.nameNorm, 'item',
+            family: r.family, fuzzy: r.baseVariant || !kCosmeticItemKindNames.contains(r.kind)),
       for (final r in shipRows) named(r.id, r.name, r.nameNorm, 'ship'),
       for (final r in commodityRows) named(r.id, r.name, r.nameNorm, 'commodity'),
       for (final r in locationRows) named(r.id, r.name, r.nameNorm, 'location'),
+      for (final r in standAlone) named(r.id, r.name, r.nameNorm, 'blueprint'),
     ];
   }
 
@@ -401,6 +614,14 @@ class UniverseDatabase extends _$UniverseDatabase {
         if (kind != null) c = c & t.entityKind.equals(kind.name);
         if (within != null) c = c & t.entityId.isIn(within);
         if (positiveOnly) c = c & t.numValue.isBiggerThanValue(0);
+        // An unlisted ship part is simulator data, never a ranking's answer.
+        if (kind == null || kind == EntityKind.item) {
+          c = c &
+              (t.entityKind.equals(EntityKind.item.name).not() |
+                  t.entityId.isNotInQuery(selectOnly(items)
+                    ..addColumns([items.id])
+                    ..where(items.listed.equals(false))));
+        }
         return c;
       })
       ..orderBy([
@@ -423,17 +644,60 @@ class UniverseDatabase extends _$UniverseDatabase {
 
   /// Ids of every item of one [ItemKind] (`weaponGun`, `missile`, …).
   Future<List<String>> itemIdsOfKind(String kind) async => [
-        for (final i in await (select(items)..where((t) => t.kind.equals(kind))).get()) i.id,
+        for (final i in await (select(items)
+              ..where((t) => t.kind.equals(kind) & t.listed.equals(true)))
+            .get())
+          i.id,
       ];
 
   Future<List<Item>> itemsByIds(Iterable<String> ids) =>
       (select(items)..where((t) => t.id.isIn(ids))).get();
 
+  Future<List<BlueprintRow>> blueprintsByIds(Iterable<String> ids) =>
+      (select(blueprints)..where((t) => t.id.isIn(ids))).get();
+
+  /// The blueprints that make any of [itemIds].
+  Future<List<BlueprintRow>> blueprintsMaking(Iterable<String> itemIds) =>
+      (select(blueprints)..where((t) => t.outputItemId.isIn(itemIds))).get();
+
+  /// Every blueprint making something by one of [nameNorms] — two
+  /// blueprints can share an output name ("Serac").
+  Future<List<BlueprintRow>> blueprintsNamed(Iterable<String> nameNorms) =>
+      (select(blueprints)..where((t) => t.nameNorm.isIn(nameNorms))).get();
+
+  Future<List<BlueprintIngredientRow>> ingredientsOf(Iterable<String> blueprintIds) =>
+      (select(blueprintIngredients)..where((t) => t.blueprintId.isIn(blueprintIds))).get();
+
+  /// Each drop of [blueprintIds] with its mission, best chance first.
+  Future<List<({BlueprintDropRow drop, MissionRow mission})>> dropsOf(
+      Iterable<String> blueprintIds) async {
+    final query = select(blueprintDrops).join([
+      innerJoin(missions, missions.id.equalsExp(blueprintDrops.missionId)),
+    ])
+      ..where(blueprintDrops.blueprintId.isIn(blueprintIds))
+      ..orderBy([OrderingTerm.desc(blueprintDrops.dropChance), OrderingTerm.asc(missions.title)]);
+    return [
+      for (final row in await query.get())
+        (drop: row.readTable(blueprintDrops), mission: row.readTable(missions)),
+    ];
+  }
+
+  /// How many blueprints there are, and how many a pilot starts with.
+  Future<({int total, int defaultCount})> blueprintCounts() async {
+    final row = await customSelect(
+            'SELECT COUNT(*) AS total, COALESCE(SUM(default_available), 0) AS defaults '
+            'FROM blueprints')
+        .getSingle();
+    return (total: row.read<int>('total'), defaultCount: row.read<int>('defaults'));
+  }
+
   /// Every maker's items of one type/line — [typeKey] is a family minus its
   /// manufacturer (`WeaponGun:LaserRepeater`). The LIKE narrows in SQL; the
   /// exact suffix check drops anything its `_` wildcard over-matched.
   Future<List<Item>> itemsOfFamilyType(String typeKey) async {
-    final rows = await (select(items)..where((t) => t.family.like('%:$typeKey'))).get();
+    final rows = await (select(items)
+          ..where((t) => t.family.like('%:$typeKey') & t.listed.equals(true)))
+        .get();
     return rows.where((i) => i.family.endsWith(':$typeKey')).toList();
   }
 
@@ -491,6 +755,19 @@ class UniverseDatabase extends _$UniverseDatabase {
     ];
   }
 
+  /// Every port of one ship or item, parents before children.
+  Future<List<PortRow>> portsOf(EntityKind ownerKind, String ownerId) =>
+      (select(ports)
+            ..where((t) => t.ownerKind.equals(ownerKind.name) & t.ownerId.equals(ownerId))
+            ..orderBy([(t) => OrderingTerm.asc(t.path)]))
+          .get();
+
+  /// What fits each port of one ship or item.
+  Future<List<PortTypeRow>> portTypesOf(EntityKind ownerKind, String ownerId) =>
+      (select(portTypes)
+            ..where((t) => t.ownerKind.equals(ownerKind.name) & t.ownerId.equals(ownerId)))
+          .get();
+
   Future<List<MineableSiteRow>> sitesFor(String commodityId) async {
     final rows = await (select(mineableSites)
           ..where((t) => t.commodityId.equals(commodityId)))
@@ -498,7 +775,11 @@ class UniverseDatabase extends _$UniverseDatabase {
     return [
       for (final r in rows)
         MineableSiteRow(
-            commodityId: r.commodityId, locationId: r.locationId, note: r.note),
+            commodityId: r.commodityId,
+            locationId: r.locationId,
+            method: SiteMethod.values.byName(r.method),
+            yieldPercent: r.yieldPercent,
+            note: r.note),
     ];
   }
 

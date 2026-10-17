@@ -49,11 +49,14 @@ CorpusDraft _valid() => CorpusDraft(
             value: MeasureValue.number(1193)),
       ],
       mineableSites: const [
-        MineableSiteDraft(commodityId: 'Agricium', locationId: 'NYX', note: 'Ship mining.'),
+        MineableSiteDraft(
+            commodityId: 'Agricium', locationId: 'NYX', method: SiteMethod.ship, note: 'Ship mining.'),
       ],
     );
 
 void main() {
+  _portTests();
+
   test('a fully resolving corpus passes untouched', () {
     final draft = _valid();
     final report = enforceCorpusIntegrity(draft, chunks: const [
@@ -126,6 +129,73 @@ void main() {
           'duplicate speedMax');
     });
 
+    ImageDraft picture(EntityKind kind, String id) => ImageDraft(
+        entityKind: kind,
+        entityId: id,
+        url: 'https://media.starcitizen.tools/a/ac/$id.png',
+        source: 'starcitizen.tools');
+
+    test("an image of an entity that doesn't exist", () {
+      expectFails(
+          (d) => d.images.add(picture(EntityKind.item, 'AEGS_Gladius')), // a ship id
+          'images: item -> AEGS_Gladius');
+    });
+
+    test('a second image for one entity', () {
+      expectFails(
+          (d) => d.images
+            ..add(picture(EntityKind.ship, 'AEGS_Gladius'))
+            ..add(picture(EntityKind.ship, 'AEGS_Gladius')),
+          'a second image for ship AEGS_Gladius');
+    });
+
+    CorpusDraft withBlueprint(CorpusDraft d) => d
+      ..blueprints.add(const BlueprintDraft(
+          id: 'bp1', name: 'Killshot Rifle', nameNorm: 'killshot rifle',
+          outputClass: 'none_rifle_multi_01', outputType: 'FPS Weapon', defaultAvailable: false))
+      ..missions.add(const MissionDraft(id: 'm1', title: 'A Challenging Contract', illegal: true));
+
+    test('a drop in an unknown mission, an ingredient of an unknown blueprint', () {
+      expectFails(
+          (d) => withBlueprint(d).blueprintDrops.add(BlueprintDropDraft(
+              blueprintId: 'bp1', missionId: 'NOPE', poolId: 'p', dropChance: 1, poolSize: 1)),
+          'blueprintDrops.missionId');
+      expectFails(
+          (d) => withBlueprint(d).blueprintIngredients.add(BlueprintIngredientDraft(
+              blueprintId: 'NOPE', name: 'Iron', kind: 'resource', quantityScu: 0.1)),
+          'blueprintIngredients.blueprintId');
+    });
+
+    test('the same blueprint twice in one pool, or a blueprint making an unknown item', () {
+      final drop = BlueprintDropDraft(
+          blueprintId: 'bp1', missionId: 'm1', poolId: 'p', dropChance: 1, poolSize: 2);
+      expectFails((d) => withBlueprint(d).blueprintDrops.addAll([drop, drop]), 'twice in pool');
+      expectFails(
+          (d) => withBlueprint(d).blueprints[0] = d.blueprints[0].withOutputItem('NOPE'),
+          'blueprints.outputItemId');
+    });
+
+    test('a drop naming a blueprint the list lacks is dropped and counted', () {
+      final draft = withBlueprint(_valid())
+        ..blueprintDrops.addAll([
+          BlueprintDropDraft(
+              blueprintId: 'bp1', missionId: 'm1', poolId: 'p', dropChance: 1, poolSize: 2),
+          BlueprintDropDraft(
+              blueprintId: 'GONE', missionId: 'm1', poolId: 'p', dropChance: 1, poolSize: 2),
+        ]);
+      final report = enforceCorpusIntegrity(draft);
+      expect(report.droppedDrops, 1);
+      expect(report.unknownBlueprintIds, {'GONE'});
+      expect(draft.blueprintDrops.map((d) => d.blueprintId), ['bp1']);
+    });
+
+    test('one image per entity passes', () {
+      final draft = _valid()
+        ..images.add(picture(EntityKind.ship, 'AEGS_Gladius'))
+        ..images.add(picture(EntityKind.item, 'KLWE_LaserRepeater_S3'));
+      expect(() => enforceCorpusIntegrity(draft), returnsNormally);
+    });
+
     test('a location parent, a mine site, an inventory row and a manufacturer', () {
       expectFails(
           (d) => d.locations.add(const LocationDraft(
@@ -133,8 +203,12 @@ void main() {
           'locations.parentId');
       expectFails(
           (d) => d.mineableSites.add(const MineableSiteDraft(
-              commodityId: 'Agricium', locationId: 'GONE', note: '')),
+              commodityId: 'Agricium', locationId: 'GONE', method: SiteMethod.ship, note: '')),
           'mineableSites.locationId');
+      expectFails(
+          (d) => d.mineableSites.add(const MineableSiteDraft(
+              commodityId: 'Agricium', locationId: 'NYX', method: SiteMethod.ship, note: '')),
+          'mineableSites: Agricium at NYX by ship twice');
       expectFails(
           (d) => d.shopInventory.add(const ShopInventoryDraft(
               shopId: 'terminal-778', itemId: 'GONE', priceBuy: 1)),
@@ -144,6 +218,14 @@ void main() {
               id: 'AEGS_Gladius', name: 'Gladius', nameNorm: 'gladius', manufacturerId: 'GONE',
               role: '', description: '', hardpointSummary: ''),
           'ships.manufacturerId');
+    });
+
+    test('a parent loop in the location tree', () {
+      expectFails((d) {
+        d.locations
+          ..add(const LocationDraft(id: 'a', name: 'A', nameNorm: 'a', kind: 'moon', parentId: 'b'))
+          ..add(const LocationDraft(id: 'b', name: 'B', nameNorm: 'b', kind: 'planet', parentId: 'a'));
+      }, 'cycle through');
     });
   });
 
@@ -190,5 +272,113 @@ void main() {
       ]),
       throwsStateError,
     );
+  });
+}
+
+void _portTests() {
+  PortDraft port(String path,
+          {String owner = 'AEGS_Gladius',
+          EntityKind kind = EntityKind.ship,
+          bool editable = false,
+          String? stock}) =>
+      PortDraft(
+        ownerKind: kind,
+        ownerId: owner,
+        path: path,
+        parentPath: path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : null,
+        name: path.split('/').last,
+        editable: editable,
+        stockItemId: stock,
+      );
+
+  group('ports', () {
+    test('a port holding an ingested item keeps its parent chain; a fixed empty one '
+        'with nothing kept under it is dropped as idle', () {
+      final draft = _valid()
+        ..ports.addAll([
+          port('hardpoint_gun'),
+          port('hardpoint_gun/class_2', stock: 'KLWE_LaserRepeater_S3'),
+          port('hardpoint_light'),
+          port('hardpoint_paint', editable: true),
+        ]);
+      final report = enforceCorpusIntegrity(draft);
+      expect(draft.ports.map((p) => p.path),
+          ['hardpoint_gun', 'hardpoint_gun/class_2', 'hardpoint_paint']);
+      expect(report.idlePorts, 1);
+    });
+
+    test('a stock item never ingested empties the port, which is kept when editable', () {
+      final draft = _valid()..ports.add(port('hardpoint_seat', editable: true, stock: 'SEAT_Stub'));
+      final report = enforceCorpusIntegrity(draft);
+      expect(draft.ports.single.stockItemId, isNull);
+      expect(report.emptiedPortStock, 1);
+      expect(report.unknownStockItemIds, {'SEAT_Stub'});
+    });
+
+    test('a path listed twice keeps its first row (the Javelin\'s dashboards)', () {
+      final draft = _valid()
+        ..ports.addAll([
+          port('display', editable: true),
+          port('display', editable: true),
+        ]);
+      expect(enforceCorpusIntegrity(draft).droppedRepeatPorts, 1);
+      expect(draft.ports, hasLength(1));
+    });
+
+    test('a port of an owner that was never ingested fails the build', () {
+      final draft = _valid()..ports.add(port('gun', owner: 'NOPE', editable: true));
+      expect(() => enforceCorpusIntegrity(draft), throwsStateError);
+    });
+  });
+
+  group('unlisted ship parts', () {
+    const blade = ItemDraft(
+      id: 'Controller_Flight_Gladius',
+      name: 'Gladius Standard Flight Blade',
+      nameNorm: 'gladius standard flight blade',
+      family: 'UNK:FlightController:Generic',
+      kind: 'component',
+      type: 'FlightController',
+      description: '',
+      listed: false,
+    );
+
+    test('one no port holds is dropped with its stats; one a port holds stays', () {
+      final held = _valid()
+        ..items.add(blade)
+        ..attributes.add(AttributeDraft(
+            entityKind: EntityKind.item,
+            entityId: blade.id,
+            measure: Measure.powerDraw,
+            value: MeasureValue.number(6)))
+        ..ports.add(port('hardpoint_controller_flight', stock: blade.id));
+      expect(pruneUnheldUnlistedItems(held), 0);
+
+      final unheld = _valid()
+        ..items.add(blade)
+        ..attributes.add(AttributeDraft(
+            entityKind: EntityKind.item,
+            entityId: blade.id,
+            measure: Measure.powerDraw,
+            value: MeasureValue.number(6)));
+      expect(pruneUnheldUnlistedItems(unheld), 1);
+      expect(unheld.items.map((i) => i.id), isNot(contains(blade.id)));
+      expect(unheld.attributes.where((a) => a.entityId == blade.id), isEmpty);
+    });
+
+    test('a stock loadout drops an unlisted part like a stub: no answer names it', () {
+      final draft = _valid()
+        ..items.add(blade)
+        ..shipLoadouts.add(const ShipLoadoutDraft(
+            shipId: 'AEGS_Gladius', itemId: 'Controller_Flight_Gladius', port: 'blade'));
+      final report = enforceCorpusIntegrity(draft);
+      expect(report.stubItemIds, {'Controller_Flight_Gladius'});
+      expect(draft.shipLoadouts.map((l) => l.itemId), ['KLWE_LaserRepeater_S3']);
+    });
+
+    test('two items with one id fail the build', () {
+      final draft = _valid()..items.add(_valid().items.single);
+      expect(() => enforceCorpusIntegrity(draft), throwsStateError);
+    });
   });
 }

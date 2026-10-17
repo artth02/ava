@@ -72,6 +72,36 @@ void main() {
     expect(ok.content, 'hello there');
     expect(ok.promptTokens, 42);
     expect(ok.completionTokens, 8);
+    expect(ok.timings, isNull, reason: 'no timings block, no timings');
+  });
+
+  test("parses llama-server's timings block", () async {
+    final client = ChatCompletionClient(
+      endpoint: Uri.parse('http://127.0.0.1:8178/v1/chat/completions'),
+      client: MockClient((req) async => http.Response(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': 'hello there'}
+                },
+              ],
+              'timings': {
+                'cache_n': 287,
+                'prompt_n': 57,
+                'prompt_ms': 396.6,
+                'predicted_n': 39,
+                'predicted_ms': 368.9,
+              },
+            }),
+            200,
+          )),
+    );
+
+    final t = (await client.complete(_request()) as Success).timings!;
+
+    expect((t.cachedTokens, t.promptTokens, t.generatedTokens), (287, 57, 39));
+    expect(t.describe(), '57 prompt tok (287 cached) / 397 ms · 39 tok / 369 ms');
+    expect(LlmTimings.fromJson({'prompt_n': 1}), isNull, reason: 'a partial block is no timings');
   });
 
   test('strips a leading empty <think></think>', () async {

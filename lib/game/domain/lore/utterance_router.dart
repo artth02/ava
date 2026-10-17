@@ -35,10 +35,13 @@ class IgnoredRoute extends Route {
 
 /// The first routing decision, before anything has run.
 ///
-/// Priority, first match wins: a pending clarification session always wins;
-/// otherwise a question about A.V.A itself ("what can you help me with?")
-/// always answers, regardless of lore/commands state — it's not a corpus or
-/// command lookup; otherwise a question with lore on goes to lore; otherwise,
+/// Priority, first match wins: a pending clarification that claims the
+/// utterance ([sessionPending], from `LoreSession.claims`: a slot ask takes
+/// anything, an optional "closest spots" offer only a place or a yes/no)
+/// wins; otherwise a question about A.V.A itself ("what can you help me
+/// with?") always answers, regardless of lore/commands state — it's not a
+/// corpus or command lookup; otherwise, with lore on, a question or the
+/// pilot saying where they are ("I'm at Lorville") goes to lore; otherwise,
 /// if commands are enabled, it's tried as a command (question-shaped or not
 /// — with lore off there is nothing else to try); otherwise, with lore on
 /// and an entity mentioned, it still goes to lore; otherwise it's ignored.
@@ -49,13 +52,39 @@ Route routeUtterance({
   required bool commandsEnabled,
   bool hasEntityHit = false,
   bool isHelpQuestion = false,
+  bool isLocationStatement = false,
 }) {
   if (sessionPending) return const SessionRoute();
   if (isHelpQuestion) return const HelpRoute();
-  if (loreEnabled && questionShaped) return const LoreRoute();
+  if (loreEnabled && (questionShaped || isLocationStatement)) return const LoreRoute();
   if (commandsEnabled) return const CommandRoute();
   if (loreEnabled && hasEntityHit) return const LoreRoute();
   return const IgnoredRoute(IgnoreReason.noCommandsEnabled);
+}
+
+/// Routing for speech with no call word, which may be meant for someone
+/// else: only lore ever answers it, never a command or help. First match
+/// wins:
+///  - in a conversation ([inConversation]: a lore turn just happened), what
+///    answers the pending ask ([sessionTakes], `LoreSession.claimsUnaddressed`);
+///  - a question naming something in the game data ([namesGameData]);
+///  - in a conversation, where the pilot is ("I'm in Nyx") or a question
+///    that follows up the last answer ("where can I find it?").
+/// Null: ignored, as before.
+Route? routeUnaddressed({
+  required bool questionShaped,
+  required bool namesGameData,
+  required bool inConversation,
+  required bool sessionTakes,
+  required bool locationStatement,
+  required bool followsUp,
+}) {
+  if (inConversation && sessionTakes) return const SessionRoute();
+  if (questionShaped && namesGameData) return const LoreRoute();
+  if (inConversation && (locationStatement || (questionShaped && followsUp))) {
+    return const LoreRoute();
+  }
+  return null;
 }
 
 /// Second-chance routing, after a [CommandRoute] attempt came back

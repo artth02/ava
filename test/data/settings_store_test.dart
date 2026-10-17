@@ -37,6 +37,16 @@ void main() {
     expect(s.setupCompleted, isFalse);
   });
 
+  test('showPictures: on by default (the pilot chose real pictures), off stays off', () async {
+    final a = await SettingsStore.open();
+    expect(a.showPictures, isTrue);
+
+    await a.setShowPictures(false);
+
+    final b = await SettingsStore.open();
+    expect(b.showPictures, isFalse);
+  });
+
   test('logPanelVisible: shown by default, persists across instances', () async {
     final a = await SettingsStore.open();
     expect(a.logPanelVisible, isTrue);

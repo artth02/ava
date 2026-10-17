@@ -21,6 +21,13 @@ class LoreReplied extends UtteranceOutcome {
   final LoreReply reply;
 }
 
+/// The pilot's profile was told something, or asked about ([reply] is what
+/// A.V.A said back).
+class ProfileReplied extends UtteranceOutcome {
+  const ProfileReplied(this.reply);
+  final String reply;
+}
+
 class Ignored extends UtteranceOutcome {
   const Ignored(this.reason);
   final IgnoreReason reason;

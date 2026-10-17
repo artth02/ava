@@ -4,10 +4,10 @@
 /// a database.
 library;
 
-import '../../../domain/lore/lore_entities.dart' show EntityKind;
+import '../../../domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 import '../../../domain/lore/measure.dart';
 
-export '../../../domain/lore/lore_entities.dart' show EntityKind;
+export '../../../domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 export '../../../domain/lore/measure.dart';
 
 class ManufacturerDraft {
@@ -30,6 +30,9 @@ class ItemDraft {
     this.grade,
     this.manufacturerId,
     required this.description,
+    this.listed = true,
+    this.baseVariant = true,
+    this.uuid,
   });
 
   final String id;
@@ -45,6 +48,77 @@ class ItemDraft {
   final String? grade;
   final String? manufacturerId;
   final String description;
+
+  /// False for a ship part with no description, kept for the loadout
+  /// simulator only (`Items.listed`).
+  final bool listed;
+
+  /// False for a colour/edition variant (`is_base_variant`).
+  final bool baseVariant;
+
+  /// The API's uuid — how an item port names what it holds
+  /// (`equipped_item_uuid`). Build-time only, not stored.
+  final String? uuid;
+}
+
+/// What fits a port: an item `type`, narrowed to [subType] when the API
+/// names one.
+class PortTypeDraft {
+  const PortTypeDraft(this.type, [this.subType]);
+
+  final String type;
+  final String? subType;
+}
+
+/// One port of a ship or of a ship part (`Ports` + `PortTypes`).
+class PortDraft {
+  const PortDraft({
+    required this.ownerKind,
+    required this.ownerId,
+    required this.path,
+    this.parentPath,
+    required this.name,
+    this.category,
+    this.minSize,
+    this.maxSize,
+    required this.editable,
+    this.stockItemId,
+    this.stockItemUuid,
+    this.types = const [],
+  });
+
+  /// [EntityKind.ship] or [EntityKind.item].
+  final EntityKind ownerKind;
+  final String ownerId;
+  final String path;
+  final String? parentPath;
+  final String name;
+  final String? category;
+  final int? minSize;
+  final int? maxSize;
+  final bool editable;
+
+  /// What it ships with, by item id.
+  final String? stockItemId;
+
+  /// What it ships with, by API uuid — an item port names its item this
+  /// way; `resolvePortStock` turns it into [stockItemId].
+  final String? stockItemUuid;
+  final List<PortTypeDraft> types;
+
+  PortDraft withStock(String? itemId) => PortDraft(
+        ownerKind: ownerKind,
+        ownerId: ownerId,
+        path: path,
+        parentPath: parentPath,
+        name: name,
+        category: category,
+        minSize: minSize,
+        maxSize: maxSize,
+        editable: editable,
+        stockItemId: itemId,
+        types: types,
+      );
 }
 
 class ShipDraft {
@@ -169,7 +243,7 @@ class CommodityDraft {
   final String name;
   final String nameNorm;
 
-  /// `mineral|gas|harvestable|trade`.
+  /// `mineral|gas|harvestable|remains|trade`.
   final String kind;
   final String? description;
 }
@@ -210,16 +284,187 @@ class AttributeDraft {
   final MeasureValue value;
 }
 
+/// Where an entity's picture lives: a link only, never the image itself,
+/// and never fetched by the running app.
+class ImageDraft {
+  ImageDraft({
+    required this.entityKind,
+    required this.entityId,
+    required this.url,
+    this.thumbnailUrl,
+    this.width,
+    this.height,
+    required this.source,
+  }) {
+    for (final (field, link) in [('url', url), ('thumbnailUrl', thumbnailUrl)]) {
+      if (link != null && !isHttpsUrl(link)) {
+        throw ArgumentError.value(link, field,
+            'not an absolute https link, for $entityKind $entityId');
+      }
+    }
+  }
+
+  final EntityKind entityKind;
+  final String entityId;
+
+  /// The full-size picture.
+  final String url;
+
+  /// A smaller rendition of it, when the source has one.
+  final String? thumbnailUrl;
+
+  /// [url]'s size in pixels, when the source reports it.
+  final int? width;
+  final int? height;
+
+  /// Who hosts it ("starcitizen.tools"), for the credit line.
+  final String source;
+}
+
+/// A crafting blueprint: what it makes, how long crafting takes, and
+/// whether a pilot has it from the start.
+class BlueprintDraft {
+  const BlueprintDraft({
+    required this.id,
+    required this.name,
+    required this.nameNorm,
+    required this.outputClass,
+    required this.outputType,
+    this.grade,
+    this.craftSeconds,
+    required this.defaultAvailable,
+    this.outputItemId,
+  });
+
+  final String id;
+
+  /// What it makes ("Killshot Rifle").
+  final String name;
+  final String nameNorm;
+
+  /// The made item's class name, lower case ("amrs_lasercannon_s1"): how
+  /// [outputItemId] is found among the ingested items.
+  final String outputClass;
+
+  /// The made item's type, as the API labels it ("Weapon Gun").
+  final String outputType;
+  final String? grade;
+  final int? craftSeconds;
+  final bool defaultAvailable;
+
+  /// The ingested item it makes, when we have that item.
+  final String? outputItemId;
+
+  BlueprintDraft withOutputItem(String? itemId) => BlueprintDraft(
+        id: id,
+        name: name,
+        nameNorm: nameNorm,
+        outputClass: outputClass,
+        outputType: outputType,
+        grade: grade,
+        craftSeconds: craftSeconds,
+        defaultAvailable: defaultAvailable,
+        outputItemId: itemId,
+      );
+}
+
+/// One thing crafting a blueprint takes: SCU of a resource, or a count of
+/// an item.
+class BlueprintIngredientDraft {
+  BlueprintIngredientDraft({
+    required this.blueprintId,
+    required this.name,
+    required this.kind,
+    this.quantity,
+    this.quantityScu,
+  }) {
+    if ((quantity == null) == (quantityScu == null)) {
+      throw ArgumentError('$name for blueprint $blueprintId needs exactly one of '
+          'a count or SCU (got $quantity, $quantityScu)');
+    }
+  }
+
+  final String blueprintId;
+  final String name;
+
+  /// `resource` (measured in SCU) or `item` (counted).
+  final String kind;
+  final int? quantity;
+  final double? quantityScu;
+}
+
+/// A mission that can award blueprints.
+class MissionDraft {
+  const MissionDraft({
+    required this.id,
+    required this.title,
+    this.giver,
+    required this.illegal,
+  });
+
+  final String id;
+  final String title;
+  final String? giver;
+  final bool illegal;
+}
+
+/// A blueprint in one of a mission's reward pools. The pool has one drop
+/// chance for its [poolSize] blueprints; how the pick within a pool works
+/// is not stated, so no per-blueprint odds are derived from it.
+class BlueprintDropDraft {
+  BlueprintDropDraft({
+    required this.blueprintId,
+    required this.missionId,
+    required this.poolId,
+    required this.dropChance,
+    required this.poolSize,
+  }) {
+    if (dropChance < 0 || dropChance > 1 || poolSize < 1) {
+      throw ArgumentError('pool $poolId of mission $missionId: chance $dropChance, '
+          'size $poolSize');
+    }
+  }
+
+  final String blueprintId;
+  final String missionId;
+  final String poolId;
+
+  /// 0-1.
+  final double dropChance;
+  final int poolSize;
+}
+
+bool isHttpsUrl(String link) {
+  final uri = Uri.tryParse(link);
+  return uri != null && uri.isScheme('https') && uri.host.isNotEmpty;
+}
+
 class MineableSiteDraft {
   const MineableSiteDraft({
     required this.commodityId,
     required this.locationId,
+    required this.method,
+    this.yieldPercent,
     required this.note,
   });
 
   final String commodityId;
   final String locationId;
+  final SiteMethod method;
+
+  /// Strata's relative yield, percent; null from a source with none.
+  final double? yieldPercent;
   final String note;
+}
+
+/// A place the wiki's commodity detail says a commodity is got, and how,
+/// before the place has a `Locations` id (`resolveFoundAt`).
+class FoundAtDraft {
+  const FoundAtDraft({required this.commodityId, required this.method, required this.place});
+
+  final String commodityId;
+  final SiteMethod method;
+  final StarmapPlace place;
 }
 
 class ChunkDraft {
@@ -239,7 +484,8 @@ class ChunkDraft {
   final String body;
   final String sourceRef;
 
-  /// `game-data|CC-BY-SA-4.0`.
+  /// What the text is (`kLicenseGameData`: our lines from game data;
+  /// `kLicenseCigText`: Cloud Imperium's own words, reused as fan content).
   final String license;
 }
 
@@ -251,11 +497,17 @@ class CorpusDraft {
     List<ItemDraft>? items,
     List<ShipDraft>? ships,
     List<ShipLoadoutDraft>? shipLoadouts,
+    List<PortDraft>? ports,
     List<LocationDraft>? locations,
     List<ShopDraft>? shops,
     List<ShopInventoryDraft>? shopInventory,
     List<CommodityDraft>? commodities,
     List<AttributeDraft>? attributes,
+    List<ImageDraft>? images,
+    List<BlueprintDraft>? blueprints,
+    List<BlueprintIngredientDraft>? blueprintIngredients,
+    List<MissionDraft>? missions,
+    List<BlueprintDropDraft>? blueprintDrops,
     List<MineableSiteDraft>? mineableSites,
     List<ChunkDraft>? chunks,
   })  : // Always its own growable copies — the integrity check and shop
@@ -264,11 +516,17 @@ class CorpusDraft {
         items = [...?items],
         ships = [...?ships],
         shipLoadouts = [...?shipLoadouts],
+        ports = [...?ports],
         locations = [...?locations],
         shops = [...?shops],
         shopInventory = [...?shopInventory],
         commodities = [...?commodities],
         attributes = [...?attributes],
+        images = [...?images],
+        blueprints = [...?blueprints],
+        blueprintIngredients = [...?blueprintIngredients],
+        missions = [...?missions],
+        blueprintDrops = [...?blueprintDrops],
         mineableSites = [...?mineableSites],
         chunks = [...?chunks];
 
@@ -276,11 +534,17 @@ class CorpusDraft {
   final List<ItemDraft> items;
   final List<ShipDraft> ships;
   final List<ShipLoadoutDraft> shipLoadouts;
+  final List<PortDraft> ports;
   final List<LocationDraft> locations;
   final List<ShopDraft> shops;
   final List<ShopInventoryDraft> shopInventory;
   final List<CommodityDraft> commodities;
   final List<AttributeDraft> attributes;
+  final List<ImageDraft> images;
+  final List<BlueprintDraft> blueprints;
+  final List<BlueprintIngredientDraft> blueprintIngredients;
+  final List<MissionDraft> missions;
+  final List<BlueprintDropDraft> blueprintDrops;
   final List<MineableSiteDraft> mineableSites;
   final List<ChunkDraft> chunks;
 
@@ -289,11 +553,17 @@ class CorpusDraft {
     items.addAll(other.items);
     ships.addAll(other.ships);
     shipLoadouts.addAll(other.shipLoadouts);
+    ports.addAll(other.ports);
     locations.addAll(other.locations);
     shops.addAll(other.shops);
     shopInventory.addAll(other.shopInventory);
     commodities.addAll(other.commodities);
     attributes.addAll(other.attributes);
+    images.addAll(other.images);
+    blueprints.addAll(other.blueprints);
+    blueprintIngredients.addAll(other.blueprintIngredients);
+    missions.addAll(other.missions);
+    blueprintDrops.addAll(other.blueprintDrops);
     mineableSites.addAll(other.mineableSites);
     chunks.addAll(other.chunks);
   }

@@ -2,6 +2,24 @@
   "_comment": "Real questions from live testing, run end to end (parser -> EntityIndex -> repository -> decide -> template) by test/game/data/lore/lore_question_corpus_test.dart: against a small fixture DB in every `flutter test`, and against the real corpus when AVA_LORE_DB points at a universe.sqlite. `about` = QuestionFrame.askedAbout labels; `contains`/`notContains` are checked against the reply text; `order` lists substrings that must appear in that order. Expectations are phrased so they hold for the fixture and the real corpus alike. `gap: true` = a known miss: reported, never fails; drop the flag once it passes.",
   "cases": [
     {
+      "ask": "What's the damage reduction of the Palatino Core?",
+      "about": ["damage reduction"],
+      "contains": ["The Palatino Core takes 40% (60% against stun) off each hit."],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "What's the g-force resistance of the Palatino Core?",
+      "about": ["g-force resistance"],
+      "contains": ["The Palatino Core changes its wearer's g-force tolerance by -50%."],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "How accurate is the P4-AR Rifle?",
+      "about": ["spread"],
+      "contains": ["The P4-AR Rifle has a spread of 0.18-5°."],
+      "notContains": ["I don't have"]
+    },
+    {
       "ask": "What's the mass of the Panther Repeater?",
       "about": ["mass"],
       "contains": ["The CF-337 Panther Repeater weighs 200 kg."],
@@ -28,14 +46,147 @@
     {
       "ask": "where iron is located?",
       "about": ["location"],
-      "contains": ["Iron can be mined at"],
-      "notContains": ["I don't have", "Not sure"]
+      "contains": ["Iron is mined by ship in ", "Stanton", "Pyro", "Richest: "],
+      "order": ["Iron is mined by ship in ", "Richest: ", "Tell me where you are and I'll point you to the closest spots."],
+      "notContains": ["I don't have", "Not sure", "plus "],
+      "then": [
+        {
+          "say": "I'm at Lorville",
+          "contains": ["Closest to Lorville: Magda near Hurston (~35%)", "Elsewhere in Stanton: "],
+          "notContains": ["Tell me where you are", "I don't have"]
+        }
+      ]
+    },
+    {
+      "ask": "where iron is located?",
+      "about": ["location"],
+      "contains": ["Tell me where you are and I'll point you to the closest spots."],
+      "then": [
+        {
+          "say": "I am on stanton close to crusader",
+          "contains": ["Closest to Crusader: Yela Belt near Yela (~21%)", "Elsewhere in Stanton: "],
+          "notContains": ["Nothing near", "Tell me where you are", "I don't have"]
+        }
+      ]
+    },
+    {
+      "ask": "where can I find iron?",
+      "about": ["location"],
+      "contains": ["Tell me where you are"],
+      "then": [
+        {
+          "say": "pyro IV",
+          "contains": ["Pyro IV"],
+          "notContains": ["I don't have"]
+        },
+        {
+          "say": "Where can I find aluminium?",
+          "about": ["location"],
+          "contains": ["In Pyro: Terminus Belt", "In Stanton: Hurston (~44%)"],
+          "notContains": ["I don't have"]
+        },
+        {
+          "say": "What's the best system then?",
+          "about": ["location"],
+          "contains": ["Best systems to mine Aluminum: Stanton (up to ~44% at Hurston, "],
+          "order": ["Stanton (", "Nyx (~21% at Keeger Belt)", "Pyro (~15% at Terminus Belt)"],
+          "notContains": ["The term system", "I don't have"]
+        }
+      ]
+    },
+    {
+      "ask": "Where can I find tungstein?",
+      "about": ["location"],
+      "contains": ["Tungsten", "L-Point Field (Type F) in Stanton"],
+      "then": [
+        {
+          "say": "I am in Nyx",
+          "contains": ["Got it, you're in Nyx."]
+        },
+        {
+          "say": "Where can I find it?",
+          "about": ["location"],
+          "contains": ["None in Nyx.", "In Pyro: ", "In Stanton: L-Point Field (Type F) (~29%)"],
+          "notContains": ["I don't have"]
+        },
+        {
+          "say": "This means I can only mine it in pyro?",
+          "contains": [
+            "No, Tungsten is also mined by ship at L-Point Field (Type F) in Stanton (~29%).",
+            "In Pyro: "
+          ],
+          "notContains": ["I don't have", "It's a system"]
+        }
+      ]
+    },
+    {
+      "ask": "Where can I find iron?",
+      "about": ["location"],
+      "contains": ["Iron is mined by ship in "],
+      "then": [
+        {
+          "say": "What's the best system then?",
+          "contains": ["Best systems to mine Iron: Pyro ("],
+          "notContains": ["The term system", "I don't have"]
+        }
+      ]
+    },
+    {
+      "ask": "I'm in Stanton",
+      "about": ["pilot location"],
+      "contains": ["Got it, you're in Stanton."],
+      "then": [
+        {
+          "say": "Where can I mine iron?",
+          "contains": ["In Stanton: ", "Magda near Hurston (~35%)"],
+          "notContains": ["Nothing near", "Closest to Stanton", "I don't have"]
+        }
+      ]
     },
     {
       "ask": "Where to find iron?",
       "about": ["location"],
-      "contains": ["Iron can be mined at"],
-      "notContains": ["I don't have"]
+      "contains": ["Iron is mined by ship in ", "Tell me where you are"],
+      "notContains": ["I don't have"],
+      "then": [
+        {
+          "say": "no thanks",
+          "contains": ["Okay."]
+        }
+      ]
+    },
+    {
+      "ask": "Where's the closest place to mine iron?",
+      "about": ["location"],
+      "contains": ["Where are you? Name a planet, moon or station."],
+      "then": [
+        {
+          "say": "Port Tressler",
+          "contains": ["Closest to Port Tressler: ", "Calliope near MicroTech (~33%)", "Elsewhere in Stanton: "],
+          "notContains": ["Tell me where you are"]
+        }
+      ]
+    },
+    {
+      "ask": "Where can I mine iron near Hurston?",
+      "about": ["location"],
+      "contains": ["Closest to Hurston: Magda near Hurston (~35%)"],
+      "notContains": ["Tell me where you are", "I don't have"]
+    },
+    {
+      "ask": "I'm at Lorville",
+      "about": ["pilot location"],
+      "contains": ["Got it, you're at Lorville on Hurston."],
+      "then": [
+        {
+          "say": "Where can I buy the Panther Repeater?",
+          "contains": [
+            "Closest to Lorville, you can buy it at HUR-L2 Faithful Dream Station near Hurston (42,715 aUEC)",
+            "Elsewhere in Stanton: New Babbage near MicroTech (36,308 aUEC)"
+          ],
+          "notContains": ["I don't have", "Tell me where you are"]
+        }
+      ]
     },
     {
       "ask": "What's iron scanner code?",
@@ -154,7 +305,7 @@
     {
       "ask": "Where can I mine Quantainium?",
       "about": ["location"],
-      "contains": ["Quantainium can be mined at "],
+      "contains": ["Quantainium ", "mined by ship"],
       "notContains": ["I don't have"]
     },
     {
@@ -201,6 +352,12 @@
       "notContains": ["I don't have", "DPS"]
     },
     {
+      "ask": "What's the Gladius DPS?",
+      "about": ["DPS"],
+      "contains": ["The Gladius deals 1,944.5 DPS (1,186.9 sustained)."],
+      "notContains": ["I don't have"]
+    },
+    {
       "ask": "What's the Gladius's armor?",
       "about": ["armor"],
       "contains": ["The Gladius has 3,300 HP of armor."],
@@ -229,6 +386,77 @@
       "about": ["quantum range"],
       "contains": ["Ships with the longest quantum range: ", " Gm)"],
       "notContains": ["I don't have"]
+    },
+    {
+      "ask": "Where can I find Pitambu?",
+      "about": ["location"],
+      "contains": ["Pitambu can be harvested at", "Hurston"],
+      "notContains": ["I don't have", "mined"]
+    },
+    {
+      "ask": "Where can I mine Hadanite?",
+      "about": ["location"],
+      "contains": ["Hadanite", "mined by hand"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "Where do I find Ranta Dung?",
+      "about": ["location"],
+      "contains": ["Ranta Dung is found", "in Pyro", "Heading out to collect it?"],
+      "notContains": ["I don't have", "mined"]
+    },
+    {
+      "ask": "Where can I find Kopion Horn?",
+      "about": ["location"],
+      "contains": ["sell it at"],
+      "notContains": ["mined", "harvested", "found in"]
+    },
+    {
+      "ask": "What are my blueprints?",
+      "contains": ["I don't know which blueprints you own yet.", " blueprints, ", "Name one"],
+      "notContains": ["Code Blue", "I don't have anything"]
+    },
+    {
+      "ask": "Where do I get the Killshot Rifle blueprint?",
+      "contains": ["The Killshot Rifle blueprint can drop from", "A Challenging Contract (Vaughn, illegal"]
+    },
+    {
+      "ask": "How do I craft the Omnisky III Cannon?",
+      "contains": ["The Omnisky III Cannon blueprint", "SCU of Agricium"],
+      "notContains": ["I don't have a blueprint"]
+    },
+    {
+      "ask": "Can you list me some blueprints?",
+      "contains": ["blueprints"],
+      "notContains": ["Name one", "I don't have"]
+    },
+    {
+      "ask": "which blueprints drop from Vaughn missions?",
+      "contains": ["from Vaughn missions"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "blueprints that need Hadanite",
+      "contains": ["that need Hadanite"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "what moons does Hurston have?",
+      "contains": ["moons in Hurston", "Aberdeen", "Magda"]
+    },
+    {
+      "ask": "list the Klaus & Werner weapons",
+      "contains": ["Klaus & Werner weapons"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "what can I mine in Pyro?",
+      "contains": ["in Pyro"],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "list some",
+      "contains": ["What should I list?"]
     }
   ]
 }

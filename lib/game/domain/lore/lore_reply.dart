@@ -2,6 +2,7 @@
 /// from a [LoreDecision], and the transcript unit [LoreSession] keeps.
 library;
 
+import '../../../core/trace/command_trace.dart';
 import 'lore_session.dart';
 
 enum LoreReplyMode {
@@ -14,7 +15,7 @@ enum LoreReplyMode {
   polished,
 }
 
-enum LoreOutcome { answered, asked, taught, notFound, cancelled, expired }
+enum LoreOutcome { answered, asked, taught, notFound, cancelled, expired, noted }
 
 class LoreReply {
   const LoreReply({
@@ -28,9 +29,46 @@ class LoreReply {
     this.understood,
     this.hedged = false,
     this.draft,
+    this.followUp,
+    this.stages = const [],
   });
 
   final String answer;
+
+  /// Where the turn's time went, in order (resolve names, understand,
+  /// retrieve…, decide, draft, polish) — the trace dialog's "Time by stage".
+  /// A synchronous stage is time the UI isolate was blocked.
+  final List<TraceStep> stages;
+
+  /// This reply with [before] recorded ahead of its own [stages] and
+  /// [latency] set to the whole turn.
+  LoreReply withTurnStages(List<TraceStep> before, Duration turn) => copyWith(
+        stages: [...before, ...stages],
+        latency: turn,
+      );
+
+  /// This reply with [step] recorded after its own [stages].
+  LoreReply withStage(TraceStep step) => copyWith(stages: [...stages, step]);
+
+  LoreReply copyWith({List<TraceStep>? stages, Duration? latency, String? answer}) => LoreReply(
+        answer: answer ?? this.answer,
+        usedFacts: usedFacts,
+        sources: sources,
+        languageTag: languageTag,
+        mode: mode,
+        outcome: outcome,
+        latency: latency ?? this.latency,
+        understood: understood,
+        hedged: hedged,
+        draft: draft,
+        followUp: followUp,
+        stages: stages ?? this.stages,
+      );
+
+  /// The closing offer ("Tell me where you are and I'll…"), already the
+  /// last sentence of [answer] — kept apart so polishing rewords only what
+  /// comes before it and the offer's wording never drifts.
+  final String? followUp;
 
   /// The answer opens with an honest gap ("I don't have mass data for …")
   /// rather than the asked fact — never polished, its wording matters more
@@ -50,13 +88,29 @@ class LoreReply {
   /// Fact values the reply drew on, as the builder used them.
   final List<String> usedFacts;
 
-  /// Attribution lines ("game data 4.10.0", "starcitizen.tools, CC BY-SA 4.0").
+  /// Credits for what the reply used ("Galactapedia, © Cloud Imperium
+  /// Games", "Star Citizen game data via api.star-citizen.wiki").
   final List<String> sources;
 
   final String languageTag;
   final LoreReplyMode mode;
   final LoreOutcome outcome;
+
+  /// The whole turn once [AskLore] has run it; a synthesizer alone reports
+  /// its own share.
   final Duration latency;
+}
+
+/// One log line for a turn's cost: "1020 ms: resolve names 42 · candidates 3
+/// · embed question 18 · polish 790". Stages under a millisecond are left
+/// out, skipped ones too.
+String stageSummary(LoreReply reply) {
+  final timed = [
+    for (final s in reply.stages)
+      if (s.status != TraceStepStatus.skipped && (s.durationMs ?? 0) > 0)
+        '${s.label.toLowerCase()} ${s.durationMs}',
+  ];
+  return '${reply.latency.inMilliseconds} ms${timed.isEmpty ? '' : ': ${timed.join(' · ')}'}';
 }
 
 /// One question/answer pair, kept by [LoreSession] for follow-ups and by the

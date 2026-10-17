@@ -1,0 +1,50 @@
+{
+  "uuid": "e3097998-28ef-48ad-a220-2ddaa1a85ce3",
+  "key": "BP_CRAFT_none_rifle_multi_01",
+  "category_uuid": "f9ccf95d-ad0e-4c33-97e0-e56c847a7e37",
+  "output_item_uuid": "c098e722-902a-435b-83f8-a96cec36a012",
+  "output_name": "Killshot Rifle",
+  "output_class": "none_rifle_multi_01",
+  "craft_time_seconds": 150,
+  "craft_time_label": "2 minutes 30 seconds",
+  "is_available_by_default": false,
+  "game_version": "4.10.1-LIVE.12660092",
+  "ingredient_count": 3,
+  "unlocking_missions_count": 3,
+  "ingredients": [
+    {
+      "name": "Iron",
+      "kind": "resource",
+      "resource_type_uuid": "f386a33c-ac9a-400a-a7b8-fe1fc7c8d270",
+      "item_uuid": null,
+      "quantity_scu": 0.06,
+      "quantity": null,
+      "link": "https://api.star-citizen.wiki/api/commodities/32c57a12-5de5-49b1-827a-9fd80278fbc4",
+      "web_url": "https://api.star-citizen.wiki/commodities/32c57a12-5de5-49b1-827a-9fd80278fbc4"
+    },
+    {
+      "name": "Hephaestanite",
+      "kind": "resource",
+      "resource_type_uuid": "61189578-ed7a-4491-9774-37ae2f82b8b0",
+      "item_uuid": null,
+      "quantity_scu": 0.02,
+      "quantity": null,
+      "link": "https://api.star-citizen.wiki/api/commodities/cad319d9-e0e5-420d-bbfd-dd62a0362d05",
+      "web_url": "https://api.star-citizen.wiki/commodities/cad319d9-e0e5-420d-bbfd-dd62a0362d05"
+    }
+  ],
+  "output": {
+    "uuid": "c098e722-902a-435b-83f8-a96cec36a012",
+    "name": "Killshot Rifle",
+    "class": "none_rifle_multi_01",
+    "type": "WeaponPersonal",
+    "type_label": "FPS Weapon",
+    "sub_type": "Medium",
+    "subtype": "Medium",
+    "grade": "1",
+    "item_web_url": "https://api.star-citizen.wiki/items/c098e722-902a-435b-83f8-a96cec36a012"
+  },
+  "web_url": "https://api.star-citizen.wiki/blueprints/killshot-rifle",
+  "output_item_web_url": "https://api.star-citizen.wiki/items/c098e722-902a-435b-83f8-a96cec36a012",
+  "link": "https://api.star-citizen.wiki/api/blueprints/e3097998-28ef-48ad-a220-2ddaa1a85ce3"
+}

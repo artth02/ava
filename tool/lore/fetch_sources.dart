@@ -27,24 +27,39 @@ import 'package:http/http.dart' as http;
 
 void _log(String s) => stderr.writeln('[fetch_sources] $s');
 
-Map<String, dynamic> _manufacturerJson(dynamic v) =>
-    v is Map ? v.cast<String, dynamic>() : const {};
-
 Future<void> main(List<String> args) async {
   var outDir = 'tool/lore/out';
+  String? cacheDir;
   for (var i = 0; i < args.length - 1; i++) {
     if (args[i] == '--out') outDir = args[i + 1];
+    if (args[i] == '--cache') cacheDir = args[i + 1];
   }
 
-  final client = StarCitizenWikiClient();
+  // --cache <dir>: reuse responses saved by an earlier run (for working on
+  // the parsers). A release refresh never passes it.
+  if (cacheDir != null) _log('reusing cached responses in $cacheDir');
+  final client =
+      StarCitizenWikiClient(cacheDir: cacheDir == null ? null : Directory(cacheDir));
   final draft = CorpusDraft();
+  // The wiki's hand, ROC, plant and remains places, placed once every
+  // location source (systems, Strata) is in.
+  final foundAt = <FoundAtDraft>[];
+  final unknownGroups = <String, int>{};
   final manufacturers = <String, String>{}; // id -> name
 
-  void noteManufacturer(dynamic json) {
-    final m = _manufacturerJson(json);
-    final code = m['code'] as String?;
-    final name = m['name'] as String?;
-    if (code != null && name != null) manufacturers[code] = name;
+  // A row whose images list had entries but no usable (https) link.
+  var imagesSkipped = 0;
+  void noteImage(ImageDraft? image, Object? raw) {
+    if (image != null) {
+      draft.images.add(image);
+    } else if (raw is List && raw.isNotEmpty) {
+      imagesSkipped++;
+    }
+  }
+
+  void noteManufacturer(Map<String, dynamic> row) {
+    final m = manufacturerOf(row);
+    if (m != null) manufacturers[m.id] = m.name;
   }
 
   try {
@@ -60,38 +75,65 @@ Future<void> main(List<String> args) async {
       final parsed = parseVehicle(v);
       draft.ships.add(parsed.ship);
       draft.shipLoadouts.addAll(parsed.loadout);
+      draft.ports.addAll(parsed.ports);
+      noteImage(parsed.image, v['images']);
       draft.attributes.addAll(parsed.attributes);
       draft.shops.addAll(parsed.shops);
       draft.shopInventory.addAll(parsed.inventory);
-      noteManufacturer(v['manufacturer']);
+      noteManufacturer(v);
       if (i % 25 == 0) _log('  ...${i + 1}/${vehicleSummaries.length}');
-      await Future<void>.delayed(client.pacing);
+      await client.pace();
     }
     _log('  ${draft.ships.length} ships, ${draft.shipLoadouts.length} loadout rows, '
         '${draft.shopInventory.length} ship terminal listings');
     final shipListings = draft.shopInventory.length;
 
+    _log('items (every type)...');
+    final itemRows = await client.fetchAllItems();
     var skippedStubs = 0;
-    for (final entry in kItemKindApiTypes.entries) {
-      for (final apiType in entry.value) {
-        _log('items: filter[type]=$apiType (kind=${entry.key})...');
-        final items = await client.fetchItemsOfType(apiType);
-        for (final json in items) {
-          final parsed = parseItem(json, kind: entry.key);
-          if (parsed == null) {
-            skippedStubs++;
-            continue;
-          }
-          draft.items.add(parsed.item);
-          draft.attributes.addAll(parsed.attributes);
-          draft.shops.addAll(parsed.shops);
-          draft.shopInventory.addAll(parsed.inventory);
-          noteManufacturer(json['manufacturer']);
-        }
+    var skippedTypes = 0;
+    final unmappedTypes = <String, int>{};
+    for (final json in itemRows) {
+      final type = json['type'] as String? ?? '';
+      if (kSkippedItemTypes.contains(type)) {
+        skippedTypes++;
+        continue;
       }
+      final kind = itemKindOf(type);
+      if (kind == null) unmappedTypes[type] = (unmappedTypes[type] ?? 0) + 1;
+      final parsed = parseItem(json, kind: kind ?? 'other');
+      if (parsed == null) {
+        skippedStubs++;
+        continue;
+      }
+      draft.items.add(parsed.item);
+      noteImage(parsed.image, json['images']);
+      draft.attributes.addAll(parsed.attributes);
+      draft.shops.addAll(parsed.shops);
+      draft.shopInventory.addAll(parsed.inventory);
+      draft.ports.addAll(parsed.ports);
+      noteManufacturer(json);
     }
-    _log('  ${draft.items.length} items total ($skippedStubs debug/stub entries skipped), '
+    final unknownStock = resolvePortStock(draft);
+    final pruned = pruneUnheldUnlistedItems(draft);
+    final byKind = <String, int>{};
+    for (final i in draft.items) {
+      if (i.listed) byKind[i.kind] = (byKind[i.kind] ?? 0) + 1;
+    }
+    final unlisted = draft.items.where((i) => !i.listed).length;
+    _log('  ${itemRows.length} rows: ${draft.items.length - unlisted} items, $unlisted '
+        'unlisted ship parts a stock port holds ($pruned more no port holds dropped), '
+        '$skippedStubs debug/stub entries and $skippedTypes crates '
+        '(${kSkippedItemTypes.join(', ')}) skipped, '
         '${draft.shopInventory.length - shipListings} item terminal listings');
+    _log('  by kind: ${(byKind.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => '${e.key} ${e.value}').join(', ')}');
+    if (unmappedTypes.isNotEmpty) {
+      _log('  types with no kind (stored as other): '
+          '${unmappedTypes.entries.map((e) => '${e.key} ${e.value}').join(', ')}');
+    }
+    _log('  ports: ${draft.ports.where((p) => p.ownerKind == EntityKind.ship).length} on ships, '
+        '${draft.ports.where((p) => p.ownerKind == EntityKind.item).length} on items (ship parts, armor, personal weapons) '
+        '($unknownStock item ports name an item the API list lacks)');
 
     _log('commodities...');
     final commodities = await client.fetchCommodities();
@@ -101,16 +143,54 @@ Future<void> main(List<String> args) async {
       final listJson = commodities[i];
       final slug = listJson['slug'] as String? ?? listJson['uuid'] as String;
       final detail = await client.fetchCommodityPrices(slug);
-      final json = {...listJson, 'uex_prices': detail['uex_prices']};
+      final json = {
+        ...listJson,
+        'uex_prices': detail['uex_prices'],
+        'kind': detail['kind'] ?? listJson['kind'],
+      };
       final parsed = parseCommodity(json);
       draft.commodities.add(parsed.commodity);
+      foundAt.addAll(parseFoundAt(detail, parsed.commodity.id,
+          onUnknownGroup: (g) => unknownGroups[g] = (unknownGroups[g] ?? 0) + 1));
+      noteImage(parsed.image, json['images']);
       draft.shops.addAll(parsed.shops);
       draft.shopInventory.addAll(parsed.inventory);
       if (i % 25 == 0) _log('  ...${i + 1}/${commodities.length}');
-      await Future<void>.delayed(client.pacing);
+      await client.pace();
     }
     _log('  ${draft.commodities.length} commodities, ${draft.shopInventory.length} '
         'terminal listings across ${draft.shops.map((s) => s.id).toSet().length} shops');
+    _log('  ${dropItemsNamedLikeCommodities(draft)} carryable items dropped: a commodity '
+        'has their exact name, and is what a pilot finds and sells');
+
+    int imagesOf(EntityKind kind) => draft.images.where((i) => i.entityKind == kind).length;
+    _log('images: ${imagesOf(EntityKind.item)} items, ${imagesOf(EntityKind.ship)} ships, '
+        '${imagesOf(EntityKind.commodity)} commodities '
+        '($imagesSkipped rows had images but no https link)');
+
+    _log('blueprints...');
+    for (final json in await client.fetchBlueprints()) {
+      final parsed = parseBlueprint(json);
+      draft.blueprints.add(parsed.blueprint);
+      draft.blueprintIngredients.addAll(parsed.ingredients);
+    }
+    final join = joinBlueprintOutputs(draft);
+    _log('  ${draft.blueprints.length} blueprints (${join.joined} craft an item we know, '
+        '${join.standAlone} stand alone), ${draft.blueprintIngredients.length} ingredients');
+
+    _log('blueprint missions...');
+    final missionRows = await client.fetchBlueprintMissions();
+    _log('  ${missionRows.length} missions; fetching each one\'s reward pools '
+        '(the drop chances are only on the single-mission endpoint)...');
+    for (var i = 0; i < missionRows.length; i++) {
+      final parsed = parseMissionDrops(
+          await client.fetchMissionDetail(missionRows[i]['uuid'] as String));
+      draft.missions.add(parsed.mission);
+      draft.blueprintDrops.addAll(parsed.drops);
+      if (i % 50 == 0) _log('  ...${i + 1}/${missionRows.length}');
+      await client.pace();
+    }
+    _log('  ${draft.blueprintDrops.length} blueprint drops');
 
     _log('star systems...');
     final systems = await client.fetchStarSystems();
@@ -143,17 +223,28 @@ Future<void> main(List<String> args) async {
     draft.attributes.addAll(miningAttributes);
     final matchedOres = miningAttributes.map((a) => a.entityId).toSet().length;
 
-    final knownLocationNormNames = draft.locations.map((l) => l.nameNorm).toSet();
+    final knownLocationIds = <String, String>{};
+    for (final l in draft.locations) {
+      knownLocationIds.putIfAbsent(l.nameNorm, () => l.id);
+    }
     final systemIdByNormName = {
       for (final l in draft.locations)
         if (l.kind == 'system') l.nameNorm: l.id,
     };
+    final unresolvedParents = <String>[];
     final newLocations = strataNewLocations(
       miningData,
-      knownNormNames: knownLocationNormNames,
+      knownIdByNormName: knownLocationIds,
       systemIdByNormName: systemIdByNormName,
+      onUnresolvedParent: unresolvedParents.add,
     );
     draft.locations.addAll(newLocations);
+    final underBody = newLocations
+        .where((l) => l.parentId != null && !systemIdByNormName.containsValue(l.parentId))
+        .length;
+    _log('  location tree: ${newLocations.where((l) => l.kind == 'planet').length} planets, '
+        '$underBody places under a planet or moon'
+        '${unresolvedParents.isEmpty ? '' : ', parent codes unresolved (system used): ${unresolvedParents.join(', ')}'}');
 
     final locationIdByNormName = {for (final l in draft.locations) l.nameNorm: l.id};
     final skippedMiningRefs = <String>{};
@@ -184,13 +275,29 @@ Future<void> main(List<String> args) async {
   // place Strata already knows reuses that row.
   final placed = resolveShopLocations(draft);
   _log('shop locations: ${placed.added} new, ${placed.unplaced} shops without a place');
+  // After Strata, so a place Strata knows is reused and its yield row wins.
+  final found = resolveFoundAt(draft, foundAt);
+  final byMethod = <SiteMethod, int>{};
+  for (final f in foundAt) {
+    byMethod[f.method] = (byMethod[f.method] ?? 0) + 1;
+  }
+  _log('found-at (wiki): ${foundAt.length} entries '
+      '(${byMethod.entries.map((e) => '${e.key.name} ${e.value}').join(', ')}): ${found.added} sites added, '
+      '${found.strataHad} Strata already had, ${found.places} new places'
+      '${unknownGroups.isEmpty ? '' : '; groups with no method, skipped: ${unknownGroups.entries.map((e) => '${e.key} ${e.value}').join(', ')}'}');
 
   final chunks = buildChunks(draft);
   _log('${chunks.length} chunks built total');
 
   final integrity = enforceCorpusIntegrity(draft, chunks: chunks);
   _log('integrity: every reference resolves; dropped ${integrity.droppedLoadouts} '
-      'stock-loadout rows naming ${integrity.stubItemIds.length} never-ingested stub items');
+      'stock-loadout rows naming ${integrity.stubItemIds.length} never-ingested stub items, '
+      '${integrity.droppedDrops} blueprint drops naming '
+      '${integrity.unknownBlueprintIds.length} blueprints the blueprint list lacks, '
+      '${integrity.emptiedPortStock} port stock items emptied '
+      '(${integrity.unknownStockItemIds.length} ids never ingested), '
+      '${integrity.droppedRepeatPorts} repeated and ${integrity.idlePorts} idle ports '
+      '(fixed, empty) dropped, ${draft.ports.length} ports kept');
 
   final dir = Directory(outDir)..createSync(recursive: true);
   final out = File('${dir.path}/normalized.json');
@@ -206,7 +313,7 @@ Future<void> main(List<String> args) async {
           'id': i.id, 'name': i.name, 'nameNorm': i.nameNorm, 'family': i.family,
           'kind': i.kind, 'type': i.type, 'subType': i.subType, 'size': i.size,
           'grade': i.grade, 'manufacturerId': i.manufacturerId,
-          'description': i.description,
+          'description': i.description, 'listed': i.listed, 'baseVariant': i.baseVariant,
         },
     ],
     'ships': [
@@ -225,9 +332,53 @@ Future<void> main(List<String> args) async {
           'measure': a.measure.name, 'number': a.value.number, 'text': a.value.text,
         },
     ],
+    'blueprints': [
+      for (final b in draft.blueprints)
+        {
+          'id': b.id, 'name': b.name, 'nameNorm': b.nameNorm, 'outputClass': b.outputClass,
+          'outputItemId': b.outputItemId, 'outputType': b.outputType, 'grade': b.grade,
+          'craftSeconds': b.craftSeconds, 'defaultAvailable': b.defaultAvailable,
+        },
+    ],
+    'blueprintIngredients': [
+      for (final i in draft.blueprintIngredients)
+        {
+          'blueprintId': i.blueprintId, 'name': i.name, 'kind': i.kind,
+          'quantity': i.quantity, 'quantityScu': i.quantityScu,
+        },
+    ],
+    'missions': [
+      for (final m in draft.missions)
+        {'id': m.id, 'title': m.title, 'giver': m.giver, 'illegal': m.illegal},
+    ],
+    'blueprintDrops': [
+      for (final d in draft.blueprintDrops)
+        {
+          'blueprintId': d.blueprintId, 'missionId': d.missionId, 'poolId': d.poolId,
+          'dropChance': d.dropChance, 'poolSize': d.poolSize,
+        },
+    ],
+    'images': [
+      for (final i in draft.images)
+        {
+          'entityKind': i.entityKind.name, 'entityId': i.entityId, 'url': i.url,
+          'thumbnailUrl': i.thumbnailUrl, 'width': i.width, 'height': i.height,
+          'source': i.source,
+        },
+    ],
     'shipLoadouts': [
       for (final l in draft.shipLoadouts)
         {'shipId': l.shipId, 'itemId': l.itemId, 'port': l.port},
+    ],
+    'ports': [
+      for (final p in draft.ports)
+        {
+          'ownerKind': p.ownerKind.name, 'ownerId': p.ownerId, 'path': p.path,
+          'parentPath': p.parentPath, 'name': p.name, 'category': p.category,
+          'minSize': p.minSize, 'maxSize': p.maxSize, 'editable': p.editable,
+          'stockItemId': p.stockItemId,
+          'types': [for (final t in p.types) [t.type, t.subType]],
+        },
     ],
     'locations': [
       for (final l in draft.locations)
@@ -256,7 +407,10 @@ Future<void> main(List<String> args) async {
     ],
     'mineableSites': [
       for (final m in draft.mineableSites)
-        {'commodityId': m.commodityId, 'locationId': m.locationId, 'note': m.note},
+        {
+          'commodityId': m.commodityId, 'locationId': m.locationId, 'method': m.method.name,
+          'yieldPercent': m.yieldPercent, 'note': m.note,
+        },
     ],
     'chunks': [
       for (final c in chunks)

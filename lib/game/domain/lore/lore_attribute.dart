@@ -96,6 +96,44 @@ enum LoreAttribute {
   insurance('claim time', 'claim time', ['claim time', 'insurance', 'claim'],
       measures: [Measure.insuranceClaim]),
 
+  // Personal armor.
+  temperature('temperature', 'temperature range',
+      ['temperature', 'temperatures', 'temperature range', 'how cold', 'how hot'],
+      measures: [Measure.temperatureMin, Measure.temperatureMax]),
+  damageReduction('damage reduction', 'damage reduction',
+      ['damage reduction', 'damage resistance', 'protection', 'protect', 'protects'],
+      measures: [Measure.damageReduction, Measure.stunReduction]),
+  gforce('g-force resistance', 'g-force resistance',
+      ['g force', 'g forces', 'gforce', 'g force resistance', 'g tolerance', 'g resistance'],
+      measures: [Measure.gforceResistance]),
+  radiation('radiation protection', 'radiation protection',
+      ['radiation', 'radiation protection', 'radiation resistance'],
+      measures: [Measure.radiationCapacity, Measure.radiationScrub]),
+  // Shares "storage" with a ship's [cargo] on purpose: see
+  // [kAlternativeAttributes].
+  carryCapacity('carrying capacity', 'carrying capacity',
+      ['carrying capacity', 'carry capacity', 'storage', 'pockets', 'inventory space'],
+      measures: [Measure.carryCapacity]),
+
+  // Personal weapons and their attachments.
+  precision('precision', 'spread',
+      ['spread', 'precision', 'accuracy', 'accurate', 'precise'],
+      measures: [Measure.spreadMin, Measure.spreadMax]),
+  projectileSpeed('projectile speed', 'projectile speed',
+      ['projectile speed', 'bullet speed', 'muzzle velocity', 'velocity'],
+      measures: [Measure.projectileSpeed]),
+  weaponModifiers('weapon modifiers', 'effect', ['recoil', 'modifier', 'modifiers', 'bonus'],
+      measures: [
+        Measure.recoilMultiplier,
+        Measure.spreadMinMultiplier,
+        Measure.spreadMaxMultiplier,
+        Measure.damageMultiplier,
+        Measure.fireRateMultiplier,
+        Measure.projectileSpeedMultiplier,
+      ]),
+  zoom('zoom', 'zoom', ['zoom', 'magnification', 'magnify'],
+      measures: [Measure.zoom, Measure.zoomMax]),
+
   // Identity columns (Items.size/grade/manufacturerId), not measures.
   size('size', 'size', ['size', 'how big']),
   grade('grade', 'grade', ['grade']),
@@ -106,6 +144,13 @@ enum LoreAttribute {
   loadout('loadout', 'loadout', [
     'loadout', 'components', 'component', 'parts', 'equipped', 'equipment',
     'weapons', 'hardpoints', 'hardpoint', 'fitted',
+  ]),
+
+  /// Not a candidate fact — answered from [LoreContext.blueprints]. Never a
+  /// bare "craft": "which craft is fastest" means a ship.
+  blueprint(null, 'blueprint', [
+    'blueprint', 'blueprints', 'crafting', 'crafted', 'to craft', 'i craft', 'craft it',
+    'recipe', 'recipes',
   ]),
 
   /// Not a candidate fact — answered from [LoreContext.mineSites]/listings.
@@ -208,6 +253,51 @@ enum LoreAttribute {
       case quantumRange:
         final meters = values[Measure.quantumRange]?.number;
         return meters == null ? null : '${_gigameters(meters)} Gm';
+      case dps:
+        // A ship's stock total, with what it keeps up once the guns heat.
+        final burst = values[Measure.dps];
+        final sustained = values[Measure.dpsSustained];
+        if (burst == null) return null;
+        return sustained == null ? '$burst' : '$burst DPS ($sustained sustained)';
+      case temperature:
+        final min = values[Measure.temperatureMin];
+        final max = values[Measure.temperatureMax];
+        return min == null || max == null ? null : '$min to $max °C';
+      case damageReduction:
+        final damage = values[Measure.damageReduction];
+        final stun = values[Measure.stunReduction];
+        if (damage == null) return null;
+        return stun == null || stun == damage ? '$damage%' : '$damage% ($stun% against stun)';
+      case gforce:
+        final g = values[Measure.gforceResistance]?.number;
+        return g == null ? null : '${g > 0 ? '+' : ''}${formatMeasureNumber(g)}%';
+      case radiation:
+        final capacity = values[Measure.radiationCapacity];
+        final scrub = values[Measure.radiationScrub];
+        if (capacity == null) return null;
+        return scrub == null ? '$capacity REM' : '$capacity REM, clearing $scrub REM/s';
+      case precision:
+        final min = values[Measure.spreadMin];
+        final max = values[Measure.spreadMax];
+        if (min == null || max == null) return null;
+        return min == max ? '$min°' : '$min-$max°';
+      case weaponModifiers:
+        final parts = [
+          for (final (m, what) in const [
+            (Measure.damageMultiplier, 'damage'),
+            (Measure.fireRateMultiplier, 'fire rate'),
+            (Measure.recoilMultiplier, 'recoil'),
+            (Measure.spreadMinMultiplier, 'spread'),
+            (Measure.projectileSpeedMultiplier, 'projectile speed'),
+          ])
+            if (values[m]?.number case final x?) '$what ${signedPercentChange(x)}',
+        ];
+        return parts.isEmpty ? null : parts.join(', ');
+      case zoom:
+        final z = values[Measure.zoom];
+        final most = values[Measure.zoomMax];
+        if (z == null) return null;
+        return most == null ? '${z}x' : '${z}x or ${most}x';
       default:
         if (measures.length != 1) return null;
         final measure = measures.single;
@@ -320,6 +410,8 @@ const List<Set<LoreAttribute>> kAlternativeAttributes = [
   // ship's flight speed but a missile's.
   {LoreAttribute.dps, LoreAttribute.missileDamage},
   {LoreAttribute.speed, LoreAttribute.missileSpeed},
+  // "storage" is a ship's cargo hold but a suit's pockets.
+  {LoreAttribute.cargo, LoreAttribute.carryCapacity},
 ];
 
 /// Every word any [LoreAttribute] phrase is made of ("range", "top",
@@ -366,6 +458,12 @@ Set<LoreAttribute> matchAttributes(String normalized) =>
     }
   }
   return (attributes: out, rest: text.trim().replaceAll(RegExp(r'\s+'), ' '));
+}
+
+/// A multiplier as the change it makes: 0.7 is "-30%", 1.075 is "+7.5%".
+String signedPercentChange(double multiplier) {
+  final pct = ((multiplier - 1) * 1000).round() / 10;
+  return '${pct > 0 ? '+' : ''}${formatMeasureNumber(pct)}%';
 }
 
 /// Meters as gigameters to one decimal, grouped: 98,749,177,090 -> "98.7",

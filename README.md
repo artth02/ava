@@ -58,10 +58,43 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 - ✅ Linked voice commands: "request take off, turn on lights and turn on quantum", plus
   macros like "get ready to take off". Run in order with a short human-like pause between
   keys, a failed clause is skipped, and one combined spoken reply
-- ✅ Last-command card: green when injected, yellow when withheld, an S·I·K·J·R pipeline
-  timeline, a Details trace, and the key(s) pressed shown as keycaps
-- ✅ Logs: per-command trace, the keys a recognised-but-disabled command *would* have
-  pressed, and a Logs switch that hides the history and the command field
+- ✅ Chat with A.V.A: your messages (typed or spoken) and every reply as chat balloons:
+  answers, follow-up questions, and command feedback (green when injected, yellow when
+  withheld, an S·I·K·J·R pipeline timeline, a Details trace, the key(s) pressed shown
+  as keycaps)
+- ✅ Explore by asking for lists: "list me some blueprints", "what ships does Drake make?",
+  "what can I mine in Pyro?", "blueprints that need Hadanite". A big list starts as an
+  overview (how it breaks down, what to narrow by), then "more" pages on and naming a
+  type, maker, mission giver or place narrows it; examples come strongest first
+- ✅ Ask out loud without the call word: a spoken question about something in the game
+  ("where can I mine iron?") is answered, and for two minutes after, so are replies and
+  follow-ups ("I'm in Nyx", "where can I find it?"). Commands always need the call word
+- ✅ A.V.A learns your progress: tell it "AVA, I bought a Gladius", "I mined 32 SCU of
+  Quantainium" or "I put two Panther Repeaters on my Arrow" and it remembers (with Undo),
+  then answers "what ships do I own?", "what's on my Gladius?" or "where can I sell my
+  Quantainium?" with your own numbers. Kept across updates; the uninstaller asks first
+- ✅ Hangar tab beside the chat and logs: your ships with an Erkul-style loadout editor (every swappable port,
+  mounts included, a picker of the parts that fit with stats and prices), cargo with what
+  it sells for, items, blueprints with their mission drops, and a history with Undo.
+  What you say aloud shows up there at once. Real pictures (starcitizen.tools) show by default (fetched once, kept
+  on disk; switch off in Configuration); without one, every item shows an icon of its type (a sniper rifle, a helmet,
+  a cooler…; icons by [game-icons.net](https://game-icons.net), CC BY 3.0, authors in
+  `assets/game/glyphs/CREDITS.md`)
+- ✅ Loadout simulation in the Hangar: power, cooling, EM and IR signature, pilot DPS,
+  missiles, shields and quantum for your fit, in shields or quantum mode, with power
+  pips. A stock ship adds up to the wiki's own published numbers (checked across all
+  290 ships, see [docs/loadout-simulation.md](docs/loadout-simulation.md))
+- ✅ Loadout tab: as many personal gear loadouts as you like, laid out like Star
+  Citizen's inventory: a body in the middle tinted by how well each part is armored,
+  the undersuit, helmet, core, arms, legs and backpack around it, the weapons with
+  their optic, barrel and underbarrel, the magazines, med pens and gadgets they let you
+  carry (or as a plain list), from any item in the game, yours listed first. Shows
+  protection per body area, g-force tolerance, temperature
+  and radiation, pockets, weight and each weapon's DPS, spread, recoil and zoom as its
+  attachments change them (see [docs/personal-loadout.md](docs/personal-loadout.md))
+- ✅ Logs tab beside the chat: per-command trace and the keys a recognised-but-disabled
+  command *would* have pressed; a compact view keeps just the voice bars and the latest
+  exchange
 - ✅ Game detection badge in the sidebar, and a focus guard that still recognises
   Star Citizen when EAC hides its process details
 - ✅ Per-game Configuration modal (keybinds) and a card-based Settings modal, both with a

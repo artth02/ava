@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/trace/command_trace.dart';
 import '../../../game/domain/lore/lore_reply.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../theme/ava_theme.dart';
@@ -30,6 +31,7 @@ class LoreTraceDialog extends StatelessWidget {
         LoreOutcome.notFound => l10n.loreTraceOutcomeNotFound,
         LoreOutcome.cancelled => l10n.loreTraceOutcomeCancelled,
         LoreOutcome.expired => l10n.loreTraceOutcomeExpired,
+        LoreOutcome.noted => l10n.loreTraceOutcomeNoted,
       };
 
   @override
@@ -115,6 +117,17 @@ class LoreTraceDialog extends StatelessWidget {
                           label: l10n.loreTraceSources,
                           child: Text(reply.sources.join(', ')),
                         ),
+                      if (reply.stages.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(l10n.loreTraceStages,
+                            style: TextStyle(
+                                color: AvaTheme.textDim,
+                                fontSize: 11,
+                                letterSpacing: 1,
+                                fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 4),
+                        for (final stage in reply.stages) _StageRow(stage),
+                      ],
                       if (reply.usedFacts.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Text(l10n.loreTraceUsedFacts,
@@ -161,6 +174,54 @@ class _Row extends StatelessWidget {
                 style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
           ),
           Expanded(child: DefaultTextStyle.merge(style: const TextStyle(fontSize: 12), child: child)),
+        ],
+      ),
+    );
+  }
+}
+
+/// One timed stage: its name, how long it took (or that it was skipped) and
+/// what it did. A failed stage (a rejected polish) is flagged.
+class _StageRow extends StatelessWidget {
+  const _StageRow(this.stage);
+
+  final TraceStep stage;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final skipped = stage.status == TraceStepStatus.skipped;
+    final color = switch (stage.status) {
+      TraceStepStatus.error => AvaTheme.warn,
+      TraceStepStatus.skipped || TraceStepStatus.disabled => AvaTheme.textDim,
+      TraceStepStatus.ok => null,
+    };
+    final time = skipped || stage.durationMs == null
+        ? l10n.loreTraceStageSkipped
+        : l10n.loreLatencyMs(stage.durationMs!);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(stage.label, style: TextStyle(fontSize: 12, color: color)),
+          ),
+          SizedBox(
+            width: 64,
+            child: Text(time,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontSize: 12,
+                    color: color,
+                    fontFeatures: const [FontFeature.tabularFigures()])),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(stage.detail,
+                style: TextStyle(fontSize: 11, color: color ?? AvaTheme.textDim)),
+          ),
         ],
       ),
     );

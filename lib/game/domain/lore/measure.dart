@@ -58,7 +58,102 @@ enum Measure {
   /// Meters — the wiki shows the Hornet Mk II's 98,749,177,090 as "98.7 Gm".
   quantumRange(unit: 'm'),
   armorHp(unit: 'HP'),
-  insuranceClaim(unit: 'min');
+  insuranceClaim(unit: 'min'),
+
+  // Personal armor: the temperatures it keeps its wearer alive in.
+  temperatureMin(unit: '°C'),
+  temperatureMax(unit: '°C'),
+
+  /// Personal armor: the share of a hit it takes off the body part it
+  /// covers (the API's damage multiplier 0.8 is 20). Physical, energy,
+  /// thermal, distortion and biochemical are the same on every armor row;
+  /// stun is its own.
+  damageReduction(unit: '%'),
+  stunReduction(unit: '%'),
+
+  /// Personal armor: how it changes the wearer's g-force tolerance (a flight
+  /// suit +90, heavy armor down to −50 for the core); the pieces add up.
+  gforceResistance(unit: '%'),
+  radiationCapacity(unit: 'REM'),
+  radiationScrub(unit: 'REM/s'),
+
+  /// Armor and clothing: what its own pockets hold (`inventory.scu`; the
+  /// description's "Carrying Capacity" text is often stale).
+  carryCapacity(unit: 'µSCU'),
+
+  /// A personal weapon's hip-fire cone, in degrees: its narrowest, its
+  /// widest, how much each shot opens it and how fast it closes again.
+  spreadMin(unit: '°'),
+  spreadMax(unit: '°'),
+  spreadPerShot(unit: '°'),
+  spreadRecovery(unit: '°/s'),
+  projectileSpeed(unit: 'm/s'),
+
+  /// A personal weapon's shot keeps its full damage out to here.
+  falloffStart(unit: 'm'),
+
+  /// A weapon attachment's effect, as the multiplier it applies (0.7: 30%
+  /// less recoil). Only stored when it changes something (not 1).
+  recoilMultiplier(),
+  spreadMinMultiplier(),
+  spreadMaxMultiplier(),
+  damageMultiplier(),
+  fireRateMultiplier(),
+  projectileSpeedMultiplier(),
+
+  /// An optic's magnification, and its second setting when that zooms
+  /// further.
+  zoom(unit: 'x'),
+  zoomMax(unit: 'x'),
+
+  // What a component takes from and gives to the ship (the game's own
+  // power and coolant segments, no unit), from its `resource_network`.
+  powerDraw(),
+  powerDrawMin(),
+  coolantDraw(),
+  coolantDrawMin(),
+  powerGeneration(),
+  coolantGeneration(),
+  distortionMax(),
+  componentHealth(unit: 'HP'),
+
+  /// A power plant's EM per power segment the ship uses.
+  emPerSegment(),
+
+  /// How well a part works on fewer power segments than its most:
+  /// `start:modifier` pairs from its first state's `power_ranges` ("1:0.7
+  /// 2:0.85 3:1": a shield on one segment runs at 70%).
+  powerRanges(isText: true),
+
+  /// A ship armor's signature multipliers (1.13: 13% louder).
+  signalEm(),
+  signalIr(),
+  signalCrossSection(),
+
+  /// A ship's power pools (`power_pools`): the segments all its guns share,
+  /// and how many shield generators can be on at once.
+  weaponPool(),
+  shieldsMax(),
+
+  /// A ship's turrets the pilot can slave (their top-level port names,
+  /// space-separated): their guns count as the pilot's DPS.
+  pilotTurrets(isText: true),
+
+  // A ship's stock totals as the API computes them (vehicle `weaponry`,
+  // `power`, `cooling`, `signature`): what a pilot flies out of the store
+  // with, and the numbers the loadout simulator is checked against. Its
+  // pilot DPS and alpha are [dps] and [alphaDamage].
+  dpsSustained(),
+  powerSegments(),
+  coolingSegments(),
+  powerUsedShields(),
+  powerUsedQuantum(),
+  coolingUsedShields(),
+  coolingUsedQuantum(),
+  emShields(),
+  emQuantum(),
+  irShields(),
+  irQuantum();
 
   const Measure({this.unit, this.isText = false});
 

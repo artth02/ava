@@ -41,6 +41,7 @@ class SettingsStore {
   static const _kLoreEnabled = 'lore.enabled';
   static const _kLoreModel = 'lore.model';
   static const _kReplyLanguage = 'lore.replyLanguage';
+  static const _kShowPictures = 'hangar.showPictures';
 
   // ---- microphone ----------------------------------------------------------
 
@@ -233,6 +234,15 @@ class SettingsStore {
     assert(kReplyLanguages.any((l) => l.tag == tag), 'unknown reply language "$tag"');
     return _prefs.setString(_kReplyLanguage, tag);
   }
+
+  /// Item and ship pictures in the Hangar and the Loadout, fetched from the
+  /// web the first time each is shown and kept on disk: the app's one
+  /// runtime download that isn't asked for by a button. On unless the pilot
+  /// turned it off (the pilot chose real pictures by default, 2026-09-28);
+  /// without a picture a part shows its type's icon.
+  bool get showPictures => _prefs.getBool(_kShowPictures) ?? true;
+
+  Future<void> setShowPictures(bool on) => _prefs.setBool(_kShowPictures, on);
 
   Future<void> _write(String key, String? value) async {
     if (value == null) {

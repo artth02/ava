@@ -1,0 +1,113 @@
+{
+  "uuid": "f5affede-fed9-4d8b-a1ad-80f29f4ff216",
+  "title": "A Challenging Contract",
+  "mission_giver": "Vaughn",
+  "illegal": true,
+  "legality_label": "Illegal",
+  "has_blueprints": true,
+  "blueprints": [
+    {
+      "drop_chance": 1,
+      "drop_chance_percent": 100,
+      "pool_uuid": "67a07f1a-ca8c-400d-984a-6088ecd3b482",
+      "items": [
+        {
+          "name": "Badami Helmet",
+          "uuid": "305c8b36-61a3-4065-b514-199719de9ac0",
+          "item_link": "https://api.star-citizen.wiki/api/items/305c8b36-61a3-4065-b514-199719de9ac0",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/850ad61b-2bd1-4c0c-be77-84a7133ce899",
+          "web_item_link": "https://api.star-citizen.wiki/items/305c8b36-61a3-4065-b514-199719de9ac0",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/badami-helmet"
+        },
+        {
+          "name": "Killshot Rifle",
+          "uuid": "c098e722-902a-435b-83f8-a96cec36a012",
+          "item_link": "https://api.star-citizen.wiki/api/items/c098e722-902a-435b-83f8-a96cec36a012",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/e3097998-28ef-48ad-a220-2ddaa1a85ce3",
+          "web_item_link": "https://api.star-citizen.wiki/items/c098e722-902a-435b-83f8-a96cec36a012",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/killshot-rifle"
+        },
+        {
+          "name": "Killshot Rifle Magazine (45 Cap)",
+          "uuid": "c40b7e8e-0f04-43d7-ac3a-7ffb8df071d8",
+          "item_link": "https://api.star-citizen.wiki/api/items/c40b7e8e-0f04-43d7-ac3a-7ffb8df071d8",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/6ddb93d8-7f93-4086-9609-4520f06f7d9b",
+          "web_item_link": "https://api.star-citizen.wiki/items/c40b7e8e-0f04-43d7-ac3a-7ffb8df071d8",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/killshot-rifle-magazine-45-cap"
+        },
+        {
+          "name": "Deadrig Shotgun",
+          "uuid": "7b17e697-ad38-4999-87e4-14f5a6bee3ac",
+          "item_link": "https://api.star-citizen.wiki/api/items/7b17e697-ad38-4999-87e4-14f5a6bee3ac",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/950e8099-037e-4d73-86fe-6266a08b02d1",
+          "web_item_link": "https://api.star-citizen.wiki/items/7b17e697-ad38-4999-87e4-14f5a6bee3ac",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/deadrig-shotgun"
+        },
+        {
+          "name": "Deadrig Shotgun Magazine (8 cap)",
+          "uuid": "1b00b884-79eb-4b3b-916f-1b3ebe4c7c76",
+          "item_link": "https://api.star-citizen.wiki/api/items/1b00b884-79eb-4b3b-916f-1b3ebe4c7c76",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/a10bfaff-76a7-47c9-8535-44e982442cbd",
+          "web_item_link": "https://api.star-citizen.wiki/items/1b00b884-79eb-4b3b-916f-1b3ebe4c7c76",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/deadrig-shotgun-magazine-8-cap"
+        },
+        {
+          "name": "Overlord Arms Supernova",
+          "uuid": "20001b62-0d2f-4045-a61d-5d38de1038f8",
+          "item_link": "https://api.star-citizen.wiki/api/items/20001b62-0d2f-4045-a61d-5d38de1038f8",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/1cc4c8ad-6bfe-4cfc-aa4f-f8af0bf871ea",
+          "web_item_link": "https://api.star-citizen.wiki/items/20001b62-0d2f-4045-a61d-5d38de1038f8",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/overlord-arms-supernova"
+        },
+        {
+          "name": "Overlord Core Supernova",
+          "uuid": "28bfe788-0d3d-41f5-a749-d35bf7f7fa0d",
+          "item_link": "https://api.star-citizen.wiki/api/items/28bfe788-0d3d-41f5-a749-d35bf7f7fa0d",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/ccc84b06-ce85-4f82-9c7d-8b5eda13ea95",
+          "web_item_link": "https://api.star-citizen.wiki/items/28bfe788-0d3d-41f5-a749-d35bf7f7fa0d",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/overlord-core-supernova"
+        },
+        {
+          "name": "Overlord Helmet Supernova",
+          "uuid": "a173cc6f-4c6d-4f31-8ce7-67b9b6a0fe37",
+          "item_link": "https://api.star-citizen.wiki/api/items/a173cc6f-4c6d-4f31-8ce7-67b9b6a0fe37",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/0c04c0d4-e289-4571-84f5-ffae7e6994d9",
+          "web_item_link": "https://api.star-citizen.wiki/items/a173cc6f-4c6d-4f31-8ce7-67b9b6a0fe37",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/overlord-helmet-supernova"
+        },
+        {
+          "name": "Overlord Legs Supernova",
+          "uuid": "4fd216ed-b7b4-4c42-b6bf-ba12040a996a",
+          "item_link": "https://api.star-citizen.wiki/api/items/4fd216ed-b7b4-4c42-b6bf-ba12040a996a",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/ec377312-4b4c-4fbd-854c-ff45cb66229f",
+          "web_item_link": "https://api.star-citizen.wiki/items/4fd216ed-b7b4-4c42-b6bf-ba12040a996a",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/overlord-legs-supernova"
+        },
+        {
+          "name": "Piecemeal Armor Arms",
+          "uuid": "21e26536-0dfd-4d43-8247-679ce76ce06a",
+          "item_link": "https://api.star-citizen.wiki/api/items/21e26536-0dfd-4d43-8247-679ce76ce06a",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/bcadaa79-db0f-40cd-a9c7-5015500a2a51",
+          "web_item_link": "https://api.star-citizen.wiki/items/21e26536-0dfd-4d43-8247-679ce76ce06a",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/piecemeal-armor-arms"
+        },
+        {
+          "name": "Piecemeal Armor Core",
+          "uuid": "9b2d97da-d08f-4df8-99bb-7af97983bd5c",
+          "item_link": "https://api.star-citizen.wiki/api/items/9b2d97da-d08f-4df8-99bb-7af97983bd5c",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/e51e3af6-9fb6-41bb-bb34-b0b35750dccc",
+          "web_item_link": "https://api.star-citizen.wiki/items/9b2d97da-d08f-4df8-99bb-7af97983bd5c",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/piecemeal-armor-core"
+        },
+        {
+          "name": "Piecemeal Armor Legs",
+          "uuid": "36200c80-ecf8-472f-9cbe-4994e11ecbab",
+          "item_link": "https://api.star-citizen.wiki/api/items/36200c80-ecf8-472f-9cbe-4994e11ecbab",
+          "blueprint_link": "https://api.star-citizen.wiki/api/blueprints/4dbe4a9c-cce5-4679-9975-329c95eab9a1",
+          "web_item_link": "https://api.star-citizen.wiki/items/36200c80-ecf8-472f-9cbe-4994e11ecbab",
+          "web_blueprint_link": "https://api.star-citizen.wiki/blueprints/piecemeal-armor-legs"
+        }
+      ]
+    }
+  ]
+}

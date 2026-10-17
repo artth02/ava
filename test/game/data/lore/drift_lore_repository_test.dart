@@ -147,6 +147,7 @@ void main() {
     await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
           commodityId: 'quantainium',
           locationId: 'stanton-levski',
+          method: 'ship',
           note: 'Unstable — extract and refine quickly.',
         ));
 
@@ -212,7 +213,7 @@ void main() {
     expect(ctx.listings, hasLength(1));
     expect(ctx.listings.single.shopName, "Dumper's Depot");
     expect(ctx.listings.single.priceBuy, 1500);
-    expect(ctx.listings.single.locationChain, ['Levski', 'Stanton']);
+    expect(ctx.listings.single.path.names, ['Levski', 'Stanton']);
     expect(ctx.stockOnShips, contains('Gladius'));
   });
 
@@ -261,7 +262,7 @@ void main() {
     expect(ctx.candidates.single.ref.kind, EntityKind.commodity);
     expect(ctx.mineSites, hasLength(1));
     expect(ctx.mineSites.single.note, contains('Unstable'));
-    expect(ctx.mineSites.single.locationChain, ['Levski', 'Stanton']);
+    expect(ctx.mineSites.single.path.names, ['Levski', 'Stanton']);
   });
 
   test('a commodity candidate carries scanner signal/instability/resistance '
@@ -547,6 +548,126 @@ void main() {
 
       expect(ctx.listings.map((l) => l.priceSell), [900, 700],
           reason: 'Levski keeps only its better terminal');
+    });
+  });
+
+  group('blueprints', () {
+    Future<DriftLoreRepository> seedBlueprints() async {
+      Future<void> blueprint(String id, String name, {String? item, bool byDefault = false}) =>
+          db.into(db.blueprints).insert(BlueprintsCompanion.insert(
+                id: id,
+                name: name,
+                nameNorm: name.toLowerCase(),
+                outputItemId: Value(item),
+                outputType: item == null ? 'FPS Weapon' : 'Weapon Gun',
+                craftSeconds: const Value(150),
+                defaultAvailable: byDefault,
+              ));
+      await blueprint('bp-rep3', 'Repeater S3', item: 'klwe_laserrepeater_s3');
+      await blueprint('bp-kill', 'Killshot Rifle');
+      await blueprint('bp-start', 'Starter Pistol', byDefault: true);
+      await db.into(db.blueprintIngredients).insert(BlueprintIngredientsCompanion.insert(
+          blueprintId: 'bp-kill', name: 'Iron', kind: 'resource', quantityScu: const Value(0.06)));
+      for (final (id, title, illegal) in [
+        ('m1', 'A Challenging Contract', true),
+        ('m2', 'Clear the Outpost', false),
+      ]) {
+        await db.into(db.missions).insert(MissionsCompanion.insert(
+            id: id, title: title, giver: const Value('Vaughn'), illegal: illegal));
+      }
+      await db.into(db.blueprintDrops).insert(BlueprintDropsCompanion.insert(
+          blueprintId: 'bp-kill', missionId: 'm2', poolId: 'p2', dropChance: 0.4, poolSize: 3));
+      await db.into(db.blueprintDrops).insert(BlueprintDropsCompanion.insert(
+          blueprintId: 'bp-kill', missionId: 'm1', poolId: 'p1', dropChance: 1, poolSize: 12));
+      final r = DriftLoreRepository(db, embedder: embedder);
+      await r.warmUp();
+      return r;
+    }
+
+    test('a blueprint for an item nobody sells stands alone as a name', () async {
+      final r = await seedBlueprints();
+      final hit = r.resolveEntities('where do i get the killshot rifle blueprint').first;
+      expect((hit.ref.kind, hit.ref.id), (EntityKind.blueprint, 'bp-kill'));
+      // One for an item the corpus has is that item, not a second name.
+      expect(r.resolveEntities('repeater s3 blueprint').first.ref.kind, EntityKind.item);
+    });
+
+    test('a named blueprint: its drops best chance first, with ingredients', () async {
+      final r = await seedBlueprints();
+      final hit = r.resolveEntities('killshot rifle').first;
+      final ctx = await r.retrieve(QuestionFrame(
+          rawText: 'where do i get the killshot rifle blueprint',
+          kind: QuestionKind.describe,
+          entityHits: [hit],
+          attributes: const {LoreAttribute.blueprint}));
+
+      expect(ctx.candidates.single.ref.kind, EntityKind.blueprint);
+      final b = ctx.blueprints.single;
+      expect(b.drops.map((d) => (d.missionTitle, d.dropChance)),
+          [('A Challenging Contract', 1.0), ('Clear the Outpost', 0.4)]);
+      expect(b.ingredients.single.quantityScu, 0.06);
+    });
+
+    test("an item's blueprint comes with the item, whatever was asked", () async {
+      final r = await seedBlueprints();
+      final hit = r.resolveEntities('repeater s3').first;
+      final ctx = await r.retrieve(QuestionFrame(
+          rawText: 'how heavy is the repeater s3', kind: QuestionKind.stats, entityHits: [hit]));
+      expect(ctx.blueprints.map((b) => b.id), ['bp-rep3']);
+    });
+
+    test('a blueprint question naming none gets the counts', () async {
+      final r = await seedBlueprints();
+      final ctx = await r.retrieve(const QuestionFrame(
+          rawText: 'what are my blueprints',
+          kind: QuestionKind.describe,
+          attributes: {LoreAttribute.blueprint}));
+      expect(ctx.blueprintOverview?.total, 3);
+      expect(ctx.blueprintOverview?.defaultCount, 1);
+      expect(ctx.isEmpty, isFalse);
+    });
+  });
+
+  group('a passage that answers a question naming nothing', () {
+    Future<DriftLoreRepository> withProse() async {
+      for (final (title, body) in [
+        ('Code Blue Apparel', 'A workwear brand, famous among mining crews.'),
+        ('Panther Legends', 'Stories pilots tell about the panther.'),
+      ]) {
+        final v = await embedder.embed('$title\n\n$body');
+        await db.into(db.loreChunks).insert(LoreChunksCompanion.insert(
+              kind: 'prose',
+              title: title,
+              body: body,
+              sourceRef: 'galactapedia:x',
+              license: 'cig-text',
+              embedding: v.buffer.asUint8List(),
+            ));
+      }
+      final r = DriftLoreRepository(db, embedder: embedder);
+      await r.warmUp();
+      return r;
+    }
+
+    test('must be about it: a close lookalike is dropped, a named one kept', () async {
+      final r = await withProse();
+      final lookalike = await r.retrieve(const QuestionFrame(
+          rawText: 'what are my mining blueprints', kind: QuestionKind.describe));
+      expect(lookalike.passages.map((p) => p.title), isNot(contains('Code Blue Apparel')));
+
+      final named = await r.retrieve(const QuestionFrame(
+          rawText: 'tell me about the panther legends', kind: QuestionKind.describe));
+      expect(named.passages.map((p) => p.title), contains('Panther Legends'));
+    });
+
+    test('with a named subject, passages are context and stay', () async {
+      final r = await withProse();
+      final hit = r.resolveEntities('tell me about the gladius').first;
+      final ctx = await r.retrieve(QuestionFrame(
+          rawText: 'tell me about the gladius fighter',
+          kind: QuestionKind.describe,
+          entityHits: [hit]));
+      expect(ctx.passages.first.title, 'Gladius');
     });
   });
 }

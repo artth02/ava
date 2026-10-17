@@ -154,4 +154,66 @@ void main() {
 
     await expectLater(old.corpusMeta(), throwsStateError);
   });
+
+  group('every wiki item', () {
+    Future<void> item(String id, String name, String kind,
+        {bool listed = true, bool base = true}) async {
+      await db.into(db.items).insert(ItemsCompanion.insert(
+            id: id,
+            name: name,
+            nameNorm: name.toLowerCase(),
+            family: 'X:$kind:Generic',
+            kind: kind,
+            type: kind,
+            description: listed ? 'Flavor.' : '',
+            listed: Value(listed),
+            baseVariant: Value(base),
+          ));
+      await db.into(db.entityAttributes).insert(EntityAttributesCompanion.insert(
+          entityKind: EntityKind.item.name,
+          entityId: id,
+          measure: 'mass',
+          numValue: Value(id.length.toDouble())));
+    }
+
+    test('an unlisted ship part is no name and never a ranking\'s answer; a colour '
+        'variant of a cosmetic kind is exact-match only', () async {
+      await item('blade', 'Gladius Standard Flight Blade', 'component', listed: false);
+      await item('jacket', 'Adrift Shirt', 'clothing');
+      await item('jacket_black', 'Adrift Shirt Black', 'clothing', base: false);
+      await item('gun_variant', 'CF-337 Panther Repeater Tint', 'weaponGun', base: false);
+
+      final names = {for (final n in await db.allEntityNames()) n.id: n};
+      expect(names.keys, unorderedEquals(['jacket', 'jacket_black', 'gun_variant']));
+      expect(names['jacket']!.fuzzy, isTrue);
+      expect(names['jacket_black']!.fuzzy, isFalse);
+      expect(names['gun_variant']!.fuzzy, isTrue); // a gun's variant is still gear
+
+      final heaviest = await db.rankByMeasure(Measure.mass, descending: true, limit: 10);
+      expect(heaviest.map((r) => r.id), isNot(contains('blade')));
+      expect(await db.itemIdsOfKind('component'), isEmpty);
+    });
+
+    test('a ship\'s ports come back parents first, with what fits them', () async {
+      Future<void> port(String path, {String? parent}) => db.into(db.ports).insert(
+          PortsCompanion.insert(
+              ownerKind: EntityKind.ship.name,
+              ownerId: 'aegs_gladius',
+              path: path,
+              parentPath: Value(parent),
+              name: path.split('/').last,
+              editable: true));
+      await port('hardpoint_gun/class_2', parent: 'hardpoint_gun');
+      await port('hardpoint_gun');
+      await db.into(db.portTypes).insert(PortTypesCompanion.insert(
+          ownerKind: EntityKind.ship.name,
+          ownerId: 'aegs_gladius',
+          path: 'hardpoint_gun/class_2',
+          type: 'WeaponGun',
+          subType: 'Gun'));
+      expect((await db.portsOf(EntityKind.ship, 'aegs_gladius')).map((p) => p.path),
+          ['hardpoint_gun', 'hardpoint_gun/class_2']);
+      expect((await db.portTypesOf(EntityKind.ship, 'aegs_gladius')).single.subType, 'Gun');
+    });
+  });
 }

@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart';
 import 'package:ava/game/data/lore/ingest/star_citizen_wiki_source.dart';
 import 'package:ava/game/domain/lore/lore_attribute.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 Map<Measure, MeasureValue> _measures(List<AttributeDraft> attributes) =>
     {for (final a in attributes) a.measure: a.value};
@@ -175,6 +178,8 @@ void main() {
       List<AttributeDraft> attributes,
       List<ShopDraft> shops,
       List<ShopInventoryDraft> inventory,
+      ImageDraft? image,
+      List<PortDraft> ports,
     }) parsed;
 
     setUpAll(() {
@@ -196,6 +201,54 @@ void main() {
 
     test('mass is the ship as flown: mass_total (hull + stock loadout)', () {
       expect(_measures(parsed.attributes)[Measure.mass], MeasureValue.number(55646));
+    });
+
+    test('ports: every port with its path, parent, sizes, what fits and what it holds', () {
+      final byPath = {for (final p in parsed.ports) p.path: p};
+      final mount = byPath['hardpoint_gun_left_wing']!;
+      expect(mount.ownerKind, EntityKind.ship);
+      expect(mount.ownerId, 'AEGS_Gladius');
+      expect(mount.parentPath, isNull);
+      expect((mount.minSize, mount.maxSize), (3, 3));
+      expect(mount.editable, isTrue);
+      expect(mount.stockItemId, 'Mount_Gimbal_S3');
+      expect(mount.types.map((t) => '${t.type}.${t.subType}'),
+          ['Turret.Gun', 'Turret.GunTurret', 'WeaponGun.Gun']);
+      final gun = byPath['hardpoint_gun_left_wing/hardpoint_class_2']!;
+      expect(gun.parentPath, 'hardpoint_gun_left_wing');
+      expect(gun.stockItemId, 'KLWE_LaserRepeater_S3');
+    });
+
+    test('stock totals the API computes for the pilot (live Gladius values)', () {
+      final s = _measures(parseVehicle({
+        ..._fixture('gladius_vehicle.json'),
+        'weaponry': {'pilot_dps': 1944.5, 'pilot_sustained_dps': 1186.9, 'pilot_alpha': 119.4},
+        'power': {
+          'generation_segments': 16,
+          'used_segments_shields': 24.1,
+          'used_segments_quantum': 18.1,
+        },
+        'cooling': {
+          'generation_segments': 68,
+          'used_segments_shields': 36.1,
+          'used_segments_quantum': 30.1,
+        },
+        'signature': {'em_shields': 22078, 'em_quantum': 40520, 'ir_shields': 8711, 'ir_quantum': 7263},
+        'power_pools': {
+          'Shield': {'type': null, 'item_type': 'Shield', 'size': 2},
+          'WeaponGun': {'type': null, 'item_type': 'WeaponGun', 'size': 4},
+          'TowingBeam': {'type': null, 'item_type': 'TowingBeam', 'size': -1},
+        },
+      }).attributes);
+      expect(s[Measure.weaponPool], MeasureValue.number(4));
+      expect(s[Measure.shieldsMax], MeasureValue.number(2));
+      expect(LoreAttribute.dps.format(s), '1,944.5 DPS (1,186.9 sustained)');
+      expect(s[Measure.alphaDamage], MeasureValue.number(119.4));
+      expect(s[Measure.powerSegments], MeasureValue.number(16));
+      expect(s[Measure.powerUsedShields], MeasureValue.number(24.1));
+      expect(s[Measure.coolingUsedQuantum], MeasureValue.number(30.1));
+      expect(s[Measure.emShields], MeasureValue.number(22078));
+      expect(s[Measure.irQuantum], MeasureValue.number(7263));
     });
 
     test('flight and ops: boost, agility, fuel, quantum range and spool, armor, '
@@ -303,7 +356,7 @@ void main() {
   });
 
   group('parseCommodity', () {
-    late ({dynamic commodity, dynamic shops, dynamic inventory}) parsed;
+    late ({dynamic commodity, dynamic shops, dynamic inventory, ImageDraft? image}) parsed;
 
     setUpAll(() {
       parsed = parseCommodity(_fixture('agricium_commodity.json'));
@@ -378,6 +431,40 @@ void main() {
       expect(result.added, 1);
       expect(result.unplaced, 1);
     });
+
+    test('a Lagrange station hangs under its L-point, not the system the API names', () {
+      final draft = CorpusDraft(
+        locations: const [
+          LocationDraft(id: 'STANTON', name: 'Stanton', nameNorm: 'stanton', kind: 'system'),
+          LocationDraft(
+              id: 'strata_hur-l1', name: 'HUR-L1', nameNorm: 'hur l1', kind: 'lagrange', parentId: 'strata_hur'),
+          LocationDraft(id: 'strata_cru', name: 'Crusader', nameNorm: 'crusader', kind: 'planet', parentId: 'STANTON'),
+        ],
+        shops: const [
+          // Live starmap_location rows (4.10).
+          ShopDraft(
+            id: 'terminal-1',
+            name: 'Admin - HUR-L1',
+            place: StarmapPlace(
+                key: 'hur-l1-green-glade-station',
+                name: 'HUR-L1 Green Glade Station',
+                parentName: 'Stanton',
+                systemName: 'Stanton'),
+          ),
+          ShopDraft(
+            id: 'terminal-2',
+            name: 'Orison',
+            place: StarmapPlace(key: 'orison', name: 'Orison', parentName: 'Crusader', systemName: 'Stanton'),
+          ),
+        ],
+      );
+
+      resolveShopLocations(draft);
+
+      final parent = {for (final l in draft.locations) l.name: l.parentId};
+      expect(parent['HUR-L1 Green Glade Station'], 'strata_hur-l1');
+      expect(parent['Orison'], 'strata_cru', reason: 'a named parent that is a planet stays');
+    });
   });
 
   test('parseStarSystem reads the system facts and its multilingual prose',
@@ -406,11 +493,745 @@ void main() {
       expect(chunk.title, 'Claw Salamanders');
       expect(chunk.body, contains('Nyx system'));
       expect(chunk.body, isNot(contains('](')));
-      expect(chunk.license, 'CC-BY-SA-4.0');
+      expect(chunk.license, kLicenseCigText);
     });
 
     test('a "pending review" stub is skipped', () {
       expect(parseGalactapediaEntry(entries[1]), isNull);
+    });
+  });
+
+  group('images', () {
+    // The live `images` shape (api.star-citizen.wiki, checked 2026-09-26).
+    Map<String, dynamic> image(String file, {String scheme = 'https'}) => {
+          'source': 'starcitizen.tools',
+          'original_url': '$scheme://media.starcitizen.tools/a/ac/$file?5r4r2',
+          'thumbnail_url':
+              '$scheme://media.starcitizen.tools/thumb/a/ac/$file/600px-$file.webp?5r4r2',
+          'original_width': 2800,
+          'original_height': 1575,
+          'thumbnail_width': 600,
+          'thumbnail_height': 338,
+        };
+
+    test('an item keeps its first picture: link, thumbnail, size and host', () {
+      final parsed = parseItem({
+        ..._fixture('panther_repeater_item.json'),
+        'images': [image('Panther.png'), image('Second.png')],
+      }, kind: 'weaponGun')!;
+
+      final i = parsed.image!;
+      expect(i.entityKind, EntityKind.item);
+      expect(i.entityId, parsed.item.id);
+      expect(i.url, 'https://media.starcitizen.tools/a/ac/Panther.png?5r4r2');
+      expect(i.thumbnailUrl, contains('600px-Panther.png.webp'));
+      expect((i.width, i.height), (2800, 1575));
+      expect(i.source, 'starcitizen.tools');
+    });
+
+    test('a ship and a commodity keep theirs too', () {
+      final ship = parseVehicle(
+          {..._fixture('gladius_vehicle.json'), 'images': [image('Gladius.jpg')]});
+      expect(ship.image!.entityKind, EntityKind.ship);
+      expect(ship.image!.entityId, ship.ship.id);
+
+      final commodity = parseCommodity(
+          {..._fixture('agricium_commodity.json'), 'images': [image('Agricium.jpg')]});
+      expect(commodity.image!.entityKind, EntityKind.commodity);
+      expect(commodity.image!.entityId, 'Agricium');
+    });
+
+    test('no images, an empty list, or only non-https links: no picture', () {
+      final base = _fixture('panther_repeater_item.json');
+      expect(parseItem(base, kind: 'weaponGun')!.image, isNull);
+      expect(parseItem({...base, 'images': []}, kind: 'weaponGun')!.image, isNull);
+      expect(
+          parseItem({...base, 'images': [image('x.png', scheme: 'http')]}, kind: 'weaponGun')!
+              .image,
+          isNull);
+      // A bad first entry doesn't hide a good second one.
+      expect(
+          parseItem({
+            ...base,
+            'images': [image('x.png', scheme: 'http'), image('y.png')],
+          }, kind: 'weaponGun')!
+              .image!
+              .url,
+          contains('y.png'));
+    });
+
+    test('ImageDraft refuses a link that is not absolute https', () {
+      ImageDraft draft(String url, {String? thumbnail}) => ImageDraft(
+          entityKind: EntityKind.item, entityId: 'x', url: url,
+          thumbnailUrl: thumbnail, source: 'starcitizen.tools');
+      expect(() => draft('http://media.starcitizen.tools/a.png'), throwsArgumentError);
+      expect(() => draft('/a/ac/a.png'), throwsArgumentError);
+      expect(() => draft('https://media.starcitizen.tools/a.png', thumbnail: 'thumb.webp'),
+          throwsArgumentError);
+      expect(draft('https://media.starcitizen.tools/a.png').url, startsWith('https://'));
+    });
+  });
+
+  group('blueprints', () {
+    test('a blueprint row: what it makes, craft time, start availability, ingredients', () {
+      final parsed = parseBlueprint(_fixture('killshot_blueprint.json'));
+      final b = parsed.blueprint;
+      expect(b.id, 'e3097998-28ef-48ad-a220-2ddaa1a85ce3');
+      expect(b.name, 'Killshot Rifle');
+      expect(b.nameNorm, 'killshot rifle');
+      expect(b.outputClass, 'none_rifle_multi_01');
+      expect(b.outputType, 'FPS Weapon');
+      expect(b.grade, '1');
+      expect(b.craftSeconds, 150);
+      expect(b.defaultAvailable, isFalse);
+      expect(b.outputItemId, isNull); // joined later
+      final iron = parsed.ingredients.firstWhere((i) => i.name == 'Iron');
+      expect((iron.kind, iron.quantityScu, iron.quantity), ('resource', 0.06, null));
+      expect(parsed.ingredients.every((i) => i.blueprintId == b.id), isTrue);
+    });
+
+    test('a row with no output name is named by its key', () {
+      final json = {..._fixture('killshot_blueprint.json'), 'output_name': null};
+      expect(parseBlueprint(json).blueprint.name, 'BP_CRAFT_none_rifle_multi_01');
+    });
+
+    test('an ingredient is SCU of a resource or a count of an item, never both', () {
+      expect(
+          () => BlueprintIngredientDraft(
+              blueprintId: 'b', name: 'Iron', kind: 'resource', quantity: 1, quantityScu: 0.1),
+          throwsArgumentError);
+      expect(() => BlueprintIngredientDraft(blueprintId: 'b', name: 'Iron', kind: 'resource'),
+          throwsArgumentError);
+    });
+
+    test('a mission detail: the mission and a drop per blueprint of each reward pool', () {
+      final parsed = parseMissionDrops(_fixture('challenging_contract_mission.json'));
+      expect(parsed.mission.title, 'A Challenging Contract');
+      expect(parsed.mission.giver, 'Vaughn');
+      expect(parsed.mission.illegal, isTrue);
+      expect(parsed.drops, hasLength(12));
+      // Named by the blueprint's own uuid (the link's tail), not the item's.
+      final killshot =
+          parsed.drops.singleWhere((d) => d.blueprintId == 'e3097998-28ef-48ad-a220-2ddaa1a85ce3');
+      expect(killshot.missionId, parsed.mission.id);
+      expect(killshot.dropChance, 1.0);
+      expect(killshot.poolSize, 12);
+      expect(killshot.poolId, '67a07f1a-ca8c-400d-984a-6088ecd3b482');
+    });
+
+    test('a blueprint points at the item it makes, by class name, any case', () {
+      final draft = CorpusDraft(
+        items: const [
+          ItemDraft(
+            id: 'AMRS_LaserCannon_S1', name: 'Omnisky III Cannon', nameNorm: 'omnisky iii cannon',
+            family: 'AMRS:WeaponGun:LaserCannon', kind: 'weaponGun', type: 'WeaponGun',
+            description: 'A cannon.',
+          ),
+        ],
+        blueprints: const [
+          BlueprintDraft(
+              id: 'b1', name: 'Omnisky III Cannon', nameNorm: 'omnisky iii cannon',
+              outputClass: 'amrs_lasercannon_s1', outputType: 'Weapon Gun', defaultAvailable: false),
+          BlueprintDraft(
+              id: 'b2', name: 'Killshot Rifle', nameNorm: 'killshot rifle',
+              outputClass: 'none_rifle_multi_01', outputType: 'FPS Weapon', defaultAvailable: false),
+        ],
+      );
+      final join = joinBlueprintOutputs(draft);
+      expect((join.joined, join.standAlone), (1, 1));
+      expect(draft.blueprints.map((b) => b.outputItemId), ['AMRS_LaserCannon_S1', null]);
+    });
+  });
+
+  group('client', () {
+    test('a busy API (503, 429) is retried, then answers', () async {
+      var calls = 0;
+      final client = StarCitizenWikiClient(
+        client: MockClient((_) async {
+          calls++;
+          return calls < 3
+              ? http.Response('busy', calls == 1 ? 503 : 429)
+              : http.Response(jsonEncode({'data': {'uuid': 'm1'}}), 200);
+        }),
+        retryDelays: const [Duration.zero, Duration.zero, Duration.zero],
+      );
+      expect((await client.fetchMissionDetail('m1'))['uuid'], 'm1');
+      expect(calls, 3);
+    });
+
+    test('still busy after every retry, or any other error: the build fails loud', () async {
+      var calls = 0;
+      final busy = StarCitizenWikiClient(
+        client: MockClient((_) async {
+          calls++;
+          return http.Response('busy', 503);
+        }),
+        retryDelays: const [Duration.zero, Duration.zero],
+      );
+      await expectLater(busy.fetchMissionDetail('m1'), throwsA(isA<HttpException>()));
+      expect(calls, 3);
+
+      calls = 0;
+      final missing = StarCitizenWikiClient(
+        client: MockClient((_) async {
+          calls++;
+          return http.Response('no', 404);
+        }),
+        retryDelays: const [Duration.zero],
+      );
+      await expectLater(missing.fetchMissionDetail('m1'), throwsA(isA<HttpException>()));
+      expect(calls, 1); // not retried
+    });
+
+    test('with a cache folder, a request made before is read back from disk', () async {
+      final dir = Directory.systemTemp.createTempSync('ava_wiki_cache');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      var calls = 0;
+      StarCitizenWikiClient cached() => StarCitizenWikiClient(
+            client: MockClient((_) async {
+              calls++;
+              return http.Response(jsonEncode({'data': {'uuid': 'm1'}}), 200);
+            }),
+            cacheDir: dir,
+          );
+      expect((await cached().fetchMissionDetail('m1'))['uuid'], 'm1');
+      expect((await cached().fetchMissionDetail('m1'))['uuid'], 'm1');
+      expect(calls, 1);
+    });
+  });
+
+  group('every item type (the full /items list, 2026-09-28)', () {
+    Map<String, dynamic> row(Map<String, dynamic> extra) => {
+          'uuid': 'u-${extra['class_name']}',
+          'name': extra['class_name'],
+          'description': {'en_EN': 'Real flavor text.'},
+          'is_base_variant': true,
+          ...extra,
+        };
+
+    test('each API type has a kind; Char_* and Flair_* by prefix; unknown ones none', () {
+      expect(itemKindOf('WeaponPersonal'), 'fpsWeapon');
+      expect(itemKindOf('Char_Armor_Helmet'), 'armor');
+      expect(itemKindOf('Char_Clothing_Torso_1'), 'clothing');
+      expect(itemKindOf('Flair_Cockpit'), 'flair');
+      expect(itemKindOf('FlightController'), 'component');
+      expect(itemKindOf('Paints'), 'paint');
+      expect(itemKindOf('Food'), 'consumable');
+      expect(itemKindOf('SomethingNew'), isNull);
+      expect(kSkippedItemTypes, contains('Cargo'));
+    });
+
+    test('a personal weapon: its line names the family, its first mode the DPS '
+        '(live A03 Akuma Sniper Rifle)', () {
+      final rifle = parseItem(
+          row({
+            'class_name': 'gmni_sniper_ballistic_01',
+            'name': 'A03 Akuma Sniper Rifle',
+            'type': 'WeaponPersonal',
+            'sub_type': 'Medium',
+            'manufacturer': {'code': 'GMNI', 'name': 'Gemini'},
+            'personal_weapon': {
+              'type': 'Sniper Rifle',
+              'capacity': 15,
+              'range': 1600,
+              'damage_per_shot': 42.5,
+              'rpm': 225,
+              'modes': [
+                {'damage_per_second': 159.4},
+              ],
+            },
+          }),
+          kind: 'fpsWeapon')!;
+      expect(rifle.item.family, 'GMNI:WeaponPersonal:SniperRifle');
+      final s = _measures(rifle.attributes);
+      expect(s[Measure.dps], MeasureValue.number(159.4));
+      expect(s[Measure.rateOfFire], MeasureValue.number(225));
+      expect(s[Measure.range], MeasureValue.number(1600));
+      expect(s[Measure.alphaDamage], MeasureValue.number(42.5));
+      expect(s[Measure.ammoCapacity], MeasureValue.number(15));
+    });
+
+    test('armor: the temperatures it keeps its wearer alive in', () {
+      final helmet = parseItem(
+          row({
+            'class_name': 'helmet_a23',
+            'type': 'Char_Armor_Helmet',
+            'temperature_resistance': {'min': -30, 'max': 60},
+          }),
+          kind: 'armor')!;
+      expect(LoreAttribute.temperature.format(_measures(helmet.attributes)), '-30 to 60 °C');
+    });
+
+    test('a ship part: what it draws, its distortion limit and health (live AbsoluteZero)', () {
+      final cooler = parseItem(
+          row({
+            'class_name': 'COOL_AbsoluteZero',
+            'type': 'Cooler',
+            'resource_network': {
+              'states': [
+                {
+                  'name': 'Online',
+                  'deltas': [
+                    {'type': 'Conversion', 'resource': 'Power', 'rate': 3, 'generated_resource': 'Coolant'},
+                  ],
+                },
+              ],
+              'usage': {
+                'power': {'min': 1, 'max': 3},
+                'coolant': {'min': 0.7, 'max': 3},
+              },
+            },
+            'distortion': {'max': 1800},
+            'durability': {'health': 210},
+          }),
+          kind: 'cooler')!;
+      final s = _measures(cooler.attributes);
+      expect(s[Measure.powerDraw], MeasureValue.number(3));
+      expect(s[Measure.powerDrawMin], MeasureValue.number(1));
+      expect(s[Measure.coolantDraw], MeasureValue.number(3));
+      expect(s[Measure.coolantDrawMin], MeasureValue.number(0.7));
+      expect(s[Measure.distortionMax], MeasureValue.number(1800));
+      expect(s[Measure.componentHealth], MeasureValue.number(210));
+    });
+
+    test('simulator data: a radar\'s draw range, a plant\'s EM per segment, armor signals, '
+        'sustained DPS (live Gladius parts)', () {
+      Map<Measure, MeasureValue> of(Map<String, dynamic> json, String kind) =>
+          _measures(parseItem(row(json), kind: kind)!.attributes);
+      final radar = of({
+        'class_name': 'RADR_GRNP_S01_Ecouter',
+        'type': 'Radar',
+        'resource_network': {
+          'states': [
+            {
+              'deltas': [
+                {'type': 'Consumption', 'resource': 'Power', 'rate': 5},
+                {'type': 'Consumption', 'resource': 'Coolant', 'rate': 0},
+              ],
+            },
+          ],
+          'usage': {
+            'power': {'min': 2, 'max': 5},
+            'coolant': {'min': 2, 'max': 5},
+          },
+        },
+      }, 'radar');
+      expect((radar[Measure.powerDraw], radar[Measure.coolantDraw], radar[Measure.coolantDrawMin]),
+          (MeasureValue.number(5), MeasureValue.number(5), MeasureValue.number(2)));
+      final plant = of({
+        'class_name': 'POWR_AEGS_S01_Regulus_SCItem',
+        'type': 'PowerPlant',
+        'emission': {'ir': 0, 'em_min': 0, 'em_max': 7920, 'em_per_segment': 495},
+        'resource_network': {
+          'states': [
+            {
+              'power_ranges': [
+                {'start': 0, 'modifier': 1},
+              ],
+            },
+          ],
+          'generation': {'power': 16, 'coolant': null},
+        },
+      }, 'powerPlant');
+      expect(plant[Measure.emPerSegment], MeasureValue.number(495));
+      expect(plant[Measure.powerGeneration], MeasureValue.number(16));
+      expect(plant[Measure.powerRanges], isNull, reason: 'full power whatever the segments');
+      final shield = of({
+        'class_name': 'SHLD_GODI_S01_AllStop_SCItem',
+        'type': 'Shield',
+        'resource_network': {
+          'states': [
+            {
+              'power_ranges': [
+                {'start': 1, 'modifier': 0.7},
+                {'start': 2, 'modifier': 0.85},
+                {'start': 3, 'modifier': 1},
+              ],
+            },
+          ],
+        },
+      }, 'shield');
+      expect(shield[Measure.powerRanges], MeasureValue.text('1:0.7 2:0.85 3:1'));
+      final armor = of({
+        'class_name': 'ARMR_AEGS_Gladius',
+        'type': 'Armor',
+        'armor': {'signal_infrared': 1.13, 'signal_electromagnetic': 1.13, 'signal_cross_section': 1.13},
+      }, 'other');
+      expect((armor[Measure.signalEm], armor[Measure.signalIr], armor[Measure.signalCrossSection]),
+          (MeasureValue.number(1.13), MeasureValue.number(1.13), MeasureValue.number(1.13)));
+      final gun = of({
+        'class_name': 'KLWE_LaserRepeater_S3',
+        'type': 'WeaponGun',
+        'vehicle_weapon': {
+          'damage_per_shot': 43.7,
+          'modes': [
+            {'damage_per_second': 545.6},
+          ],
+          'damage': {'sustained_60s': 278.9, 'burst': 545.6},
+        },
+      }, 'weaponGun');
+      expect((gun[Measure.dps], gun[Measure.dpsSustained], gun[Measure.alphaDamage]),
+          (MeasureValue.number(545.6), MeasureValue.number(278.9), MeasureValue.number(43.7)));
+    });
+
+    test('no description: a ship part that draws power is kept unlisted, anything '
+        'else is a stub', () {
+      final blade = parseItem(
+          row({
+            'class_name': 'Controller_Flight_AEGS_Gladius',
+            'type': 'FlightController',
+            'description': null,
+            'resource_network': {
+              'usage': {
+                'power': {'min': 1, 'max': 6},
+              },
+            },
+          }),
+          kind: 'component')!;
+      expect(blade.item.listed, isFalse);
+      expect(blade.image, isNull);
+      expect(parseItem(row({'class_name': 'x', 'type': 'Misc', 'description': null}), kind: 'other'),
+          isNull);
+      expect(
+          parseItem(
+              row({
+                'class_name': 'y',
+                'type': 'Usable',
+                'description': null,
+                'resource_network': <String, dynamic>{},
+              }),
+              kind: 'other'),
+          isNull);
+    });
+
+    test('a colour variant is marked; a maker with no code is named by its uuid', () {
+      final jacket = parseItem(
+          row({
+            'class_name': 'jacket_blue',
+            'type': 'Char_Clothing_Torso_1',
+            'is_base_variant': false,
+            'manufacturer': {'uuid': 'm-uuid', 'name': 'Lightning Bolt Co.'},
+          }),
+          kind: 'clothing')!;
+      expect(jacket.item.baseVariant, isFalse);
+      expect(jacket.item.manufacturerId, 'm-uuid');
+      expect(manufacturerOf({'manufacturer': {'uuid': 'm-uuid', 'name': 'Lightning Bolt Co.'}}),
+          (id: 'm-uuid', name: 'Lightning Bolt Co.'));
+      expect(manufacturerOf({'manufacturer': {'uuid': 'm-uuid'}}), isNull);
+    });
+
+    test('a ship part that holds others brings its ports, naming what they hold by '
+        'uuid; resolvePortStock turns the uuid into the item id', () {
+      final mount = parseItem(
+          row({
+            'class_name': 'Mount_Gimbal_S3',
+            'type': 'Turret',
+            'ports': [
+              {
+                'name': 'hardpoint_class_2',
+                'sizes': {'min': 3, 'max': 3},
+                'editable': true,
+                'compatible_types': [
+                  {'type': 'WeaponGun', 'sub_types': ['Gun']},
+                  {'type': 'WeaponGun', 'sub_types': ['Gun']},
+                ],
+                'equipped_item_uuid': 'u-KLWE_LaserRepeater_S3',
+              },
+              {'name': 'hardpoint_missing', 'editable': false, 'equipped_item_uuid': 'nobody'},
+            ],
+          }),
+          kind: 'utility')!;
+      final gun = parseItem(
+          row({'class_name': 'KLWE_LaserRepeater_S3', 'type': 'WeaponGun'}),
+          kind: 'weaponGun')!;
+      final slot = mount.ports.first;
+      expect(slot.ownerKind, EntityKind.item);
+      expect(slot.ownerId, 'Mount_Gimbal_S3');
+      expect(slot.path, 'hardpoint_class_2');
+      expect(slot.maxSize, 3);
+      expect(slot.types.map((t) => (t.type, t.subType)), [('WeaponGun', 'Gun')]);
+
+      final draft = CorpusDraft(items: [mount.item, gun.item], ports: mount.ports);
+      expect(resolvePortStock(draft), 1);
+      expect(draft.ports.first.stockItemId, 'KLWE_LaserRepeater_S3');
+      expect(draft.ports.last.stockItemId, isNull);
+
+      // Clothing carries nothing a loadout reads.
+      final shirt = parseItem(
+          row({
+            'class_name': 'shirt',
+            'type': 'Char_Clothing_Torso_1',
+            'ports': [
+              {'name': 'flair', 'editable': true},
+            ],
+          }),
+          kind: 'clothing')!;
+      expect(shirt.ports, isEmpty);
+    });
+
+    test('personal armor: protection, g-force, radiation, pockets and the slots it carries '
+        '(live TrueDef-Pro Core)', () {
+      final core = parseItem(
+          row({
+            'class_name': 'vgl_armor_light_core_01_01_06',
+            'type': 'Char_Armor_Torso',
+            'sub_type': 'Light',
+            'mass': 3,
+            'clothing': {
+              'damage_resistance_map': {
+                'impact': 0.9,
+                'physical': 0.8,
+                'energy': 0.8,
+                'thermal': 0.8,
+                'stun': 0.7,
+              },
+            },
+            'inventory': {'scu': 0.005},
+            'radiation_resistance': {'maximum_radiation_capacity': 26000, 'radiation_dissipation_rate': 145.8},
+            'temperature_resistance': {'min': -35, 'max': 65},
+            'gforce_resistance': -0.125,
+            'ports': [
+              {
+                'name': 'wep_stocked_3',
+                'display_name': 'Weapon (Primary)',
+                'sizes': {'min': 2, 'max': 5},
+                'editable': true,
+                'compatible_types': [
+                  {'type': 'WeaponPersonal', 'sub_types': ['Medium', 'Large']},
+                ],
+              },
+              {
+                'name': 'magazine_attach_1',
+                'sizes': {'min': 1, 'max': 1},
+                'editable': true,
+                'compatible_types': [
+                  {'type': 'WeaponAttachment', 'sub_types': ['Magazine']},
+                ],
+              },
+            ],
+          }),
+          kind: 'armor')!;
+      final s = _measures(core.attributes);
+      expect(s[Measure.damageReduction], MeasureValue.number(20));
+      expect(s[Measure.stunReduction], MeasureValue.number(30));
+      expect(s[Measure.gforceResistance], MeasureValue.number(-12.5));
+      expect(s[Measure.radiationCapacity], MeasureValue.number(26000));
+      expect(s[Measure.radiationScrub], MeasureValue.number(145.8));
+      expect(s[Measure.carryCapacity], MeasureValue.number(5000));
+      expect(core.ports.map((p) => p.path), ['wep_stocked_3', 'magazine_attach_1']);
+      expect(core.ports.first.types.map((t) => (t.type, t.subType)),
+          [('WeaponPersonal', 'Medium'), ('WeaponPersonal', 'Large')]);
+    });
+
+    test("a personal weapon's precision: spread, projectile speed, falloff; its "
+        'attachment slots with the stock magazine (live P4-AR)', () {
+      final rifle = parseItem(
+          row({
+            'class_name': 'behr_rifle_ballistic_01',
+            'type': 'WeaponPersonal',
+            'sub_type': 'Medium',
+            'personal_weapon': {
+              'type': 'Assault Rifle',
+              'rpm': 810,
+              'modes': [
+                {'damage_per_second': 162},
+              ],
+              'spread': {'min': 0.18, 'max': 5, 'first_attack': 1.35, 'per_attack': 1.25, 'decay': 6.5},
+              'ammunition': {
+                'speed': 550,
+                'damage_drop_min_distance': {'total': 40},
+                'damage_drop_per_meter': {'total': 0.05},
+              },
+            },
+            'ports': [
+              {
+                'name': 'magazine_attach',
+                'sizes': {'min': 1, 'max': 1},
+                'editable': true,
+                'compatible_types': [
+                  {'type': 'WeaponAttachment', 'sub_types': ['Magazine']},
+                ],
+                'equipped_item_uuid': 'u-behr_rifle_ballistic_01_mag',
+              },
+              {
+                'name': 'optics_attach',
+                'sizes': {'min': 1, 'max': 2},
+                'editable': true,
+                'compatible_types': [
+                  {'type': 'WeaponAttachment', 'sub_types': ['IronSight']},
+                ],
+              },
+            ],
+          }),
+          kind: 'fpsWeapon')!;
+      final s = _measures(rifle.attributes);
+      expect(s[Measure.spreadMin], MeasureValue.number(0.18));
+      expect(s[Measure.spreadMax], MeasureValue.number(5));
+      expect(s[Measure.spreadPerShot], MeasureValue.number(1.25));
+      expect(s[Measure.spreadRecovery], MeasureValue.number(6.5));
+      expect(s[Measure.projectileSpeed], MeasureValue.number(550));
+      expect(s[Measure.falloffStart], MeasureValue.number(40));
+      expect(rifle.ports.map((p) => p.path), ['magazine_attach', 'optics_attach']);
+      expect(rifle.ports.first.stockItemUuid, 'u-behr_rifle_ballistic_01_mag');
+
+      // An energy weapon that never loses damage has no falloff start.
+      final laser = parseItem(
+          row({
+            'class_name': 'klwe_rifle_energy_01',
+            'type': 'WeaponPersonal',
+            'personal_weapon': {
+              'ammunition': {
+                'damage_drop_min_distance': {'total': 0},
+                'damage_drop_per_meter': {'total': 0},
+              },
+            },
+          }),
+          kind: 'fpsWeapon')!;
+      expect(_measures(laser.attributes)[Measure.falloffStart], isNull);
+    });
+
+    test("an attachment's modifiers, only those that change something; a magazine's "
+        'rounds (live Emod Stabilizer1, Tracer Laser Pointer, TS-25 Basara)', () {
+      Map<Measure, MeasureValue> of(Map<String, dynamic> json) =>
+          _measures(parseItem(row(json), kind: 'attachment')!.attributes);
+      final barrel = of({
+        'class_name': 'barrel',
+        'type': 'WeaponAttachment',
+        'sub_type': 'Barrel',
+        'weapon_modifier': {
+          'recoil': {'multiplier': 0.7},
+          'fire_rate_multiplier': 1,
+          'damage_multiplier': 1,
+          'projectile_speed_multiplier': 1,
+        },
+      });
+      expect(barrel[Measure.recoilMultiplier], MeasureValue.number(0.7));
+      expect(barrel[Measure.damageMultiplier], isNull, reason: '1 changes nothing');
+      expect(barrel[Measure.zoom], isNull);
+      final laser = of({
+        'class_name': 'laser',
+        'type': 'WeaponAttachment',
+        'sub_type': 'BottomAttachment',
+        'weapon_modifier': {
+          'spread': {'min_multiplier': 0.885, 'max_multiplier': 0.885},
+        },
+      });
+      expect((laser[Measure.spreadMinMultiplier], laser[Measure.spreadMaxMultiplier]),
+          (MeasureValue.number(0.885), MeasureValue.number(0.885)));
+      final optic = of({
+        'class_name': 'optic',
+        'type': 'WeaponAttachment',
+        'sub_type': 'IronSight',
+        'weapon_modifier': {
+          'aim': {'zoom_scale': 2, 'second_zoom_scale': 5},
+        },
+      });
+      expect((optic[Measure.zoom], optic[Measure.zoomMax]), (MeasureValue.number(2), MeasureValue.number(5)));
+      final sight = of({
+        'class_name': 'sight',
+        'type': 'WeaponAttachment',
+        'sub_type': 'IronSight',
+        'weapon_modifier': {
+          'aim': {'zoom_scale': 16, 'second_zoom_scale': 1},
+        },
+      });
+      expect((sight[Measure.zoom], sight[Measure.zoomMax]), (MeasureValue.number(16), null));
+      final mag = of({
+        'class_name': 'mag',
+        'type': 'WeaponAttachment',
+        'sub_type': 'Magazine',
+        'magazine': {'initial_ammo_count': 40, 'max_ammo_count': 40},
+      });
+      expect(mag[Measure.ammoCapacity], MeasureValue.number(40));
+    });
+  });
+
+  group('found-at: where a commodity is got by hand, ROC, harvesting or as remains', () {
+    Map<String, dynamic> place(String name, String type, String parent, String system,
+            List<String> groups) =>
+        {
+          'uuid': 'u-$name',
+          'name': name,
+          'type': type,
+          'parent_name': parent,
+          'system': system,
+          'resources': [
+            for (final g in groups) {'group_name': g, 'resource_kind': 'x'},
+          ],
+        };
+
+    test('each group is a method; ship mining is Strata\'s; an unknown group is '
+        'reported (live Pitambu, Ranta Dung, Hadanite shapes)', () {
+      final unknown = <String>[];
+      final found = parseFoundAt({
+        'locations': [
+          place('Hurston', 'Planet', 'Stanton', 'Stanton System', ['Harvestables']),
+          place('Ashland', 'Outpost', 'Ignis', 'Pyro System', ['Remains', 'Remains']),
+          place('Aberdeen', 'Moon', 'Hurston', 'Stanton System',
+              ['FPS_Mineables', 'GroundVehicle_Mineables', 'SpaceShip_Mineables']),
+          place('Monox', 'Planet', 'Pyro', 'Pyro System', ['Plants', 'Mystery']),
+        ],
+      }, 'X', onUnknownGroup: unknown.add);
+      expect(found.map((f) => '${f.place.name}:${f.method.name}'), [
+        'Hurston:harvest',
+        'Ashland:remains',
+        'Aberdeen:hand',
+        'Aberdeen:roc',
+        'Monox:harvest',
+      ]);
+      expect(unknown, ['Mystery']);
+      expect(found[1].place.parentName, 'Ignis');
+    });
+
+    test('placed: a known place is reused, a new one hangs under its named parent '
+        'or its system ("Pyro System" is Pyro); Strata\'s row for the same place and '
+        'method wins', () {
+      final draft = CorpusDraft(
+        commodities: const [
+          CommodityDraft(id: 'X', name: 'X', nameNorm: 'x', kind: 'mineral'),
+        ],
+        locations: const [
+          LocationDraft(id: 'PYRO', name: 'Pyro', nameNorm: 'pyro', kind: 'system'),
+          LocationDraft(id: 'STANTON', name: 'Stanton', nameNorm: 'stanton', kind: 'system'),
+          LocationDraft(
+              id: 'strata_hur', name: 'Hurston', nameNorm: 'hurston', kind: 'planet',
+              parentId: 'STANTON'),
+          LocationDraft(
+              id: 'strata_abe', name: 'Aberdeen', nameNorm: 'aberdeen', kind: 'moon',
+              parentId: 'strata_hur'),
+        ],
+        mineableSites: const [
+          MineableSiteDraft(
+              commodityId: 'X', locationId: 'strata_abe', method: SiteMethod.hand,
+              yieldPercent: 6, note: 'Hand mining, ~6.0% relative yield.'),
+        ],
+      );
+      final found = parseFoundAt({
+        'locations': [
+          place('Aberdeen', 'Moon', 'Hurston', 'Stanton System', ['FPS_Mineables']),
+          place('Hurston', 'Planet', 'Stanton', 'Stanton System', ['Harvestables']),
+          place('Ashland', 'Outpost', 'Ignis', 'Pyro System', ['Remains']),
+        ],
+      }, 'X');
+      final result = resolveFoundAt(draft, found);
+      expect((result.added, result.strataHad, result.places), (2, 1, 1));
+      final ashland = draft.locations.singleWhere((l) => l.name == 'Ashland');
+      expect(ashland.kind, 'outpost');
+      expect(ashland.parentId, 'PYRO');
+      final sites = {for (final s in draft.mineableSites) '${s.locationId}:${s.method.name}': s};
+      expect(sites.keys, unorderedEquals(['strata_abe:hand', 'strata_hur:harvest', '${ashland.id}:remains']));
+      expect(sites['strata_abe:hand']!.yieldPercent, 6);
+      expect(sites['strata_hur:harvest']!.yieldPercent, isNull);
+    });
+
+    test('the API\'s own commodity kind comes first: a plant or remains also says '
+        'is_mineable', () {
+      CommodityDraft kindOf(Map<String, dynamic> extra) =>
+          parseCommodity({'key': 'K', 'name': 'K', ...extra}).commodity;
+      expect(kindOf({'kind': 'harvestable', 'is_mineable': true}).kind, 'harvestable');
+      expect(kindOf({'kind': 'remains', 'is_mineable': true}).kind, 'remains');
+      expect(kindOf({'kind': 'mineable', 'is_mineable': true}).kind, 'mineral');
+      expect(kindOf({'is_mineable': false}).kind, 'trade');
     });
   });
 }

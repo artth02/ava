@@ -20,7 +20,8 @@ import 'package:ava/core/ml/text_embedder.dart';
 import 'package:ava/game/data/db/database.dart';
 import 'package:ava/game/data/db/universe_db_locator.dart';
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
-import 'package:ava/game/domain/lore/lore_entities.dart' show EntityKind;
+import 'package:ava/game/data/lore/ingest/draft_rows.dart' show ImageDraft;
+import 'package:ava/game/domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 import 'package:ava/game/domain/lore/measure.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -93,6 +94,29 @@ class _BuilderAppState extends State<_BuilderApp> {
 /// One `attributes[]` entry, validated on the way in: the kind and measure
 /// must be known names and exactly one of number/text set (throws
 /// otherwise) — stage 1's contract, re-checked rather than trusted.
+/// One `images` entry, checked the way the ingest checked it (https only)
+/// so a hand-edited normalized.json can't slip a bad link in.
+EntityImagesCompanion _imageRow(Map<String, dynamic> i) {
+  final image = ImageDraft(
+    entityKind: EntityKind.values.byName(i['entityKind'] as String),
+    entityId: i['entityId'] as String,
+    url: i['url'] as String,
+    thumbnailUrl: i['thumbnailUrl'] as String?,
+    width: i['width'] as int?,
+    height: i['height'] as int?,
+    source: i['source'] as String,
+  );
+  return EntityImagesCompanion.insert(
+    entityKind: image.entityKind.name,
+    entityId: image.entityId,
+    url: image.url,
+    thumbnailUrl: Value(image.thumbnailUrl),
+    width: Value(image.width),
+    height: Value(image.height),
+    source: image.source,
+  );
+}
+
 EntityAttributesCompanion _attributeRow(Map<String, dynamic> a) {
   final kind = EntityKind.values.byName(a['entityKind'] as String);
   final measure = Measure.values.byName(a['measure'] as String);
@@ -191,6 +215,8 @@ Future<void> _build(void Function(String) log) async {
               grade: Value(i['grade'] as String?),
               manufacturerId: Value(i['manufacturerId'] as String?),
               description: i['description'] as String,
+              listed: Value(i['listed'] as bool),
+              baseVariant: Value(i['baseVariant'] as bool),
             ),
         ],
         mode: InsertMode.insertOrReplace,
@@ -225,6 +251,32 @@ Future<void> _build(void Function(String) log) async {
         ],
         mode: InsertMode.insertOrReplace,
       );
+      batch.insertAll(db.ports, [
+        for (final p in listOf('ports'))
+          PortsCompanion.insert(
+            ownerKind: EntityKind.values.byName(p['ownerKind'] as String).name,
+            ownerId: p['ownerId'] as String,
+            path: p['path'] as String,
+            parentPath: Value(p['parentPath'] as String?),
+            name: p['name'] as String,
+            category: Value(p['category'] as String?),
+            minSize: Value(p['minSize'] as int?),
+            maxSize: Value(p['maxSize'] as int?),
+            editable: p['editable'] as bool,
+            stockItemId: Value(p['stockItemId'] as String?),
+          ),
+      ]);
+      batch.insertAll(db.portTypes, [
+        for (final p in listOf('ports'))
+          for (final t in (p['types'] as List).cast<List<dynamic>>())
+            PortTypesCompanion.insert(
+              ownerKind: p['ownerKind'] as String,
+              ownerId: p['ownerId'] as String,
+              path: p['path'] as String,
+              type: t[0] as String,
+              subType: (t[1] as String?) ?? '',
+            ),
+      ]);
       batch.insertAll(
         db.locations,
         [
@@ -286,16 +338,63 @@ Future<void> _build(void Function(String) log) async {
         ],
       );
       batch.insertAll(
+        db.entityImages,
+        [for (final i in listOf('images')) _imageRow(i)],
+      );
+      batch.insertAll(db.blueprints, [
+        for (final b in listOf('blueprints'))
+          BlueprintsCompanion.insert(
+            id: b['id'] as String,
+            name: b['name'] as String,
+            nameNorm: b['nameNorm'] as String,
+            outputItemId: Value(b['outputItemId'] as String?),
+            outputType: b['outputType'] as String,
+            grade: Value(b['grade'] as String?),
+            craftSeconds: Value(b['craftSeconds'] as int?),
+            defaultAvailable: b['defaultAvailable'] as bool,
+          ),
+      ]);
+      batch.insertAll(db.blueprintIngredients, [
+        for (final i in listOf('blueprintIngredients'))
+          BlueprintIngredientsCompanion.insert(
+            blueprintId: i['blueprintId'] as String,
+            name: i['name'] as String,
+            kind: i['kind'] as String,
+            quantity: Value(i['quantity'] as int?),
+            quantityScu: Value((i['quantityScu'] as num?)?.toDouble()),
+          ),
+      ]);
+      batch.insertAll(db.missions, [
+        for (final m in listOf('missions'))
+          MissionsCompanion.insert(
+            id: m['id'] as String,
+            title: m['title'] as String,
+            giver: Value(m['giver'] as String?),
+            illegal: m['illegal'] as bool,
+          ),
+      ]);
+      batch.insertAll(db.blueprintDrops, [
+        for (final d in listOf('blueprintDrops'))
+          BlueprintDropsCompanion.insert(
+            blueprintId: d['blueprintId'] as String,
+            missionId: d['missionId'] as String,
+            poolId: d['poolId'] as String,
+            dropChance: (d['dropChance'] as num).toDouble(),
+            poolSize: d['poolSize'] as int,
+          ),
+      ]);
+      batch.insertAll(
         db.mineableSites,
         [
           for (final m in listOf('mineableSites'))
             MineableSitesCompanion.insert(
               commodityId: m['commodityId'] as String,
               locationId: m['locationId'] as String,
+              method: SiteMethod.values.byName(m['method'] as String).name,
+              yieldPercent: Value((m['yieldPercent'] as num?)?.toDouble()),
               note: m['note'] as String,
             ),
         ],
-        mode: InsertMode.insertOrReplace,
       );
       batch.insertAll(
         db.loreChunks,
@@ -327,6 +426,8 @@ Future<void> _build(void Function(String) log) async {
               key: 'attribution', value: kScWikiAttribution),
           CorpusMetaTableCompanion.insert(
               key: 'attributionMining', value: kStrataAttribution),
+          CorpusMetaTableCompanion.insert(
+              key: 'imageAttribution', value: kImageAttribution),
           CorpusMetaTableCompanion.insert(key: 'byteOrder', value: 'LE'),
           CorpusMetaTableCompanion.insert(
               key: 'embeddingDimensions', value: '${TextEmbedder.dimensions}'),
@@ -342,7 +443,10 @@ Future<void> _build(void Function(String) log) async {
 
     log('wrote $dbPath (${chunks.length} chunks, '
         '${listOf('items').length} items, ${listOf('ships').length} ships, '
+        '${listOf('ports').length} ports, '
         '${listOf('attributes').length} attributes, '
+        '${listOf('images').length} image links, '
+        '${listOf('blueprints').length} blueprints, ${listOf('blueprintDrops').length} blueprint drops, '
         '${listOf('commodities').length} commodities)');
   } finally {
     await embedder.dispose();

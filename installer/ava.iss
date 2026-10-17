@@ -92,10 +92,14 @@ end;
 
 { Uninstalling removes what A.V.A downloaded and saved (models, engines, settings).
   Updating never gets here: a new version installs over the old one. Pass /KEEPDATA to a
-  silent uninstall to keep the data, e.g. before a scripted reinstall. }
+  silent uninstall to keep the data, e.g. before a scripted reinstall.
+  The pilot profile (pilot\: the ships, cargo and blueprints A.V.A learned) is the pilot's own
+  and can't be downloaded again: the uninstaller asks, and keeps it unless told to delete it.
+  A silent uninstall keeps it. }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  Dir: string;
+  Dir, Pilot, Parked: string;
+  KeepPilot: Boolean;
 begin
   if CurUninstallStep <> usPostUninstall then
     Exit;
@@ -103,10 +107,32 @@ begin
     Exit;
 
   Dir := ExpandConstant('{#DataDir}');
+  Pilot := AddBackslash(Dir) + 'pilot';
+  KeepPilot := DirExists(Pilot) and (UninstallSilent or
+    (MsgBox('Also delete your pilot profile? It holds the ships, cargo and blueprints ' +
+      'A.V.A learned from you, and cannot be downloaded again.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES));
+  { Parked beside the data folder while it goes, then put back. }
+  Parked := ExtractFileDir(Dir) + '\ava-pilot-kept';
+  if KeepPilot and not RenameFile(Pilot, Parked) then
+  begin
+    Log('Could not set the pilot profile aside; keeping the whole data folder ' + Dir);
+    Exit;
+  end;
+
   if DelTree(Dir, True, True, True) then
     Log('Removed the A.V.A data folder ' + Dir)
   else
     Log('Could not remove the A.V.A data folder ' + Dir);
+
+  if KeepPilot then
+  begin
+    ForceDirectories(Dir);
+    if RenameFile(Parked, Pilot) then
+      Log('Kept the pilot profile ' + Pilot)
+    else
+      Log('The pilot profile is at ' + Parked);
+  end;
 #ifdef RemoveDataParent
   RemoveDir(ExtractFileDir(Dir));  { the "com.ava" folder, only if nothing else is in it }
 #endif

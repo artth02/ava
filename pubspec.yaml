@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.44.1+104
+version: 1.60.0+129
 
 environment:
   sdk: ^3.11.1
@@ -59,6 +59,7 @@ dependencies:
   sherpa_onnx: ^1.13.7
   archive: ^4.2.0            # zip/tar extraction for the dependency auto-installer
   flutter_onnxruntime: ^1.8.5
+  flutter_svg: ^2.3.0         # the per-type item icons (assets/game/glyphs)
 
 dev_dependencies:
   flutter_test:
@@ -95,6 +96,7 @@ flutter:
     - assets/game/samples/
     - assets/game/data/
     - assets/game/icons/
+    - assets/game/glyphs/
 
   fonts:
     # Inter: the app-wide UI font (OFL, see assets/fonts/inter/OFL.txt).

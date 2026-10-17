@@ -12,7 +12,7 @@ import '../../theme/ava_theme.dart';
 /// Main-page input: an addressed utterance ("AVA, toggle gear") runs the
 /// normal command/lore pipeline exactly like voice; a bare question goes
 /// straight to lore when it's on (`CommandRunner.ask`) — no prefix needed.
-/// Replies show up in the log panel above.
+/// The message and its reply show up in the chat above.
 class AskField extends ConsumerStatefulWidget {
   const AskField({super.key});
 
@@ -76,22 +76,34 @@ class _AskFieldState extends ConsumerState<AskField> {
   }
 }
 
+/// What a pending lore ask is waiting for ("Waiting for: size (1, 3)"), or
+/// null when nothing is pending. Shared by the chip above the field and the
+/// chat's "still waiting" note.
+String? pendingPromptText(AppL10n l10n, LoreSessionState state) =>
+    switch (state) {
+      AwaitingSlot(:final facet, :final options) =>
+        l10n.loreWaitingFor(_facetLabel(facet), options.join(', ')),
+      AwaitingLocation() => l10n.loreWaitingForLocation,
+      _ => null,
+    };
+
+String _facetLabel(Facet f) => switch (f) {
+      Facet.size => 'size',
+      Facet.grade => 'grade',
+      Facet.variant => 'variant',
+      Facet.ship => 'ship',
+    };
+
 /// The "which size?" follow-up prompt, shown above the field while a lore
 /// clarification is pending.
 class _PendingClarificationChip extends ConsumerWidget {
   const _PendingClarificationChip();
 
-  String _facetLabel(Facet f) => switch (f) {
-        Facet.size => 'size',
-        Facet.grade => 'grade',
-        Facet.variant => 'variant',
-        Facet.ship => 'ship',
-      };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(loreSessionStateProvider);
-    if (state is! AwaitingSlot) return const SizedBox.shrink();
+    final waiting = pendingPromptText(AppL10n.of(context), state);
+    if (waiting == null) return const SizedBox.shrink();
     final l10n = AppL10n.of(context);
 
     return Padding(
@@ -102,7 +114,7 @@ class _PendingClarificationChip extends ConsumerWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              l10n.loreWaitingFor(_facetLabel(state.facet), state.options.join(', ')),
+              waiting,
               style: TextStyle(color: AvaTheme.textDim, fontSize: 12),
             ),
           ),

@@ -6,11 +6,16 @@ library;
 import '../../../core/ml/text_embedder.dart';
 import '../../../core/text/natural_join.dart';
 import '../../../core/text/normalize.dart';
+import '../../../core/trace/command_trace.dart';
+import '../../domain/lore/passage_relevance.dart';
+import '../../domain/lore/exploration.dart';
 import '../../domain/lore/lore_entities.dart';
+import '../../domain/lore/question_parser.dart' show listHits;
 import '../db/database.dart';
+import 'blueprint_infos.dart';
 import 'chunk_vectors.dart';
 import 'entity_index.dart';
-import 'ingest/strata_mining_source.dart' show parseRelativeYield;
+import 'exploration_loader.dart';
 
 const _facetPriority = [Facet.size, Facet.grade, Facet.variant, Facet.ship];
 
@@ -36,10 +41,21 @@ const _itemMeasureFacts = [
   LoreAttribute.missileSpeed,
   LoreAttribute.tracking,
   LoreAttribute.radarSignature,
+  LoreAttribute.temperature,
+  LoreAttribute.damageReduction,
+  LoreAttribute.gforce,
+  LoreAttribute.radiation,
+  LoreAttribute.carryCapacity,
+  LoreAttribute.precision,
+  LoreAttribute.projectileSpeed,
+  LoreAttribute.weaponModifiers,
+  LoreAttribute.zoom,
 ];
 const _shipCrewFacts = [LoreAttribute.crew, LoreAttribute.cargo];
 const _shipMeasureFacts = [
   LoreAttribute.speed,
+  LoreAttribute.dps,
+  LoreAttribute.alphaDamage,
   LoreAttribute.shield,
   LoreAttribute.shieldRegen,
   LoreAttribute.hull,
@@ -80,6 +96,25 @@ const _countableRoleHeads = {
   'fighter', 'bomber', 'gunship', 'dropship', 'interceptor', 'corvette',
   'frigate', 'destroyer', 'tank', 'carrier', 'pathfinder',
 };
+
+/// Facets each kind breaks down and narrows by, in the order an overview
+/// uses them.
+const _kListFacets = {
+  ListKind.item: [ListFacet.type, ListFacet.maker, ListFacet.size, ListFacet.grade],
+  ListKind.ship: [ListFacet.role, ListFacet.maker],
+  ListKind.commodity: [ListFacet.type, ListFacet.method],
+  ListKind.blueprint: [ListFacet.type, ListFacet.giver, ListFacet.maker, ListFacet.start],
+  ListKind.location: [ListFacet.type],
+  ListKind.mission: [ListFacet.giver, ListFacet.illegal],
+  ListKind.terminal: <ListFacet>[],
+  ListKind.manufacturer: [ListFacet.makes],
+};
+
+/// The kinds a list request that names no kind is tried as, by its words.
+const _kImplicitKinds = [
+  ListKind.ship, ListKind.item, ListKind.commodity, ListKind.location, ListKind.manufacturer,
+  ListKind.mission, ListKind.terminal, ListKind.blueprint,
+];
 
 /// Scope words naming a whole kind (resolved in `_scopeFor`'s last step).
 const _kindNouns = {
@@ -131,6 +166,9 @@ class DriftLoreRepository implements LoreRepository {
 
   EntityIndex? _entityIndex;
   ChunkVectors? _vectors;
+
+  /// Everything a list question can list, built on the first one.
+  ExplorationIndex? _exploration;
   Map<String, Location> _locationsById = const {};
 
   /// Normalized role part -> ship ids: "Starter / Light Fighter" counts under
@@ -171,6 +209,14 @@ class DriftLoreRepository implements LoreRepository {
     return index.resolve(text, limit: limit);
   }
 
+  @override
+  PlacePath placeOf(String locationId) {
+    if (_entityIndex == null) {
+      throw StateError('DriftLoreRepository.warmUp() has not run yet.');
+    }
+    return _pathFor(locationId);
+  }
+
   /// The entity ids a group hit ([isGroupId]) stands for.
   List<String> _members(EntityHit hit) {
     final index = _entityIndex;
@@ -179,15 +225,37 @@ class DriftLoreRepository implements LoreRepository {
   }
 
   @override
-  Future<LoreContext> retrieve(QuestionFrame frame) async {
+  Future<LoreContext> retrieve(QuestionFrame frame, {TraceRecorder? trace}) async {
+    if (frame.listing case final request?) {
+      final index = _exploration ??= await _timed<ExplorationIndex>(
+          trace, 'Index', () => loadExplorationIndex(_db),
+          detail: (i) => '${ListKind.values.fold<int>(0, (n, k) => n + i.all(k).length)} things');
+      return _timed(trace, 'List', () async => _listed(frame, request, index),
+          detail: (ctx) => '${ctx.list?.total ?? 0} found');
+    }
     final ranking = frame.ranking;
     if (ranking != null && ranking.attribute.rankMeasure != null) {
-      return _rankedByMeasure(frame, ranking);
+      return _timed(trace, 'Rank', () => _rankedByMeasure(frame, ranking),
+          detail: (ctx) => '${ctx.candidates.length} ranked');
     }
-    final candidates = await _buildCandidates(frame);
+    final candidates = await _timed(trace, 'Candidates', () => _buildCandidates(frame),
+        detail: (cs) => '${cs.length} found');
     final missing = _missingFacets(frame, candidates);
-    final passages = await _retrievePassages(frame, candidates);
+    final passages = await _retrievePassages(frame, candidates, trace);
+    return _timed(trace, 'Places', () => _withPlaces(frame, candidates, missing, passages, ranking),
+        detail: (ctx) => '${ctx.mineSites.length} sites, ${ctx.listings.length} listings, '
+            '${ctx.blueprints.length} blueprints');
+  }
 
+  /// [body] as a [trace] step when there's a trace to record into.
+  static Future<T> _timed<T>(TraceRecorder? trace, String label, Future<T> Function() body,
+          {String Function(T result)? detail}) =>
+      trace == null ? body() : trace.step(label, body, detail: detail);
+
+  /// Where the candidates are sold, mined or carried, and the answer's
+  /// reference place.
+  Future<LoreContext> _withPlaces(QuestionFrame frame, List<LoreCandidate> candidates,
+      List<Facet> missing, List<LorePassage> passages, Ranking? ranking) async {
     var listings = const <ShopListing>[];
     var stockOnShips = const <String>[];
     var mineSites = const <MineSite>[];
@@ -233,6 +301,20 @@ class DriftLoreRepository implements LoreRepository {
       mineSites = mineSites.reversed.toList();
     }
 
+    // Blueprints, broadly too: those that make an item candidate, and a
+    // blueprint named on its own (with any other sharing its name).
+    final blueprints = await _blueprintsFor(
+      itemIds: itemIds,
+      names: [
+        for (final c in candidates)
+          if (c.ref.kind == EntityKind.blueprint) normalizeName(c.ref.name),
+      ],
+    );
+    final counts = candidates.isEmpty && frame.askedAbout.contains(LoreAttribute.blueprint)
+        ? await _db.blueprintCounts()
+        : null;
+
+    final near = frame.near;
     return LoreContext(
       frame: frame,
       candidates: candidates,
@@ -241,7 +323,297 @@ class DriftLoreRepository implements LoreRepository {
       listings: listings,
       mineSites: mineSites,
       stockOnShips: stockOnShips,
+      blueprints: blueprints,
+      blueprintOverview: counts == null
+          ? null
+          : BlueprintOverview(total: counts.total, defaultCount: counts.defaultCount),
+      origin: near == null ? null : _pathFor(near.id),
     );
+  }
+
+  /// Each blueprint making one of [itemIds] or named one of [names], with its
+  /// ingredients and the missions that can award it (best chance first).
+  Future<List<BlueprintInfo>> _blueprintsFor({
+    required List<String> itemIds,
+    required List<String> names,
+  }) async {
+    if (itemIds.isEmpty && names.isEmpty) return const [];
+    return loadBlueprintInfos(_db, [
+      if (itemIds.isNotEmpty) ...await _db.blueprintsMaking(itemIds),
+      if (names.isNotEmpty) ...await _db.blueprintsNamed(names),
+    ]);
+  }
+
+  Future<List<LoreCandidate>> _blueprintCandidates(List<BlueprintRow> rows) async => [
+        for (final b in rows)
+          LoreCandidate(
+            ref: EntityRef(kind: EntityKind.blueprint, id: b.id, name: b.name),
+            facts: {
+              'name': b.name,
+              'type': b.outputType,
+              if (b.grade != null) LoreAttribute.grade.factKey: b.grade!,
+            },
+          ),
+      ];
+
+  // ---- lists: "list me some blueprints" -----------------------------------
+
+  /// A list question's set: the request resolved into a query (unless a
+  /// follow-up brought one already), run, and summarised.
+  LoreContext _listed(QuestionFrame frame, ListRequest request, ExplorationIndex index) {
+    final resolved = request.query == null ? _listQuery(frame, request, index) : null;
+    final query = request.query ?? resolved?.query;
+    if (query == null) {
+      return LoreContext(
+        frame: frame,
+        list: const ListResult(
+            query: ListQuery(ListKind.item), label: '', entries: [], namesNothing: true),
+      );
+    }
+    final unmatched = resolved?.unmatched ?? const <String>[];
+    final placeFacet = placeFacetFor(query.kind, request.verb);
+    // Things of one name listed once (the corpus holds a ship twice when
+    // it flies in two modes, a part once per ship it's built for).
+    List<Explorable> distinct(List<Explorable> all) {
+      final seen = <String>{};
+      return [for (final e in all) if (seen.add(e.name)) e];
+    }
+
+    var matches = distinct(index.run(query));
+    // "… by speed" that nothing has, or the kind's own key stat.
+    final sortKey = _listSortKey(query, request, matches);
+    final sorted = query.sortedBy(sortKey);
+    if (sortKey != query.sortKey) matches = distinct(index.run(sorted));
+
+    final facets = _kListFacets[query.kind] ?? const <ListFacet>[];
+    final open = [for (final f in facets) if (!sorted.filters.containsKey(f)) f];
+    ListFacet? breakdownFacet;
+    var breakdown = const <({String value, String label, int count})>[];
+    for (final f in open) {
+      final rows = index.breakdown(matches, f);
+      if (rows.length > 1) {
+        breakdownFacet = f;
+        breakdown = rows;
+        break;
+      }
+    }
+    final next = [
+      for (final f in open)
+        if (f != ListFacet.start && index.breakdown(matches, f).length > 1) f,
+    ].take(2).toList();
+    final starts = query.kind == ListKind.blueprint && !sorted.filters.containsKey(ListFacet.start)
+        ? matches.where((e) => e.facets.containsKey(ListFacet.start)).length
+        : 0;
+
+    // Nothing: say what the same list without its last filter has.
+    ({String label, int total})? broader;
+    if (matches.isEmpty && sorted.filters.isNotEmpty) {
+      final wider = sorted.without(sorted.filters.keys.last);
+      broader = (label: _listLabel(wider, request.verb), total: distinct(index.run(wider)).length);
+    }
+
+    return LoreContext(
+      frame: frame,
+      list: ListResult(
+        query: sorted,
+        label: _listLabel(sorted, request.verb),
+        entries: [
+          for (final e in matches)
+            ListEntry(
+              id: e.id,
+              name: e.name,
+              keyText: sortKey == null ? null : listKeyText(sortKey, e.sort[sortKey]),
+            ),
+        ],
+        sortHeading: sortKey == null || !matches.any((e) => e.sort[sortKey] != null)
+            ? null
+            : listSortHeading(sortKey),
+        breakdownFacet: breakdownFacet,
+        breakdown: [
+          for (final r in breakdown.take(kBreakdownShown)) (label: r.label, count: r.count),
+        ],
+        nextFacets: next,
+        narrowers: index.narrowersFor(query.kind, matches, facets.toSet()),
+        startCount: starts == 0 ? null : starts,
+        unmatched: unmatched,
+        broader: broader,
+        placeFacet: placeFacet,
+        overview: request.kinds,
+      ),
+    );
+  }
+
+  /// What a list request asks for, or null when it names nothing listable.
+  /// The kind comes from its first kind noun, else its verb ("what can I
+  /// *mine*"), else a family or group it names, else the first kind whose
+  /// phrases it uses; filters from its words, its family/group hit, its
+  /// size/grade slots, the place it names and an ingredient.
+  ({ListQuery query, List<String> unmatched})? _listQuery(
+      QuestionFrame frame, ListRequest request, ExplorationIndex index) {
+    final hits = listHits(frame.entityHits);
+    bool isSet(EntityHit h) => h.family != null && h.ref.id == h.family;
+    // "Laser repeaters": a family said in the plural, resolved in the singular.
+    final setHit = hits.where(isSet).firstOrNull ??
+        resolveEntities(singularWords(request.words)).where(isSet).firstOrNull;
+    final place = hits.where((h) => h.ref.kind == EntityKind.location).firstOrNull?.ref ?? frame.near;
+    final words = request.words;
+
+    var kind = switch (request.verb) {
+      ListVerb.craft => ListKind.blueprint,
+      ListVerb.mine => ListKind.commodity,
+      ListVerb.sell when request.kind == null => ListKind.commodity,
+      _ => request.kind,
+    };
+    kind ??= switch (setHit?.ref.kind) {
+      EntityKind.ship => ListKind.ship,
+      EntityKind.item => ListKind.item,
+      _ => null,
+    };
+    kind ??= request.verb == ListVerb.buy ? ListKind.item : null;
+    kind ??= _kImplicitKinds.where((k) => index.names(k, words)).firstOrNull;
+    if (kind == null) return null;
+
+    var query = ListQuery(kind);
+    final found = index.resolve(kind, words);
+    for (final v in found.values) {
+      query = query.narrowed(v);
+    }
+    if (setHit != null) {
+      final label = _plural(setHit.ref.name);
+      if (isGroupId(setHit.ref.id)) {
+        query = query.narrowed(FacetValue(ListFacet.member, _members(setHit).toSet(), label));
+      } else {
+        // A family hit names the line across makers ("WeaponGun:LaserRepeater");
+        // a thing's family is one maker's ("KLWE:WeaponGun:LaserRepeater").
+        final families = {
+          for (final f in index.valuesOf(kind, ListFacet.family))
+            if (f == setHit.family || f.endsWith(':${setHit.family}')) f,
+        };
+        query = query.narrowed(FacetValue(ListFacet.family, families, label));
+      }
+    }
+    if (kind == ListKind.item || kind == ListKind.blueprint) {
+      if (frame.slots[Facet.size] case final size?) {
+        query = query.narrowed(FacetValue(ListFacet.size, {size}, 'size $size'));
+      }
+      if (frame.slots[Facet.grade] case final grade?) {
+        query = query.narrowed(FacetValue(ListFacet.grade, {grade}, 'grade $grade'));
+      }
+    }
+    if (place != null) {
+      if (placeFacetFor(kind, request.verb) case final facet?) {
+        query = query.narrowed(FacetValue(facet, {place.id}, place.name));
+      }
+    }
+    if (kind == ListKind.blueprint) {
+      // "Blueprints that need Hadanite": what it's made from.
+      for (final h in hits) {
+        if (!isSet(h) && (h.ref.kind == EntityKind.commodity || h.ref.kind == EntityKind.item)) {
+          query = query.narrowed(
+              FacetValue(ListFacet.ingredient, {normalizeName(h.ref.name)}, h.ref.name));
+        }
+      }
+    }
+    // A role or category word the data has none of ("Drake bombers" with no
+    // bomber roles) is a filter nothing passes, not a word to drop.
+    for (final w in found.rest) {
+      if (kListKindNouns.containsKey(w) || firstListNoun(w) == null) continue;
+      if (index.names(kind, w)) continue;
+      query = kind == ListKind.ship
+          ? query.narrowed(FacetValue(ListFacet.role, const {}, w))
+          : query.narrowed(FacetValue(ListFacet.type, const {}, w.endsWith('s') ? w : '${w}s'));
+    }
+    // Words that named nothing, besides filler and the list nouns themselves.
+    final unmatched = [
+      for (final w in found.rest)
+        if (!kListFillerWords.contains(w) &&
+            !kListKindNouns.containsKey(w) &&
+            !kShipRoleHeads.contains(w) &&
+            firstListNoun(w) == null &&
+            !RegExp(r'^\d+$').hasMatch(w) &&
+            !kAttributeWords.contains(w))
+          w,
+    ];
+    return (query: query, unmatched: unmatched);
+  }
+
+  /// "… by speed" when anything listed has it; else the kind's key stat: a
+  /// weapon's DPS, a shield's HP, a fighter's DPS, a freighter's cargo, any
+  /// other ship's speed, an ore's yield where the pilot asked, a trade
+  /// good's best price. Null when the list has no one stat in common.
+  String? _listSortKey(ListQuery query, ListRequest request, List<Explorable> matches) {
+    final asked = request.sortKey;
+    if (asked != null && matches.any((e) => e.sort.containsKey(asked))) return asked;
+    String? common(Map<String, String> keyOf) {
+      final keys = {
+        for (final e in matches)
+          for (final t in e.facets[ListFacet.type] ?? const <String>{}) keyOf[t],
+      };
+      return keys.length == 1 ? keys.single : null;
+    }
+
+    switch (query.kind) {
+      case ListKind.item:
+        return common(kItemKeyMeasure);
+      case ListKind.blueprint:
+        return common(kBlueprintKeyMeasure);
+      case ListKind.ship:
+        final roles = {for (final e in matches) ...?e.facets[ListFacet.role]};
+        bool all(RegExp r) => roles.isNotEmpty && roles.every(r.hasMatch);
+        if (all(RegExp(r'fighter|bomber|gunship|interceptor|combat|frigate|destroyer|corvette'))) {
+          return 'dps';
+        }
+        if (all(RegExp(r'freight|cargo|hauling|transport'))) return 'cargoScu';
+        return 'speedMax';
+      case ListKind.commodity:
+        final at = query.filters[ListFacet.place];
+        if (at != null && at.length == 1) return yieldKey(at.single);
+        return kSortSellPrice;
+      case ListKind.mission:
+        return kSortBlueprints;
+      case ListKind.manufacturer:
+        return kSortProducts;
+      case ListKind.location || ListKind.terminal:
+        return null;
+    }
+  }
+
+  /// "Drake ships", "size 3 laser repeaters", "helmet blueprints from
+  /// Vaughn missions", "ores in Pyro".
+  String _listLabel(ListQuery q, ListVerb? verb) {
+    final l = q.labels;
+    final core = switch (q.kind) {
+      ListKind.item => l[ListFacet.type] ?? l[ListFacet.family] ?? l[ListFacet.member] ?? 'items',
+      ListKind.blueprint =>
+        '${l[ListFacet.type] ?? l[ListFacet.family] ?? l[ListFacet.member] ?? ''} blueprints'.trim(),
+      ListKind.ship => l[ListFacet.role] == null
+          ? l[ListFacet.member] ?? 'ships'
+          : _rolePlural(l[ListFacet.role]!),
+      ListKind.commodity => l[ListFacet.type] ?? 'commodities',
+      ListKind.location => l[ListFacet.type] ?? 'places',
+      ListKind.mission => 'missions',
+      ListKind.terminal => 'terminals',
+      ListKind.manufacturer => 'manufacturers',
+    };
+    final before = [
+      if (q.kind == ListKind.mission) ?l[ListFacet.illegal],
+      if (q.kind == ListKind.mission) ?l[ListFacet.giver],
+      ?l[ListFacet.maker],
+      ?l[ListFacet.size],
+      ?l[ListFacet.grade],
+    ];
+    final after = [
+      if (l[ListFacet.place] case final p?) q.kind == ListKind.terminal ? 'at $p' : 'in $p',
+      if (l[ListFacet.soldAt] case final p?) 'sold at $p',
+      if (l[ListFacet.boughtAt] case final p?) 'you can sell at $p',
+      ?l[ListFacet.method],
+      if (q.kind == ListKind.blueprint)
+        if (l[ListFacet.giver] case final g?) 'from $g missions',
+      ?l[ListFacet.start],
+      if (l[ListFacet.ingredient] case final i?) 'that need $i',
+      if (l[ListFacet.makes] case final m?) 'that make $m',
+    ];
+    return [...before, core, ...after].join(' ');
   }
 
   // ---- rankings ---------------------------------------------------------
@@ -383,7 +755,7 @@ class DriftLoreRepository implements LoreRepository {
     final seen = <String>{};
     return [
       for (final l in priced)
-        if (seen.add(l.locationChain.firstOrNull ?? l.shopName)) l,
+        if (seen.add(l.path.place?.id ?? l.shopName)) l,
     ];
   }
 
@@ -424,6 +796,8 @@ class DriftLoreRepository implements LoreRepository {
       case EntityKind.location:
         final locations = await _db.locationsByIds([topHit.ref.id]);
         return _locationCandidates(locations);
+      case EntityKind.blueprint:
+        return _blueprintCandidates(await _db.blueprintsByIds([topHit.ref.id]));
     }
   }
 
@@ -489,10 +863,11 @@ class DriftLoreRepository implements LoreRepository {
 
   /// "laser repeater" for a `KLWE:WeaponGun:LaserRepeater` gun — the weapon
   /// line `parseItem` keys the family on, which reads far better in an answer
-  /// than the API's generic `type` ("WeaponGun" -> "gun"). Weapons only: for
-  /// other kinds the family's last segment is a coarse `sub_type`.
+  /// than the API's generic `type` ("WeaponGun" -> "gun"). Weapons only (a
+  /// personal one's line is "sniper rifle"): for other kinds the family's
+  /// last segment is a coarse `sub_type`.
   static String? _weaponClass(Item i) {
-    if (i.kind != ItemKind.weaponGun.name) return null;
+    if (i.kind != ItemKind.weaponGun.name && i.kind != ItemKind.fpsWeapon.name) return null;
     final parts = i.family.split(':');
     if (parts.length < 3 || parts.last == 'Generic') return null;
     final camel = parts.last;
@@ -618,7 +993,7 @@ class DriftLoreRepository implements LoreRepository {
   // ---- passages ---------------------------------------------------------
 
   Future<List<LorePassage>> _retrievePassages(
-      QuestionFrame frame, List<LoreCandidate> candidates) async {
+      QuestionFrame frame, List<LoreCandidate> candidates, TraceRecorder? trace) async {
     final embedder = _embedder;
     final vectors = _vectors;
     if (embedder == null || vectors == null) return const [];
@@ -636,9 +1011,14 @@ class DriftLoreRepository implements LoreRepository {
             : frame.rawText;
     if (queryText.trim().isEmpty) return const [];
 
-    final query = await embedder.embed(queryText);
+    final query = await _timed(trace, 'Embed question', () => embedder.embed(queryText),
+        detail: (_) => '"$queryText"');
     final boostRefs = candidates.map((c) => c.ref.id).toSet();
-    var hits = vectors.topK(query, boostRefs: boostRefs);
+    List<({int id, String kind, String? entityRef, double score})> search() =>
+        vectors.topK(query, boostRefs: boostRefs);
+    var hits = trace == null
+        ? search()
+        : trace.stepSync('Vector search', search, detail: (_) => '${vectors.length} chunks');
     if (frame.kind == QuestionKind.identifyShip) {
       hits = hits.where((h) => h.kind == 'ship').toList(growable: false);
     }
@@ -646,9 +1026,14 @@ class DriftLoreRepository implements LoreRepository {
 
     final chunks = await _db.chunksByIds(hits.map((h) => h.id));
     final byId = {for (final c in chunks) c.id: c};
+    // Nothing named resolved: a passage is the whole answer, so it must be
+    // about what was asked, not merely close to it ("what are my
+    // blueprints?" once got the Code Blue Apparel article).
+    final standsAlone = candidates.isEmpty && frame.kind != QuestionKind.identifyShip;
     return [
       for (final h in hits)
-        if (byId[h.id] case final chunk?)
+        if (byId[h.id] case final chunk?
+            when !standsAlone || passageAnswers(title: chunk.title, question: frame.rawText))
           LorePassage(
             chunkId: chunk.id,
             title: chunk.title,
@@ -677,7 +1062,7 @@ class DriftLoreRepository implements LoreRepository {
       for (final r in rows)
         ShopListing(
           shopName: r.shopName,
-          locationChain: _chainFor(r.locationId),
+          path: r.locationId == null ? PlacePath.none : _pathFor(r.locationId!),
           priceBuy: r.priceBuy,
           priceSell: r.priceSell,
           priceRent: r.priceRent,
@@ -686,41 +1071,47 @@ class DriftLoreRepository implements LoreRepository {
   }
 
   /// Richest sites first, one entry per place — the same belt can appear once
-  /// per mining method (ship/ROC/hand), and the answer lists places, not
-  /// methods.
+  /// per method (ship/ROC/hand), and the answer lists places, not methods:
+  /// the richest row stands for the place, and the others' methods ride
+  /// along ([MineSite.alsoBy]) so "mined by ship or ROC" stays true.
   Future<List<MineSite>> _mineSites(List<String> commodityIds) async {
-    final byPlace = <String, MineSite>{};
+    final byPlace = <String, List<MineableSiteRow>>{};
     for (final id in commodityIds) {
       for (final s in await _db.sitesFor(id)) {
-        final site = MineSite(
-          locationChain: _chainFor(s.locationId),
-          note: s.note,
-          relativeYield: parseRelativeYield(s.note),
-        );
-        final place = site.locationChain.isEmpty ? s.locationId : site.locationChain.first;
-        final kept = byPlace[place];
-        if (kept == null || (site.relativeYield ?? -1) > (kept.relativeYield ?? -1)) {
-          byPlace[place] = site;
-        }
+        (byPlace[s.locationId] ??= []).add(s);
       }
     }
-    return byPlace.values.toList()
-      ..sort((a, b) => (b.relativeYield ?? -1).compareTo(a.relativeYield ?? -1));
+    final sites = [
+      for (final rows in byPlace.values)
+        () {
+          final best = rows.reduce(
+              (a, b) => (b.yieldPercent ?? -1) > (a.yieldPercent ?? -1) ? b : a);
+          return MineSite(
+            path: _pathFor(best.locationId),
+            note: best.note,
+            relativeYield: best.yieldPercent,
+            method: best.method,
+            alsoBy: {for (final r in rows) r.method}..remove(best.method),
+          );
+        }(),
+    ];
+    return sites..sort((a, b) => (b.relativeYield ?? -1).compareTo(a.relativeYield ?? -1));
   }
 
-  /// Nearest-first ancestor chain ("Levski", "Delamar", "Nyx") walked in
+  /// Nearest-first ancestor path ("Magda", "Hurston", "Stanton") walked in
   /// memory over the cached [_locationsById] map — a few hundred rows, no
-  /// per-call query.
-  List<String> _chainFor(String? locationId) {
-    final chain = <String>[];
-    var id = locationId;
-    var guard = 0;
-    while (id != null && guard++ < 10) {
+  /// per-call query. Stage 1's integrity check rejects parent cycles; the
+  /// seen-set only keeps a hand-edited corpus from looping.
+  PlacePath _pathFor(String locationId) {
+    final nodes = <PlaceNode>[];
+    final seen = <String>{};
+    String? id = locationId;
+    while (id != null && seen.add(id)) {
       final loc = _locationsById[id];
       if (loc == null) break;
-      chain.add(loc.name);
+      nodes.add(PlaceNode(id: loc.id, name: loc.name, kind: loc.kind));
       id = loc.parentId;
     }
-    return chain;
+    return PlacePath(nodes);
   }
 }

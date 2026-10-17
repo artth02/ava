@@ -135,17 +135,17 @@ abstract class AppL10n {
   /// **'Not injected'**
   String get commandStatusNotInjected;
 
-  /// No description provided for @commandStatusIdle.
+  /// No description provided for @commandStatusFailed.
   ///
   /// In en, this message translates to:
-  /// **'Idle'**
-  String get commandStatusIdle;
+  /// **'Not run'**
+  String get commandStatusFailed;
 
-  /// No description provided for @commandWaiting.
+  /// No description provided for @commandStatusIgnored.
   ///
   /// In en, this message translates to:
-  /// **'No command executed yet'**
-  String get commandWaiting;
+  /// **'Ignored'**
+  String get commandStatusIgnored;
 
   /// No description provided for @keyHoldTag.
   ///
@@ -159,11 +159,77 @@ abstract class AppL10n {
   /// **'not pressed'**
   String get commandNotPressed;
 
-  /// No description provided for @logPanelToggle.
+  /// No description provided for @chatTab.
   ///
   /// In en, this message translates to:
-  /// **'Logs'**
-  String get logPanelToggle;
+  /// **'Chat'**
+  String get chatTab;
+
+  /// No description provided for @chatEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask A.V.A anything, or say a command.'**
+  String get chatEmpty;
+
+  /// No description provided for @chatCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact view'**
+  String get chatCollapse;
+
+  /// No description provided for @chatExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the chat'**
+  String get chatExpand;
+
+  /// No description provided for @chatVoiceInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken'**
+  String get chatVoiceInput;
+
+  /// No description provided for @chatTypedInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed'**
+  String get chatTypedInput;
+
+  /// No description provided for @chatNeedsCallWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Lore is off, so I only take commands. Start with a call word, like \"AVA, landing gear down\".'**
+  String get chatNeedsCallWord;
+
+  /// No description provided for @chatLoreUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'I can\'t answer questions right now: lore is off or the universe data isn\'t installed. Check it in the game\'s configuration.'**
+  String get chatLoreUnavailable;
+
+  /// No description provided for @chatUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get chatUndo;
+
+  /// No description provided for @chatUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get chatUndone;
+
+  /// No description provided for @chatStillWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'I still need an answer to my question. {prompt}'**
+  String chatStillWaiting(String prompt);
+
+  /// No description provided for @chatIgnoredNoCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'No commands are turned on. Turn them on under Keybinds in the game\'s configuration.'**
+  String get chatIgnoredNoCommands;
 
   /// No description provided for @appTagline.
   ///
@@ -919,77 +985,17 @@ abstract class AppL10n {
     String chunkCount,
   );
 
-  /// No description provided for @loreModelSectionLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Generation'**
-  String get loreModelSectionLabel;
-
-  /// No description provided for @loreModelHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Phrases answers from the retrieved facts. Without this, replies use a fixed template · still grounded, just less natural.'**
-  String get loreModelHint;
-
-  /// No description provided for @loreModelFast.
-  ///
-  /// In en, this message translates to:
-  /// **'Fast · Qwen3-0.6B (default)'**
-  String get loreModelFast;
-
-  /// No description provided for @loreModelQuality.
-  ///
-  /// In en, this message translates to:
-  /// **'Quality · Qwen3-1.7B'**
-  String get loreModelQuality;
-
-  /// No description provided for @loreLlmStatusReady.
-  ///
-  /// In en, this message translates to:
-  /// **'LLM: ready'**
-  String get loreLlmStatusReady;
-
-  /// No description provided for @loreLlmStatusStarting.
-  ///
-  /// In en, this message translates to:
-  /// **'LLM: starting…'**
-  String get loreLlmStatusStarting;
-
-  /// No description provided for @loreLlmStatusIdle.
-  ///
-  /// In en, this message translates to:
-  /// **'LLM: installed'**
-  String get loreLlmStatusIdle;
-
-  /// No description provided for @loreLlmStatusFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'LLM: unavailable'**
-  String get loreLlmStatusFailed;
-
-  /// No description provided for @loreLlmStatusNotInstalled.
-  ///
-  /// In en, this message translates to:
-  /// **'LLM: not installed'**
-  String get loreLlmStatusNotInstalled;
-
-  /// No description provided for @loreReplyLanguageLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply language'**
-  String get loreReplyLanguageLabel;
-
-  /// No description provided for @loreReplyLanguageHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Lore answers only · command confirmations and speech recognition stay English. Template-mode answers stay English too.'**
-  String get loreReplyLanguageHint;
-
   /// No description provided for @loreWaitingFor.
   ///
   /// In en, this message translates to:
   /// **'Waiting for: {facet} ({options})'**
   String loreWaitingFor(String facet, String options);
+
+  /// No description provided for @loreWaitingForLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your location: name a planet, moon or station'**
+  String get loreWaitingForLocation;
 
   /// No description provided for @loreCancelAction.
   ///
@@ -1075,6 +1081,12 @@ abstract class AppL10n {
   /// **'Expired'**
   String get loreTraceOutcomeExpired;
 
+  /// No description provided for @loreTraceOutcomeNoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Noted'**
+  String get loreTraceOutcomeNoted;
+
   /// No description provided for @loreTraceSources.
   ///
   /// In en, this message translates to:
@@ -1087,11 +1099,815 @@ abstract class AppL10n {
   /// **'Facts used'**
   String get loreTraceUsedFacts;
 
+  /// No description provided for @loreTraceStages.
+  ///
+  /// In en, this message translates to:
+  /// **'Time by stage'**
+  String get loreTraceStages;
+
+  /// No description provided for @loreTraceStageSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'skipped'**
+  String get loreTraceStageSkipped;
+
   /// No description provided for @loreLatencyMs.
   ///
   /// In en, this message translates to:
   /// **'{ms} ms'**
   String loreLatencyMs(int ms);
+
+  /// No description provided for @loreShowPicturesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show pictures'**
+  String get loreShowPicturesTitle;
+
+  /// No description provided for @loreShowPicturesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer. Without one, an item shows an icon of its type (icons by game-icons.net, CC BY 3.0).'**
+  String get loreShowPicturesSubtitle;
+
+  /// Main page tab beside Chat and Logs: the pilot's ships, cargo, items and blueprints.
+  ///
+  /// In en, this message translates to:
+  /// **'Hangar'**
+  String get hangarTab;
+
+  /// No description provided for @hangarTabShips.
+  ///
+  /// In en, this message translates to:
+  /// **'Ships'**
+  String get hangarTabShips;
+
+  /// No description provided for @hangarTabCargo.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo'**
+  String get hangarTabCargo;
+
+  /// No description provided for @hangarTabItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get hangarTabItems;
+
+  /// No description provided for @hangarTabBlueprints.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprints'**
+  String get hangarTabBlueprints;
+
+  /// No description provided for @hangarTabHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get hangarTabHistory;
+
+  /// No description provided for @hangarNoCorpus.
+  ///
+  /// In en, this message translates to:
+  /// **'The Hangar needs the universe data. Check Configuration, Lore.'**
+  String get hangarNoCorpus;
+
+  /// No description provided for @hangarSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name'**
+  String get hangarSearchHint;
+
+  /// No description provided for @hangarAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get hangarAdd;
+
+  /// No description provided for @hangarAddShip.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a ship'**
+  String get hangarAddShip;
+
+  /// No description provided for @hangarAddCargo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add cargo'**
+  String get hangarAddCargo;
+
+  /// No description provided for @hangarAddItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an item'**
+  String get hangarAddItem;
+
+  /// No description provided for @hangarAddBlueprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a blueprint'**
+  String get hangarAddBlueprint;
+
+  /// No description provided for @hangarRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get hangarRemove;
+
+  /// No description provided for @hangarNoShips.
+  ///
+  /// In en, this message translates to:
+  /// **'No ships yet. Add one here, or tell A.V.A \"I bought a Gladius\".'**
+  String get hangarNoShips;
+
+  /// No description provided for @hangarNoCargo.
+  ///
+  /// In en, this message translates to:
+  /// **'No cargo yet. Add some here, or tell A.V.A \"I mined 32 SCU of Iron\".'**
+  String get hangarNoCargo;
+
+  /// No description provided for @hangarNoItems.
+  ///
+  /// In en, this message translates to:
+  /// **'No items yet. Add one here, or tell A.V.A \"I got a Medical Pen\".'**
+  String get hangarNoItems;
+
+  /// No description provided for @hangarNoBlueprints.
+  ///
+  /// In en, this message translates to:
+  /// **'No blueprints yet. Add one here, or tell A.V.A \"I got the Killshot Rifle blueprint\".'**
+  String get hangarNoBlueprints;
+
+  /// No description provided for @hangarNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recorded yet.'**
+  String get hangarNoHistory;
+
+  /// No description provided for @hangarPickShip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a ship to see its loadout.'**
+  String get hangarPickShip;
+
+  /// No description provided for @hangarNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname'**
+  String get hangarNickname;
+
+  /// No description provided for @hangarResetStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to stock'**
+  String get hangarResetStock;
+
+  /// No description provided for @hangarRemoveShip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove ship'**
+  String get hangarRemoveShip;
+
+  /// Badge on a loadout port holding a part the pilot fitted (not stock).
+  ///
+  /// In en, this message translates to:
+  /// **'YOURS'**
+  String get hangarYours;
+
+  /// No description provided for @hangarEmptyPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get hangarEmptyPort;
+
+  /// No description provided for @hangarNoLoadout.
+  ///
+  /// In en, this message translates to:
+  /// **'No swappable parts on record for this ship.'**
+  String get hangarNoLoadout;
+
+  /// No description provided for @hangarPickPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a part'**
+  String get hangarPickPart;
+
+  /// No description provided for @hangarStockOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to stock: {name}'**
+  String hangarStockOption(String name);
+
+  /// No description provided for @hangarNoParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the data fits this port.'**
+  String get hangarNoParts;
+
+  /// No description provided for @hangarPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} aUEC'**
+  String hangarPrice(String price);
+
+  /// No description provided for @hangarScu.
+  ///
+  /// In en, this message translates to:
+  /// **'{scu} SCU'**
+  String hangarScu(String scu);
+
+  /// No description provided for @hangarSellFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Best sale: {value} aUEC at {where}'**
+  String hangarSellFor(String value, String where);
+
+  /// No description provided for @hangarNoBuyer.
+  ///
+  /// In en, this message translates to:
+  /// **'No terminal buys it.'**
+  String get hangarNoBuyer;
+
+  /// No description provided for @hangarAmountScu.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount (SCU)'**
+  String get hangarAmountScu;
+
+  /// No description provided for @hangarQuantity.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity'**
+  String get hangarQuantity;
+
+  /// No description provided for @hangarAllKinds.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get hangarAllKinds;
+
+  /// Badge on a blueprint the pilot has.
+  ///
+  /// In en, this message translates to:
+  /// **'OWNED'**
+  String get hangarOwned;
+
+  /// No description provided for @hangarDefaultBlueprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Available from the start.'**
+  String get hangarDefaultBlueprint;
+
+  /// No description provided for @hangarDropsFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Can drop from'**
+  String get hangarDropsFrom;
+
+  /// No description provided for @hangarNoDrops.
+  ///
+  /// In en, this message translates to:
+  /// **'No mission drops on record.'**
+  String get hangarNoDrops;
+
+  /// No description provided for @hangarNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs'**
+  String get hangarNeeds;
+
+  /// No description provided for @hangarUndoRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Something changed it since: undo the later change first.'**
+  String get hangarUndoRefused;
+
+  /// History row: the change came from something the pilot said aloud.
+  ///
+  /// In en, this message translates to:
+  /// **'said'**
+  String get hangarSourceVoice;
+
+  /// No description provided for @hangarSourceTyped.
+  ///
+  /// In en, this message translates to:
+  /// **'typed'**
+  String get hangarSourceTyped;
+
+  /// No description provided for @hangarSourceManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Hangar'**
+  String get hangarSourceManual;
+
+  /// Power mode: shields on, quantum drive off.
+  ///
+  /// In en, this message translates to:
+  /// **'Shields up'**
+  String get hangarModeShields;
+
+  /// Power mode: quantum drive on, shields off.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum travel'**
+  String get hangarModeQuantum;
+
+  /// No description provided for @hangarStatPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Power'**
+  String get hangarStatPower;
+
+  /// No description provided for @hangarStatCooling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooling'**
+  String get hangarStatCooling;
+
+  /// No description provided for @hangarStatEm.
+  ///
+  /// In en, this message translates to:
+  /// **'EM'**
+  String get hangarStatEm;
+
+  /// No description provided for @hangarStatIr.
+  ///
+  /// In en, this message translates to:
+  /// **'IR'**
+  String get hangarStatIr;
+
+  /// No description provided for @hangarStatDps.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot DPS'**
+  String get hangarStatDps;
+
+  /// No description provided for @hangarStatAlpha.
+  ///
+  /// In en, this message translates to:
+  /// **'Alpha'**
+  String get hangarStatAlpha;
+
+  /// No description provided for @hangarStatMissiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Missiles'**
+  String get hangarStatMissiles;
+
+  /// No description provided for @hangarStatShields.
+  ///
+  /// In en, this message translates to:
+  /// **'Shields'**
+  String get hangarStatShields;
+
+  /// No description provided for @hangarStatQuantum.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum'**
+  String get hangarStatQuantum;
+
+  /// No description provided for @hangarUsedOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {total}'**
+  String hangarUsedOf(String used, String total);
+
+  /// No description provided for @hangarSustained.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} sustained'**
+  String hangarSustained(String value);
+
+  /// No description provided for @hangarMissileDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}, {damage} damage'**
+  String hangarMissileDamage(int count, String damage);
+
+  /// No description provided for @hangarShieldValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{hp} HP, {regen}/s'**
+  String hangarShieldValue(String hp, String regen);
+
+  /// Shield stat in quantum travel, when the shields are off.
+  ///
+  /// In en, this message translates to:
+  /// **'off'**
+  String get hangarShieldsOff;
+
+  /// No description provided for @hangarPips.
+  ///
+  /// In en, this message translates to:
+  /// **'POWER PIPS'**
+  String get hangarPips;
+
+  /// Button: every part back to its most power segments.
+  ///
+  /// In en, this message translates to:
+  /// **'All at most'**
+  String get hangarPipsReset;
+
+  /// The guns' shared power pool, one pip row.
+  ///
+  /// In en, this message translates to:
+  /// **'Weapons'**
+  String get hangarWeaponsPool;
+
+  /// No description provided for @hangarOverPower.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} segments more than the plant makes: take pips off something.'**
+  String hangarOverPower(String amount);
+
+  /// No description provided for @hangarOverCooling.
+  ///
+  /// In en, this message translates to:
+  /// **'More heat than the coolers carry off.'**
+  String get hangarOverCooling;
+
+  /// No description provided for @hangarUnknownParts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 part isn\'t in the data: its draw is missing.} other{{count} parts aren\'t in the data: their draw is missing.}}'**
+  String hangarUnknownParts(int count);
+
+  /// Main page tab beside Chat, Logs and Hangar: the pilot's personal gear loadouts and their stats.
+  ///
+  /// In en, this message translates to:
+  /// **'Loadout'**
+  String get loadoutTab;
+
+  /// No description provided for @loadoutEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No loadouts yet. Create one to see its protection and weapon stats.'**
+  String get loadoutEmpty;
+
+  /// No description provided for @loadoutNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New loadout'**
+  String get loadoutNew;
+
+  /// No description provided for @loadoutDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Loadout {number}'**
+  String loadoutDefaultName(int number);
+
+  /// No description provided for @loadoutNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Loadout name'**
+  String get loadoutNameHint;
+
+  /// No description provided for @loadoutDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get loadoutDuplicate;
+
+  /// No description provided for @loadoutDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get loadoutDelete;
+
+  /// Badge on the loadout the pilot says they wear now.
+  ///
+  /// In en, this message translates to:
+  /// **'WEARING'**
+  String get loadoutWearing;
+
+  /// No description provided for @loadoutWearThis.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m wearing this'**
+  String get loadoutWearThis;
+
+  /// Badge on an item in the pilot's Hangar inventory.
+  ///
+  /// In en, this message translates to:
+  /// **'OWNED'**
+  String get loadoutOwned;
+
+  /// No description provided for @loadoutOwnedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Owned only'**
+  String get loadoutOwnedOnly;
+
+  /// No description provided for @loadoutClearSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty this slot'**
+  String get loadoutClearSlot;
+
+  /// No description provided for @loadoutGroupArmor.
+  ///
+  /// In en, this message translates to:
+  /// **'Armor'**
+  String get loadoutGroupArmor;
+
+  /// No description provided for @loadoutGroupWeapons.
+  ///
+  /// In en, this message translates to:
+  /// **'Weapons'**
+  String get loadoutGroupWeapons;
+
+  /// No description provided for @loadoutGroupUtility.
+  ///
+  /// In en, this message translates to:
+  /// **'Utility'**
+  String get loadoutGroupUtility;
+
+  /// No description provided for @loadoutGroupThrowables.
+  ///
+  /// In en, this message translates to:
+  /// **'Throwables'**
+  String get loadoutGroupThrowables;
+
+  /// No description provided for @loadoutGroupConsumables.
+  ///
+  /// In en, this message translates to:
+  /// **'Consumables'**
+  String get loadoutGroupConsumables;
+
+  /// No description provided for @loadoutGroupMagazines.
+  ///
+  /// In en, this message translates to:
+  /// **'Spare magazines'**
+  String get loadoutGroupMagazines;
+
+  /// No description provided for @loadoutSlotUndersuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Undersuit'**
+  String get loadoutSlotUndersuit;
+
+  /// No description provided for @loadoutSlotHelmet.
+  ///
+  /// In en, this message translates to:
+  /// **'Helmet'**
+  String get loadoutSlotHelmet;
+
+  /// No description provided for @loadoutSlotCore.
+  ///
+  /// In en, this message translates to:
+  /// **'Core (torso)'**
+  String get loadoutSlotCore;
+
+  /// No description provided for @loadoutSlotArms.
+  ///
+  /// In en, this message translates to:
+  /// **'Arms'**
+  String get loadoutSlotArms;
+
+  /// No description provided for @loadoutSlotLegs.
+  ///
+  /// In en, this message translates to:
+  /// **'Legs'**
+  String get loadoutSlotLegs;
+
+  /// No description provided for @loadoutSlotBackpack.
+  ///
+  /// In en, this message translates to:
+  /// **'Backpack'**
+  String get loadoutSlotBackpack;
+
+  /// No description provided for @loadoutSlotPrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary weapon'**
+  String get loadoutSlotPrimary;
+
+  /// No description provided for @loadoutSlotSecondary.
+  ///
+  /// In en, this message translates to:
+  /// **'Secondary weapon'**
+  String get loadoutSlotSecondary;
+
+  /// No description provided for @loadoutSlotSidearm.
+  ///
+  /// In en, this message translates to:
+  /// **'Sidearm'**
+  String get loadoutSlotSidearm;
+
+  /// No description provided for @loadoutSlotOptic.
+  ///
+  /// In en, this message translates to:
+  /// **'Optic'**
+  String get loadoutSlotOptic;
+
+  /// No description provided for @loadoutSlotBarrel.
+  ///
+  /// In en, this message translates to:
+  /// **'Barrel'**
+  String get loadoutSlotBarrel;
+
+  /// No description provided for @loadoutSlotUnderbarrel.
+  ///
+  /// In en, this message translates to:
+  /// **'Underbarrel'**
+  String get loadoutSlotUnderbarrel;
+
+  /// No description provided for @loadoutSlotMagazine.
+  ///
+  /// In en, this message translates to:
+  /// **'Magazine'**
+  String get loadoutSlotMagazine;
+
+  /// No description provided for @loadoutSlotSpareMagazine.
+  ///
+  /// In en, this message translates to:
+  /// **'Spare magazine {number}'**
+  String loadoutSlotSpareMagazine(int number);
+
+  /// No description provided for @loadoutSlotThrowable.
+  ///
+  /// In en, this message translates to:
+  /// **'Throwable {number}'**
+  String loadoutSlotThrowable(int number);
+
+  /// No description provided for @loadoutSlotMedPen.
+  ///
+  /// In en, this message translates to:
+  /// **'Med pen {number}'**
+  String loadoutSlotMedPen(int number);
+
+  /// No description provided for @loadoutSlotOxyPen.
+  ///
+  /// In en, this message translates to:
+  /// **'Oxygen pen {number}'**
+  String loadoutSlotOxyPen(int number);
+
+  /// No description provided for @loadoutSlotUtility.
+  ///
+  /// In en, this message translates to:
+  /// **'Utility {number}'**
+  String loadoutSlotUtility(int number);
+
+  /// No description provided for @loadoutProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Protection'**
+  String get loadoutProtection;
+
+  /// No description provided for @loadoutAreaHead.
+  ///
+  /// In en, this message translates to:
+  /// **'Head'**
+  String get loadoutAreaHead;
+
+  /// No description provided for @loadoutAreaTorso.
+  ///
+  /// In en, this message translates to:
+  /// **'Torso'**
+  String get loadoutAreaTorso;
+
+  /// No description provided for @loadoutAreaArms.
+  ///
+  /// In en, this message translates to:
+  /// **'Arms'**
+  String get loadoutAreaArms;
+
+  /// No description provided for @loadoutAreaLegs.
+  ///
+  /// In en, this message translates to:
+  /// **'Legs'**
+  String get loadoutAreaLegs;
+
+  /// No description provided for @loadoutDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'Damage'**
+  String get loadoutDamage;
+
+  /// No description provided for @loadoutStun.
+  ///
+  /// In en, this message translates to:
+  /// **'Stun'**
+  String get loadoutStun;
+
+  /// No description provided for @loadoutNoProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing worn protects yet.'**
+  String get loadoutNoProtection;
+
+  /// No description provided for @loadoutGforce.
+  ///
+  /// In en, this message translates to:
+  /// **'G-force tolerance'**
+  String get loadoutGforce;
+
+  /// No description provided for @loadoutTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get loadoutTemperature;
+
+  /// No description provided for @loadoutRadiation.
+  ///
+  /// In en, this message translates to:
+  /// **'Radiation'**
+  String get loadoutRadiation;
+
+  /// No description provided for @loadoutPockets.
+  ///
+  /// In en, this message translates to:
+  /// **'Pockets'**
+  String get loadoutPockets;
+
+  /// No description provided for @loadoutWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get loadoutWeight;
+
+  /// No description provided for @loadoutLimitedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'limited by {names}'**
+  String loadoutLimitedBy(String names);
+
+  /// No description provided for @loadoutSpareMagazines.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 spare magazine} other{{count} spare magazines}}'**
+  String loadoutSpareMagazines(int count);
+
+  /// No description provided for @loadoutWeaponAlpha.
+  ///
+  /// In en, this message translates to:
+  /// **'Per shot'**
+  String get loadoutWeaponAlpha;
+
+  /// No description provided for @loadoutWeaponRpm.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate'**
+  String get loadoutWeaponRpm;
+
+  /// No description provided for @loadoutWeaponMagazine.
+  ///
+  /// In en, this message translates to:
+  /// **'Magazine'**
+  String get loadoutWeaponMagazine;
+
+  /// No description provided for @loadoutWeaponRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get loadoutWeaponRange;
+
+  /// No description provided for @loadoutWeaponFalloff.
+  ///
+  /// In en, this message translates to:
+  /// **'Full damage to'**
+  String get loadoutWeaponFalloff;
+
+  /// No description provided for @loadoutWeaponSpread.
+  ///
+  /// In en, this message translates to:
+  /// **'Spread (hip)'**
+  String get loadoutWeaponSpread;
+
+  /// No description provided for @loadoutWeaponRecoil.
+  ///
+  /// In en, this message translates to:
+  /// **'Recoil'**
+  String get loadoutWeaponRecoil;
+
+  /// No description provided for @loadoutWeaponZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get loadoutWeaponZoom;
+
+  /// No description provided for @loadoutWeaponVelocity.
+  ///
+  /// In en, this message translates to:
+  /// **'Projectile speed'**
+  String get loadoutWeaponVelocity;
+
+  /// No description provided for @loadoutHeightNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Height isn\'t in the game data: every character is the same size.'**
+  String get loadoutHeightNote;
+
+  /// Shows a loadout as the body with its slots around it.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get loadoutLayout;
+
+  /// Shows a loadout as a grouped list of slots.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get loadoutList;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:ava/core/text/normalize.dart';
 import 'package:ava/game/data/db/database.dart';
 import 'package:ava/game/data/lore/drift_lore_repository.dart';
 import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
@@ -82,41 +83,34 @@ Future<void> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
       session: LoreSession(),
       synthesizer: TemplateLoreSynthesizer(random: Random(0)),
     );
-    final reply = await lore.ask(ask, languageTag: 'en-US');
 
+    // The question, then any follow-up turns ("then"), each through the
+    // same path the ask field uses: a pending clarification continues, else
+    // it's a fresh question.
+    final turns = [c, ...((c['then'] as List?) ?? const []).cast<Map<String, dynamic>>()];
     final problems = <String>[];
-    final wantAbout = (c['about'] as List).cast<String>().toSet();
-    final gotAbout = RegExp(r'about: ([^·]+) ·')
-            .firstMatch(reply.understood ?? '')
-            ?.group(1)
-            ?.split(', ')
-            .where((s) => s != 'general')
-            .toSet() ??
-        <String>{};
-    if (!_sameSet(wantAbout, gotAbout)) {
-      problems.add('understood ${gotAbout.toList()}, expected ${wantAbout.toList()}');
-    }
-    for (final s in (c['contains'] as List).cast<String>()) {
-      if (!reply.answer.contains(s)) problems.add('missing "$s"');
-    }
-    for (final s in (c['notContains'] as List).cast<String>()) {
-      if (reply.answer.contains(s)) problems.add('should not say "$s"');
-    }
-    var from = 0;
-    for (final s in ((c['order'] as List?) ?? const []).cast<String>()) {
-      final at = reply.answer.indexOf(s, from);
-      if (at < 0) {
-        problems.add('"$s" missing or out of order');
+    final lines = <String>[];
+    for (final (i, turn) in turns.indexed) {
+      final say = i == 0 ? ask : turn['say'] as String;
+      final reply = i == 0
+          ? await lore.ask(say, languageTag: 'en-US')
+          : lore.session.isPending
+              ? await lore.continueSession(say, languageTag: 'en-US')
+              : await lore.ask(say, languageTag: 'en-US');
+      if (i > 0) lines.add('       then:       $say');
+      if (reply == null) {
+        problems.add('no reply to "$say"');
         break;
       }
-      from = at + s.length;
+      lines
+        ..add('       understood: ${reply.understood}')
+        ..add('       answer:     ${reply.answer}');
+      problems.addAll(_check(turn, reply.answer, reply.understood));
     }
 
     final status = problems.isEmpty ? 'PASS' : (gap ? 'GAP ' : 'FAIL');
-    report
-      ..writeln('[$status] $ask')
-      ..writeln('       understood: ${reply.understood}')
-      ..writeln('       answer:     ${reply.answer}');
+    report.writeln('[$status] $ask');
+    lines.forEach(report.writeln);
     for (final p in problems) {
       report.writeln('       -> $p');
     }
@@ -145,6 +139,41 @@ Future<void> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
     }
   }
   expect(lost, isEmpty, reason: 'stat phrases lost next to a named ship');
+}
+
+/// What [answer] got wrong against one corpus turn's expectations: `about`
+/// (optional on follow-up turns), `contains`, `notContains`, `order`.
+List<String> _check(Map<String, dynamic> turn, String answer, String? understood) {
+  final problems = <String>[];
+  if (turn['about'] case final List<dynamic> about) {
+    final wantAbout = about.cast<String>().toSet();
+    final gotAbout = RegExp(r'about: ([^·]+) ·')
+            .firstMatch(understood ?? '')
+            ?.group(1)
+            ?.split(', ')
+            .where((s) => s != 'general')
+            .toSet() ??
+        <String>{};
+    if (!_sameSet(wantAbout, gotAbout)) {
+      problems.add('understood ${gotAbout.toList()}, expected ${wantAbout.toList()}');
+    }
+  }
+  for (final s in ((turn['contains'] as List?) ?? const []).cast<String>()) {
+    if (!answer.contains(s)) problems.add('missing "$s"');
+  }
+  for (final s in ((turn['notContains'] as List?) ?? const []).cast<String>()) {
+    if (answer.contains(s)) problems.add('should not say "$s"');
+  }
+  var from = 0;
+  for (final s in ((turn['order'] as List?) ?? const []).cast<String>()) {
+    final at = answer.indexOf(s, from);
+    if (at < 0) {
+      problems.add('"$s" missing or out of order');
+      break;
+    }
+    from = at + s.length;
+  }
+  return problems;
 }
 
 bool _sameSet(Set<String> a, Set<String> b) => a.length == b.length && a.containsAll(b);
@@ -204,6 +233,43 @@ Future<void> _seedFixture(UniverseDatabase db) async {
         description: 'Rely on the Ranger to guide you through the stars.',
       ));
 
+  // Personal gear, with the live 4.10 values.
+  await db.into(db.manufacturers).insert(ManufacturersCompanion.insert(id: 'BEHR', name: 'Behring'));
+  await db.into(db.items).insert(ItemsCompanion.insert(
+        id: 'rrs_armor_heavy_core_01',
+        name: 'Palatino Core',
+        nameNorm: 'palatino core',
+        family: 'RRS:Char_Armor_Torso:Heavy',
+        kind: ItemKind.armor.name,
+        type: 'Char_Armor_Torso',
+        subType: const Value('Heavy'),
+        description: 'Heavy body armor.',
+      ));
+  await putMeasures(db, EntityKind.item, 'rrs_armor_heavy_core_01', {
+    Measure.damageReduction: 40,
+    Measure.stunReduction: 60,
+    Measure.gforceResistance: -50,
+    Measure.temperatureMin: -70,
+    Measure.temperatureMax: 100,
+  });
+  await db.into(db.items).insert(ItemsCompanion.insert(
+        id: 'behr_rifle_ballistic_01',
+        name: 'P4-AR Rifle',
+        nameNorm: 'p4 ar rifle',
+        family: 'BEHR:WeaponPersonal:AssaultRifle',
+        kind: ItemKind.fpsWeapon.name,
+        type: 'WeaponPersonal',
+        subType: const Value('Medium'),
+        manufacturerId: const Value('BEHR'),
+        description: 'An assault rifle.',
+      ));
+  await putMeasures(db, EntityKind.item, 'behr_rifle_ballistic_01', {
+    Measure.dps: 162,
+    Measure.spreadMin: 0.18,
+    Measure.spreadMax: 5,
+    Measure.projectileSpeed: 550,
+  });
+
   await db.into(db.ships).insert(ShipsCompanion.insert(
         id: 'AEGS_Gladius',
         name: 'Gladius',
@@ -250,6 +316,10 @@ Future<void> _seedFixture(UniverseDatabase db) async {
 
   await putMeasures(db, EntityKind.ship, 'AEGS_Gladius', {
     Measure.mass: 55646,
+    // Stock totals the API computes for the pilot (live 4.10).
+    Measure.dps: 1944.5,
+    Measure.dpsSustained: 1186.9,
+    Measure.alphaDamage: 119.4,
     // Flight and ops (live 4.10).
     Measure.speedBoost: 520,
     Measure.agilityPitch: 68,
@@ -368,12 +438,29 @@ Future<void> _seedFixture(UniverseDatabase db) async {
   // Item and ship terminals (live 4.10 prices): the corpus had none before.
   await db.into(db.locations).insert(LocationsCompanion.insert(
       id: 'STANTON', name: 'Stanton', nameNorm: 'stanton', kind: 'system'));
-  for (final (id, name, parent) in [
-    ('starmap_lorville', 'Lorville', 'STANTON'),
-    ('starmap_pyro-gateway', 'Pyro Gateway', 'NYX'),
+  // Stanton as the Strata tree has it: moons under their planet, belts and
+  // Lagrange fields under the system.
+  for (final (id, name, kind, parent) in [
+    ('strata_hur', 'Hurston', 'planet', 'STANTON'),
+    ('strata_arc', 'ArcCorp', 'planet', 'STANTON'),
+    ('strata_mic', 'MicroTech', 'planet', 'STANTON'),
+    ('strata_cru', 'Crusader', 'planet', 'STANTON'),
+    ('strata_yel', 'Yela', 'moon', 'strata_cru'),
+    ('strata_yelb', 'Yela Belt', 'ring', 'strata_yel'),
+    ('strata_mag', 'Magda', 'moon', 'strata_hur'),
+    ('strata_lyr', 'Lyria', 'moon', 'strata_arc'),
+    ('strata_cal', 'Calliope', 'moon', 'strata_mic'),
+    ('strata_aaron_halo', 'Aaron Halo', 'asteroid_belt', 'STANTON'),
+    ('strata_lag_type_b', 'L-Point Field (Type B)', 'lagrange_field', 'STANTON'),
+    ('starmap_lorville', 'Lorville', 'landingzone', 'strata_hur'),
+    ('strata_hur-l2', 'HUR-L2', 'lagrange', 'strata_hur'),
+    ('starmap_hur-l2-faithful-dream-station', 'HUR-L2 Faithful Dream Station', 'station', 'strata_hur-l2'),
+    ('starmap_new-babbage', 'New Babbage', 'landingzone', 'strata_mic'),
+    ('starmap_port-tressler', 'Port Tressler', 'station', 'strata_mic'),
+    ('starmap_pyro-gateway', 'Pyro Gateway', 'station', 'NYX'),
   ]) {
     await db.into(db.locations).insert(LocationsCompanion.insert(
-        id: id, name: name, nameNorm: name.toLowerCase(), kind: 'station', parentId: Value(parent)));
+        id: id, name: name, nameNorm: normalizeName(name), kind: kind, parentId: Value(parent)));
   }
   await db.into(db.ships).insert(ShipsCompanion.insert(
         id: 'DRAK_Cutlass_Black',
@@ -385,6 +472,8 @@ Future<void> _seedFixture(UniverseDatabase db) async {
       ));
   for (final (terminal, name, place, item, buy, rent) in [
     ('terminal-790', "Teach's Item Shop - Levski", 'starmap_levski', 'KLWE_LaserRepeater_S3', 42715.0, null),
+    ('terminal-148', 'Admin - HUR-L2', 'starmap_hur-l2-faithful-dream-station', 'KLWE_LaserRepeater_S3', 42715.0, null),
+    ('terminal-160', 'Cubby Blast - New Babbage', 'starmap_new-babbage', 'KLWE_LaserRepeater_S3', 36308.0, null),
     ('terminal-772', 'Ship Weapons - Pyro Gateway', 'starmap_pyro-gateway', 'KLWE_LaserRepeater_S3', 42715.0, null),
     ('terminal-149', 'New Deal - Teasa Spaceport - Lorville', 'starmap_lorville', 'ANVL_Hornet_F7C_Mk2', 4650340.0, null),
     ('terminal-773', 'Vantage Rentals - Pyro Gateway (Nyx)', 'starmap_pyro-gateway', 'DRAK_Cutlass_Black', null, 52920.0),
@@ -432,12 +521,159 @@ Future<void> _seedFixture(UniverseDatabase db) async {
     await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
           commodityId: 'Iron',
           locationId: id,
+          method: 'ship',
+          yieldPercent: Value(pct.toDouble()),
           note: 'Ship mining, ~${pct.toStringAsFixed(1)}% relative yield.',
         ));
   }
   await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
         commodityId: 'Quantanium',
         locationId: 'strata_blo',
-        note: 'Ship mining, ~4.2% relative yield.',
+        method: 'ship', yieldPercent: const Value(4.2), note: 'Ship mining, ~4.2% relative yield.',
       ));
+  // Aluminum as the live data has it: most of it in Stanton, one site in
+  // each of Pyro and Nyx — "What's the best system then?" ranks them.
+  await db.into(db.commodities).insert(CommoditiesCompanion.insert(
+        id: 'Aluminum', name: 'Aluminum', nameNorm: 'aluminum', kind: 'trade'));
+  for (final (id, name, kind, parent) in [
+    ('strata_py4', 'Pyro IV', 'planet', 'PYRO'),
+    ('strata_ter', 'Terminus', 'planet', 'PYRO'),
+    ('strata_ter_belt', 'Terminus Belt', 'ring', 'strata_ter'),
+    ('strata_nyx_keeger', 'Keeger Belt', 'asteroid_belt', 'NYX'),
+  ]) {
+    await db.into(db.locations).insert(LocationsCompanion.insert(
+        id: id, name: name, nameNorm: normalizeName(name), kind: kind, parentId: Value(parent)));
+  }
+  for (final (id, pct) in [
+    ('strata_hur', 44.0),
+    ('strata_mag', 34.8),
+    ('strata_ter_belt', 14.9),
+    ('strata_nyx_keeger', 20.8),
+  ]) {
+    await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
+          commodityId: 'Aluminum',
+          locationId: id,
+          method: 'ship',
+          yieldPercent: Value(pct.toDouble()),
+          note: 'Ship mining, ~${pct.toStringAsFixed(1)}% relative yield.',
+        ));
+  }
+
+  // Tungsten as the live data has it: three Pyro sites and one in Stanton,
+  // all ~28.5% — a tie that once hid Stanton from "None in Nyx. …".
+  await db.into(db.commodities).insert(CommoditiesCompanion.insert(
+        id: 'Tungsten', name: 'Tungsten', nameNorm: 'tungsten', kind: 'mineral'));
+  for (final (id, name, kind, parent) in [
+    ('strata_py5', 'Pyro V', 'planet', 'PYRO'),
+    ('strata_adir', 'Adir', 'moon', 'strata_py5'),
+    ('strata_fairo', 'Fairo', 'moon', 'strata_py5'),
+    ('strata_pyro_inner_2', 'Pyro Inner Belt (Type 2)', 'asteroid_cluster', 'PYRO'),
+    ('strata_lag_type_f', 'L-Point Field (Type F)', 'lagrange_field', 'STANTON'),
+  ]) {
+    await db.into(db.locations).insert(LocationsCompanion.insert(
+        id: id, name: name, nameNorm: normalizeName(name), kind: kind, parentId: Value(parent)));
+  }
+  for (final id in ['strata_adir', 'strata_fairo', 'strata_pyro_inner_2', 'strata_lag_type_f']) {
+    await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
+          commodityId: 'Tungsten', locationId: id, method: 'ship', yieldPercent: const Value(28.5), note: 'Ship mining, ~28.5% relative yield.'));
+  }
+
+  // More iron than an answer names (live yields): the overview and the
+  // "closest spots" follow-up need a real spread.
+  for (final (id, pct) in [
+    ('strata_mag', 34.8),
+    ('strata_lyr', 34.8),
+    ('strata_cal', 32.7),
+    ('strata_yelb', 20.5),
+    ('strata_lag_type_b', 17.9),
+    ('strata_aaron_halo', 10.3),
+  ]) {
+    await db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
+          commodityId: 'Iron',
+          locationId: id,
+          method: 'ship',
+          yieldPercent: Value(pct.toDouble()),
+          note: 'Ship mining, ~${pct.toStringAsFixed(1)}% relative yield.',
+        ));
+  }
+
+  // Blueprints, as the real corpus has them: one for a ship gun we know
+  // (reached through the item), one for FPS gear we don't (a name of its own).
+  await db.into(db.manufacturers).insert(ManufacturersCompanion.insert(id: 'AMRS', name: 'Amon & Reese'));
+  await db.into(db.items).insert(ItemsCompanion.insert(
+        id: 'AMRS_LaserCannon_S1',
+        name: 'Omnisky III Cannon',
+        nameNorm: 'omnisky iii cannon',
+        family: 'AMRS:WeaponGun:LaserCannon',
+        kind: ItemKind.weaponGun.name,
+        type: 'WeaponGun',
+        manufacturerId: const Value('AMRS'),
+        size: const Value(1),
+        description: 'A laser cannon.',
+      ));
+  for (final (id, name, item, type) in [
+    ('bp-omnisky', 'Omnisky III Cannon', 'AMRS_LaserCannon_S1', 'Weapon Gun'),
+    ('bp-killshot', 'Killshot Rifle', null, 'FPS Weapon'),
+  ]) {
+    await db.into(db.blueprints).insert(BlueprintsCompanion.insert(
+          id: id,
+          name: name,
+          nameNorm: name.toLowerCase(),
+          outputItemId: Value(item),
+          outputType: type,
+          craftSeconds: const Value(540),
+          defaultAvailable: false,
+        ));
+  }
+  for (final (name, count, scu) in [('Agricium', null, 0.36), ('Hadanite', 7, null)]) {
+    await db.into(db.blueprintIngredients).insert(BlueprintIngredientsCompanion.insert(
+        blueprintId: 'bp-omnisky',
+        name: name,
+        kind: scu == null ? 'item' : 'resource',
+        quantity: Value(count),
+        quantityScu: Value(scu)));
+  }
+  await db.into(db.missions).insert(MissionsCompanion.insert(
+      id: 'm-challenge', title: 'A Challenging Contract', giver: const Value('Vaughn'), illegal: true));
+  await db.into(db.blueprintDrops).insert(BlueprintDropsCompanion.insert(
+      blueprintId: 'bp-killshot', missionId: 'm-challenge', poolId: 'p1', dropChance: 1, poolSize: 12));
+
+  // Found-at data as the wiki's commodity detail has it (live 4.10): a plant,
+  // an ore mined by hand, remains in caves, and a creature drop with no place.
+  for (final (id, name, kind, parent) in [
+    ('strata_abe', 'Aberdeen', 'moon', 'strata_hur'),
+    ('strata_ign', 'Ignis', 'moon', 'PYRO'),
+    ('strata_fue', 'Fuego', 'moon', 'PYRO'),
+  ]) {
+    await db.into(db.locations).insert(LocationsCompanion.insert(
+        id: id, name: name, nameNorm: normalizeName(name), kind: kind, parentId: Value(parent)));
+  }
+  for (final (id, name, kind) in [
+    ('Pitambu', 'Pitambu', 'harvestable'),
+    ('Hadanite', 'Hadanite', 'mineral'),
+    ('RantaDung', 'Ranta Dung', 'remains'),
+    ('KopionHorn', 'Kopion Horn', 'trade'),
+  ]) {
+    await db.into(db.commodities).insert(CommoditiesCompanion.insert(
+        id: id, name: name, nameNorm: normalizeName(name), kind: kind));
+  }
+  Future<void> site(String commodity, String location, String method, String note) =>
+      db.into(db.mineableSites).insert(MineableSitesCompanion.insert(
+          commodityId: commodity, locationId: location, method: method, note: note));
+  await site('Pitambu', 'strata_hur', 'harvest', 'Harvested.');
+  await site('Pitambu', 'strata_mic', 'harvest', 'Harvested.');
+  await site('Hadanite', 'strata_abe', 'hand', 'Hand mining.');
+  // Kopion Horn has no place in any source, only terminals that buy it.
+  await db.into(db.shopInventory).insert(ShopInventoryCompanion.insert(
+      shopId: 'terminal-790', itemId: 'KopionHorn', priceSell: const Value(44000)));
+  for (var k = 1; k <= 7; k++) {
+    final id = 'starmap_cave_$k';
+    await db.into(db.locations).insert(LocationsCompanion.insert(
+        id: id,
+        name: 'Cave Outpost $k',
+        nameNorm: 'cave outpost $k',
+        kind: 'outpost',
+        parentId: Value(k.isOdd ? 'strata_ign' : 'strata_fue')));
+    await site('RantaDung', id, 'remains', 'Found as remains.');
+  }
 }

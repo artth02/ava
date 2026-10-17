@@ -18,16 +18,18 @@ dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # tr
 dart run tool/kokoro_probe.dart      # one WAV per Kokoro voice + real-time factor (check voice ids by ear)
 
 powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1   # both lore corpus stages, in order; run before tool/release.sh windows to bundle a fresh corpus
-dart run tool/lore/fetch_sources.dart [--out tool/lore/out]   # lore corpus stage 1 alone: pulls api.star-citizen.wiki -> normalized.json (build-time only, see docs/lore-corpus-sources.md)
+dart run tool/lore/fetch_sources.dart [--out tool/lore/out] [--cache tool/lore/cache]   # lore corpus stage 1 alone: pulls api.star-citizen.wiki -> normalized.json (build-time only, see docs/lore-corpus-sources.md); --cache reuses saved responses while working on the parsers, never for a release
 flutter run -d windows --release -t tool/lore/build_universe_db.dart   # lore corpus stage 2 alone: embeds normalized.json -> <app-support>/universe/universe.sqlite (needs the embedding model already installed)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`)
 dart run tool/lore/audit_corpus.dart   # where the corpus is missing data or can't be understood: stat coverage per kind, spoken names that don't resolve, alias groups, listings (reads normalized.json; run after every refresh)
-flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus through the FULL pipeline with the installed LLM tier: question -> draft -> polished (or which guard kept the draft); `--dart-define=AVA_LORE_MODEL=quality` for the 1.7B tier. Overwrites build/windows Release ava.exe, like build_universe_db
+dart run tool/lore/sim_check.dart [--ship AEGS_Gladius] [--misses "pilot DPS"]   # the loadout simulator on every ship's stock loadout vs the API's published totals (power, cooling, EM, IR, pilot DPS): per-stat match counts, worst misses, named ships in full (reads normalized.json; run after a refresh or a simulator change)
+flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus (follow-up turns too) through the FULL pipeline with the installed LLM tier: question -> draft -> polished (or which guard kept the draft), time by stage per turn and the mean per stage; `AVA_LORE_MODEL=quality` for the 1.7B tier, `AVA_LLAMA_THREADS=N` to compare llama-server thread counts, `AVA_LORE_MODEL_FILE=<abs .gguf>` to try any model, `AVA_LORE_LANG=<tag>` for another reply language (each read from the environment, else `--dart-define`, so one `flutter build windows --release -t tool/lore/eval_lore.dart` runs any number of comparisons from the project root). Writes reports/eval_lore.txt and reports/eval_lore.json (changed / identical / rejected polishes, polish ms, token rates, every turn). Runs its own llama-server on :8179 (a running app keeps :8178). Overwrites build/windows Release ava.exe, like build_universe_db
 
 # Performance guard rails — run before/after any STT / parser / pipeline change
 powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
 flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, intent accuracy, UI stall (options: file header)
-powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app
+$env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
+powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app and its whisper-server/llama-server children
 # accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
 flutter run -d windows --dart-define=AVA_FRAME_STATS=true   # prints frames/second; an idle window must read 0 fps
 
@@ -95,8 +97,17 @@ the utterance to open with a ship name / nickname, the generic word ("ship"), or
 assistant name ("A.V.A" · "computer" · "AI" · …, the `assistant` list in the
 JSON) — accent-insensitive, small edit-distance — from `ShipLexicon`
 (`assets/game/data/sc_ships.json`). Lead-in fillers ("hey", "ok") are skipped; a
-filler that is itself a call ("ava") still counts. No call word ⇒ ignored,
-nothing runs. Each `IntentCatalog` action also has an on/off switch
+filler that is itself a call ("ava") still counts. No call word ⇒ no command,
+ever. **Spoken game questions are the one exception** (lore on; typed text
+never needs a call word anyway): `CommandRunner._answerUnaddressed` →
+`routeUnaddressed` (`utterance_router.dart`) answers a question that names
+something in the game data ("where can I mine iron?"), and, within
+`kUnaddressedWindow` (2 min) of a lore turn, where the pilot is ("I'm in
+Nyx"), a follow-up ("where can I find it?") or what answers the pending ask
+(`LoreSession.claimsUnaddressed`: a slot option or a place only, never a
+spoken yes/no/cancel). Anything else without a call word is ignored and
+never enters the chat; chatter that isn't question-shaped outside a
+conversation doesn't even resolve names. Each `IntentCatalog` action also has an on/off switch
 (`enabledCommandsProvider`, persisted, **default off**, Commands tab);
 `ExecuteVoiceCommand` rejects a disabled action with
 `CommandOutcome.commandDisabled` before injecting.
@@ -242,7 +253,15 @@ location mentions (exact → fuzzy → phonetic → family-alias, the same recip
 `ShipLexicon.isCall` uses); `ChunkVectors` is the brute-force cosine "vector
 search" — a plain loop over an in-memory `Float32List` matrix loaded once at
 warm-up from `LoreChunks.embedding`, no ANN index, because a few thousand
-chunks doesn't need one. `DriftLoreRepository.retrieve()` turns a
+chunks doesn't need one. When nothing in a question resolves, a passage is
+the whole answer, so it must name what was asked: `passageAnswers`
+(`passage_relevance.dart`) keeps it only when half its title's words (and two
+of them, for a title of two or more) are in
+the question. Similarity alone once answered "what are my blueprints?" with the
+Code Blue Apparel article ("blueprints" tokenizes as "blue" + "print"), and no
+score separates real hits from lookalikes (measured 2026-09-27: named 0.63-0.74,
+lookalikes up to 0.50, described-not-named 0.43-0.56 and often the wrong
+article). `DriftLoreRepository.retrieve()` turns a
 `QuestionFrame` into a `LoreContext` (candidates, missing facets, passages,
 listings, mine sites) purely from `UniverseDatabase` queries — this is where
 "what's true" gets decided; nothing downstream (template or LLM) is trusted to
@@ -271,6 +290,41 @@ trace dialog. **To extend it**: add the failing real question to
 `test/fixtures/lore_question_corpus.json`, run it against the real corpus
 (command above), then fix the lexicon/pipeline — not a one-off alias.
 
+**Exploration: list questions** ("list me some blueprints", "what ships does
+Drake make?", "what can I mine in Pyro?", "blueprints that need Hadanite",
+"what moons does Hurston have?"). `QuestionParser` sets
+`QuestionFrame.listing` (`ListRequest`) for a list cue ("list", "show me",
+"which kinds of", "are there", "what can I mine/buy/sell/craft", "what does X
+make", a phrase that opens on a plural list noun) plus something that names
+a set (a kind noun, a category, a ship role word, a family or group hit); a
+superlative stays a ranking, one named item or ship stays about that thing,
+and "list some" with nothing named asks what to list. The set comes from
+`ExplorationIndex` (`lib/game/domain/lore/exploration.dart`, pure): every
+item, ship, commodity, blueprint, place, mission, terminal and maker with
+its facets (type, family, size, grade, maker, role, place, method, where
+sold/bought, mission giver, ingredient, starter…) and sort values, built by
+`exploration_loader.dart` on the first list question (~0.5 s, then cached)
+along with the phrases that filter each kind (categories in
+`kListCategories`, makers by full name, first word or code, roles and role
+heads, givers, weapon lines like "laser repeater"). `DriftLoreRepository`
+resolves the request into a `ListQuery` (its first kind noun wins, else the
+verb, else a family hit, else whichever kind's phrases it uses; places,
+slots and ingredients become filters) and returns a `ListResult`: every
+match once per name, strongest first on the kind's key stat (a weapon's DPS,
+a shield's HP, a fighter's DPS, a freighter's cargo, other ships' speed, an
+ore's yield in the place asked, a trade good's price; "… by speed"
+overrides), a breakdown, and the phrases that narrow it. The answer
+(`listReply` in the template, never polished) is broad then narrow: a big
+mixed list gives its breakdown and an offer ("There are 1,593 blueprints:
+218 helmets, … Want a type, a mission giver or the 8 you start with?"), a
+list with one key stat gives the five strongest with the stat and "more",
+five or fewer are all named, nothing is "I don't have any …" plus what the
+wider list has. The session then sits in `Browsing` (optional, like a
+closest-spots offer): "more" pages on, a narrowing phrase or a place narrows
+the same list (`ListNarrowed`), anything else drops it. A spoken list
+question counts as naming game data, so it's answered without the call word
+(`isListRequest`), and "more" within the conversation window too.
+
 **Rankings** ("fastest light fighter", "heaviest size 3 laser repeater",
 "best place to mine iron", "where to sell Agricium for the most"):
 `QuestionParser` turns a superlative into `QuestionFrame.ranking` — one that
@@ -288,6 +342,22 @@ and fuzzy ones only over leftover words whose window doesn't start or end
 on filler or a generic noun ("ship" once fuzzy-matched the Shiv) or is only
 stat vocabulary ("range" once matched the Ranger); its widest window is the
 longest indexed name, not a fixed four.
+
+**Blueprints** (1,606, `Blueprints`/`BlueprintIngredients`/`Missions`/
+`BlueprintDrops`; sources and gaps in `docs/lore-corpus-sources.md`).
+`LoreAttribute.blueprint` ("blueprint", "crafting", "to craft", "recipe";
+never a bare "craft", which can mean a ship) asks about them. A blueprint for
+an item we have is reached through the item (`outputItemId`); only the rest
+are names of their own (`EntityKind.blueprint`). `retrieve()` fetches the
+blueprints of every item or blueprint candidate into `LoreContext.blueprints`
+(missions best chance first, ingredients), and a blueprint question naming
+none gets `blueprintOverview`. The answer: "The Killshot Rifle blueprint can
+drop from 3 missions: A Challenging Contract (Vaughn, illegal), … Crafting
+takes 2 minutes 30 seconds and needs 0.06 SCU of Iron and …". A mission's
+reward pool shares one drop chance across its blueprints, so answers say "can
+drop from" and show the pool's chance, never a derived per-blueprint odds.
+"What are my blueprints?" says A.V.A doesn't know which the pilot owns yet
+(Phase E) and gives the counts.
 
 **Spoken names and groups.** Full names are exact keys; aliases are kept
 apart: an item's trailing word pair and code-free name, a ship's code-free
@@ -321,34 +391,216 @@ and only drops to `runLore()` when the text isn't addressed — so "AVA, ..."
 still runs the full command/lore pipeline, a bare question goes straight to
 lore when it's on, and dev command-grammar testing still works unprefixed
 commands aside. Every lore turn logs via `ConsoleLog.loreReply` (its own
-`LogKind`, not `commandRun`) — `CommandTraceDialog`'s fixed mic-to-injection
+`LogKind`, not `commandRun`) and is an `AvaAnswer` balloon in the chat (see
+"Main page chat" below) — `CommandTraceDialog`'s fixed mic-to-injection
 diagram doesn't fit lore's shape (retrieve → decide → synthesize), so its
 DETAILS link opens `LoreTraceDialog` instead: mode (LLM/template), outcome,
 latency, and — for the LLM path — the exact `usedFacts` lines the
 groundedness check verified, straight off the `LoreReply` already returned.
 
-**UI is split across three places, not one dedicated screen.** The on/off
-toggle + corpus status live in the per-game Configuration dialog
-(`lib/game/presentation/screens/lore_config_view.dart` — it's Star-Citizen-
-specific, not app-level); the LLM tier and reply-language pickers live in
-Voice settings (`voice_settings_view.dart`'s `_LoreModelCard`/
-`_LoreReplyLanguageCard`, shown only while lore is on) next to the Spoken
-Reply card, since both concern how A.V.A talks back; the ask field and every
-reply live on the main page (`ask_field.dart`, replies logged into
-`ConsoleLogView` via `console.transcript`).
+**Conversation context: answer broadly, then narrow.** A place answer with
+more places than it names (mine sites > `kMaxPlacesNamed`, terminals >
+`kMaxTerminalsNamed`) gives an overview ("Iron is mined by ship in Pyro,
+Stanton and Nyx, on moons and planets…") and `Answer.offer` closes it with a
+fixed follow-up ("Tell me where you are and I'll point you to the closest
+spots"; `LoreReply.followUp`, never polished). The session then sits in
+`AwaitingLocation(optional: true)`; "closest"/"nearest" with no known place
+is `AskLocation` (`optional: false`). A named place answers it
+(`LocationGiven`, answered from the context already retrieved: only the
+reference place changes), and the answer is ordered by `nearness`
+(`lib/game/domain/lore/proximity.dart`: here / nearby / same system /
+elsewhere, from the location tree; there are no coordinates, so never a
+distance, and nothing outside the pilot's system is ever called "closest"; when
+the pilot's system has fewer places than an answer names, the best of the
+other systems fill the rest, one sentence per system, each system named before
+any gets a second place so a tie can't hide one: "In Stanton: Hurston (~44%).
+In Nyx: Keeger Belt (~21%)").
+`LoreSession.pilotLocation` remembers where the pilot said they are ("I'm at
+Lorville" is `QuestionKind.statesLocation` → `Noted`) for the app session
+until replaced, and every answer it reorders names it ("Closest to Lorville:
+…"). Of several places named, the one the others contain is meant ("I am on
+Stanton, close to Crusader" → Crusader: `mostSpecificPlaceFirst`, applied by
+`AskLore` before the parser and session take "the first place"). A pilot who
+names only a system gets "In Stanton: …", never "Nothing near Stanton".
+**Routing rule:** `LoreSession.claims` decides whether a pending
+clarification takes an utterance. A slot ask or required location ask takes
+anything; an optional offer only takes a place, a yes/no or a cancel, and any
+other utterance drops it and routes normally, so "landing gear down" after an
+offer still runs the command.
 
-**Generation is a tiered, optional download**, exactly the
+**Follow-ups keep the subject.** `LoreSession.lastSubject` is the last
+answer's subject (the entity it named, or a ranking's top entry), kept for
+`kSubjectMemory` (10 min). A question that names nothing but reads as a
+follow-up (`QuestionFrame.followsUp`: every word only frames the question,
+and it points back, like "its" or "then", or asks something) is re-parsed
+with that subject (`QuestionParser.parse(carriedSubject:)`, frame marked
+`carried`; the trace shows "carried: Aluminum (from earlier)"). "What's the
+best system then?" after an aluminium answer ranks aluminium by system; "what's
+the fastest ship then?" doesn't carry anything ("ship" scopes it). A pronoun
+standing in for the subject ("it", "its", "them") carries it whatever else is
+said, and a place named alongside becomes the reference. **"Only in X?"**
+(`QuestionFrame.onlyIn`) is a yes/no: "No, Tungsten is also mined by ship at
+L-Point Field (Type F) in Stanton (~29%). In Pyro: …" or "Yes, … only … in
+Pyro: …". **System
+rankings:** a superlative with "system(s)" is a place ranking at
+`PlaceLevel.system`: mine sites (or, with a trading verb, terminals) grouped
+by star system, each by its best site ("Best systems to mine Aluminum:
+Stanton (up to ~44% at Hurston, 11 sites), Nyx (~21% at Keeger Belt) and
+Pyro (~15% at Terminus Belt)").
+
+**UI lives in two places, not one dedicated screen.** The on/off toggle +
+corpus status live in the per-game Configuration dialog
+(`lib/game/presentation/screens/lore_config_view.dart` — it's Star-Citizen-
+specific, not app-level); the ask field and every reply live on the main
+page's chat (below).
+
+**Pilot profile: A.V.A learns the pilot's progress.** "I bought a Gladius",
+"I mined 32 SCU of Quantainium", "I put two Panther Repeaters on my Arrow",
+"I got the Killshot Rifle blueprint" are read by `parseProfileStatement`
+(`lib/game/domain/profile/profile_statement.dart`: first person, done or
+held; a wish or plan, "I want…", "I'll…", is nothing; a group like
+"Hornet" or a name A.V.A can't place is asked back, never stored) and
+`LearnFromPilot` (`usecases/learn_from_pilot.dart`) records the change and
+says back exactly what it noted ("Noted: 32 SCU of Quantainium, 64 SCU in
+total."). A fit goes where a part of the same type is (`choosePorts`: never
+the gimbal above a slot that takes it). **Spoken, a statement needs the call
+word** (talk on comms must never change the profile); typed never does.
+`CommandRunner._handleProfile` runs before routing, so a statement is never
+a command or an answer to a pending ask. Every change is recorded
+(`ProfileChanges`: each touched row before and after) and undone by "scratch
+that" or the chat's Undo (`LearnedFact` balloon); an undo that would lose a
+later change to the same row is refused. Questions about the pilot's own
+things ("what ships do I own?", "what's on my Gladius?", "how much
+Quantainium do I have?", a ship asked about itself) are
+`ProfileQuestions`; "where can I sell my Quantainium?" is the lore answer
+plus what their cargo would fetch. **Storage** is its own Drift database,
+`<app-support>/pilot/pilot.sqlite` (`PilotDatabase`): unlike the corpus it
+is migrated, never rebuilt; rows keep the corpus id and the name it had, and
+carry uuids and timestamps for a later login sync (`PilotProfileRepository`
+is the seam). Where the pilot is stays session memory (`LoreSession`).
+
+**Hangar** (`lib/game/presentation/screens/hangar/`, `HangarView`): the
+profile as the main page's third tab, CHAT | LOGS | HANGAR | LOADOUT
+(`ConversationTab.hangar`). On it the wordmark and voice bars step aside so
+the editor gets the height; the ask field and the conversation are on CHAT only (A.V.A's reply to a statement is in the chat).
+Sections: Ships (the loadout editor), Cargo (with what a terminal pays),
+Items, Blueprints (search any, see drops and ingredients, add or remove),
+History (every change, Undo on each). Every tab watches the profile, so a
+statement said aloud shows at once, and a hand edit is a `ChangeSource.manual`
+change, undoable like any other. **One loadout rule for everything:**
+`resolveLoadout` (`lib/game/domain/loadout/loadout.dart`) gives a ship's
+ports as the pilot has it: a fitted part replaces its port's whole stock
+subtree, and a swapped mount brings its own ports (`itemPorts`, paths put
+under the mount's) with what they ship with; the editor, `LearnFromPilot`'s
+fits and "what's on my Gladius?" all read it. Fitting a new part drops the
+pilot's parts under the old one (`FitParts`), `ClearFittings` is back to
+stock. The editor shows the ports that take a part type pilots swap
+(`kSwappablePartTypes`: no screens, seats, fuses or paints; a paint port
+takes all ~980 paints) grouped by the API's category; the picker
+(`HangarCatalog.partsFor`) lists the listed parts whose type, sub type and
+size fit, with a headline stat and the cheapest terminal price.
+
+**Loadout simulation** (`simulateLoadout`,
+`lib/game/domain/loadout/loadout_simulator.dart`; model, sources and known
+misses in `docs/loadout-simulation.md`): the editor's stats panel (power,
+cooling, EM, IR, pilot DPS, missiles, shields, quantum) for the ship as the
+pilot has it, in shields or quantum mode, with power pips (session state,
+`pipsProvider`). At full power the rules are ScDataDumper's, the code behind
+the API's published stock totals (multi-plant power, the weapon pool cap,
+shields up to the shield pool, the quantum drive counted as heat, a part's
+draw as heat for radars and life support, EM per segment, IR by cooling
+share), so a stock ship simulates to the wiki's numbers:
+`tool/lore/sim_check.dart` checks all 290 (282-290 per power, cooling, EM and
+IR stat; Javelin and the Idris hold parts the item list lacks). The one
+deliberate difference: quantum-mode EM prices the power plant at the power
+drawn in that mode. Pips scale a part's draw, EM and coolant linearly between
+its least and most, and its output by its `power_ranges` modifier. A miss is
+documented, never tuned away.
+
+**Loadout tab** (`lib/game/presentation/screens/loadout/`, `LoadoutView`):
+the main page's fourth tab (`ConversationTab.loadout`, full height like the
+Hangar), the pilot's personal gear loadouts, as many as they like, stored in
+`pilot.sqlite` (schema 2: `PersonalLoadouts`, `GearFittings`; one can be
+`wearing`). Every edit (`AddLoadout`, `RenameLoadout`, `RemoveLoadout`,
+`SetWearing`, `FitGear`, `ClearGear`) is a `ProfileChange`, so the Hangar's
+History undoes it. `resolveGear` (`lib/game/domain/loadout/personal_loadout.dart`)
+gives the slots: six body slots (undersuit, helmet, core, arms, legs,
+backpack), then the carry slots the worn pieces' ports offer, by port name
+(the API names them alike on every piece: `wep_stocked_3`, `magazine_attach_1`),
+an outer piece's winning a shared name (`kWearOrder`), then each weapon's
+attachment slots under it (`resolvePorts`, the ship editor's rule). The
+picker offers any item that fits, the pilot's inventory first (OWNED, "Owned
+only"). `simulateGear` (`gear_stats.dart`; rules in `docs/personal-loadout.md`)
+adds it up: protection per body area (undersuit × piece), g-force (the pieces
+add up), temperature and radiation (what every worn armor piece covers, a
+stated model: the game doesn't publish its rule), pockets, weight, and each
+weapon with its attachments' multipliers. Height is in no source: not shown.
+**It shows like Star Citizen's inventory** (`BodyLayout`, `body_layout.dart`):
+a drawn figure (`BodyFigurePainter`, `body_figure.dart`) whose head, torso,
+arms and legs are tinted by their damage reduction, the armor tiles on its
+left at the height of the part each covers with a line to it, the backpack
+and the weapons (each with its attachment tiles) on its right, and the belt
+(utility, throwables, consumables, spare magazines) below. The canvas has
+fixed coordinates scaled down as a whole (`FittedBox`), so the lines stay
+straight. A tile or the figure's part opens the picker (`pickGear`, shared
+with the list); hovering a tile lights its part. LAYOUT | LIST
+(`loadoutViewModeProvider`) keeps the grouped list, which also shows
+whenever the tab is under `kBodyLayoutMinWidth` (640 px).
+
+**Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
+(`chat_view.dart`): CHAT | LOGS | HANGAR | LOADOUT tabs over `ChatView`, the unchanged
+`ConsoleLogView`, the Hangar or the Loadout (above), with `AskField` under the chat only. The chat is `chatLogProvider`
+(`lib/presentation/providers/chat_providers.dart`, session memory, newest
+200): `PilotMessage` (typed text shows the moment it's sent; spoken text only
+once its call word matched, so background speech never enters the chat),
+`AvaAnswer` (every lore/help reply, asks and offers included), `CommandFeedback`
+(one per command attempt: executed, withheld, failed or ignored, with keycaps,
+the S·I·K·J·R timeline and DETAILS; it replaced the old last-command card) and
+`AvaNote` (a silence explained: no call word with lore off, no corpus, a
+pending ask still unanswered). `CommandRunner` feeds it next to each console
+call. The same words twice within `kUtteranceRepeatWindow` are one balloon,
+the window the runner's dedupe uses. **No `Tooltip` inside a balloon** (or
+any list item): on Windows a tooltip in a scrolling list makes the
+accessibility bridge reject semantics updates ("Failed to update ui::AXTree …
+will not be in the tree", flutter/flutter#182444; measured 420 in 12 s of
+hovering), so hover detail is drawn in place (the S·I·K·J·R dots show their
+stage beside them); `chat_view_test` guards it. The collapse button gives the compact
+view (`logPanelVisibleProvider` false, stored key unchanged): the big voice
+bars and `LastExchange` (what the pilot last said, and A.V.A's balloons since).
+
+**Lore replies are English only for now** (decided 2026-09-26):
+`replyLanguageProvider` is fixed to `en-US`, and the Voice settings cards
+for the LLM tier and the reply language were removed, so no answer ever
+starts `llama-server`. The engine below is kept, dormant and tested: to
+bring languages back, restore those two cards (git history, 1.45.3) and let
+`replyLanguageProvider` read `SettingsStore.replyLanguage` again.
+
+**Generation is a tiered, optional download** (dormant while replies are
+English only, see above), exactly the
 `InstallLeading`/`InstallProgressRow` pattern already used for STT/TTS models:
 `LoreModel.fast` (Qwen3-0.6B-Q4_K_M, default) or `.quality` (Qwen3-1.7B-Q4_K_M),
 same family so the prompt builder never branches on tier, just context size.
+Smaller models were measured and rejected (2026-09-26, `eval_lore`, 4
+threads, 37 polish calls; Qwen3-0.6B-Q4_K_M: 2.33 CPU-s per polish, 9
+rejected): Gemma 3 270M (Q8_0 empty, Q4_0 rambles to the token cap: 37/37
+rejected, and its sliding-window attention defeats `cache_prompt`, so every
+call re-reads ~330 prompt tokens), SmolLM2-360M (29/37 rejected, English
+only), Qwen3-0.6B-Q4_0 (2.31 CPU-s: no faster). Below 0.6B the rewording
+falls apart before the CPU drops.
 `LlamaServerManager` (mirrors `WhisperServerManager`) spawns `llama-server`
 lazily — only when a question actually needs it — and is hooked into
 `main.dart`'s `_killEngines`. **The LLM only rewords, it never answers.** The
 lore path is: hear → question → understand (`QuestionParser` + `EntityIndex`)
 → find data (`DriftLoreRepository`) → build the response
 (`LoreSession.decide` + `TemplateLoreSynthesizer`, a correct, concise draft:
-grouped loadouts, grouped thousands) → humanize (`LlmLorePolisher`) → reply.
-The polisher sends only QUESTION + DRAFT (`LorePromptBuilder`, system prompt
+grouped loadouts, grouped thousands) → translate, for a non-English reply
+language only (`LlmLorePolisher`) → reply. **An English reply is the draft,
+with no LLM** (`LazyLlmSynthesizer`, `lib/game/data/lore/`): an English
+question never starts `llama-server`. Rewording English was measured not to
+pay for its CPU (2026-09-26, `eval_lore`: of 37 rewordings 9 rejected, 13
+identical to the draft, 3 only spelled out units, ~2.3 CPU-seconds each).
+`eval_lore` still drives the polisher directly, English included, to measure
+it. The polisher sends only QUESTION + DRAFT (`LorePromptBuilder`, system prompt
 byte-identical per language so `cache_prompt` hits) and asks for plain text —
 **no JSON-schema grammar**: llama-server rejects a grammar-constrained request
 to Qwen3 with thinking disabled (HTTP 400, "empty grammar stack after
@@ -357,20 +609,48 @@ passes `polishRejection`: no number the draft lacks, every number of the
 draft's first sentence kept *with its count* (a three-way tie stays a tie),
 no capitalized name the draft/question never used, no echoed question, no
 em dash, at most 1.5x the draft (1.8x for a non-English reply language).
-Hedges, asks, teaches and not-founds are never polished. Any failure → the
+Hedges, asks, teaches, not-founds and answers ordered around the pilot's
+place ("Closest to … Elsewhere in …": the tiers are the meaning, and the
+0.6B model flattened them into "iron is near Stanton") are never polished.
+Any failure → the
 draft is the reply (`LoreReplyMode.template`); a kept polish is
 `LoreReplyMode.polished` with `LoreReply.draft` shown under it in the trace.
-`loreSynthesizerProvider` never blocks a question on a cold server start:
-not-yet-ready answers from the template for that turn while the server warms
-up for the next one. `tool/lore/eval_lore.dart` runs the question corpus
+`LazyLlmSynthesizer` never blocks a question on a cold server start: a
+non-English question while the server isn't ready gets the English draft for
+that turn while the server warms up for the next one. `tool/lore/eval_lore.dart` runs the question corpus
 through all of it with the installed model (see Commands).
+
+**Every lore turn is timed by stage.** `LoreReply.stages` (`TraceStep`s from
+`lib/core/trace/command_trace.dart`) records resolve names, understand,
+candidates, embed question, vector search, places, decide, draft and polish
+(with llama-server's own token timings, and a skipped or rejected polish
+too); `latency` is the whole turn. The trace dialog shows it as "Time by
+stage" and every turn logs a one-line summary. `CommandRunner` resolves an
+utterance's names once (routing needs them) and hands the hits and that
+timing to `AskLore`. Measured (i9-12900K, Qwen3-0.6B): everything but the
+polish is under ~15 ms a turn; the polish is ~0.6 s of llama-server, which
+is why `llamaThreads()` is capped at 4 (12 threads kept ~12 cores busy for
+~5% less time).
 
 **Nothing here calls the network at runtime.** `api.star-citizen.wiki` is a
 corpus-*builder* dependency (`tool/lore/fetch_sources.dart`), never touched by
 the shipped app — see `docs/lore-corpus-sources.md`. The placed
 `universe.sqlite` at `<app-support>/universe/` (`universe_db_locator.dart`) is
 the only thing the running app reads; missing is not an error, just "corpus
-not installed." **The Windows installer bundles a seed copy**: `tool/release.sh
+not installed." Pictures are the same: `EntityImages` stores each ship's,
+item's and commodity's image **link** (starcitizen.tools, credit
+`kImageAttribution`), never the bytes (see "Images" in
+`docs/lore-corpus-sources.md`). **The one exception** (on by default since 1.60.0, the pilot's choice; they can turn it off): with "Show
+pictures" on (Configuration, Lore; `SettingsStore.showPictures`, default
+on) the Hangar and the Loadout fetch each picture they show once over https into
+`<app-support>/images/` (`DiskImageCache`, `lib/core/net/`) and read the
+file from then on; off, or a failed fetch, is its icon (an item's type: `itemGlyphOf`, `lib/game/domain/lore/item_glyph.dart`, from its kind, type and weapon line, drawn from the bundled game-icons.net SVGs in `assets/game/glyphs/`, CC BY 3.0, authors in its CREDITS.md; any other entity its kind's), and no
+layout ever waits on the network. **Credits:** the API states no
+data license (nothing here is CC BY-SA); the game data and text are Cloud
+Imperium's, used as non-commercial fan content. A reply's `sources` credit
+what it used (`corpus_manifest.dart`: game data, Galactapedia, in-game text,
+UEX prices, Strata), and `LoreChunks.license` says whether a chunk is our line
+(`game-data`) or Cloud Imperium's words (`cig-text`). **The Windows installer bundles a seed copy**: `tool/release.sh
 windows` copies whatever a maintainer built with
 `tool/lore/refresh_corpus.ps1` into the Release folder as a loose file next to
 `ava.exe`, and `placeCorpus` (`universe_db_locator.dart`, via
@@ -396,6 +676,47 @@ counted, any other dangling reference fails the build. Schema, every stat's
 source field, and integrity policy: `docs/lore-corpus-sources.md` ("Data
 model").
 
+**Every wiki item, and ports** (schema 8). Stage 1 takes the whole `/items`
+list (~12,300 rows; `itemKindOf` in `corpus_manifest.dart` maps each API type
+to an `ItemKind`, an unknown one to `other` and the log). A ship part with no
+description but a `resource_network` or an `armor` block (the hull armor's
+signal multipliers) is kept **unlisted** (`Items.listed`): simulator data,
+never a name, a chunk or a ranking's answer. A cosmetic
+colour variant (`kCosmeticItemKindNames`, `is_base_variant` false) is
+exact-match only (`EntityName.fuzzy`) with no chunk; a carryable named like a
+commodity is dropped (the commodity wins "where do I find Aphorite"). `Ports`/
+`PortTypes` hold every port of a ship and of a ship part that holds others
+(what fits, what it ships with) for the loadout editor and simulator;
+`ShipLoadouts` stays the answer-facing stock summary of the same walk. A
+ship's stock totals as the API computes them (`dps` with `dpsSustained`,
+power/cooling segments, EM/IR per mode) are measures too: "what's the Gladius
+DPS?" and the simulator's reference, as are what the simulator reads (corpus
+v9): a part's draw range, generation, `power_ranges` and a plant's EM per
+segment; a gun's sustained DPS; the armor's signal multipliers; a ship's power
+pools (`weaponPool`, `shieldsMax`) and the turrets its pilot can slave
+(`pilotTurrets`). Personal gear too (corpus v10): armor's damage and stun
+reduction, g-force resistance, radiation and pockets, a personal weapon's
+spread, projectile speed and falloff start, an attachment's multipliers and
+zoom, each from the structured field, never the hand-written description
+(its "Carrying Capacity" and "Effective Range" are often stale); armor and
+personal weapons keep their ports (`kPersonalKindsWithPorts`: carry slots,
+attachment slots) for the Loadout tab, and "what's the damage reduction of
+the Palatino Core?" is an attribute question like any other. With ~8,000 names, `EntityIndex`'s fuzzy
+pass (`FuzzyNamePool`) computes each name's phonetic key once and only looks
+at names within the edit budget's length; a family-type alias ("sniper
+rifle") is built only for `kFamilyAliasApiTypes` (an armor `sub_type` like
+"Light" would otherwise name a family and break "light fighter").
+
+**Found-at** (schema 9). `MineableSites` is one row per (commodity, place,
+method) with `method` and `yieldPercent` columns (no more reading them back
+out of the note): Strata's ship/ROC/hand mining with yields, plus the wiki
+commodity detail's hand, ROC, plant and remains places (`parseFoundAt`,
+`resolveFoundAt`; Strata's row wins a duplicate). `_mineSites` lists a place
+once, by its richest row, and keeps its other methods in `MineSite.alsoBy`,
+so "mined by ship or ROC", "can be harvested at", "found … Heading out to
+collect it?" all come from `MineSite.methods`. Creature drops have no place
+in any source: an honest "I don't have location data".
+
 ## Windows installer
 
 `installer/ava.iss` (Inno Setup 6) builds a per-user `Setup.exe` from the Flutter Release folder;
@@ -404,6 +725,8 @@ model").
 and the installer. `AppId` in the script is fixed for good: it is how an update finds the old
 install. **The user-data folder is `%APPDATA%\com.ava\ava`, derived from `CompanyName` and
 `ProductName` in `windows/runner/Runner.rc`**, and the uninstaller deletes it (models, engines,
-settings; `/KEEPDATA` keeps it). Change either string and the installer's `DataDir` must change
+settings; `/KEEPDATA` keeps it) **except the pilot profile** (`pilot\`): it asks "Also delete your
+pilot profile?" (default No) and a silent uninstall keeps it, since it can't be downloaded
+again. Change either string and the installer's `DataDir` must change
 too, or the app's data moves without the uninstaller noticing. Never run a production uninstaller
 on a dev machine; `tool/smoke_installer.ps1` refuses to outside CI without `-DataDir`/`-KeepData`.

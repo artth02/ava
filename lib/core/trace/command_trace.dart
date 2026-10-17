@@ -91,6 +91,39 @@ class TraceRecorder {
     }
   }
 
+  /// [step] for synchronous work — time spent blocking the calling isolate
+  /// (on the UI isolate: time the UI can't draw).
+  T stepSync<T>(
+    String label,
+    T Function() body, {
+    String Function(T result)? detail,
+  }) {
+    final sw = Stopwatch()..start();
+    try {
+      final result = body();
+      sw.stop();
+      _steps.add(TraceStep(
+        label: label,
+        status: TraceStepStatus.ok,
+        durationMs: sw.elapsedMilliseconds,
+        detail: detail?.call(result) ?? '',
+      ));
+      return result;
+    } catch (e) {
+      sw.stop();
+      _steps.add(TraceStep(
+        label: label,
+        status: TraceStepStatus.error,
+        durationMs: sw.elapsedMilliseconds,
+        detail: '$e',
+      ));
+      rethrow;
+    }
+  }
+
+  /// What's been recorded so far, in order.
+  List<TraceStep> get steps => List.unmodifiable(_steps);
+
   /// Records a step that didn't run because an earlier gate stopped the
   /// pipeline (e.g. no call word, a prior step failed).
   void skip(String label, String reason) => _steps.add(
