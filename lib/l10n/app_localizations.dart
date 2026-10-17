@@ -1693,6 +1693,18 @@ abstract class AppL10n {
   /// **'Utility {number}'**
   String loadoutSlotUtility(int number);
 
+  /// On the backpack slot when nothing worn can carry one (no core, and the undersuit has no backpack mount).
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a core'**
+  String get loadoutSlotNeedsCore;
+
+  /// On an armor slot the worn undersuit covers itself (a full suit's arms and legs).
+  ///
+  /// In en, this message translates to:
+  /// **'Part of the suit'**
+  String get loadoutSlotPartOfSuit;
+
   /// The second utility clip, where the game puts the knife.
   ///
   /// In en, this message translates to:

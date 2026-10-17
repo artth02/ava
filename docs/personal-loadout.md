@@ -30,7 +30,17 @@ show one.
 ## Slots
 
 - **Body:** six slots every character has: undersuit, helmet, core, arms, legs,
-  backpack. Each takes one `Char_Armor_*` type.
+  backpack. Each takes one `Char_Armor_*` type, as far as the worn pieces allow
+  (the game's rule, read from their ports in the 4.x data):
+
+  | Slot | Held by | Rule |
+  | :--- | :--- | :--- |
+  | helmet, core, arms, legs | undersuit `Armor_Helmet` / `Armor_Torso` / `Armor_Arms` / `Armor_Legs` | A heavy (full) suit's arms and legs are `AttachedPart`, a flight suit has no torso/arm/leg port: the slot is *Part of the suit*. Two undersuits take only a Light core. No undersuit: open. |
+  | backpack | core `backpack`, else undersuit `backpack` | The port's size range: Light core 1, Medium 1-2, Heavy 1-3 (backpacks are size 1-3). A heavy suit has its own (1-3); a standard undersuit has none, so with no core the slot *Needs a core*. |
+
+  Fitting a piece that leaves another unable to fit (a light core under a
+  size 3 backpack) takes that one off in the same edit, as the game does
+  (`gearMisfits`); one Undo puts both back.
 - **Carry:** the ports of the pieces worn, keyed by port name. The API names
   them alike on every piece (`wep_stocked_3` primary, `wep_stocked_2`
   secondary, `wep_sidearm`, `magazine_attach_N`, `grenade_attach_N`,

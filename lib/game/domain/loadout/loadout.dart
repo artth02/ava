@@ -104,13 +104,26 @@ class ItemSpec {
 
 /// One port of a ship as the pilot has it: what it holds now ([itemId]: the
 /// pilot's own part when [fitted], else what it ships with).
+/// Why a slot can't take anything as things stand.
+enum SlotBlock {
+  /// Nothing worn offers it (a backpack with no core to hang on).
+  noHolder,
+
+  /// What's worn covers it (a full suit has its own arms and legs).
+  covered,
+}
+
 class LoadoutSlot {
   const LoadoutSlot({
     required this.port,
     this.category,
     this.itemId,
     this.fitted = false,
+    this.blocked,
   });
+
+  /// Set when the slot can't take anything now; its port is then empty.
+  final SlotBlock? blocked;
 
   /// Path and parent path from the ship down.
   final PortSpec port;

@@ -160,7 +160,11 @@ class _BodyLayoutState extends ConsumerState<BodyLayout> {
 
   LoadoutSlot? _slotAt(String path) => widget.view.slots.where((s) => s.port.path == path).firstOrNull;
 
-  void _pick(LoadoutSlot slot) => pickGear(context, ref, widget.view, slot, widget.owned);
+  void _pick(LoadoutSlot slot) {
+    // A blocked slot only opens to take off what's still in it.
+    if (slot.blocked != null && slot.itemId == null) return;
+    pickGear(context, ref, widget.view, slot, widget.owned);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -515,6 +519,10 @@ class _SlotTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final item = slot.itemId;
+    // Blocked and empty: nothing can go here now. Blocked with something in
+    // it: that thing no longer fits (left from before the rule), shown so.
+    final closed = slot.blocked != null && item == null;
+    final misfit = slot.blocked != null && item != null;
     final small = size.height < 90;
     final wide = size.width > size.height * 1.5;
     final cut = small ? 10.0 : 14.0;
@@ -612,16 +620,28 @@ class _SlotTile extends StatelessWidget {
           ),
         if (!wide)
           Text(
-            item == null ? (small ? '+' : l10n.hangarEmptyPort) : part?.spec.name ?? item,
+            switch ((item, slot.blocked)) {
+              (null, SlotBlock.noHolder) => l10n.loadoutSlotNeedsCore,
+              (null, SlotBlock.covered) => l10n.loadoutSlotPartOfSuit,
+              (null, null) => small ? '+' : l10n.hangarEmptyPort,
+              (final id?, _) => part?.spec.name ?? id,
+            },
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: _Hud.name(color: item == null ? _Hud.faint : _Hud.text, size: small ? 11 : 13.5),
+            style: _Hud.name(
+              color: item == null
+                  ? _Hud.faint
+                  : misfit
+                      ? AvaTheme.warn
+                      : _Hud.text,
+              size: small ? 11 : 13.5,
+            ),
           ),
       ],
     );
 
-    return MouseRegion(
+    final tile = MouseRegion(
       onEnter: onHover == null ? null : (_) => onHover!(true),
       onExit: onHover == null ? null : (_) => onHover!(false),
       child: SizedBox.fromSize(
@@ -643,8 +663,8 @@ class _SlotTile extends StatelessWidget {
               color: item == null && !lit ? const Color(0x400C141A) : null,
             ),
             child: InkWell(
-              mouseCursor: AvaTheme.clickable,
-              onTap: onTap,
+              mouseCursor: closed ? SystemMouseCursors.basic : AvaTheme.clickable,
+              onTap: closed ? null : onTap,
               child: Stack(
                 children: [
                   Padding(padding: EdgeInsets.fromLTRB(6, small ? 5 : 8, 6, small ? 4 : 6), child: body),
@@ -653,7 +673,10 @@ class _SlotTile extends StatelessWidget {
                       left: cut,
                       right: 0,
                       bottom: 0,
-                      child: Container(height: 2, color: _Hud.edge.withValues(alpha: lit ? 1 : 0.7)),
+                      child: Container(
+                        height: 2,
+                        color: misfit ? AvaTheme.warn : _Hud.edge.withValues(alpha: lit ? 1 : 0.7),
+                      ),
                     ),
                 ],
               ),
@@ -662,6 +685,7 @@ class _SlotTile extends StatelessWidget {
         ),
       ),
     );
+    return closed ? Opacity(opacity: 0.5, child: tile) : tile;
   }
 }
 

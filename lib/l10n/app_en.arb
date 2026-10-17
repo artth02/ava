@@ -601,6 +601,10 @@
   "@loadoutSlotUtility": {
     "placeholders": { "number": { "type": "int" } }
   },
+  "loadoutSlotNeedsCore": "Needs a core",
+  "@loadoutSlotNeedsCore": {"description": "On the backpack slot when nothing worn can carry one (no core, and the undersuit has no backpack mount)."},
+  "loadoutSlotPartOfSuit": "Part of the suit",
+  "@loadoutSlotPartOfSuit": {"description": "On an armor slot the worn undersuit covers itself (a full suit's arms and legs)."},
   "loadoutSlotMelee": "Melee",
   "@loadoutSlotMelee": {"description": "The second utility clip, where the game puts the knife."},
   "loadoutSlotGadget": "Gadget {number}",

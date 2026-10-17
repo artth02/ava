@@ -529,6 +529,15 @@ backpack), then the carry slots the worn pieces' ports offer, by port name
 (the API names them alike on every piece: `wep_stocked_3`, `magazine_attach_1`),
 an outer piece's winning a shared name (`kWearOrder`), then each weapon's
 attachment slots under it (`resolvePorts`, the ship editor's rule). The
+body slots follow the game's rules, read from the worn pieces' ports
+(`_bodySlot`): the undersuit's `Armor_Helmet`/`Armor_Torso`/`Armor_Arms`/
+`Armor_Legs` hold those pieces (a full suit's `AttachedPart` ports or a
+flight suit's missing ones make the slot `SlotBlock.covered`, "Part of the
+suit"; no undersuit leaves them open), and the backpack hangs on the core's
+`backpack` port, whose size range is the rule (light core 1, medium 1-2,
+heavy 1-3), else the suit's, else `SlotBlock.noHolder` ("Needs a core").
+Fitting a piece takes off in the same edit (one Undo) what it leaves unable to
+fit (`gearMisfits`: "Venture Pack taken off: no longer fits"). The
 picker offers any item that fits, the pilot's inventory first (OWNED, "Owned
 only"). `simulateGear` (`gear_stats.dart`; rules in `docs/personal-loadout.md`)
 adds it up: protection per body area (undersuit × piece), g-force (the pieces

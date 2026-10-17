@@ -28,13 +28,28 @@ const _helmetA = ItemSpec(id: 'helmA', name: 'Argus Helmet', type: 'Char_Armor_H
 const _helmetB = ItemSpec(id: 'helmB', name: 'Palatino Helmet', type: 'Char_Armor_Helmet', subType: 'Heavy');
 const _rifle = ItemSpec(id: 'rifle', name: 'P4-AR Rifle', type: 'WeaponPersonal', subType: 'Medium', size: 3);
 const _scope = ItemSpec(id: 'scope', name: 'TS-25 Basara', type: 'WeaponAttachment', subType: 'IronSight', size: 2);
+const _lightCore = ItemSpec(id: 'lightCore', name: 'Argus Core', type: 'Char_Armor_Torso', subType: 'Light');
+const _bigPack = ItemSpec(id: 'bigPack', name: 'Venture Pack', type: 'Char_Armor_Backpack', subType: 'Personal', size: 3);
 
 class _Catalog implements HangarCatalog {
-  static const _all = [_suit, _core, _helmetA, _helmetB, _rifle, _scope];
+  static const _all = [_suit, _core, _helmetA, _helmetB, _rifle, _scope, _lightCore, _bigPack];
 
   @override
   Future<List<PortSpec>> itemPorts(String itemId) async => switch (itemId) {
+        // An undersuit holds the armor pieces.
+        'suit' => const [
+            PortSpec(path: 'Armor_Helmet', name: 'Armor_Helmet', editable: true, fits: [PortFit('Char_Armor_Helmet')]),
+            PortSpec(path: 'Armor_Torso', name: 'Armor_Torso', editable: true, fits: [PortFit('Char_Armor_Torso')]),
+            PortSpec(path: 'Armor_Arms', name: 'Armor_Arms', editable: true, fits: [PortFit('Char_Armor_Arms')]),
+            PortSpec(path: 'Armor_Legs', name: 'Armor_Legs', editable: true, fits: [PortFit('Char_Armor_Legs')]),
+          ],
+        'lightCore' => const [
+            PortSpec(
+                path: 'backpack', name: 'backpack', editable: true, minSize: 1, maxSize: 1, fits: [PortFit('Char_Armor_Backpack')]),
+          ],
         'core' => const [
+            PortSpec(
+                path: 'backpack', name: 'backpack', editable: true, minSize: 1, maxSize: 3, fits: [PortFit('Char_Armor_Backpack')]),
             PortSpec(
                 path: 'wep_stocked_3',
                 name: 'wep_stocked_3',
@@ -235,6 +250,32 @@ void main() {
     expect(find.text('MED PEN 1'), findsOneWidget);
     expect(find.text('PEN 1'), findsOneWidget);
     expect(find.textContaining('MAGATTACH'), findsNothing);
+  });
+
+  testWidgets('no core, no backpack: the slot says why and does not open', (tester) async {
+    await pump(tester, pilot: PilotSnapshot(loadouts: [_bounty]));
+    expect(find.text('Needs a core'), findsOneWidget, reason: 'nothing to hang a backpack on');
+    await tester.tap(find.text('BACKPACK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PartPickerDialog), findsNothing, reason: 'a blocked slot does not open');
+  });
+
+  testWidgets('sizes follow the game: a light core takes off a size 3 pack in the same edit', (tester) async {
+    await pump(tester,
+        pilot: PilotSnapshot(loadouts: [_bounty], gear: const [
+          GearFitting(loadoutId: 'L1', slotPath: 'undersuit', itemId: 'suit', itemName: 'Inmate Worksuit'),
+          GearFitting(loadoutId: 'L1', slotPath: 'core', itemId: 'core', itemName: 'Palatino Core'),
+          GearFitting(loadoutId: 'L1', slotPath: 'backpack', itemId: 'bigPack', itemName: 'Venture Pack'),
+        ]));
+    expect(find.text('Venture Pack'), findsOneWidget, reason: 'a heavy core carries a size 3 pack');
+    await tester.tap(find.text('CORE (TORSO)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Argus Core'));
+    await tester.pumpAndSettle();
+    final (changes, summary) = edits.last;
+    expect((changes.first as FitGear).parts.single.itemId, 'lightCore');
+    expect((changes.last as ClearGear).slotPaths, ['backpack']);
+    expect(summary, contains('Venture Pack taken off: no longer fits'));
   });
 
   testWidgets('there is no list: a narrow tab shows the layout too, scaled to fit', (tester) async {

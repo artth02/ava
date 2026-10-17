@@ -277,19 +277,39 @@ Future<void> pickGear(
   if (choice == null) return;
   final edit = ref.read(hangarEditProvider);
   final name = v.loadout.name;
+  final path = slot.port.path;
+
+  // The loadout after this change, and what it leaves unable to fit (a size 3
+  // backpack once the core is light, arms under a full suit): taken off in
+  // the same edit, as the game does, so one Undo puts it all back.
+  final after = {
+    for (final s in v.slots)
+      if (s.fitted && s.itemId != null && s.port.path != path) s.port.path: s.itemId!,
+    if (choice case PickedPart(:final part)) path: part.spec.id,
+  };
+  final catalog = await ref.read(hangarCatalogProvider.future);
+  final misfits = catalog == null ? const <String>[] : await gearMisfits(catalog, after);
+  final dropped = [
+    for (final p in misfits)
+      if (v.slots.where((s) => s.port.path == p).firstOrNull case final s?)
+        v.parts[s.itemId]?.spec.name ?? s.itemId!,
+  ];
+  final also = dropped.isEmpty ? '' : '; ${dropped.join(', ')} taken off: no longer fits';
+  final clear = misfits.isEmpty ? <ProfileEdit>[] : [ClearGear(loadoutId: v.loadout.id, slotPaths: misfits)];
+
   switch (choice) {
     case StockChoice():
-      await edit([ClearGear(loadoutId: v.loadout.id, slotPaths: [slot.port.path])],
-          '$label emptied in $name');
+      await edit([ClearGear(loadoutId: v.loadout.id, slotPaths: [path]), ...clear], '$label emptied in $name$also');
     case PickedPart(:final part):
       await edit(
         [
           FitGear(
             loadoutId: v.loadout.id,
-            parts: [(slotPath: slot.port.path, itemId: part.spec.id, itemName: part.spec.name)],
+            parts: [(slotPath: path, itemId: part.spec.id, itemName: part.spec.name)],
           ),
+          ...clear,
         ],
-        '${part.spec.name} as $name\'s ${label.toLowerCase()}',
+        '${part.spec.name} as $name\'s ${label.toLowerCase()}$also',
       );
   }
 }

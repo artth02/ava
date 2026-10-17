@@ -19,7 +19,18 @@ class _Catalog implements LoadoutCatalog {
             _port('magazine_attach_1', _mag),
             _port('wep_sidearm', const [PortFit('WeaponPersonal', 'Small')]),
             _port('medPen_attach_1', const [PortFit('FPS_Consumable')]),
-            _port('Armor_Helmet', const [PortFit('Char_Armor_Helmet')]),
+            _port('Armor_Helmet', const [PortFit('Char_Armor_Helmet')], min: 1, max: 1),
+            _port('helmethook_attach', const [PortFit('Char_Armor_Helmet')], min: 1, max: 1),
+            _port('Armor_Torso', const [PortFit('Char_Armor_Torso')], min: 1, max: 1),
+            _port('Armor_Arms', const [PortFit('Char_Armor_Arms')], min: 1, max: 1),
+            _port('Armor_Legs', const [PortFit('Char_Armor_Legs')], min: 1, max: 1),
+          ],
+        // A full suit: its own arms and legs, a mount for a big backpack.
+        'heavy_suit' => [
+            _port('Armor_Helmet', const [PortFit('Char_Armor_Helmet')], min: 1, max: 1),
+            _port('Armor_Arms', const [PortFit('AttachedPart')], min: 1, max: 1),
+            _port('Armor_Legs', const [PortFit('AttachedPart')], min: 1, max: 1),
+            _port('backpack', const [PortFit('Char_Armor_Backpack')], min: 1, max: 3),
           ],
         'heavy_core' => [
             _port('wep_stocked_2', const [PortFit('WeaponPersonal', 'Medium')], min: 2, max: 4),
@@ -27,7 +38,10 @@ class _Catalog implements LoadoutCatalog {
             for (var i = 1; i <= 3; i++) _port('magazine_attach_$i', _mag),
             _port('magazine_attach_10', _mag),
             _port('grenade_attach_1', const [PortFit('WeaponPersonal', 'Grenade')]),
-            _port('backpack', const [PortFit('Char_Armor_Backpack')]),
+            _port('backpack', const [PortFit('Char_Armor_Backpack')], min: 1, max: 3),
+          ],
+        'light_core' => [
+            _port('backpack', const [PortFit('Char_Armor_Backpack')], min: 1, max: 1),
           ],
         'helmet' => [
             _port('visor_display', const [PortFit('Display')]),
@@ -42,8 +56,15 @@ class _Catalog implements LoadoutCatalog {
         _ => const [],
       };
 
+  static const _specs = {
+    'big_pack': ItemSpec(id: 'big_pack', name: 'Big Pack', type: 'Char_Armor_Backpack', subType: 'Personal', size: 3),
+    'small_pack': ItemSpec(id: 'small_pack', name: 'Small Pack', type: 'Char_Armor_Backpack', subType: 'Personal', size: 1),
+    'arms': ItemSpec(id: 'arms', name: 'Arms', type: 'Char_Armor_Arms', subType: 'Light', size: 1),
+  };
+
   @override
-  Future<Map<String, ItemSpec>> items(Iterable<String> ids) async => const {};
+  Future<Map<String, ItemSpec>> items(Iterable<String> ids) async =>
+      {for (final id in ids) id: ?_specs[id]};
 
   @override
   Future<List<PortSpec>> shipPorts(String shipId) async => const [];
@@ -95,6 +116,57 @@ void main() {
         ('wep_stocked_3/underbarrel_attach', null, false, 1),
       ]);
       expect(under.every((s) => s.category == 'weapons'), isTrue);
+    });
+
+    group('the body slots follow what is worn', () {
+      LoadoutSlot body(List<LoadoutSlot> slots, String path) => slots.firstWhere((s) => s.port.path == path);
+      const bigPack = ItemSpec(id: 'big_pack', name: 'Big Pack', type: 'Char_Armor_Backpack', size: 3);
+
+      test('nothing worn: the armor is open, a backpack needs a core', () async {
+        final slots = await resolveGear(_Catalog(), const {});
+        for (final p in ['undersuit', 'helmet', 'core', 'arms', 'legs']) {
+          expect(body(slots, p).blocked, isNull, reason: p);
+        }
+        expect(body(slots, 'backpack').blocked, SlotBlock.noHolder);
+        expect(body(slots, 'backpack').port.fits, isEmpty, reason: 'nothing can be picked');
+      });
+
+      test('the core sets the backpack size: a light one takes size 1, a heavy one up to 3', () async {
+        final light = body(await resolveGear(_Catalog(), const {'core': 'light_core'}), 'backpack');
+        expect((light.blocked, light.port.maxSize), (null, 1));
+        expect(light.port.accepts(bigPack), isFalse);
+        final heavy = body(await resolveGear(_Catalog(), const {'core': 'heavy_core'}), 'backpack');
+        expect(heavy.port.maxSize, 3);
+        expect(heavy.port.accepts(bigPack), isTrue);
+      });
+
+      test('a full suit covers the core, arms and legs and carries the backpack itself', () async {
+        final slots = await resolveGear(_Catalog(), const {'undersuit': 'heavy_suit'});
+        for (final p in ['core', 'arms', 'legs']) {
+          expect(body(slots, p).blocked, SlotBlock.covered, reason: p);
+        }
+        expect(body(slots, 'helmet').blocked, isNull, reason: 'its Armor_Helmet, not the hook');
+        expect(body(slots, 'backpack').port.maxSize, 3);
+      });
+
+      test('a standard undersuit holds every piece but no backpack of its own', () async {
+        final slots = await resolveGear(_Catalog(), const {'undersuit': 'undersuit'});
+        for (final p in ['helmet', 'core', 'arms', 'legs']) {
+          expect(body(slots, p).blocked, isNull, reason: p);
+        }
+        expect(body(slots, 'core').port.fits.single.type, 'Char_Armor_Torso');
+        expect(body(slots, 'backpack').blocked, SlotBlock.noHolder);
+      });
+
+      test('gearMisfits: what a change leaves unable to fit', () async {
+        expect(await gearMisfits(_Catalog(), const {'core': 'heavy_core', 'backpack': 'big_pack'}), isEmpty);
+        expect(await gearMisfits(_Catalog(), const {'core': 'light_core', 'backpack': 'big_pack'}), ['backpack'],
+            reason: 'too big for a light core');
+        expect(await gearMisfits(_Catalog(), const {'core': 'light_core', 'backpack': 'small_pack'}), isEmpty);
+        expect(await gearMisfits(_Catalog(), const {'backpack': 'small_pack'}), ['backpack'], reason: 'no core');
+        expect(await gearMisfits(_Catalog(), const {'undersuit': 'heavy_suit', 'arms': 'arms'}), ['arms'],
+            reason: 'the suit has its own');
+      });
     });
 
     test('a slot no worn piece offers is kept in the data but not shown', () async {

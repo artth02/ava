@@ -912,6 +912,12 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
+  String get loadoutSlotNeedsCore => 'Needs a core';
+
+  @override
+  String get loadoutSlotPartOfSuit => 'Part of the suit';
+
+  @override
   String get loadoutSlotMelee => 'Melee';
 
   @override
