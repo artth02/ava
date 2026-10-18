@@ -47,7 +47,8 @@ class TacticalPanel extends ConsumerWidget {
           const Positioned(
             left: 16,
             right: 16,
-            bottom: kDockHeight + 8,
+            // Its pointer just above the open circle's top (the dock's middle).
+            bottom: kDockHeight - 4,
             child: Center(child: ReplyToast()),
           ),
       ],

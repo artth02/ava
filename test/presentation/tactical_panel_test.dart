@@ -19,6 +19,8 @@ import 'package:ava/presentation/widgets/ava_state_logo.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_screen.dart';
 import 'package:ava/game/presentation/screens/loadout/loadout_view.dart';
 import 'package:ava/presentation/widgets/ava_voice_bars.dart';
+import 'package:ava/presentation/widgets/arrival.dart';
+import 'package:ava/game/domain/lore/lore_reply.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -211,12 +213,38 @@ void main() {
 
     container.read(chatLogProvider.notifier).add(LoreUnavailableNote());
     await tester.pump();
-    expect(find.descendant(of: find.byType(ReplyToast), matching: find.byType(NoteBubble)),
-        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(ReplyToast),
+            matching: find.text("I can't answer questions right now: lore is off or the universe data isn't installed.")),
+        findsOneWidget,
+        reason: 'one short line over the dock');
 
     await tester.pump(kReplyToastTime);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(ChatBubble), findsNothing);
+  });
+
+  testWidgets("an answer's first sentence over the dock, after A.V.A's dots", (tester) async {
+    await _pump(tester);
+    await _open(tester, 'HANGAR');
+    final container = ProviderScope.containerOf(tester.element(find.byType(TacticalPanel)));
+    container.read(chatLogProvider.notifier).add(AvaAnswer(
+        question: 'where is iron?',
+        reply: const LoreReply(
+            answer: 'Iron is mined by ship in Stanton. Richest: Adir in Pyro.',
+            languageTag: 'en-US',
+            mode: LoreReplyMode.template,
+            outcome: LoreOutcome.answered)));
+    await tester.pump();
+    expect(find.descendant(of: find.byType(ReplyToast), matching: find.byType(ThinkingDots)), findsOneWidget);
+
+    await tester.pump(kThinkingTime);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.descendant(of: find.byType(ReplyToast), matching: find.byType(ThinkingDots)), findsNothing);
+    expect(find.text('Iron is mined by ship in Stanton.'), findsOneWidget, reason: 'the first sentence only');
+    await tester.pump(kReplyToastTime);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a tap on the reply opens the Assistant', (tester) async {

@@ -25,6 +25,8 @@ class IntentSpec {
     required this.label,
     required this.keywords,
     required this.reply,
+    this.short,
+    this.asked = const [],
   });
 
   /// Semantic id emitted in `VoiceIntent.action`.
@@ -44,6 +46,13 @@ class IntentSpec {
 
   /// Spoken confirmation, said *after* the keystroke is injected.
   final String reply;
+
+  /// A shorter name for a command card, when [label] is long.
+  final String? short;
+
+  /// What the card says for what was asked, first match wins: words heard
+  /// → that title ("land" → "Request landing" for the one ATC binding).
+  final List<(List<String>, String)> asked;
 }
 
 const List<IntentSpec> kIntentCatalog = <IntentSpec>[
@@ -71,6 +80,11 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     label: 'Request landing / takeoff (ATC)',
     keywords: ['atc', 'request landing', 'request takeoff', 'request take off', 'permission to land', 'hangar'],
     reply: 'Clearance requested.',
+    short: 'Request ATC',
+    asked: [
+      (['land'], 'Request landing'),
+      (['take off', 'takeoff', 'take-off', 'depart', 'launch'], 'Request take-off'),
+    ],
   ),
   IntentSpec(
     action: 'toggle_landing_gear',
@@ -120,6 +134,10 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     label: 'Afterburner / boost',
     keywords: ['afterburner', 'boost', 'burn', 'full throttle'],
     reply: 'Boosting.',
+    asked: [
+      (['afterburner', 'burn'], 'Afterburner'),
+      (['boost', 'throttle'], 'Boost'),
+    ],
   ),
   IntentSpec(
     action: 'toggle_cruise_control',
@@ -145,6 +163,10 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     label: 'Toggle quantum / nav mode',
     keywords: ['quantum', 'quantum mode', 'nav mode', 'quantum drive'],
     reply: 'Quantum mode.',
+    short: 'Quantum mode',
+    asked: [
+      (['nav'], 'Nav mode'),
+    ],
   ),
   IntentSpec(
     action: 'quantum_jump',
@@ -153,6 +175,10 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     label: 'Spool / engage quantum drive',
     keywords: ['spool', 'jump', 'engage quantum', 'quantum jump', 'quantum travel'],
     reply: 'Spooling.',
+    short: 'Quantum jump',
+    asked: [
+      (['spool'], 'Spool quantum'),
+    ],
   ),
   // ---- power pips (engineering assignment) -----------------------------
   // "increase" / "decrease" move one pip toward / away from a system; "max" is
@@ -439,6 +465,10 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     label: 'Cycle headlight / night vision mode',
     keywords: ['night vision', 'light amplification', 'nvg', 'headlight mode'],
     reply: 'Headlights cycled.',
+    short: 'Night vision',
+    asked: [
+      (['headlight'], 'Headlight mode'),
+    ],
   ),
   IntentSpec(
     action: 'lock_doors',
@@ -447,6 +477,12 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     label: 'Lock / unlock doors',
     keywords: ['lock doors', 'unlock doors', 'seal the ship', 'doors'],
     reply: 'Doors locked.',
+    short: 'Doors',
+    // "unlock" first: it holds "lock".
+    asked: [
+      (['unlock'], 'Unlock doors'),
+      (['lock', 'seal'], 'Lock doors'),
+    ],
   ),
   IntentSpec(
     action: 'open_doors',
@@ -591,3 +627,13 @@ final Map<String, IntentSpec> kIntentByAction = <String, IntentSpec>{
 /// All semantic action ids, for the LLM system prompt enum constraint.
 List<String> get kIntentActionIds =>
     kIntentCatalog.map((IntentSpec s) => s.action).toList(growable: false);
+
+/// What a command card calls [spec] when [said] ran it: the title for what
+/// was asked ([IntentSpec.asked]), else its short name, else its label.
+String commandTitle(IntentSpec spec, String said) {
+  final words = said.toLowerCase();
+  for (final (keys, title) in spec.asked) {
+    if (keys.any(words.contains)) return title;
+  }
+  return spec.short ?? spec.label;
+}

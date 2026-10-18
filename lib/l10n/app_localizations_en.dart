@@ -51,6 +51,11 @@ class AppL10nEn extends AppL10n {
   String get chatTypedInput => 'Typed';
 
   @override
+  String dockNotSent(String command) {
+    return '$command: not sent, the game isn\'t in front.';
+  }
+
+  @override
   String get chatNeedsCallWord =>
       'Lore is off, so I only take commands. Start with a call word, like \"AVA, landing gear down\".';
 

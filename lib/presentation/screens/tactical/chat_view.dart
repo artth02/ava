@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
+import '../../widgets/arrival.dart';
 import 'chat_bubbles.dart';
 import 'command_lane.dart' show commandStatusColor;
 
@@ -45,7 +46,12 @@ class ChatView extends ConsumerWidget {
         return Padding(
           key: ObjectKey(message),
           padding: EdgeInsets.only(top: previous == null ? 0 : (sameSide ? 8 : 14)),
-          child: ChatBubble(message: message),
+          child: Arrival(
+            at: message.at,
+            thinking: avaReplies(message),
+            dotsAlignment: Alignment.centerLeft,
+            child: ChatBubble(message: message),
+          ),
         );
       },
     );
@@ -79,6 +85,9 @@ class _Timeline extends StatelessWidget {
     );
   }
 }
+
+/// A.V.A's own words, the balloons her three dots stand in for at first.
+bool avaReplies(ChatMessage m) => m is AvaAnswer || m is ProfileAnswer || m is LearnedFact;
 
 const double _kTimeWidth = 44;
 const double _kDotColumn = 28;
@@ -155,7 +164,13 @@ class _TimelineRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Expanded(child: ChatBubble(message: message)),
+              Expanded(
+                child: Arrival(
+                  at: message.at,
+                  thinking: avaReplies(message),
+                  child: ChatBubble(message: message),
+                ),
+              ),
             ],
           ),
         ),

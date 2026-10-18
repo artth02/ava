@@ -887,7 +887,10 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       label: shown.isEmpty
           ? outcome
           : shown
-              .map((r) => kIntentByAction[r.intent?.action]?.label ?? r.message)
+              .map((r) => switch (kIntentByAction[r.intent?.action]) {
+                    final spec? => commandTitle(spec, r.intent?.sourceText ?? ''),
+                    null => r.message,
+                  })
               .join(' · '),
       trace: finished,
       keys: [for (final r in shown) ...r.chords],

@@ -645,8 +645,8 @@ false)`: time and a dot in a left gutter, the pilot's balloons right, A.V.A's
 left under its name in the AVA font, `InChatTimeline`) with `AskField` under
 it, centred at most 920 wide. Narrower, the chat moves beside the lane;
 narrower still there is no lane and commands are back in the chat as balloons.
-A strip card: a status-coloured edge, the keycaps, what ran, its status with
-the reason (the injection step's detail), the time, the pipeline as a track of
+A strip card: a status-coloured edge, what ran (a short title for what was asked: `commandTitle`, from `IntentSpec.asked` and `short`, "Request landing" or "Request take-off" for the one ATC binding) and the time, the keycaps on their own line, no status words (the edge and the track say how it went; the reason is in DETAILS),
+the pipeline as a track of
 segments (`StageTrack`: hovering one pops a toast, an `OverlayPortal`, never a
 `Tooltip`, with the stage and what it did) and DETAILS (the DETAILS modal).
 There is no compact view (removed in 1.68.0). The **Logs** (`ConsoleLogView`)
@@ -657,9 +657,9 @@ summary and its status, the time it took, DETAILS), filtered (all, commands,
 questions, errors) and searched from the bar on top; a row opens its lines in
 place; Verbose adds the operational chatter. The Hangar, the
 Loadout and the Logs have no wordmark. Over those three, A.V.A's newest
-reply shows for `kReplyToastTime` (`ReplyToast`: only what arrives while it is
+reply shows for `kReplyToastTime` as one short line in a bubble pointing down at the dock's mic (`ReplyToast`, `shortReply`: an answer's first sentence, a command's spoken reply from its trace, else what ran or why not; only what arrives while it is
 open, never the pilot's own words; a tap opens the Assistant), so a spoken
-"Noted: …" and its Undo are seen in place. The chat is `chatLogProvider`
+"Noted: …" and its Undo are seen in place. New chat balloons and command-lane cards arrive with motion (`Arrival`, `lib/presentation/widgets/arrival.dart`: a slide up and fade in, only for a message under `kArrivalWindow` old; A.V.A's own replies first show three pulsing dots for `kThinkingTime`, 650 ms, in the chat and the dock bubble alike, and a new command card lights its pipeline stages one after another (`StageTrack`'s `at`); all of it stops once arrived, so an idle window still draws no frames, and none of it runs with the system's reduced motion). The chat is `chatLogProvider`
 (`lib/presentation/providers/chat_providers.dart`, session memory, newest
 200): `PilotMessage` (typed text shows the moment it's sent; spoken text only
 once its call word matched, so background speech never enters the chat),

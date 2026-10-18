@@ -8,6 +8,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/hover_toast.dart';
+import '../../widgets/arrival.dart';
 import 'chat_bubbles.dart';
 import 'details_dialog.dart';
 
@@ -70,7 +71,7 @@ class CommandLane extends ConsumerWidget {
                         return Padding(
                           key: ObjectKey(m),
                           padding: const EdgeInsets.only(top: 12),
-                          child: _LaneEntry(message: m, latest: i == 0),
+                          child: Arrival(at: m.at, child: _LaneEntry(message: m, latest: i == 0)),
                         );
                       },
                     ),
@@ -158,13 +159,6 @@ class _CommandStripCardState extends State<CommandStripCard> {
       CommandFeedbackStatus.failed => l10n.commandStatusFailed,
       CommandFeedbackStatus.ignored => l10n.commandStatusIgnored,
     };
-    // Why, when it didn't run: the injection step says (game not focused).
-    final injection = worstTraceStep(m.trace, 'Win32 Injection');
-    final reason = switch (m.status) {
-      CommandFeedbackStatus.executed => '${m.trace.totalMs} ms',
-      CommandFeedbackStatus.notInjected => injection?.detail ?? '',
-      _ => '',
-    };
     final label = switch (m.ignored) {
       IgnoreReason.noCommandsEnabled => l10n.chatIgnoredNoCommands,
       _ => m.label,
@@ -185,39 +179,28 @@ class _CommandStripCardState extends State<CommandStripCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            // What ran, then its keys on their own line, so wide keycaps
+            // never squeeze the name. How it went is the edge's colour and
+            // the stage track; the words are in DETAILS.
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (hasKeys) ...[
-                  Flexible(
-                    flex: 0,
-                    child: CommandKeys(keys: m.keys, color: color),
-                  ),
-                  const SizedBox(width: 12),
-                ],
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label,
-                          style: TextStyle(
-                            fontSize: ran ? 14 : 13,
-                            height: 1.3,
-                            fontWeight: ran ? FontWeight.w600 : FontWeight.w400,
-                          )),
-                      const SizedBox(height: 2),
-                      Text(
-                        reason.isEmpty ? status : '$status · $reason',
-                        style: TextStyle(color: color, fontSize: 11.5),
-                      ),
-                    ],
-                  ),
+                  child: Text(label,
+                      style: TextStyle(
+                        fontSize: ran ? 14 : 13,
+                        height: 1.3,
+                        fontWeight: ran ? FontWeight.w600 : FontWeight.w400,
+                      )),
                 ),
                 const SizedBox(width: 8),
-                Text(_clock(m.at),
-                    style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+                Text(_clock(m.at), style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
               ],
             ),
+            if (hasKeys) ...[
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerLeft, child: CommandKeys(keys: m.keys, color: color)),
+            ],
             if (m.notPressed.isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -235,7 +218,7 @@ class _CommandStripCardState extends State<CommandStripCard> {
             const SizedBox(height: 6),
             Row(
               children: [
-                StageTrack(trace: m.trace),
+                StageTrack(trace: m.trace, at: m.at),
                 const Spacer(),
                 InkWell(
                   mouseCursor: AvaTheme.clickable,
@@ -269,28 +252,70 @@ String _clock(DateTime t) =>
 /// The pipeline as one track: a segment per stage, in the stage's status
 /// colour. Hovering a segment pops a toast above it with the stage's name
 /// and what it did (an overlay, not a [Tooltip]: see [ChatBubble]).
-class StageTrack extends StatelessWidget {
-  const StageTrack({super.key, required this.trace});
+class StageTrack extends StatefulWidget {
+  const StageTrack({super.key, required this.trace, this.at});
 
   final CommandTrace trace;
 
+  /// When the command ran: a card that just arrived ([kArrivalWindow])
+  /// lights its stages one after another, as the pipeline went; null or
+  /// older, all at once.
+  final DateTime? at;
+
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (_, label) in commandStages)
-          _StageSegment(label: label, step: worstTraceStep(trace, label)),
-      ],
-    );
+  State<StageTrack> createState() => _StageTrackState();
+}
+
+class _StageTrackState extends State<StageTrack> with SingleTickerProviderStateMixin {
+  // A beat after the card slides in, then one stage every 110 ms.
+  static const _wait = 0.2;
+  late final AnimationController _run = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: 550 + 110 * commandStages.length),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    final at = widget.at;
+    final still = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    if (at == null || still || DateTime.now().difference(at) >= kArrivalWindow) {
+      _run.value = 1;
+    } else {
+      _run.forward();
+    }
   }
+
+  @override
+  void dispose() {
+    _run.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _run,
+        builder: (context, _) {
+          final lit = _run.value <= _wait ? 0.0 : (_run.value - _wait) / (1 - _wait) * commandStages.length;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, (_, label)) in commandStages.indexed)
+                _StageSegment(label: label, step: worstTraceStep(widget.trace, label), lit: _run.value >= 1 || lit > i),
+            ],
+          );
+        },
+      );
 }
 
 class _StageSegment extends StatefulWidget {
-  const _StageSegment({required this.label, required this.step});
+  const _StageSegment({required this.label, required this.step, this.lit = true});
 
   final String label;
   final TraceStep? step;
+
+  /// Reached yet, as a new card lights its stages in turn.
+  final bool lit;
 
   @override
   State<_StageSegment> createState() => _StageSegmentState();
@@ -309,7 +334,8 @@ class _StageSegmentState extends State<_StageSegment> {
 
   @override
   Widget build(BuildContext context) {
-    final color = traceStatusColor(widget.step?.status);
+    final status = traceStatusColor(widget.step?.status);
+    final color = widget.lit ? status : AvaTheme.textDim.withValues(alpha: 0.25);
     final hovered = _toast.isShowing;
     return Semantics(
       label: '${widget.label}: $_what',

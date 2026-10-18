@@ -177,6 +177,12 @@ abstract class AppL10n {
   /// **'Typed'**
   String get chatTypedInput;
 
+  /// The dock's line when a command was recognised but the game window wasn't focused.
+  ///
+  /// In en, this message translates to:
+  /// **'{command}: not sent, the game isn\'t in front.'**
+  String dockNotSent(String command);
+
   /// No description provided for @chatNeedsCallWord.
   ///
   /// In en, this message translates to:

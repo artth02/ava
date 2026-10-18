@@ -28,6 +28,11 @@
   "@chatVoiceInput": {},
   "chatTypedInput": "Typed",
   "@chatTypedInput": {},
+  "dockNotSent": "{command}: not sent, the game isn't in front.",
+  "@dockNotSent": {
+    "description": "The dock's line when a command was recognised but the game window wasn't focused.",
+    "placeholders": { "command": { "type": "String" } }
+  },
   "chatNeedsCallWord": "Lore is off, so I only take commands. Start with a call word, like \"AVA, landing gear down\".",
   "@chatNeedsCallWord": {},
   "chatLoreUnavailable": "I can't answer questions right now: lore is off or the universe data isn't installed. Check it in the game's configuration.",

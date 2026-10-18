@@ -6,6 +6,7 @@ import 'package:ava/game/domain/lore/lore_session.dart';
 import 'package:ava/game/domain/utterance_outcome.dart';
 import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
+import 'package:ava/presentation/widgets/arrival.dart';
 import 'package:ava/presentation/providers/chat_providers.dart';
 import 'package:ava/presentation/providers/profile_providers.dart';
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
@@ -79,6 +80,22 @@ void main() {
     expect(find.byType(ChatBubble), findsNothing);
   });
 
+  testWidgets("a new reply comes after A.V.A's dots; one from before is just there", (tester) async {
+    await tester.pumpWidget(_host([
+      AvaAnswer(question: 'q', reply: _reply('An old answer.'), at: DateTime.now().subtract(const Duration(minutes: 1))),
+      AvaAnswer(question: 'q', reply: _reply('A new answer.')),
+    ]));
+    expect(find.text('An old answer.'), findsOneWidget, reason: 'at rest: no dots, no slide');
+    expect(find.text('A new answer.'), findsNothing);
+    expect(find.byType(ThinkingDots), findsOneWidget);
+
+    await tester.pump(kThinkingTime);
+    await tester.pumpAndSettle();
+    expect(find.byType(ThinkingDots), findsNothing);
+    expect(find.text('A new answer.'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'arrived: nothing left moving');
+  });
+
   testWidgets("the pilot's balloons sit right, A.V.A's left, newest at the bottom",
       (tester) async {
     await tester.pumpWidget(_host([
@@ -87,6 +104,9 @@ void main() {
           question: 'where can I find tungsten?',
           reply: _reply('Tungsten is mined by ship in Pyro and Stanton.')),
     ]));
+    // A.V.A's reply arrives after her dots.
+    await tester.pump(kThinkingTime);
+    await tester.pumpAndSettle();
 
     final pilot = tester.getRect(find.text('where can I find tungsten?'));
     final ava =
