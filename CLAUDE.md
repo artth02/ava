@@ -586,7 +586,9 @@ line. The open section is a ringed circle with its name under it; the others
 are bare icons on the line, and a hovered one grows into a grey circle with its
 name until clicked (`_RailItem`). The section runs on under the whole dock
 and shows through it, blurred more toward the foot in thin bands (a gradient
-blur, `_Backdrop`, under a light tint); the Assistant's ask field stays clear. The mic state
+blur, `_Backdrop`, under a light tint). The dock's height is the sections' bottom
+MediaQuery padding, and every section's scroll view ends that far up (the
+Loadout scales to the room above it), so nothing rests under it; the Assistant's ask field stays clear. The mic state
 is the sidebar's alone (`micStateOf`). The **Assistant** (`AssistantSection`) holds the wordmark,
 `ChatView` and `AskField` (the compact switch top right); the Hangar, the
 Loadout and `ConsoleLogView` have no wordmark. Over those three, A.V.A's newest

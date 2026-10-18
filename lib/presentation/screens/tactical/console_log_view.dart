@@ -81,8 +81,8 @@ class _ConsoleLogViewState extends ConsumerState<ConsoleLogView> {
                 )
               : ListView.builder(
                   controller: _scroll,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding: EdgeInsets.fromLTRB(
+                      16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
                   itemCount: visible.length,
                   itemBuilder: (_, i) =>
                       _Line(entry: visible[i], tagWidth: tagWidth),

@@ -327,7 +327,7 @@ class _BlueprintDetail extends ConsumerWidget {
     final edit = ref.read(hangarEditProvider);
     final dim = TextStyle(color: AvaTheme.textDim, fontSize: 12.5);
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.paddingOf(context).bottom),
       children: [
         Row(
           children: [
@@ -410,7 +410,7 @@ class HangarHistoryTab extends ConsumerWidget {
     final loc = MaterialLocalizations.of(context);
 
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.only(top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom),
       children: [
         for (final c in history)
           _Row(
@@ -486,7 +486,10 @@ class _TabBody extends StatelessWidget {
           Expanded(
             child: empty != null
                 ? HangarEmpty(empty!)
-                : ListView(padding: const EdgeInsets.symmetric(vertical: 4), children: children),
+                : ListView(
+                    padding: EdgeInsets.only(
+                        top: 4, bottom: 4 + MediaQuery.paddingOf(context).bottom),
+                    children: children),
           ),
         ],
       );

@@ -240,9 +240,14 @@ class GearEditor extends ConsumerWidget {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, room) {
-                  final scale = loadoutScale(room.biggest);
+                  // The main page's dock floats over the foot (its height is
+                  // the bottom padding): leave it room, the layout scales to
+                  // what is left and scrolls under it.
+                  final dock = MediaQuery.paddingOf(context).bottom;
+                  final scale = loadoutScale(
+                      Size(room.maxWidth, room.maxHeight - dock));
                   return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + dock),
                     child: Center(
                       child: SizedBox(
                         width: kBodyLayoutSize.width * scale,
