@@ -1273,6 +1273,60 @@ abstract class AppL10n {
   /// **'+ nickname'**
   String get hangarNicknameAdd;
 
+  /// No description provided for @hangarAllPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'All locations'**
+  String get hangarAllPlaces;
+
+  /// Cargo or items the pilot kept without saying where.
+  ///
+  /// In en, this message translates to:
+  /// **'No location'**
+  String get hangarNoPlace;
+
+  /// No description provided for @hangarAddPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a location'**
+  String get hangarAddPlace;
+
+  /// No description provided for @hangarRemovePlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String hangarRemovePlace(String name);
+
+  /// No description provided for @hangarPlaceCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 place} other{{count} places}}'**
+  String hangarPlaceCount(int count);
+
+  /// No description provided for @hangarItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String hangarItemCount(int count);
+
+  /// No description provided for @hangarNothingHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing kept at {place} yet.'**
+  String hangarNothingHere(String place);
+
+  /// No description provided for @hangarBlueprintsKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{none known yet} =1{1 known} other{{count} known}}'**
+  String hangarBlueprintsKnown(int count);
+
+  /// No description provided for @hangarHistoryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{no changes yet} =1{1 change, can be undone} other{{count} changes, each can be undone}}'**
+  String hangarHistoryCount(int count);
+
   /// No description provided for @hangarShipOf.
   ///
   /// In en, this message translates to:

@@ -32,6 +32,11 @@ final hangarTabProvider = StateProvider<HangarTab>((_) => HangarTab.ships);
 /// The owned ship open in the editor (its own id), null for none.
 final selectedOwnedShipProvider = StateProvider<String?>((_) => null);
 
+/// The place the Cargo and Items sections show: null for every place, ''
+/// for what is kept nowhere in particular, else a corpus location id.
+/// Session state.
+final hangarPlaceProvider = StateProvider<String?>((_) => null);
+
 /// Null without an installed corpus.
 final hangarCatalogProvider = FutureProvider<HangarCatalog?>((ref) async {
   final db = await ref.watch(universeDbProvider.future);

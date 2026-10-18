@@ -73,7 +73,14 @@ class DriftHangarCatalog extends DriftProfileCatalog implements HangarCatalog {
         }
         rows = [for (final r in await s.get()) (id: r.id, name: r.name, norm: r.nameNorm)];
       case EntityKind.location:
-        throw ArgumentError.value(kind, 'kind', 'the Hangar never searches places');
+        // Only places with storage: a pilot keeps cargo and items there.
+        final s = _db.select(_db.locations)
+          ..where((t) => t.kind.isIn(kStorageLocationKinds))
+          ..limit(_searchCap);
+        for (final w in words) {
+          s.where((t) => t.nameNorm.like('%$w%'));
+        }
+        rows = [for (final r in await s.get()) (id: r.id, name: r.name, norm: r.nameNorm)];
     }
     // One entry per name (ship-specific copies share one): the generic,
     // shortest id.

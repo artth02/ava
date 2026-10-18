@@ -74,3 +74,49 @@ class _ArrowPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ArrowPainter old) => old.border != border;
 }
+
+/// [child] with a [HoverToast] over it while the pointer is on it.
+class HoverToastTarget extends StatefulWidget {
+  const HoverToastTarget({super.key, required this.title, this.detail, required this.child});
+
+  final String title;
+  final String? detail;
+  final Widget child;
+
+  @override
+  State<HoverToastTarget> createState() => _HoverToastTargetState();
+}
+
+class _HoverToastTargetState extends State<HoverToastTarget> {
+  final _toast = OverlayPortalController();
+  final _link = LayerLink();
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        onEnter: (_) => setState(_toast.show),
+        onExit: (_) => setState(_toast.hide),
+        child: CompositedTransformTarget(
+          link: _link,
+          child: OverlayPortal(
+            controller: _toast,
+            overlayChildBuilder: (_) => Positioned(
+              left: 0,
+              top: 0,
+              child: CompositedTransformFollower(
+                link: _link,
+                showWhenUnlinked: false,
+                targetAnchor: Alignment.topCenter,
+                followerAnchor: Alignment.bottomCenter,
+                offset: const Offset(0, -4),
+                child: IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: HoverToast(title: widget.title, detail: widget.detail, color: AvaTheme.accent),
+                  ),
+                ),
+              ),
+            ),
+            child: widget.child,
+          ),
+        ),
+      );
+}

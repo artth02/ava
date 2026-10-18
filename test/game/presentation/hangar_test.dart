@@ -11,6 +11,7 @@ import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/profile/hangar_catalog.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_quality.dart';
+import 'package:ava/game/presentation/screens/hangar/hangar_places.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_lists.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_screen.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_ships_tab.dart';
@@ -544,6 +545,48 @@ void main() {
       expect(find.descendant(of: chip, matching: find.text('Shiv')), findsOneWidget);
       expect(find.descendant(of: chip, matching: find.text('2 of 2')), findsOneWidget);
       expect(find.text('SHIV'), findsOneWidget, reason: 'the banner follows');
+    });
+  });
+
+  group('the top bar', () {
+    const lorville = CargoHold(
+        commodityId: 'Q', name: 'Quantainium', scu: 32, locationId: 'lor', locationName: 'Lorville');
+    const loose = CargoHold(commodityId: 'A', name: 'Agricium', scu: 8);
+    final pilot = PilotSnapshot(ships: [_gladius], cargo: const [lorville, loose]);
+
+    testWidgets('the picker follows the section: a ship, a place, then just a title', (tester) async {
+      await pump(tester, const HangarView(), pilot: pilot);
+      expect(find.byType(ShipSwitcher), findsOneWidget);
+      expect(find.byType(PlaceSwitcher), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.inventory_2_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShipSwitcher), findsNothing);
+      expect(find.descendant(of: find.byType(PlaceSwitcher), matching: find.text('All locations')), findsOneWidget);
+      expect(find.text('Quantainium'), findsOneWidget);
+      expect(find.text('Agricium'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.description_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlaceSwitcher), findsNothing);
+      expect(find.text('Blueprints'), findsWidgets);
+    });
+
+    testWidgets('a place picked shows only what is kept there; the menu offers No location and Add a location', (tester) async {
+      await pump(tester, const HangarView(), pilot: pilot, overrides: [
+        hangarTabProvider.overrideWith((ref) => HangarTab.cargo),
+        hangarPlaceProvider.overrideWith((ref) => 'lor'),
+      ]);
+      expect(find.descendant(of: find.byType(PlaceSwitcher), matching: find.text('Lorville')), findsOneWidget);
+      expect(find.text('Quantainium'), findsOneWidget);
+      expect(find.text('Agricium'), findsNothing, reason: 'kept nowhere said, not at Lorville');
+
+      await tester.tap(find.byType(PlaceSwitcher));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'No location'), findsOneWidget,
+          reason: 'something is kept nowhere said');
+      expect(find.widgetWithText(MenuItemButton, 'Add a location'), findsOneWidget);
+      expect(find.textContaining('Remove Lorville'), findsNothing, reason: 'it still holds cargo');
     });
   });
 

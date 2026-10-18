@@ -34,10 +34,15 @@ class ShipInfo {
   final String role;
 }
 
+/// The location kinds with storage (hangars, item banks): where a pilot keeps
+/// cargo and items, so the only places the Hangar offers.
+const kStorageLocationKinds = {'landingzone', 'station', 'outpost'};
+
 abstract interface class HangarCatalog implements ProfileCatalog {
   /// Things of [kind] whose name contains every word of [query] (all of
   /// them for a blank query), names starting with it first, at most
-  /// [limit]. Items are the ones a pilot can name (listed).
+  /// [limit]. Items are the ones a pilot can name (listed). Places are
+  /// those with storage ([kStorageLocationKinds]).
   Future<List<EntityRef>> search(EntityKind kind, String query, {int limit = 40});
 
   /// Every listed part that fits [port], by size (largest first) then name.

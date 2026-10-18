@@ -1391,6 +1391,29 @@ class $InventoryItemsTable extends InventoryItems
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _locationIdMeta = const VerificationMeta(
+    'locationId',
+  );
+  @override
+  late final GeneratedColumn<String> locationId = GeneratedColumn<String>(
+    'location_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _locationNameMeta = const VerificationMeta(
+    'locationName',
+  );
+  @override
+  late final GeneratedColumn<String> locationName = GeneratedColumn<String>(
+    'location_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1418,6 +1441,8 @@ class $InventoryItemsTable extends InventoryItems
     itemId,
     name,
     quantity,
+    locationId,
+    locationName,
     createdAt,
     updatedAt,
   ];
@@ -1457,6 +1482,21 @@ class $InventoryItemsTable extends InventoryItems
     } else if (isInserting) {
       context.missing(_quantityMeta);
     }
+    if (data.containsKey('location_id')) {
+      context.handle(
+        _locationIdMeta,
+        locationId.isAcceptableOrUnknown(data['location_id']!, _locationIdMeta),
+      );
+    }
+    if (data.containsKey('location_name')) {
+      context.handle(
+        _locationNameMeta,
+        locationName.isAcceptableOrUnknown(
+          data['location_name']!,
+          _locationNameMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1477,7 +1517,7 @@ class $InventoryItemsTable extends InventoryItems
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {itemId};
+  Set<GeneratedColumn> get $primaryKey => {itemId, locationId};
   @override
   InventoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -1494,6 +1534,14 @@ class $InventoryItemsTable extends InventoryItems
         DriftSqlType.int,
         data['${effectivePrefix}quantity'],
       )!,
+      locationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}location_id'],
+      )!,
+      locationName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}location_name'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1515,12 +1563,16 @@ class InventoryRow extends DataClass implements Insertable<InventoryRow> {
   final String itemId;
   final String name;
   final int quantity;
+  final String locationId;
+  final String? locationName;
   final DateTime createdAt;
   final DateTime updatedAt;
   const InventoryRow({
     required this.itemId,
     required this.name,
     required this.quantity,
+    required this.locationId,
+    this.locationName,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -1530,6 +1582,10 @@ class InventoryRow extends DataClass implements Insertable<InventoryRow> {
     map['item_id'] = Variable<String>(itemId);
     map['name'] = Variable<String>(name);
     map['quantity'] = Variable<int>(quantity);
+    map['location_id'] = Variable<String>(locationId);
+    if (!nullToAbsent || locationName != null) {
+      map['location_name'] = Variable<String>(locationName);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -1540,6 +1596,10 @@ class InventoryRow extends DataClass implements Insertable<InventoryRow> {
       itemId: Value(itemId),
       name: Value(name),
       quantity: Value(quantity),
+      locationId: Value(locationId),
+      locationName: locationName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(locationName),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -1554,6 +1614,8 @@ class InventoryRow extends DataClass implements Insertable<InventoryRow> {
       itemId: serializer.fromJson<String>(json['itemId']),
       name: serializer.fromJson<String>(json['name']),
       quantity: serializer.fromJson<int>(json['quantity']),
+      locationId: serializer.fromJson<String>(json['locationId']),
+      locationName: serializer.fromJson<String?>(json['locationName']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -1565,6 +1627,8 @@ class InventoryRow extends DataClass implements Insertable<InventoryRow> {
       'itemId': serializer.toJson<String>(itemId),
       'name': serializer.toJson<String>(name),
       'quantity': serializer.toJson<int>(quantity),
+      'locationId': serializer.toJson<String>(locationId),
+      'locationName': serializer.toJson<String?>(locationName),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -1574,12 +1638,16 @@ class InventoryRow extends DataClass implements Insertable<InventoryRow> {
     String? itemId,
     String? name,
     int? quantity,
+    String? locationId,
+    Value<String?> locationName = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => InventoryRow(
     itemId: itemId ?? this.itemId,
     name: name ?? this.name,
     quantity: quantity ?? this.quantity,
+    locationId: locationId ?? this.locationId,
+    locationName: locationName.present ? locationName.value : this.locationName,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -1588,6 +1656,12 @@ class InventoryRow extends DataClass implements Insertable<InventoryRow> {
       itemId: data.itemId.present ? data.itemId.value : this.itemId,
       name: data.name.present ? data.name.value : this.name,
       quantity: data.quantity.present ? data.quantity.value : this.quantity,
+      locationId: data.locationId.present
+          ? data.locationId.value
+          : this.locationId,
+      locationName: data.locationName.present
+          ? data.locationName.value
+          : this.locationName,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -1599,6 +1673,8 @@ class InventoryRow extends DataClass implements Insertable<InventoryRow> {
           ..write('itemId: $itemId, ')
           ..write('name: $name, ')
           ..write('quantity: $quantity, ')
+          ..write('locationId: $locationId, ')
+          ..write('locationName: $locationName, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1606,7 +1682,15 @@ class InventoryRow extends DataClass implements Insertable<InventoryRow> {
   }
 
   @override
-  int get hashCode => Object.hash(itemId, name, quantity, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+    itemId,
+    name,
+    quantity,
+    locationId,
+    locationName,
+    createdAt,
+    updatedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1614,6 +1698,8 @@ class InventoryRow extends DataClass implements Insertable<InventoryRow> {
           other.itemId == this.itemId &&
           other.name == this.name &&
           other.quantity == this.quantity &&
+          other.locationId == this.locationId &&
+          other.locationName == this.locationName &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -1622,6 +1708,8 @@ class InventoryItemsCompanion extends UpdateCompanion<InventoryRow> {
   final Value<String> itemId;
   final Value<String> name;
   final Value<int> quantity;
+  final Value<String> locationId;
+  final Value<String?> locationName;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -1629,6 +1717,8 @@ class InventoryItemsCompanion extends UpdateCompanion<InventoryRow> {
     this.itemId = const Value.absent(),
     this.name = const Value.absent(),
     this.quantity = const Value.absent(),
+    this.locationId = const Value.absent(),
+    this.locationName = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1637,6 +1727,8 @@ class InventoryItemsCompanion extends UpdateCompanion<InventoryRow> {
     required String itemId,
     required String name,
     required int quantity,
+    this.locationId = const Value.absent(),
+    this.locationName = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -1649,6 +1741,8 @@ class InventoryItemsCompanion extends UpdateCompanion<InventoryRow> {
     Expression<String>? itemId,
     Expression<String>? name,
     Expression<int>? quantity,
+    Expression<String>? locationId,
+    Expression<String>? locationName,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -1657,6 +1751,8 @@ class InventoryItemsCompanion extends UpdateCompanion<InventoryRow> {
       if (itemId != null) 'item_id': itemId,
       if (name != null) 'name': name,
       if (quantity != null) 'quantity': quantity,
+      if (locationId != null) 'location_id': locationId,
+      if (locationName != null) 'location_name': locationName,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -1667,6 +1763,8 @@ class InventoryItemsCompanion extends UpdateCompanion<InventoryRow> {
     Value<String>? itemId,
     Value<String>? name,
     Value<int>? quantity,
+    Value<String>? locationId,
+    Value<String?>? locationName,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -1675,6 +1773,8 @@ class InventoryItemsCompanion extends UpdateCompanion<InventoryRow> {
       itemId: itemId ?? this.itemId,
       name: name ?? this.name,
       quantity: quantity ?? this.quantity,
+      locationId: locationId ?? this.locationId,
+      locationName: locationName ?? this.locationName,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -1692,6 +1792,12 @@ class InventoryItemsCompanion extends UpdateCompanion<InventoryRow> {
     }
     if (quantity.present) {
       map['quantity'] = Variable<int>(quantity.value);
+    }
+    if (locationId.present) {
+      map['location_id'] = Variable<String>(locationId.value);
+    }
+    if (locationName.present) {
+      map['location_name'] = Variable<String>(locationName.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -1711,6 +1817,8 @@ class InventoryItemsCompanion extends UpdateCompanion<InventoryRow> {
           ..write('itemId: $itemId, ')
           ..write('name: $name, ')
           ..write('quantity: $quantity, ')
+          ..write('locationId: $locationId, ')
+          ..write('locationName: $locationName, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -3739,6 +3847,327 @@ class PartQualitiesCompanion extends UpdateCompanion<PartQualityRow> {
   }
 }
 
+class $StorageLocationsTable extends StorageLocations
+    with TableInfo<$StorageLocationsTable, StorageLocationRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StorageLocationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _locationIdMeta = const VerificationMeta(
+    'locationId',
+  );
+  @override
+  late final GeneratedColumn<String> locationId = GeneratedColumn<String>(
+    'location_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    locationId,
+    name,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'storage_locations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StorageLocationRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('location_id')) {
+      context.handle(
+        _locationIdMeta,
+        locationId.isAcceptableOrUnknown(data['location_id']!, _locationIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_locationIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {locationId};
+  @override
+  StorageLocationRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StorageLocationRow(
+      locationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}location_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $StorageLocationsTable createAlias(String alias) {
+    return $StorageLocationsTable(attachedDatabase, alias);
+  }
+}
+
+class StorageLocationRow extends DataClass
+    implements Insertable<StorageLocationRow> {
+  final String locationId;
+  final String name;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const StorageLocationRow({
+    required this.locationId,
+    required this.name,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['location_id'] = Variable<String>(locationId);
+    map['name'] = Variable<String>(name);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  StorageLocationsCompanion toCompanion(bool nullToAbsent) {
+    return StorageLocationsCompanion(
+      locationId: Value(locationId),
+      name: Value(name),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory StorageLocationRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StorageLocationRow(
+      locationId: serializer.fromJson<String>(json['locationId']),
+      name: serializer.fromJson<String>(json['name']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'locationId': serializer.toJson<String>(locationId),
+      'name': serializer.toJson<String>(name),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  StorageLocationRow copyWith({
+    String? locationId,
+    String? name,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => StorageLocationRow(
+    locationId: locationId ?? this.locationId,
+    name: name ?? this.name,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  StorageLocationRow copyWithCompanion(StorageLocationsCompanion data) {
+    return StorageLocationRow(
+      locationId: data.locationId.present
+          ? data.locationId.value
+          : this.locationId,
+      name: data.name.present ? data.name.value : this.name,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StorageLocationRow(')
+          ..write('locationId: $locationId, ')
+          ..write('name: $name, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(locationId, name, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StorageLocationRow &&
+          other.locationId == this.locationId &&
+          other.name == this.name &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class StorageLocationsCompanion extends UpdateCompanion<StorageLocationRow> {
+  final Value<String> locationId;
+  final Value<String> name;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const StorageLocationsCompanion({
+    this.locationId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StorageLocationsCompanion.insert({
+    required String locationId,
+    required String name,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : locationId = Value(locationId),
+       name = Value(name),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<StorageLocationRow> custom({
+    Expression<String>? locationId,
+    Expression<String>? name,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (locationId != null) 'location_id': locationId,
+      if (name != null) 'name': name,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StorageLocationsCompanion copyWith({
+    Value<String>? locationId,
+    Value<String>? name,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return StorageLocationsCompanion(
+      locationId: locationId ?? this.locationId,
+      name: name ?? this.name,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (locationId.present) {
+      map['location_id'] = Variable<String>(locationId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StorageLocationsCompanion(')
+          ..write('locationId: $locationId, ')
+          ..write('name: $name, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$PilotDatabase extends GeneratedDatabase {
   _$PilotDatabase(QueryExecutor e) : super(e);
   $PilotDatabaseManager get managers => $PilotDatabaseManager(this);
@@ -3755,6 +4184,9 @@ abstract class _$PilotDatabase extends GeneratedDatabase {
   );
   late final $GearFittingsTable gearFittings = $GearFittingsTable(this);
   late final $PartQualitiesTable partQualities = $PartQualitiesTable(this);
+  late final $StorageLocationsTable storageLocations = $StorageLocationsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3769,6 +4201,7 @@ abstract class _$PilotDatabase extends GeneratedDatabase {
     personalLoadouts,
     gearFittings,
     partQualities,
+    storageLocations,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -4504,6 +4937,8 @@ typedef $$InventoryItemsTableCreateCompanionBuilder =
       required String itemId,
       required String name,
       required int quantity,
+      Value<String> locationId,
+      Value<String?> locationName,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<int> rowid,
@@ -4513,6 +4948,8 @@ typedef $$InventoryItemsTableUpdateCompanionBuilder =
       Value<String> itemId,
       Value<String> name,
       Value<int> quantity,
+      Value<String> locationId,
+      Value<String?> locationName,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<int> rowid,
@@ -4539,6 +4976,16 @@ class $$InventoryItemsTableFilterComposer
 
   ColumnFilters<int> get quantity => $composableBuilder(
     column: $table.quantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get locationId => $composableBuilder(
+    column: $table.locationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get locationName => $composableBuilder(
+    column: $table.locationName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4577,6 +5024,16 @@ class $$InventoryItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get locationId => $composableBuilder(
+    column: $table.locationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get locationName => $composableBuilder(
+    column: $table.locationName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -4605,6 +5062,16 @@ class $$InventoryItemsTableAnnotationComposer
 
   GeneratedColumn<int> get quantity =>
       $composableBuilder(column: $table.quantity, builder: (column) => column);
+
+  GeneratedColumn<String> get locationId => $composableBuilder(
+    column: $table.locationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get locationName => $composableBuilder(
+    column: $table.locationName,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -4649,6 +5116,8 @@ class $$InventoryItemsTableTableManager
                 Value<String> itemId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<int> quantity = const Value.absent(),
+                Value<String> locationId = const Value.absent(),
+                Value<String?> locationName = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -4656,6 +5125,8 @@ class $$InventoryItemsTableTableManager
                 itemId: itemId,
                 name: name,
                 quantity: quantity,
+                locationId: locationId,
+                locationName: locationName,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -4665,6 +5136,8 @@ class $$InventoryItemsTableTableManager
                 required String itemId,
                 required String name,
                 required int quantity,
+                Value<String> locationId = const Value.absent(),
+                Value<String?> locationName = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -4672,6 +5145,8 @@ class $$InventoryItemsTableTableManager
                 itemId: itemId,
                 name: name,
                 quantity: quantity,
+                locationId: locationId,
+                locationName: locationName,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -5869,6 +6344,210 @@ typedef $$PartQualitiesTableProcessedTableManager =
       PartQualityRow,
       PrefetchHooks Function()
     >;
+typedef $$StorageLocationsTableCreateCompanionBuilder =
+    StorageLocationsCompanion Function({
+      required String locationId,
+      required String name,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$StorageLocationsTableUpdateCompanionBuilder =
+    StorageLocationsCompanion Function({
+      Value<String> locationId,
+      Value<String> name,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$StorageLocationsTableFilterComposer
+    extends Composer<_$PilotDatabase, $StorageLocationsTable> {
+  $$StorageLocationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get locationId => $composableBuilder(
+    column: $table.locationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$StorageLocationsTableOrderingComposer
+    extends Composer<_$PilotDatabase, $StorageLocationsTable> {
+  $$StorageLocationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get locationId => $composableBuilder(
+    column: $table.locationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$StorageLocationsTableAnnotationComposer
+    extends Composer<_$PilotDatabase, $StorageLocationsTable> {
+  $$StorageLocationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get locationId => $composableBuilder(
+    column: $table.locationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$StorageLocationsTableTableManager
+    extends
+        RootTableManager<
+          _$PilotDatabase,
+          $StorageLocationsTable,
+          StorageLocationRow,
+          $$StorageLocationsTableFilterComposer,
+          $$StorageLocationsTableOrderingComposer,
+          $$StorageLocationsTableAnnotationComposer,
+          $$StorageLocationsTableCreateCompanionBuilder,
+          $$StorageLocationsTableUpdateCompanionBuilder,
+          (
+            StorageLocationRow,
+            BaseReferences<
+              _$PilotDatabase,
+              $StorageLocationsTable,
+              StorageLocationRow
+            >,
+          ),
+          StorageLocationRow,
+          PrefetchHooks Function()
+        > {
+  $$StorageLocationsTableTableManager(
+    _$PilotDatabase db,
+    $StorageLocationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StorageLocationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StorageLocationsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StorageLocationsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> locationId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => StorageLocationsCompanion(
+                locationId: locationId,
+                name: name,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String locationId,
+                required String name,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => StorageLocationsCompanion.insert(
+                locationId: locationId,
+                name: name,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$StorageLocationsTable, StorageLocationRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$PilotDatabase,
+                    $StorageLocationsTable,
+                    StorageLocationRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$StorageLocationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PilotDatabase,
+      $StorageLocationsTable,
+      StorageLocationRow,
+      $$StorageLocationsTableFilterComposer,
+      $$StorageLocationsTableOrderingComposer,
+      $$StorageLocationsTableAnnotationComposer,
+      $$StorageLocationsTableCreateCompanionBuilder,
+      $$StorageLocationsTableUpdateCompanionBuilder,
+      (
+        StorageLocationRow,
+        BaseReferences<
+          _$PilotDatabase,
+          $StorageLocationsTable,
+          StorageLocationRow
+        >,
+      ),
+      StorageLocationRow,
+      PrefetchHooks Function()
+    >;
 
 class $PilotDatabaseManager {
   final _$PilotDatabase _db;
@@ -5891,4 +6570,6 @@ class $PilotDatabaseManager {
       $$GearFittingsTableTableManager(_db, _db.gearFittings);
   $$PartQualitiesTableTableManager get partQualities =>
       $$PartQualitiesTableTableManager(_db, _db.partQualities);
+  $$StorageLocationsTableTableManager get storageLocations =>
+      $$StorageLocationsTableTableManager(_db, _db.storageLocations);
 }

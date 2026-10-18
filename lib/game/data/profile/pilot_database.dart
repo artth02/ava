@@ -51,16 +51,34 @@ class CargoHolds extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// One kind of item at one place: [locationId] is the corpus location
+/// id, '' for none (a key column can't be null), so the same item can be
+/// kept at several places.
 @DataClassName('InventoryRow')
 class InventoryItems extends Table {
   TextColumn get itemId => text()();
   TextColumn get name => text()();
   IntColumn get quantity => integer()();
+  TextColumn get locationId => text().withDefault(const Constant(''))();
+  TextColumn get locationName => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override
-  Set<Column<Object>> get primaryKey => {itemId};
+  Set<Column<Object>> get primaryKey => {itemId, locationId};
+}
+
+/// A place the pilot keeps cargo and items at (a hangar, a station, a
+/// city), added before anything is stored there.
+@DataClassName('StorageLocationRow')
+class StorageLocations extends Table {
+  TextColumn get locationId => text()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {locationId};
 }
 
 @DataClassName('OwnedBlueprintRow')
@@ -153,12 +171,14 @@ class ProfileChanges extends Table {
   PersonalLoadouts,
   GearFittings,
   PartQualities,
+  StorageLocations,
 ])
 class PilotDatabase extends _$PilotDatabase {
   PilotDatabase(super.executor);
 
-  /// 2: personal loadouts (the Loadout tab). 3: crafted parts' quality.
-  static const int kSchemaVersion = 3;
+  /// 2: personal loadouts (the Loadout tab). 3: crafted parts' quality. 4: places
+  /// (storage locations) and items per place.
+  static const int kSchemaVersion = 4;
 
   @override
   int get schemaVersion => kSchemaVersion;
@@ -179,6 +199,15 @@ class PilotDatabase extends _$PilotDatabase {
           }
           if (from < 3) {
             await m.createTable(partQualities);
+          }
+          if (from < 4) {
+            // Items gain a place (none for the ones already held) and the
+            // pilot's places their own table.
+            await m.alterTable(TableMigration(inventoryItems, newColumns: [
+              inventoryItems.locationId,
+              inventoryItems.locationName,
+            ]));
+            await m.createTable(storageLocations);
           }
         },
       );

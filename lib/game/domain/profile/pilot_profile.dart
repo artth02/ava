@@ -78,12 +78,30 @@ class CargoHold {
   final String? locationName;
 }
 
+/// Items of one kind, at one place when the pilot said where.
 class InventoryItem {
-  const InventoryItem({required this.itemId, required this.name, required this.quantity});
+  const InventoryItem({
+    required this.itemId,
+    required this.name,
+    required this.quantity,
+    this.locationId,
+    this.locationName,
+  });
 
   final String itemId;
   final String name;
   final int quantity;
+  final String? locationId;
+  final String? locationName;
+}
+
+/// A place the pilot keeps cargo and items at (a corpus location: a
+/// station, a city, an outpost).
+class StoragePlace {
+  const StoragePlace({required this.locationId, required this.name});
+
+  final String locationId;
+  final String name;
 }
 
 class OwnedBlueprint {
@@ -135,6 +153,7 @@ class PilotSnapshot {
     this.loadouts = const [],
     this.gear = const [],
     this.qualities = const [],
+    this.places = const [],
   });
 
   static const empty = PilotSnapshot();
@@ -149,6 +168,23 @@ class PilotSnapshot {
   final List<PersonalLoadout> loadouts;
   final List<GearFitting> gear;
   final List<PartQuality> qualities;
+
+  /// The places the pilot added (`AddPlace`), empty or not.
+  final List<StoragePlace> places;
+
+  /// Every place cargo or items are kept at, the added ones and any a
+  /// statement named, by name.
+  List<StoragePlace> get placesInUse {
+    final byId = <String, String>{for (final p in places) p.locationId: p.name};
+    for (final c in cargo) {
+      if (c.locationId case final id?) byId.putIfAbsent(id, () => c.locationName ?? id);
+    }
+    for (final i in inventory) {
+      if (i.locationId case final id?) byId.putIfAbsent(id, () => i.locationName ?? id);
+    }
+    return [for (final e in byId.entries) StoragePlace(locationId: e.key, name: e.value)]
+      ..sort((a, b) => a.name.compareTo(b.name));
+  }
 
   bool get isEmpty => ships.isEmpty && cargo.isEmpty && inventory.isEmpty && blueprints.isEmpty;
 
@@ -262,12 +298,34 @@ class ChangeCargo extends ProfileEdit {
   final String? locationName;
 }
 
-/// Items of one kind: [delta] more (or fewer). Never below zero.
+/// Items of one kind at one place (or none): [delta] more (or fewer).
+/// Never below zero; a count at zero is removed.
 class ChangeItem extends ProfileEdit {
-  const ChangeItem({required this.itemId, required this.name, required this.delta});
+  const ChangeItem({
+    required this.itemId,
+    required this.name,
+    required this.delta,
+    this.locationId,
+    this.locationName,
+  });
   final String itemId;
   final String name;
   final int delta;
+  final String? locationId;
+  final String? locationName;
+}
+
+/// A place to keep cargo and items at, added before anything is there.
+class AddPlace extends ProfileEdit {
+  const AddPlace({required this.locationId, required this.name});
+  final String locationId;
+  final String name;
+}
+
+/// Forgets a place; refused while cargo or items are kept there.
+class RemovePlace extends ProfileEdit {
+  const RemovePlace(this.locationId);
+  final String locationId;
 }
 
 class AddBlueprints extends ProfileEdit {

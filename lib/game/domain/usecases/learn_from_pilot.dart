@@ -162,8 +162,24 @@ class LearnFromPilot {
         final held = pilot.countOf(item.id);
         if (held == 0) return LearnOutcome("You don't have ${_a(item.name)} ${item.name} on record.");
         final gone = count == null || count > held ? held : count;
+        // Taken from wherever they're kept, those with no place first.
+        final edits = <ProfileEdit>[];
+        var left = gone;
+        for (final i in [...pilot.inventory.where((i) => i.itemId == item.id)]
+          ..sort((a, b) => (a.locationId == null ? 0 : 1) - (b.locationId == null ? 0 : 1))) {
+          if (left <= 0) break;
+          final take = i.quantity < left ? i.quantity : left;
+          edits.add(ChangeItem(
+            itemId: item.id,
+            name: item.name,
+            delta: -take,
+            locationId: i.locationId,
+            locationName: i.locationName,
+          ));
+          left -= take;
+        }
         return record(
-          [ChangeItem(itemId: item.id, name: item.name, delta: -gone)],
+          edits,
           '${_count(gone, item.name)} removed',
           held - gone == 0
               ? 'Noted: no ${_plural(item.name)} left.'

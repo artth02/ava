@@ -660,6 +660,71 @@ class AppL10nEn extends AppL10n {
   String get hangarNicknameAdd => '+ nickname';
 
   @override
+  String get hangarAllPlaces => 'All locations';
+
+  @override
+  String get hangarNoPlace => 'No location';
+
+  @override
+  String get hangarAddPlace => 'Add a location';
+
+  @override
+  String hangarRemovePlace(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String hangarPlaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count places',
+      one: '1 place',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hangarItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hangarNothingHere(String place) {
+    return 'Nothing kept at $place yet.';
+  }
+
+  @override
+  String hangarBlueprintsKnown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count known',
+      one: '1 known',
+      zero: 'none known yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hangarHistoryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes, each can be undone',
+      one: '1 change, can be undone',
+      zero: 'no changes yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String hangarShipOf(int index, int count) {
     return '$index of $count';
   }
