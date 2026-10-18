@@ -42,7 +42,7 @@ class AppL10nEn extends AppL10n {
   String get commandNotPressed => 'not pressed';
 
   @override
-  String get chatTab => 'Chat';
+  String get assistantSection => 'Assistant';
 
   @override
   String get chatEmpty => 'Ask A.V.A anything, or say a command.';
@@ -51,7 +51,7 @@ class AppL10nEn extends AppL10n {
   String get chatCollapse => 'Compact view';
 
   @override
-  String get chatExpand => 'Show the chat';
+  String get chatExpand => 'Show the conversation';
 
   @override
   String get chatVoiceInput => 'Spoken';

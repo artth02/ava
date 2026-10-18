@@ -159,11 +159,11 @@ abstract class AppL10n {
   /// **'not pressed'**
   String get commandNotPressed;
 
-  /// No description provided for @chatTab.
+  /// No description provided for @assistantSection.
   ///
   /// In en, this message translates to:
-  /// **'Chat'**
-  String get chatTab;
+  /// **'Assistant'**
+  String get assistantSection;
 
   /// No description provided for @chatEmpty.
   ///
@@ -180,7 +180,7 @@ abstract class AppL10n {
   /// No description provided for @chatExpand.
   ///
   /// In en, this message translates to:
-  /// **'Show the chat'**
+  /// **'Show the conversation'**
   String get chatExpand;
 
   /// No description provided for @chatVoiceInput.

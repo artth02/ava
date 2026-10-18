@@ -10,6 +10,8 @@ import 'package:ava/presentation/screens/tactical/ask_field.dart';
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
 import 'package:ava/presentation/screens/tactical/chat_view.dart';
 import 'package:ava/presentation/screens/tactical/console_log_view.dart';
+import 'package:ava/presentation/screens/tactical/reply_toast.dart';
+import 'package:ava/presentation/screens/tactical/section_dock.dart';
 import 'package:ava/presentation/screens/tactical/tactical_panel.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
 import 'package:ava/presentation/widgets/ava_state_logo.dart';
@@ -65,69 +67,114 @@ Future<void> _pump(WidgetTester tester,
   await tester.pump();
 }
 
+Future<void> _open(WidgetTester tester, String section) async {
+  // The Assistant's orb holds only the voice bars.
+  await tester.tap(section == 'ASSISTANT'
+      ? _orbBars
+      : find.descendant(of: find.byType(SectionDock), matching: find.text(section)));
+  await tester.pump();
+  await tester.pump();
+}
+
+final _bigBars = find.byWidgetPredicate((w) => w is AvaVoiceBars && w.fill);
+final _orbBars = find.descendant(
+    of: find.byType(SectionDock), matching: find.byType(AvaVoiceBars));
+
 void main() {
-  testWidgets('chat shown: CHAT | LOG tabs over the chat, and the ask field',
+  testWidgets('opens on the Assistant: wordmark, chat and ask field over the dock',
       (tester) async {
     await _pump(tester, chatShown: true);
 
-    expect(find.text('CHAT'), findsOneWidget);
-    expect(find.text('LOGS'), findsOneWidget);
+    for (final label in ['HANGAR', 'LOADOUT', 'LOGS']) {
+      expect(find.descendant(of: find.byType(SectionDock), matching: find.text(label)),
+          findsOneWidget, reason: label);
+    }
+    expect(find.descendant(of: find.byType(SectionDock), matching: find.text('ASSISTANT')),
+        findsNothing, reason: 'the orb holds only the voice bars');
+    expect(find.bySemanticsLabel('Assistant'), findsOneWidget);
+    expect(find.byType(AvaStateLogo), findsOneWidget);
     expect(find.byType(ChatView), findsOneWidget);
-    expect(find.byType(ConsoleLogView), findsNothing);
     expect(find.byType(AskField), findsOneWidget);
     expect(find.byType(LastExchange), findsNothing);
+    expect(find.text('CHAT'), findsNothing, reason: 'the chat is the Assistant now');
+    expect(tester.getTopLeft(find.byType(SectionDock)).dy,
+        greaterThan(tester.getBottomLeft(find.byType(AskField)).dy),
+        reason: 'the dock is the page foot');
   });
 
-  testWidgets('the LOG tab shows the log stream, and the ask field is on CHAT only',
+  testWidgets('LOGS shows the log stream full height, without the wordmark or ask field',
       (tester) async {
     await _pump(tester, chatShown: true);
 
-    await tester.tap(find.text('LOGS'));
-    await tester.pump();
-
+    await _open(tester, 'LOGS');
     expect(find.byType(ConsoleLogView), findsOneWidget);
     expect(find.byType(ChatView), findsNothing);
     expect(find.byType(AskField), findsNothing);
+    expect(find.byType(AvaStateLogo), findsNothing);
 
-    await tester.tap(find.text('CHAT'));
-    await tester.pump();
+    await _open(tester, 'ASSISTANT');
     expect(find.byType(ChatView), findsOneWidget);
     expect(find.byType(AskField), findsOneWidget);
+    expect(find.byType(AvaStateLogo), findsOneWidget);
   });
 
-  testWidgets('the HANGAR tab shows the Hangar under the tabs, without the wordmark, bars or chat',
+  testWidgets('HANGAR: the Hangar full height; the voice bars stay in the dock',
       (tester) async {
     await _pump(tester, chatShown: true);
-    expect(find.byType(AvaStateLogo), findsOneWidget);
 
-    await tester.tap(find.text('HANGAR'));
-    await tester.pump();
-    await tester.pump();
-
+    await _open(tester, 'HANGAR');
     expect(find.byType(HangarView), findsOneWidget);
     expect(find.text('Ships'), findsOneWidget);
-    expect(find.byType(AskField), findsNothing, reason: 'typing belongs to the CHAT tab');
-    expect(find.byType(LastExchange), findsNothing, reason: 'the conversation is on the CHAT tab only');
+    expect(find.byType(AskField), findsNothing, reason: 'typing belongs to the Assistant');
     expect(find.byType(AvaStateLogo), findsNothing);
-    expect(find.byType(AvaVoiceBars), findsNothing);
-
-    await tester.tap(find.text('CHAT'));
-    await tester.pump();
-    expect(find.byType(AvaStateLogo), findsOneWidget);
+    expect(find.byType(AvaVoiceBars), findsOneWidget);
+    expect(_orbBars, findsOneWidget);
   });
 
-  testWidgets('the LOADOUT tab: full height like the Hangar, no ask field or chat', (tester) async {
+  testWidgets('LOADOUT: full height like the Hangar, no ask field or chat', (tester) async {
     await _pump(tester, chatShown: true);
 
-    await tester.tap(find.text('LOADOUT'));
-    await tester.pump();
-    await tester.pump();
-
+    await _open(tester, 'LOADOUT');
     expect(find.byType(LoadoutView), findsOneWidget);
     expect(find.byType(AskField), findsNothing);
     expect(find.byType(LastExchange), findsNothing);
     expect(find.byType(AvaStateLogo), findsNothing);
-    expect(find.byType(AvaVoiceBars), findsNothing);
+  });
+
+  testWidgets("A.V.A's reply surfaces over another section, then goes", (tester) async {
+    await _pump(tester, chatShown: true);
+    await _open(tester, 'HANGAR');
+    expect(find.byType(ChatBubble), findsNothing);
+
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(TacticalPanel)));
+    container.read(chatLogProvider.notifier).add(PilotMessage('typed', via: ChatInput.typed));
+    await tester.pump();
+    expect(find.byType(ChatBubble), findsNothing, reason: "the pilot's own words don't pop up");
+
+    container.read(chatLogProvider.notifier).add(LoreUnavailableNote());
+    await tester.pump();
+    expect(find.descendant(of: find.byType(ReplyToast), matching: find.byType(NoteBubble)),
+        findsOneWidget);
+
+    await tester.pump(kReplyToastTime);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(ChatBubble), findsNothing);
+  });
+
+  testWidgets('a tap on the reply opens the Assistant', (tester) async {
+    await _pump(tester, chatShown: true);
+    await _open(tester, 'LOADOUT');
+
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(TacticalPanel)));
+    container.read(chatLogProvider.notifier).add(LoreUnavailableNote());
+    await tester.pump();
+    await tester.tap(find.byType(ReplyToast));
+    await tester.pump();
+
+    expect(find.byType(ChatView), findsOneWidget);
+    expect(find.byType(ReplyToast), findsNothing);
   });
 
   testWidgets('compact: the latest exchange and the big bars, no field',
@@ -135,8 +182,9 @@ void main() {
     await _pump(tester, chatShown: false);
 
     expect(find.byType(LastExchange), findsOneWidget);
-    expect(find.byType(ConversationPanel), findsNothing);
+    expect(find.byType(ChatView), findsNothing);
     expect(find.byType(AskField), findsNothing);
+    expect(_bigBars, findsOneWidget);
   });
 
   testWidgets('the collapse and expand buttons switch between the two',
@@ -148,7 +196,7 @@ void main() {
     expect(find.byType(LastExchange), findsOneWidget);
     expect(find.byType(AskField), findsNothing);
 
-    await tester.tap(find.byTooltip('Show the chat'));
+    await tester.tap(find.byTooltip('Show the conversation'));
     await tester.pump();
     expect(find.byType(ChatView), findsOneWidget);
     expect(find.byType(AskField), findsOneWidget);
@@ -169,14 +217,12 @@ void main() {
     expect(find.textContaining("can't answer questions"), findsOneWidget);
   });
 
-  testWidgets('chat shown: the compact bars sit between the wordmark and the chat',
+  testWidgets('conversation: the only voice bars are the dock orb\'s',
       (tester) async {
     await _pump(tester, chatShown: true);
 
     expect(find.byType(AvaVoiceBars), findsOneWidget);
-    expect(tester.getTopLeft(find.byType(AvaVoiceBars)).dy,
-        lessThan(tester.getTopLeft(find.byType(ConversationPanel)).dy));
-    expect(tester.getSize(find.byType(AvaVoiceBars)).height, lessThan(60));
+    expect(_orbBars, findsOneWidget);
   });
 
   testWidgets(
@@ -184,11 +230,10 @@ void main() {
       'tall bars, the pair sitting low below the wordmark', (tester) async {
     await _pump(tester, chatShown: false);
 
-    expect(find.byType(AvaVoiceBars), findsOneWidget);
     final tagline = tester.getRect(find.text('ADVANCED VOICE ASSISTANT'));
     final exchange = tester.getRect(find.byType(LastExchange));
-    final bars = tester.getRect(find.byType(AvaVoiceBars));
-    final panel = tester.getRect(find.byType(TacticalPanel));
+    final bars = tester.getRect(_bigBars);
+    final section = tester.getRect(find.byType(AssistantSection));
 
     final gapTitleToExchange = exchange.top - tagline.bottom;
     final gapExchangeToBars = bars.top - exchange.bottom;
@@ -197,12 +242,12 @@ void main() {
     expect(bars.height, greaterThan(150)); // room for the wave to grow
 
     // The [exchange + bars] pair sits low: more air above it than below, and
-    // it stays inside the panel.
-    final below = panel.bottom - bars.bottom;
+    // it stays inside the section.
+    final below = section.bottom - bars.bottom;
     expect(below, greaterThanOrEqualTo(0));
     expect(gapTitleToExchange, greaterThan(below));
-    // Centred horizontally in the panel.
-    expect(bars.center.dx, closeTo(panel.center.dx, 1));
+    // Centred horizontally in the section.
+    expect(bars.center.dx, closeTo(section.center.dx, 1));
   });
 
   testWidgets('the tagline sits under the wordmark', (tester) async {

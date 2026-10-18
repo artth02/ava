@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../game/presentation/screens/hangar/hangar_screen.dart';
-import '../../../game/presentation/screens/loadout/loadout_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
 import 'chat_bubbles.dart';
-import 'console_log_view.dart';
 
 /// The conversation with A.V.A: the pilot's messages on the right, A.V.A's
 /// answers, asks, command feedback and notes on the left, newest at the
@@ -50,79 +47,10 @@ class ChatView extends ConsumerWidget {
   }
 }
 
-/// The main page's conversation area: CHAT | LOG | HANGAR | LOADOUT tabs over
-/// the chat, the log stream, the pilot's Hangar or their personal loadouts,
-/// and the switch to the compact view.
-class ConversationPanel extends ConsumerWidget {
-  const ConversationPanel({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-    final tab = ref.watch(conversationTabProvider);
-    void select(ConversationTab t) =>
-        ref.read(conversationTabProvider.notifier).state = t;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
-          child: Row(
-            children: [
-              PanelTabButton(
-                label: l10n.chatTab,
-                selected: tab == ConversationTab.chat,
-                onTap: () => select(ConversationTab.chat),
-              ),
-              const SizedBox(width: 4),
-              PanelTabButton(
-                label: l10n.tacticalConsole,
-                selected: tab == ConversationTab.log,
-                onTap: () => select(ConversationTab.log),
-              ),
-              const SizedBox(width: 4),
-              PanelTabButton(
-                label: l10n.hangarTab,
-                selected: tab == ConversationTab.hangar,
-                onTap: () => select(ConversationTab.hangar),
-              ),
-              const SizedBox(width: 4),
-              PanelTabButton(
-                label: l10n.loadoutTab,
-                selected: tab == ConversationTab.loadout,
-                onTap: () => select(ConversationTab.loadout),
-              ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.unfold_less_rounded, size: 20),
-                color: AvaTheme.textDim,
-                tooltip: l10n.chatCollapse,
-                visualDensity: VisualDensity.compact,
-                onPressed: () =>
-                    ref.read(logPanelVisibleProvider.notifier).set(false),
-              ),
-            ],
-          ),
-        ),
-        Divider(height: 1, color: AvaTheme.dividerLow),
-        Expanded(
-          child: switch (tab) {
-            ConversationTab.chat => const _Faded(child: ChatView()),
-            ConversationTab.log => const ConsoleLogView(),
-            ConversationTab.hangar => const HangarView(),
-            ConversationTab.loadout => const LoadoutView(),
-          },
-        ),
-      ],
-    );
-  }
-}
-
-/// Balloons scrolling up dissolve under the tab bar instead of cutting off at
-/// a line.
-class _Faded extends StatelessWidget {
-  const _Faded({required this.child});
+/// Balloons scrolling up dissolve under the wordmark instead of cutting off
+/// at a line.
+class TopFade extends StatelessWidget {
+  const TopFade({super.key, required this.child});
 
   final Widget child;
 
@@ -151,7 +79,7 @@ class _Faded extends StatelessWidget {
   }
 }
 
-/// An underlined tab label (the chat's CHAT | LOG, the Hangar's tabs).
+/// An underlined tab label (the Hangar's tabs).
 class PanelTabButton extends StatelessWidget {
   const PanelTabButton(
       {super.key, required this.label, required this.selected, required this.onTap});

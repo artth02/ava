@@ -392,7 +392,7 @@ still runs the full command/lore pipeline, a bare question goes straight to
 lore when it's on, and dev command-grammar testing still works unprefixed
 commands aside. Every lore turn logs via `ConsoleLog.loreReply` (its own
 `LogKind`, not `commandRun`) and is an `AvaAnswer` balloon in the chat (see
-"Main page chat" below) — `CommandTraceDialog`'s fixed mic-to-injection
+"Main page" below) — `CommandTraceDialog`'s fixed mic-to-injection
 diagram doesn't fit lore's shape (retrieve → decide → synthesize), so its
 DETAILS link opens `LoreTraceDialog` instead: mode (LLM/template), outcome,
 latency, and — for the LLM path — the exact `usedFacts` lines the
@@ -480,9 +480,10 @@ carry uuids and timestamps for a later login sync (`PilotProfileRepository`
 is the seam). Where the pilot is stays session memory (`LoreSession`).
 
 **Hangar** (`lib/game/presentation/screens/hangar/`, `HangarView`): the
-profile as the main page's third tab, CHAT | LOGS | HANGAR | LOADOUT
-(`ConversationTab.hangar`). On it the wordmark and voice bars step aside so
-the editor gets the height; the ask field and the conversation are on CHAT only (A.V.A's reply to a statement is in the chat).
+profile as a main page section (`HomeSection.hangar`, from the dock, see
+"Main page" below), full height; the ask field and the conversation are on
+the Assistant only (A.V.A's reply to a statement is in the chat, and shows
+over the Hangar as a `ReplyToast`).
 Sections: Ships (the loadout editor), Cargo (with what a terminal pays),
 Items, Blueprints (search any, see drops and ingredients, add or remove),
 History (every change, Undo on each). Every tab watches the profile, so a
@@ -518,7 +519,7 @@ its least and most, and its output by its `power_ranges` modifier. A miss is
 documented, never tuned away.
 
 **Loadout tab** (`lib/game/presentation/screens/loadout/`, `LoadoutView`):
-the main page's fourth tab (`ConversationTab.loadout`, full height like the
+a main page section (`HomeSection.loadout`, full height like the
 Hangar), the pilot's personal gear loadouts, as many as they like, stored in
 `pilot.sqlite` (schema 2: `PersonalLoadouts`, `GearFittings`; one can be
 `wearing`). Every edit (`AddLoadout`, `RenameLoadout`, `RemoveLoadout`,
@@ -577,9 +578,17 @@ game's: Magazines (incl. the few `magAttach_N` pouches), Utility (utility
 and gadget slots, "Gadget N"), Throwables, Medical, each with a filled/total
 count; magazine and grenade tiles show just their number.
 
-**Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
-(`chat_view.dart`): CHAT | LOGS | HANGAR | LOADOUT tabs over `ChatView`, the unchanged
-`ConsoleLogView`, the Hangar or the Loadout (above), with `AskField` under the chat only. The chat is `chatLogProvider`
+**Main page: sections over a dock.** `TacticalPanel` is the open section
+(`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`):
+Hangar · Loadout · the Assistant orb (a ring round the voice bars alone, no word, risen
+above the bar, so listening shows on every section) · Logs · the mic state
+(`micStateOf`, shared with the sidebar). Every section gets the full height
+above the dock. The **Assistant** (`AssistantSection`) holds the wordmark,
+`ChatView` and `AskField` (the compact switch top right); the Hangar, the
+Loadout and `ConsoleLogView` have no wordmark. Over those three, A.V.A's newest
+reply shows for `kReplyToastTime` (`ReplyToast`: only what arrives while it is
+open, never the pilot's own words; a tap opens the Assistant), so a spoken
+"Noted: …" and its Undo are seen in place. The chat is `chatLogProvider`
 (`lib/presentation/providers/chat_providers.dart`, session memory, newest
 200): `PilotMessage` (typed text shows the moment it's sent; spoken text only
 once its call word matched, so background speech never enters the chat),
