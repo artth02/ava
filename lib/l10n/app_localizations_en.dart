@@ -48,12 +48,6 @@ class AppL10nEn extends AppL10n {
   String get chatEmpty => 'Ask A.V.A anything, or say a command.';
 
   @override
-  String get chatCollapse => 'Compact view';
-
-  @override
-  String get chatExpand => 'Show the conversation';
-
-  @override
   String get chatVoiceInput => 'Spoken';
 
   @override
@@ -108,6 +102,18 @@ class AppL10nEn extends AppL10n {
   String traceTotalMs(int ms) {
     return '${ms}ms total';
   }
+
+  @override
+  String get traceTotal => 'Total';
+
+  @override
+  String get traceHide => 'Hide';
+
+  @override
+  String get commandLaneTitle => 'Commands';
+
+  @override
+  String get commandLaneEmpty => 'The commands you give show here.';
 
   @override
   String get traceClose => 'Close';

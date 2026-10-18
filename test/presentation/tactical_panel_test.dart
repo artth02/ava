@@ -9,6 +9,7 @@ import 'package:ava/presentation/providers/listening_providers.dart';
 import 'package:ava/presentation/screens/tactical/ask_field.dart';
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
 import 'package:ava/presentation/screens/tactical/chat_view.dart';
+import 'package:ava/presentation/screens/tactical/command_lane.dart';
 import 'package:ava/presentation/screens/tactical/console_log_view.dart';
 import 'package:ava/presentation/screens/tactical/reply_toast.dart';
 import 'package:ava/presentation/screens/tactical/section_dock.dart';
@@ -26,15 +27,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_voice_listener.dart';
 
-class _LogPanel extends LogPanelVisible {
-  _LogPanel(this.initial);
-  final bool initial;
-  @override
-  bool build() => initial;
-
-  @override
-  Future<void> set(bool on) async => state = on; // no store in this test
-}
 
 class _Chat extends ChatLog {
   _Chat(this.initial);
@@ -44,7 +36,7 @@ class _Chat extends ChatLog {
 }
 
 Future<void> _pump(WidgetTester tester,
-    {required bool chatShown, List<ChatMessage> chat = const []}) async {
+    {List<ChatMessage> chat = const []}) async {
   SharedPreferences.setMockInitialValues({});
   final store = await SettingsStore.open();
   await tester.pumpWidget(ProviderScope(
@@ -53,7 +45,6 @@ Future<void> _pump(WidgetTester tester,
       consoleLogProvider.overrideWithValue(ConsoleLog()),
       avaVisualStateProvider.overrideWithValue(AvaVisualState.idle),
       voiceListenerProvider.overrideWithValue(TestVoiceListener()),
-      logPanelVisibleProvider.overrideWith(() => _LogPanel(chatShown)),
       chatLogProvider.overrideWith(() => _Chat(chat)),
       // No corpus: the Hangar says so rather than reach for the disk.
       hangarCatalogProvider.overrideWith((ref) async => null),
@@ -68,41 +59,46 @@ Future<void> _pump(WidgetTester tester,
   await tester.pump();
 }
 
+Finder _circle(String section) =>
+    find.byKey(ValueKey('dock-${section.toLowerCase()}'));
+
 Future<void> _open(WidgetTester tester, String section) async {
-  await tester.tap(
-      find.descendant(of: find.byType(SectionDock), matching: find.text(section)));
-  await tester.pump();
-  await tester.pump();
+  await tester.tap(_circle(section));
+  await tester.pumpAndSettle();
 }
 
 double _labelOpacity(WidgetTester tester, String label) => tester
-    .widget<AnimatedOpacity>(find.ancestor(
-        of: find.descendant(of: find.byType(SectionDock), matching: find.text(label)),
-        matching: find.byType(AnimatedOpacity)))
+    .widget<AnimatedOpacity>(find
+        .ancestor(
+            of: find.descendant(of: find.byType(SectionDock), matching: find.text(label)),
+            matching: find.byType(AnimatedOpacity))
+        .first)
     .opacity;
 
-final _bigBars =find.byWidgetPredicate((w) => w is AvaVoiceBars && w.fill);
 final _orbBars = find.descendant(
     of: find.byType(SectionDock), matching: find.byType(AvaVoiceBars));
 
 void main() {
   testWidgets('opens on the Assistant: wordmark, chat and ask field over the dock',
       (tester) async {
-    await _pump(tester, chatShown: true);
+    await _pump(tester);
 
     for (final label in ['HANGAR', 'LOADOUT', 'ASSISTANT', 'LOGS']) {
       expect(find.descendant(of: find.byType(SectionDock), matching: find.text(label)),
           findsOneWidget, reason: label);
     }
-    final xs = [for (final l in ['ASSISTANT', 'HANGAR', 'LOADOUT', 'LOGS'])
-      tester.getCenter(find.descendant(of: find.byType(SectionDock), matching: find.text(l))).dx];
-    expect(xs, orderedEquals([...xs]..sort()), reason: 'Assistant first, then Hangar, Loadout, Logs');
-    expect(_labelOpacity(tester, 'ASSISTANT'), 1, reason: 'the open section is named');
-    expect(_labelOpacity(tester, 'HANGAR'), 0, reason: 'the others are bare icons');
+    final dock = tester.getRect(find.byType(SectionDock));
+    final open = tester.getRect(_circle('ASSISTANT'));
+    expect(open.center.dx, closeTo(dock.center.dx, 1), reason: 'the open section is in the middle');
+    expect(open.width, greaterThan(tester.getSize(_circle('HANGAR')).width),
+        reason: 'and the biggest');
+    expect(tester.getCenter(_circle('HANGAR')).dx, greaterThan(open.center.dx),
+        reason: 'the next section sits on its right');
+    expect(_labelOpacity(tester, 'ASSISTANT'), 0, reason: 'the open one is never named');
+    expect(_labelOpacity(tester, 'HANGAR'), 0, reason: 'nor the others, until hovered');
     expect(find.byType(AvaStateLogo), findsOneWidget);
     expect(find.byType(ChatView), findsOneWidget);
     expect(find.byType(AskField), findsOneWidget);
-    expect(find.byType(LastExchange), findsNothing);
     expect(find.text('CHAT'), findsNothing, reason: 'the chat is the Assistant now');
     expect(tester.getTopLeft(find.byType(SectionDock)).dy,
         greaterThan(tester.getBottomLeft(find.byType(AskField)).dy),
@@ -111,16 +107,15 @@ void main() {
 
   testWidgets('a hovered section shows as a circle with its name, the open one stays',
       (tester) async {
-    await _pump(tester, chatShown: true);
+    await _pump(tester);
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
-    await mouse.moveTo(tester.getCenter(find.descendant(
-        of: find.byType(SectionDock), matching: find.byIcon(Icons.terminal_rounded))));
+    await mouse.moveTo(tester.getCenter(_circle('LOGS')));
     await tester.pumpAndSettle();
     expect(_labelOpacity(tester, 'LOGS'), 1);
-    expect(_labelOpacity(tester, 'ASSISTANT'), 1);
+    expect(_labelOpacity(tester, 'ASSISTANT'), 0);
     expect(find.byType(ConsoleLogView), findsNothing, reason: 'hovering opens nothing');
 
     await mouse.moveTo(Offset.zero);
@@ -128,9 +123,42 @@ void main() {
     expect(_labelOpacity(tester, 'LOGS'), 0);
   });
 
+  testWidgets('wide: the command lane beside a centred timeline chat; narrow: no lane',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1600, 900);
+    addTearDown(tester.view.reset);
+    await _pump(tester);
+
+    expect(find.byType(CommandLane), findsOneWidget);
+    final chat = tester.getRect(find.byType(ChatView));
+    final panel = tester.getRect(find.byType(TacticalPanel));
+    expect(chat.width, lessThanOrEqualTo(920), reason: 'a readable width, not the screen');
+    expect(chat.center.dx, closeTo(panel.center.dx, 1), reason: 'centred');
+    expect(tester.getRect(find.byType(CommandLane)).right, lessThan(chat.left));
+
+    tester.view.physicalSize = const Size(700, 900);
+    await tester.pump();
+    expect(find.byType(CommandLane), findsNothing,
+        reason: 'too narrow: commands go back into the chat');
+  });
+
+  testWidgets('a click brings that section to the middle, the rest shift along',
+      (tester) async {
+    await _pump(tester);
+    final middle = tester.getCenter(find.byType(SectionDock)).dx;
+
+    await _open(tester, 'LOADOUT');
+    expect(tester.getCenter(_circle('LOADOUT')).dx, closeTo(middle, 1));
+    expect(tester.getCenter(_circle('LOGS')).dx, greaterThan(middle));
+    expect(tester.getCenter(_circle('HANGAR')).dx, lessThan(middle));
+    expect(tester.getSize(_circle('ASSISTANT')).width,
+        lessThan(tester.getSize(_circle('LOADOUT')).width));
+  });
+
   testWidgets('LOGS shows the log stream full height, without the wordmark or ask field',
       (tester) async {
-    await _pump(tester, chatShown: true);
+    await _pump(tester);
 
     await _open(tester, 'LOGS');
     expect(find.byType(ConsoleLogView), findsOneWidget);
@@ -146,7 +174,7 @@ void main() {
 
   testWidgets('HANGAR: the Hangar full height; the voice bars stay in the dock',
       (tester) async {
-    await _pump(tester, chatShown: true);
+    await _pump(tester);
 
     await _open(tester, 'HANGAR');
     expect(find.byType(HangarView), findsOneWidget);
@@ -158,17 +186,16 @@ void main() {
   });
 
   testWidgets('LOADOUT: full height like the Hangar, no ask field or chat', (tester) async {
-    await _pump(tester, chatShown: true);
+    await _pump(tester);
 
     await _open(tester, 'LOADOUT');
     expect(find.byType(LoadoutView), findsOneWidget);
     expect(find.byType(AskField), findsNothing);
-    expect(find.byType(LastExchange), findsNothing);
     expect(find.byType(AvaStateLogo), findsNothing);
   });
 
   testWidgets("A.V.A's reply surfaces over another section, then goes", (tester) async {
-    await _pump(tester, chatShown: true);
+    await _pump(tester);
     await _open(tester, 'HANGAR');
     expect(find.byType(ChatBubble), findsNothing);
 
@@ -189,7 +216,7 @@ void main() {
   });
 
   testWidgets('a tap on the reply opens the Assistant', (tester) async {
-    await _pump(tester, chatShown: true);
+    await _pump(tester);
     await _open(tester, 'LOADOUT');
 
     final container =
@@ -203,81 +230,16 @@ void main() {
     expect(find.byType(ReplyToast), findsNothing);
   });
 
-  testWidgets('compact: the latest exchange and the big bars, no field',
-      (tester) async {
-    await _pump(tester, chatShown: false);
-
-    expect(find.byType(LastExchange), findsOneWidget);
-    expect(find.byType(ChatView), findsNothing);
-    expect(find.byType(AskField), findsNothing);
-    expect(_bigBars, findsOneWidget);
-  });
-
-  testWidgets('the collapse and expand buttons switch between the two',
-      (tester) async {
-    await _pump(tester, chatShown: true);
-
-    await tester.tap(find.byTooltip('Compact view'));
-    await tester.pump();
-    expect(find.byType(LastExchange), findsOneWidget);
-    expect(find.byType(AskField), findsNothing);
-
-    await tester.tap(find.byTooltip('Show the conversation'));
-    await tester.pump();
-    expect(find.byType(ChatView), findsOneWidget);
-    expect(find.byType(AskField), findsOneWidget);
-  });
-
-  testWidgets('compact shows what the pilot last said and the replies after it',
-      (tester) async {
-    await _pump(tester, chatShown: false, chat: [
-      PilotMessage('first question', via: ChatInput.typed),
-      NeedsCallWordNote(),
-      PilotMessage('second question', via: ChatInput.voice),
-      LoreUnavailableNote(),
-    ]);
-
-    expect(find.text('"second question"'), findsOneWidget);
-    expect(find.textContaining('first question'), findsNothing);
-    expect(find.byType(NoteBubble), findsOneWidget);
-    expect(find.textContaining("can't answer questions"), findsOneWidget);
-  });
-
   testWidgets('conversation: the only voice bars are the dock orb\'s',
       (tester) async {
-    await _pump(tester, chatShown: true);
+    await _pump(tester);
 
     expect(find.byType(AvaVoiceBars), findsOneWidget);
     expect(_orbBars, findsOneWidget);
   });
 
-  testWidgets(
-      'compact: wide gap wordmark -> exchange, small gap exchange -> bars, '
-      'tall bars, the pair sitting low below the wordmark', (tester) async {
-    await _pump(tester, chatShown: false);
-
-    final tagline = tester.getRect(find.text('ADVANCED VOICE ASSISTANT'));
-    final exchange = tester.getRect(find.byType(LastExchange));
-    final bars = tester.getRect(_bigBars);
-    final section = tester.getRect(find.byType(AssistantSection));
-
-    final gapTitleToExchange = exchange.top - tagline.bottom;
-    final gapExchangeToBars = bars.top - exchange.bottom;
-    expect(gapExchangeToBars, inInclusiveRange(0, 16)); // packed together
-    expect(gapTitleToExchange, greaterThan(gapExchangeToBars * 6)); // far from the title
-    expect(bars.height, greaterThan(150)); // room for the wave to grow
-
-    // The [exchange + bars] pair sits low: more air above it than below, and
-    // it stays inside the section.
-    final below = section.bottom - bars.bottom;
-    expect(below, greaterThanOrEqualTo(0));
-    expect(gapTitleToExchange, greaterThan(below));
-    // Centred horizontally in the section.
-    expect(bars.center.dx, closeTo(section.center.dx, 1));
-  });
-
   testWidgets('the tagline sits under the wordmark', (tester) async {
-    await _pump(tester, chatShown: true);
+    await _pump(tester);
     expect(find.text('AVA'), findsOneWidget);
     expect(find.text('ADVANCED VOICE ASSISTANT'), findsOneWidget);
     expect(tester.getTopLeft(find.text('ADVANCED VOICE ASSISTANT')).dy,

@@ -1,16 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../game/presentation/screens/hangar/hangar_screen.dart';
 import '../../../game/presentation/screens/loadout/loadout_view.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../providers/app_providers.dart';
 import '../../providers/chat_providers.dart';
-import '../../theme/ava_theme.dart';
 import '../../widgets/ava_state_logo.dart';
-import '../../widgets/ava_voice_bars.dart';
 import 'ask_field.dart';
 import 'chat_view.dart';
+import 'command_lane.dart';
 import 'console_log_view.dart';
 import 'reply_toast.dart';
 import 'section_dock.dart';
@@ -75,89 +75,87 @@ class _Inset extends StatelessWidget {
       );
 }
 
-/// The Assistant: the wordmark over the conversation with A.V.A (the
-/// pilot's messages, A.V.A's answers and command feedback) and the ask
-/// field, or the compact view.
-///
-///  - conversation: wordmark · chat · ask field, the compact switch top right
-///  - compact:      wordmark · [latest exchange · bars], the pair sitting low
-///    in the space below — so there is a wide gap between the wordmark and
-///    the exchange, and only a small one between it and the bars
-class AssistantSection extends ConsumerWidget {
+/// The Assistant: the wordmark over the command lane and the conversation
+/// with A.V.A (see [_AssistantBody]).
+class AssistantSection extends StatelessWidget {
   const AssistantSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final showChat = ref.watch(logPanelVisibleProvider);
-    return Stack(
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Header(bottomGap: showChat ? _kTitleGap : _kMinTitleGap),
-            if (showChat) ...[
-              const Expanded(child: TopFade(child: ChatView())),
-              Divider(height: 1, color: AvaTheme.dividerLow),
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: AskField(),
-              ),
-            ] else
-              // The exchange and the bars travel as one group, sitting low in
-              // what is left below the wordmark (a wide gap above, a narrow
-              // one below). The bars get a tall canvas for the wave; on a
-              // short window the canvas gives way (Flexible) instead of
-              // overflowing.
-              const Expanded(
-                child: Align(
-                  alignment: Alignment(0, _kGroupBias),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      LastExchange(),
-                      SizedBox(height: _kTightGap),
-                      Flexible(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 28),
-                          child: SizedBox(
-                            height: _kBarsHeight,
-                            child: AvaVoiceBars.fill(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-        if (showChat)
-          Positioned(
-            top: 8,
-            right: 8,
-            child: IconButton(
-              icon: const Icon(Icons.unfold_less_rounded, size: 20),
-              color: AvaTheme.textDim,
-              tooltip: AppL10n.of(context).chatCollapse,
-              visualDensity: VisualDensity.compact,
-              onPressed: () =>
-                  ref.read(logPanelVisibleProvider.notifier).set(false),
-            ),
-          ),
+        _Header(bottomGap: _kTitleGap),
+        Expanded(child: _AssistantBody()),
       ],
     );
   }
 }
 
+/// Under the wordmark: the command lane on the left and the conversation as
+/// a timeline with the ask field under it, centred with room on both sides
+/// (a wide screen doesn't stretch the reading width). Narrower, the
+/// conversation moves right beside the lane; narrower still, there is no
+/// lane and commands are back in the conversation.
+class _AssistantBody extends StatelessWidget {
+  const _AssistantBody();
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final w = box.maxWidth;
+      final beside = _kLaneMargin + _kLaneWidth + _kLaneGap;
+      final centred = math.min(_kChatMaxWidth, w - 2 * beside);
+      final (double? left, double chatWidth, bool lane) = centred >= _kChatMinWidth
+          ? ((w - centred) / 2, centred, true)
+          : w - beside - _kLaneMargin >= _kChatMinWidth
+              ? (beside, math.min(_kChatMaxWidth, w - beside - _kLaneMargin), true)
+              : (null, w - 32, false);
+
+      final chat = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: TopFade(child: ChatView(timeline: true, showCommands: !lane)),
+          ),
+          const SizedBox(height: 10),
+          const AskField(),
+          const SizedBox(height: 14),
+        ],
+      );
+      return Stack(
+        children: [
+          if (lane)
+            const Positioned(
+              left: _kLaneMargin,
+              top: 0,
+              bottom: 14,
+              width: _kLaneWidth,
+              child: CommandLane(),
+            ),
+          Positioned(
+            left: left ?? 16,
+            top: 0,
+            bottom: 0,
+            width: chatWidth,
+            child: chat,
+          ),
+        ],
+      );
+    });
+  }
+}
+
+const double _kLaneMargin = 36;
+const double _kLaneWidth = 300;
+const double _kLaneGap = 28;
+const double _kChatMaxWidth = 920;
+const double _kChatMinWidth = 480;
+
 const double _kLogoSize = 88;
 
 // Vertical rhythm.
 const double _kTitleGap = 20; // wordmark -> the conversation
-const double _kMinTitleGap = 24; // wordmark -> the centred group, compact
-const double _kTightGap = 8; // exchange -> bars
-const double _kBarsHeight = 200; // the big bars' canvas (resting dots at its middle)
-const double _kGroupBias = 0.6; // exchange+bars group: -1 = top, 0 = centred, 1 = bottom
 
 class _Header extends StatelessWidget {
   const _Header({required this.bottomGap});

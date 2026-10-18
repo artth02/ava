@@ -475,22 +475,6 @@ class SidebarCollapsed extends Notifier<bool> {
   }
 }
 
-/// The chat/log area + ask field shown (true), or the compact view: the big
-/// voice bars and the latest exchange (persisted; the stored key predates the
-/// chat).
-final logPanelVisibleProvider =
-    NotifierProvider<LogPanelVisible, bool>(LogPanelVisible.new);
-
-class LogPanelVisible extends Notifier<bool> {
-  @override
-  bool build() => ref.watch(settingsStoreProvider).logPanelVisible;
-
-  Future<void> set(bool on) async {
-    await ref.read(settingsStoreProvider).setLogPanelVisible(on);
-    state = on;
-  }
-}
-
 /// Payload attached to a [LogKind.commandRun] entry — the finished trace plus
 /// the keybind it resolved to (if any), and — for a command that was
 /// recognised but not run — the chords it would have pressed, for the Logs

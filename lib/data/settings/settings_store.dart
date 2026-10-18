@@ -29,7 +29,6 @@ class SettingsStore {
   static const _kSpokenReplies = 'tts.spokenReplies';
   static const _kConsoleVerbose = 'console.verbose';
   static const _kSidebarCollapsed = 'shell.sidebarCollapsed';
-  static const _kLogPanelVisible = 'shell.logPanelVisible';
   static const _kKeybindOverridePath = 'keybind.overridePath';
   static const _kKeybindAutoDiscover = 'keybind.autoDiscover';
   static const _kSttModel = 'stt.model';
@@ -113,13 +112,6 @@ class SettingsStore {
 
   Future<void> setSidebarCollapsed(bool on) =>
       _prefs.setBool(_kSidebarCollapsed, on);
-
-  /// Log history + dev command field shown under the last-command card.
-  /// Default shown.
-  bool get logPanelVisible => _prefs.getBool(_kLogPanelVisible) ?? true;
-
-  Future<void> setLogPanelVisible(bool on) =>
-      _prefs.setBool(_kLogPanelVisible, on);
 
   // ---- keybinds ----------------------------------------------------------
 

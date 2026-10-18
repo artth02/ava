@@ -171,18 +171,6 @@ abstract class AppL10n {
   /// **'Ask A.V.A anything, or say a command.'**
   String get chatEmpty;
 
-  /// No description provided for @chatCollapse.
-  ///
-  /// In en, this message translates to:
-  /// **'Compact view'**
-  String get chatCollapse;
-
-  /// No description provided for @chatExpand.
-  ///
-  /// In en, this message translates to:
-  /// **'Show the conversation'**
-  String get chatExpand;
-
   /// No description provided for @chatVoiceInput.
   ///
   /// In en, this message translates to:
@@ -272,6 +260,30 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{ms}ms total'**
   String traceTotalMs(int ms);
+
+  /// No description provided for @traceTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get traceTotal;
+
+  /// No description provided for @traceHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get traceHide;
+
+  /// No description provided for @commandLaneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands'**
+  String get commandLaneTitle;
+
+  /// No description provided for @commandLaneEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The commands you give show here.'**
+  String get commandLaneEmpty;
 
   /// No description provided for @traceClose.
   ///

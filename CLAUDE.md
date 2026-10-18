@@ -580,17 +580,34 @@ count; magazine and grenade tiles show just their number.
 
 **Main page: sections over a dock.** `TacticalPanel` is the open section
 (`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`), a
-HUD rail floating over the section: Assistant (the voice bars, so listening
-shows on every section) · Hangar · Loadout · Logs sit centred on a thin glowing
-line. The open section is a ringed circle with its name under it; the others
-are bare icons on the line, and a hovered one grows into a grey circle with its
-name until clicked (`_RailItem`). The section runs on under the whole dock
+HUD rail floating over the section: a carousel of circles on a thin glowing
+line. The open section is always the big circle in the middle, the others
+smaller beside it (`carouselSlot`: the order Assistant · Hangar · Loadout ·
+Logs wraps round, so a click brings that section to the middle); a hovered
+circle names itself under it, the open one never does (`_RailItem`). The
+Assistant has no border: it is `AvaVoiceBars.ring` (the voice bars round a
+circle, reacting to the voice on every section, still ticks at rest so an
+idle window presents no frames) round a mic, lit from the bars outward when
+open. The section runs on under the whole dock
 and shows through it, blurred more toward the foot in thin bands (a gradient
 blur, `_Backdrop`, under a light tint). The dock's height is the sections' bottom
 MediaQuery padding, and every section's scroll view ends that far up (the
 Loadout scales to the room above it), so nothing rests under it; the Assistant's ask field stays clear. The mic state
-is the sidebar's alone (`micStateOf`). The **Assistant** (`AssistantSection`) holds the wordmark,
-`ChatView` and `AskField` (the compact switch top right); the Hangar, the
+is the sidebar's alone (`micStateOf`). The **Assistant** (`AssistantSection`) holds the wordmark
+over `_AssistantBody`: the **command lane** (`CommandLane`, `command_lane.dart`)
+on the left, its own scrolling list of `CommandStripCard`s, newest at the
+bottom, on a thin timeline with a status-coloured dot per card; and the
+conversation as a **timeline** (`ChatView(timeline: true, showCommands:
+false)`: time and a dot in a left gutter, the pilot's balloons right, A.V.A's
+left under its name in the AVA font, `InChatTimeline`) with `AskField` under
+it, centred at most 920 wide. Narrower, the chat moves beside the lane;
+narrower still there is no lane and commands are back in the chat as balloons.
+A strip card: a status-coloured edge, the keycaps, what ran, its status with
+the reason (the injection step's detail), the time, the pipeline as a track of
+segments (`StageTrack`: hovering one pops a toast, an `OverlayPortal`, never a
+`Tooltip`, with the stage and what it did) and DETAILS, which unfolds the
+trace in the card as a vertical flow (`TraceFlow`: Spoken reply branching off
+Intent, each step's time and share of the total, then TOTAL). There is no compact view (removed in 1.68.0); the Hangar, the
 Loadout and `ConsoleLogView` have no wordmark. Over those three, A.V.A's newest
 reply shows for `kReplyToastTime` (`ReplyToast`: only what arrives while it is
 open, never the pilot's own words; a tap opens the Assistant), so a spoken
@@ -609,9 +626,7 @@ any list item): on Windows a tooltip in a scrolling list makes the
 accessibility bridge reject semantics updates ("Failed to update ui::AXTree …
 will not be in the tree", flutter/flutter#182444; measured 420 in 12 s of
 hovering), so hover detail is drawn in place (the S·I·K·J·R dots show their
-stage beside them); `chat_view_test` guards it. The collapse button gives the compact
-view (`logPanelVisibleProvider` false, stored key unchanged): the big voice
-bars and `LastExchange` (what the pilot last said, and A.V.A's balloons since).
+stage beside them); `chat_view_test` guards it.
 
 **Lore replies are English only for now** (decided 2026-09-26):
 `replyLanguageProvider` is fixed to `en-US`, and the Voice settings cards

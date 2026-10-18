@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/audio/voice_listener.dart';
 import '../providers/ava_state_provider.dart';
 import '../providers/listening_providers.dart';
+import '../theme/ava_theme.dart';
 import 'ava_state_colors.dart';
 
 /// Half-height of each of [n] bars, given the voice's recent [trail]
@@ -94,15 +95,27 @@ const _kEdgeFade = 0.42;
 /// Depends only on [avaVisualStateProvider] and app-wide providers — no
 /// `Scaffold`, sidebar, or screen context.
 class AvaVoiceBars extends ConsumerStatefulWidget {
-  const AvaVoiceBars.compact({super.key, this.size = 28}) : fill = false;
+  const AvaVoiceBars.compact({super.key, this.size = 28})
+      : fill = false,
+        ring = false;
 
   const AvaVoiceBars.fill({super.key})
       : size = 0,
-        fill = true;
+        fill = true,
+        ring = false;
+
+  /// The bars round a circle, pointing outward, filling the square its
+  /// parent gives it (the dock's Assistant): short ticks at rest, the wave
+  /// born at the top and travelling down both sides.
+  const AvaVoiceBars.ring({super.key})
+      : size = 0,
+        fill = false,
+        ring = true;
 
   /// Logo size the compact strip is scaled from (same as `AvaStateLogo.size`).
   final double size;
   final bool fill;
+  final bool ring;
 
   @override
   ConsumerState<AvaVoiceBars> createState() => _AvaVoiceBarsState();
@@ -146,6 +159,11 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
   double _peak = 0; // loudest raw RMS since the last step
   double _env = 0; // smoothed raw RMS
   List<double> _trail = List<double>.filled(_kTrailLen, 0); // [0] = the middle
+  // The ring's bars, 0..1 each: each spikes on its own to a random share of
+  // the voice's level and falls back, so the voice shows as spikes popping
+  // up in different parts of the circle (nothing travels round).
+  List<double> _spikes = List<double>.filled(_kRingBars, 0);
+  final _random = math.Random();
 
   @override
   void initState() {
@@ -193,15 +211,37 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
       _shape(_env),
       for (final v in _trail.take(_kTrailLen - 1)) v * _kTravelDecay,
     ].map((v) => v < _kTrailFloor ? 0.0 : v).toList(growable: false);
-    // Voice gone and the last wave has faded out: stop running.
-    if (_env == 0 && next.every((v) => v == 0)) {
+    final spikes = widget.ring ? _nextSpikes(next.first) : _spikes;
+    // Voice gone and the last wave (or spike) has faded out: stop running.
+    if (_env == 0 && next.every((v) => v == 0) && spikes.every((v) => v == 0)) {
       timer.cancel();
       _tick = null;
     }
     // Only touch the widget when what is drawn changes: a rebuild presents a
     // frame, and an idle window should present none. (A new list also makes the
     // painter repaint, since it compares the trail by identity.)
-    if (!_sameTrail(next, _trail)) setState(() => _trail = next);
+    if (!_sameTrail(next, _trail) || !identical(spikes, _spikes)) {
+      setState(() {
+        _trail = next;
+        _spikes = spikes;
+      });
+    }
+  }
+
+  /// Each ring bar reaches for its own random share of [level] (squared, so
+  /// a few bars spike high and most stay low), rising fast and falling
+  /// slower; a bar under the floor rests. Same list back when all rest.
+  List<double> _nextSpikes(double level) {
+    if (level == 0 && _spikes.every((v) => v == 0)) return _spikes;
+    return [
+      for (final s in _spikes)
+        () {
+          final r = _random.nextDouble();
+          final target = level * r * r;
+          final v = target > s ? s + (target - s) * 0.7 : s * 0.72;
+          return v < _kTrailFloor ? 0.0 : v;
+        }(),
+    ];
   }
 
   static bool _sameTrail(List<double> a, List<double> b) {
@@ -241,6 +281,25 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
     // Decorative: excluded from semantics, and its own repaint layer, so the
     // animation touches neither the accessibility bridge nor the surrounding
     // layout.
+    if (widget.ring) {
+      return ExcludeSemantics(
+        child: RepaintBoundary(
+          child: LayoutBuilder(builder: (context, constraints) {
+            final d = math.min(constraints.maxWidth, constraints.maxHeight);
+            // Always the accent: the ring is the dock's Assistant, not a
+            // state light (the sidebar and the chat say what happened).
+            return Center(
+              child: CustomPaint(
+                size: Size.square(d),
+                painter: _RingPainter(
+                    color: AvaTheme.accent, spikes: _spikes),
+              ),
+            );
+          }),
+        ),
+      );
+    }
+
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: widget.fill
@@ -277,6 +336,45 @@ class _AvaVoiceBarsState extends ConsumerState<AvaVoiceBars> {
   /// window doesn't stretch the bars into a wall.
   static const _fillMaxHeight = 260.0;
 }
+
+/// [AvaVoiceBars.ring]: [_kRingBars] bars round a circle, each from the
+/// inner radius outward, each as long as its own [spikes] value: spikes
+/// pop up in different parts of the circle with the voice and fall back in
+/// place (nothing travels round). At rest they are even short ticks.
+class _RingPainter extends CustomPainter {
+  _RingPainter({required this.color, required this.spikes});
+
+  final Color color;
+  final List<double> spikes;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.shortestSide / 2;
+    final center = size.center(Offset.zero);
+    final inner = r * _kRingInner;
+    final width = math.max(1.5, r * 0.05);
+    final rest = r * _kRingRest;
+    final travel = math.max(0.0, r - inner - width - rest);
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < _kRingBars; i++) {
+      final len = rest + travel * spikes[i].clamp(0.0, 1.0);
+      final a = -math.pi / 2 + i * 2 * math.pi / _kRingBars;
+      final dir = Offset(math.cos(a), math.sin(a));
+      canvas.drawLine(center + dir * inner, center + dir * (inner + len), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter old) =>
+      old.color != color || old.spikes != spikes;
+}
+
+const _kRingBars = 48;
+const _kRingInner = 0.62; // inner radius, as a share of the outer
+const _kRingRest = 0.06; // a resting bar's length, as a share of the outer radius
 
 class _BarsPainter extends CustomPainter {
   _BarsPainter({

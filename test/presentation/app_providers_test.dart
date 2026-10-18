@@ -346,11 +346,10 @@ void main() {
   });
 
   group('UI toggles are remembered', () {
-    test('console verbosity, sidebar and log panel', () async {
+    test('console verbosity and sidebar', () async {
       final c = await make();
       await c.read(consoleVerboseProvider.notifier).set(false);
       await c.read(sidebarCollapsedProvider.notifier).toggle();
-      await c.read(logPanelVisibleProvider.notifier).set(false);
 
       final restarted = ProviderContainer(overrides: [
         settingsStoreProvider.overrideWithValue(await SettingsStore.open()),
@@ -358,7 +357,6 @@ void main() {
       addTearDown(restarted.dispose);
       expect(restarted.read(consoleVerboseProvider), isFalse);
       expect(restarted.read(sidebarCollapsedProvider), isTrue);
-      expect(restarted.read(logPanelVisibleProvider), isFalse);
     });
   });
 }
