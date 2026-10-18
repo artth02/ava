@@ -579,11 +579,15 @@ and gadget slots, "Gadget N"), Throwables, Medical, each with a filled/total
 count; magazine and grenade tiles show just their number.
 
 **Main page: sections over a dock.** `TacticalPanel` is the open section
-(`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`):
-Hangar · Loadout · the Assistant orb (a ring round the voice bars alone, no word, risen
-above the bar, so listening shows on every section) · Logs · the mic state
-(`micStateOf`, shared with the sidebar). Every section gets the full height
-above the dock. The **Assistant** (`AssistantSection`) holds the wordmark,
+(`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`), a
+HUD rail floating over the section: Assistant (the voice bars, so listening
+shows on every section) · Hangar · Loadout · Logs sit centred on a thin glowing
+line. The open section is a ringed circle with its name under it; the others
+are bare icons on the line, and a hovered one grows into a grey circle with its
+name until clicked (`_RailItem`). The section runs on under the whole dock
+and shows through it, blurred more toward the foot in thin bands (a gradient
+blur, `_Backdrop`, under a light tint); the Assistant's ask field stays clear. The mic state
+is the sidebar's alone (`micStateOf`). The **Assistant** (`AssistantSection`) holds the wordmark,
 `ChatView` and `AskField` (the compact switch top right); the Hangar, the
 Loadout and `ConsoleLogView` have no wordmark. Over those three, A.V.A's newest
 reply shows for `kReplyToastTime` (`ReplyToast`: only what arrives while it is

@@ -18,6 +18,7 @@ import 'package:ava/presentation/widgets/ava_state_logo.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_screen.dart';
 import 'package:ava/game/presentation/screens/loadout/loadout_view.dart';
 import 'package:ava/presentation/widgets/ava_voice_bars.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,15 +69,19 @@ Future<void> _pump(WidgetTester tester,
 }
 
 Future<void> _open(WidgetTester tester, String section) async {
-  // The Assistant's orb holds only the voice bars.
-  await tester.tap(section == 'ASSISTANT'
-      ? _orbBars
-      : find.descendant(of: find.byType(SectionDock), matching: find.text(section)));
+  await tester.tap(
+      find.descendant(of: find.byType(SectionDock), matching: find.text(section)));
   await tester.pump();
   await tester.pump();
 }
 
-final _bigBars = find.byWidgetPredicate((w) => w is AvaVoiceBars && w.fill);
+double _labelOpacity(WidgetTester tester, String label) => tester
+    .widget<AnimatedOpacity>(find.ancestor(
+        of: find.descendant(of: find.byType(SectionDock), matching: find.text(label)),
+        matching: find.byType(AnimatedOpacity)))
+    .opacity;
+
+final _bigBars =find.byWidgetPredicate((w) => w is AvaVoiceBars && w.fill);
 final _orbBars = find.descendant(
     of: find.byType(SectionDock), matching: find.byType(AvaVoiceBars));
 
@@ -85,13 +90,15 @@ void main() {
       (tester) async {
     await _pump(tester, chatShown: true);
 
-    for (final label in ['HANGAR', 'LOADOUT', 'LOGS']) {
+    for (final label in ['HANGAR', 'LOADOUT', 'ASSISTANT', 'LOGS']) {
       expect(find.descendant(of: find.byType(SectionDock), matching: find.text(label)),
           findsOneWidget, reason: label);
     }
-    expect(find.descendant(of: find.byType(SectionDock), matching: find.text('ASSISTANT')),
-        findsNothing, reason: 'the orb holds only the voice bars');
-    expect(find.bySemanticsLabel('Assistant'), findsOneWidget);
+    final xs = [for (final l in ['ASSISTANT', 'HANGAR', 'LOADOUT', 'LOGS'])
+      tester.getCenter(find.descendant(of: find.byType(SectionDock), matching: find.text(l))).dx];
+    expect(xs, orderedEquals([...xs]..sort()), reason: 'Assistant first, then Hangar, Loadout, Logs');
+    expect(_labelOpacity(tester, 'ASSISTANT'), 1, reason: 'the open section is named');
+    expect(_labelOpacity(tester, 'HANGAR'), 0, reason: 'the others are bare icons');
     expect(find.byType(AvaStateLogo), findsOneWidget);
     expect(find.byType(ChatView), findsOneWidget);
     expect(find.byType(AskField), findsOneWidget);
@@ -100,6 +107,25 @@ void main() {
     expect(tester.getTopLeft(find.byType(SectionDock)).dy,
         greaterThan(tester.getBottomLeft(find.byType(AskField)).dy),
         reason: 'the dock is the page foot');
+  });
+
+  testWidgets('a hovered section shows as a circle with its name, the open one stays',
+      (tester) async {
+    await _pump(tester, chatShown: true);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.descendant(
+        of: find.byType(SectionDock), matching: find.byIcon(Icons.terminal_rounded))));
+    await tester.pumpAndSettle();
+    expect(_labelOpacity(tester, 'LOGS'), 1);
+    expect(_labelOpacity(tester, 'ASSISTANT'), 1);
+    expect(find.byType(ConsoleLogView), findsNothing, reason: 'hovering opens nothing');
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(_labelOpacity(tester, 'LOGS'), 0);
   });
 
   testWidgets('LOGS shows the log stream full height, without the wordmark or ask field',

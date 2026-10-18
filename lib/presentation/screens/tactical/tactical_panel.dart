@@ -26,32 +26,30 @@ class TacticalPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final section = ref.watch(homeSectionProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // The section runs on under the dock, which shows it through, blurred;
+    // the Assistant's ask field stays clear of it.
+    return Stack(
       children: [
-        Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: switch (section) {
-                  HomeSection.assistant => const AssistantSection(),
-                  HomeSection.hangar => const _Inset(child: HangarView()),
-                  HomeSection.loadout => const _Inset(child: LoadoutView()),
-                  HomeSection.logs => const _Inset(child: ConsoleLogView()),
-                },
+        Positioned.fill(
+          child: switch (section) {
+            HomeSection.assistant => const Padding(
+                padding: EdgeInsets.only(bottom: kDockHeight),
+                child: AssistantSection(),
               ),
-              // A.V.A's replies surface over the other sections.
-              if (section != HomeSection.assistant)
-                const Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 12,
-                  child: Center(child: ReplyToast()),
-                ),
-            ],
-          ),
+            HomeSection.hangar => const _Inset(child: HangarView()),
+            HomeSection.loadout => const _Inset(child: LoadoutView()),
+            HomeSection.logs => const _Inset(child: ConsoleLogView()),
+          },
         ),
-        const SectionDock(),
+        const Positioned(left: 0, right: 0, bottom: 0, child: SectionDock()),
+        // A.V.A's replies surface over the other sections, above the dock.
+        if (section != HomeSection.assistant)
+          const Positioned(
+            left: 16,
+            right: 16,
+            bottom: kDockHeight + 8,
+            child: Center(child: ReplyToast()),
+          ),
       ],
     );
   }
@@ -62,9 +60,19 @@ class _Inset extends StatelessWidget {
 
   final Widget child;
 
+  // The dock's height as bottom padding: a scroll view that takes the
+  // window's padding (no padding of its own) can scroll its end out from
+  // under the dock.
   @override
-  Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.only(top: 8), child: child);
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            padding: MediaQuery.paddingOf(context).copyWith(bottom: kDockHeight),
+          ),
+          child: child,
+        ),
+      );
 }
 
 /// The Assistant: the wordmark over the conversation with A.V.A (the
