@@ -776,39 +776,202 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
-  String hangarSustained(String value) {
-    return '$value sustained';
+  String hangarAlphaSustained(String alpha, String sustained) {
+    return 'alpha $alpha · $sustained sustained';
   }
 
   @override
-  String hangarMissileDamage(int count, String damage) {
-    return '$count, $damage damage';
+  String hangarDamage(String damage) {
+    return '$damage damage';
   }
 
   @override
-  String hangarShieldValue(String hp, String regen) {
-    return '$hp HP, $regen/s';
+  String hangarRegen(String regen) {
+    return '$regen/s regen';
   }
 
   @override
-  String get hangarShieldsOff => 'off';
+  String get hangarShieldsOff => 'Off';
 
   @override
-  String get hangarPips => 'POWER PIPS';
+  String get hangarReadoutTitle => 'As fitted';
 
   @override
-  String get hangarPipsReset => 'All at most';
+  String get hangarStatCs => 'CS';
+
+  @override
+  String get hangarStatAimAssist => 'Aim assist';
+
+  @override
+  String get hangarSigEm => 'electromagnetic';
+
+  @override
+  String get hangarSigIr => 'infrared';
+
+  @override
+  String get hangarSigCs => 'cross-section';
+
+  @override
+  String hangarAimAssistFrom(String min) {
+    return 'from $min m';
+  }
+
+  @override
+  String hangarQualityTitle(String part) {
+    return 'Quality · $part';
+  }
+
+  @override
+  String hangarQualityShort(int quality) {
+    return 'Q $quality';
+  }
+
+  @override
+  String get hangarQualityStock => 'Stock';
+
+  @override
+  String get hangarQualityCrafted => 'Crafted';
+
+  @override
+  String get hangarQualityCraftedHint =>
+      'Its stats follow the quality of the materials it was made from.';
+
+  @override
+  String get hangarQualityBoughtHint => 'Bought from a store: stock stats.';
+
+  @override
+  String get hangarQualitySave => 'Save';
+
+  @override
+  String get hangarQualityDamage => 'Damage';
+
+  @override
+  String get hangarQualityCoolant => 'Coolant rating';
+
+  @override
+  String get hangarQualityPower => 'Power output';
+
+  @override
+  String get hangarQualityShield => 'Shield strength';
+
+  @override
+  String get hangarQualityAimMax => 'Aim assist reach';
+
+  @override
+  String get hangarQualityAimMin => 'Aim assist start';
+
+  @override
+  String get hangarQualityIntegrity => 'Integrity';
+
+  @override
+  String get hangarQualityQuantumSpeed => 'Quantum speed';
+
+  @override
+  String get hangarQualityQuantumFuel => 'Quantum fuel use';
+
+  @override
+  String get hangarQualityTractorReach => 'Tractor reach';
+
+  @override
+  String get hangarQualityTractorFullStrength => 'Tractor full-strength reach';
+
+  @override
+  String get hangarQualityTractorForce => 'Tractor force';
+
+  @override
+  String get hangarQualityTractorVolume => 'Tractor max volume';
+
+  @override
+  String get hangarQualityScrapeEfficiency => 'Scraping efficiency';
+
+  @override
+  String get hangarQualityScrapeRadius => 'Scraping radius';
+
+  @override
+  String get hangarQualityScrapeSpeed => 'Scraping speed';
+
+  @override
+  String get hangarNotInData => 'not in the data yet';
+
+  @override
+  String get hangarCoolingOk => 'keeping up';
+
+  @override
+  String get hangarCoolingOver => 'overheating';
+
+  @override
+  String get hangarPips => 'Power';
+
+  @override
+  String get hangarPipsReset => 'Rebalance';
+
+  @override
+  String get hangarPipsHint =>
+      'Hover a column to see its part. Tap a pip to set it.';
+
+  @override
+  String hangarPowerFree(String amount) {
+    return '$amount free';
+  }
+
+  @override
+  String get hangarPowerAllUsed => 'all in use';
+
+  @override
+  String hangarShortBy(String amount) {
+    return '$amount short';
+  }
+
+  @override
+  String hangarNoPowerLeft(String total) {
+    return 'The plant makes $total segments and all are in use: take a pip off something first.';
+  }
 
   @override
   String get hangarWeaponsPool => 'Weapons';
 
   @override
   String hangarOverPower(String amount) {
-    return '$amount segments more than the plant makes: take pips off something.';
+    return 'The parts need $amount segments more than the plant makes, even at their least.';
   }
 
   @override
-  String get hangarOverCooling => 'More heat than the coolers carry off.';
+  String hangarTakesOnly(int size) {
+    return 'Takes S$size guns only';
+  }
+
+  @override
+  String get hangarGroupWeapons => 'Weapons';
+
+  @override
+  String get hangarGroupTurrets => 'Turrets';
+
+  @override
+  String get hangarGroupMissiles => 'Missiles and bombs';
+
+  @override
+  String get hangarGroupShields => 'Shields';
+
+  @override
+  String get hangarGroupPower => 'Power';
+
+  @override
+  String get hangarGroupCoolers => 'Coolers';
+
+  @override
+  String get hangarGroupQuantum => 'Quantum';
+
+  @override
+  String get hangarGroupRadar => 'Radar';
+
+  @override
+  String get hangarGroupUtility => 'Mining, salvage and tractor';
+
+  @override
+  String get hangarGroupDefense => 'Countermeasures and EMP';
+
+  @override
+  String get hangarGroupOther => 'Other';
 
   @override
   String hangarUnknownParts(int count) {

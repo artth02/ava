@@ -1483,43 +1483,271 @@ abstract class AppL10n {
   /// **'{used} of {total}'**
   String hangarUsedOf(String used, String total);
 
-  /// No description provided for @hangarSustained.
+  /// No description provided for @hangarAlphaSustained.
   ///
   /// In en, this message translates to:
-  /// **'{value} sustained'**
-  String hangarSustained(String value);
+  /// **'alpha {alpha} · {sustained} sustained'**
+  String hangarAlphaSustained(String alpha, String sustained);
 
-  /// No description provided for @hangarMissileDamage.
+  /// No description provided for @hangarDamage.
   ///
   /// In en, this message translates to:
-  /// **'{count}, {damage} damage'**
-  String hangarMissileDamage(int count, String damage);
+  /// **'{damage} damage'**
+  String hangarDamage(String damage);
 
-  /// No description provided for @hangarShieldValue.
+  /// No description provided for @hangarRegen.
   ///
   /// In en, this message translates to:
-  /// **'{hp} HP, {regen}/s'**
-  String hangarShieldValue(String hp, String regen);
+  /// **'{regen}/s regen'**
+  String hangarRegen(String regen);
 
   /// Shield stat in quantum travel, when the shields are off.
   ///
   /// In en, this message translates to:
-  /// **'off'**
+  /// **'Off'**
   String get hangarShieldsOff;
+
+  /// Heading of the card with what the ship adds up to with its parts, pips and mode.
+  ///
+  /// In en, this message translates to:
+  /// **'As fitted'**
+  String get hangarReadoutTitle;
+
+  /// Cross-section signature.
+  ///
+  /// In en, this message translates to:
+  /// **'CS'**
+  String get hangarStatCs;
+
+  /// How far the radar's aim assist reaches.
+  ///
+  /// In en, this message translates to:
+  /// **'Aim assist'**
+  String get hangarStatAimAssist;
+
+  /// No description provided for @hangarSigEm.
+  ///
+  /// In en, this message translates to:
+  /// **'electromagnetic'**
+  String get hangarSigEm;
+
+  /// No description provided for @hangarSigIr.
+  ///
+  /// In en, this message translates to:
+  /// **'infrared'**
+  String get hangarSigIr;
+
+  /// No description provided for @hangarSigCs.
+  ///
+  /// In en, this message translates to:
+  /// **'cross-section'**
+  String get hangarSigCs;
+
+  /// No description provided for @hangarAimAssistFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'from {min} m'**
+  String hangarAimAssistFrom(String min);
+
+  /// No description provided for @hangarQualityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality · {part}'**
+  String hangarQualityTitle(String part);
+
+  /// Chip on a crafted part: its crafting quality (1-1000).
+  ///
+  /// In en, this message translates to:
+  /// **'Q {quality}'**
+  String hangarQualityShort(int quality);
+
+  /// Chip on a craftable part the pilot bought: store quality.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock'**
+  String get hangarQualityStock;
+
+  /// No description provided for @hangarQualityCrafted.
+  ///
+  /// In en, this message translates to:
+  /// **'Crafted'**
+  String get hangarQualityCrafted;
+
+  /// No description provided for @hangarQualityCraftedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Its stats follow the quality of the materials it was made from.'**
+  String get hangarQualityCraftedHint;
+
+  /// No description provided for @hangarQualityBoughtHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Bought from a store: stock stats.'**
+  String get hangarQualityBoughtHint;
+
+  /// No description provided for @hangarQualitySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get hangarQualitySave;
+
+  /// No description provided for @hangarQualityDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'Damage'**
+  String get hangarQualityDamage;
+
+  /// No description provided for @hangarQualityCoolant.
+  ///
+  /// In en, this message translates to:
+  /// **'Coolant rating'**
+  String get hangarQualityCoolant;
+
+  /// No description provided for @hangarQualityPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Power output'**
+  String get hangarQualityPower;
+
+  /// No description provided for @hangarQualityShield.
+  ///
+  /// In en, this message translates to:
+  /// **'Shield strength'**
+  String get hangarQualityShield;
+
+  /// No description provided for @hangarQualityAimMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Aim assist reach'**
+  String get hangarQualityAimMax;
+
+  /// No description provided for @hangarQualityAimMin.
+  ///
+  /// In en, this message translates to:
+  /// **'Aim assist start'**
+  String get hangarQualityAimMin;
+
+  /// No description provided for @hangarQualityIntegrity.
+  ///
+  /// In en, this message translates to:
+  /// **'Integrity'**
+  String get hangarQualityIntegrity;
+
+  /// No description provided for @hangarQualityQuantumSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum speed'**
+  String get hangarQualityQuantumSpeed;
+
+  /// No description provided for @hangarQualityQuantumFuel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum fuel use'**
+  String get hangarQualityQuantumFuel;
+
+  /// No description provided for @hangarQualityTractorReach.
+  ///
+  /// In en, this message translates to:
+  /// **'Tractor reach'**
+  String get hangarQualityTractorReach;
+
+  /// No description provided for @hangarQualityTractorFullStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'Tractor full-strength reach'**
+  String get hangarQualityTractorFullStrength;
+
+  /// No description provided for @hangarQualityTractorForce.
+  ///
+  /// In en, this message translates to:
+  /// **'Tractor force'**
+  String get hangarQualityTractorForce;
+
+  /// No description provided for @hangarQualityTractorVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Tractor max volume'**
+  String get hangarQualityTractorVolume;
+
+  /// No description provided for @hangarQualityScrapeEfficiency.
+  ///
+  /// In en, this message translates to:
+  /// **'Scraping efficiency'**
+  String get hangarQualityScrapeEfficiency;
+
+  /// No description provided for @hangarQualityScrapeRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Scraping radius'**
+  String get hangarQualityScrapeRadius;
+
+  /// No description provided for @hangarQualityScrapeSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Scraping speed'**
+  String get hangarQualityScrapeSpeed;
+
+  /// Under a stat the corpus doesn't hold yet.
+  ///
+  /// In en, this message translates to:
+  /// **'not in the data yet'**
+  String get hangarNotInData;
+
+  /// No description provided for @hangarCoolingOk.
+  ///
+  /// In en, this message translates to:
+  /// **'keeping up'**
+  String get hangarCoolingOk;
+
+  /// No description provided for @hangarCoolingOver.
+  ///
+  /// In en, this message translates to:
+  /// **'overheating'**
+  String get hangarCoolingOver;
 
   /// No description provided for @hangarPips.
   ///
   /// In en, this message translates to:
-  /// **'POWER PIPS'**
+  /// **'Power'**
   String get hangarPips;
 
-  /// Button: every part back to its most power segments.
+  /// Button: forget the pips set by hand and share the plant's output out again.
   ///
   /// In en, this message translates to:
-  /// **'All at most'**
+  /// **'Rebalance'**
   String get hangarPipsReset;
 
-  /// The guns' shared power pool, one pip row.
+  /// No description provided for @hangarPipsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hover a column to see its part. Tap a pip to set it.'**
+  String get hangarPipsHint;
+
+  /// No description provided for @hangarPowerFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} free'**
+  String hangarPowerFree(String amount);
+
+  /// No description provided for @hangarPowerAllUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'all in use'**
+  String get hangarPowerAllUsed;
+
+  /// No description provided for @hangarShortBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} short'**
+  String hangarShortBy(String amount);
+
+  /// No description provided for @hangarNoPowerLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'The plant makes {total} segments and all are in use: take a pip off something first.'**
+  String hangarNoPowerLeft(String total);
+
+  /// The guns' shared power pool, one pip column.
   ///
   /// In en, this message translates to:
   /// **'Weapons'**
@@ -1528,14 +1756,80 @@ abstract class AppL10n {
   /// No description provided for @hangarOverPower.
   ///
   /// In en, this message translates to:
-  /// **'{amount} segments more than the plant makes: take pips off something.'**
+  /// **'The parts need {amount} segments more than the plant makes, even at their least.'**
   String hangarOverPower(String amount);
 
-  /// No description provided for @hangarOverCooling.
+  /// Under a gun held by a mount: a mount takes one gun size.
   ///
   /// In en, this message translates to:
-  /// **'More heat than the coolers carry off.'**
-  String get hangarOverCooling;
+  /// **'Takes S{size} guns only'**
+  String hangarTakesOnly(int size);
+
+  /// No description provided for @hangarGroupWeapons.
+  ///
+  /// In en, this message translates to:
+  /// **'Weapons'**
+  String get hangarGroupWeapons;
+
+  /// No description provided for @hangarGroupTurrets.
+  ///
+  /// In en, this message translates to:
+  /// **'Turrets'**
+  String get hangarGroupTurrets;
+
+  /// No description provided for @hangarGroupMissiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Missiles and bombs'**
+  String get hangarGroupMissiles;
+
+  /// No description provided for @hangarGroupShields.
+  ///
+  /// In en, this message translates to:
+  /// **'Shields'**
+  String get hangarGroupShields;
+
+  /// No description provided for @hangarGroupPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Power'**
+  String get hangarGroupPower;
+
+  /// No description provided for @hangarGroupCoolers.
+  ///
+  /// In en, this message translates to:
+  /// **'Coolers'**
+  String get hangarGroupCoolers;
+
+  /// No description provided for @hangarGroupQuantum.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum'**
+  String get hangarGroupQuantum;
+
+  /// No description provided for @hangarGroupRadar.
+  ///
+  /// In en, this message translates to:
+  /// **'Radar'**
+  String get hangarGroupRadar;
+
+  /// No description provided for @hangarGroupUtility.
+  ///
+  /// In en, this message translates to:
+  /// **'Mining, salvage and tractor'**
+  String get hangarGroupUtility;
+
+  /// No description provided for @hangarGroupDefense.
+  ///
+  /// In en, this message translates to:
+  /// **'Countermeasures and EMP'**
+  String get hangarGroupDefense;
+
+  /// No description provided for @hangarGroupOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get hangarGroupOther;
 
   /// No description provided for @hangarUnknownParts.
   ///

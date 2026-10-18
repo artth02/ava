@@ -124,6 +124,46 @@ void main() {
       expect(await repo.undo(named.id), UndoResult.changedSince);
     });
 
+    test("a crafted part's quality is kept, changed, cleared, undone", () async {
+      final set = await apply([
+        SetPartQuality(ownedShipId: gladius.id, portPath: 'cooler_left', itemId: 'ColdSnap', quality: 820),
+      ]);
+      expect((await repo.snapshot()).qualitiesOn(gladius.id), {'cooler_left': (itemId: 'ColdSnap', quality: 820)});
+      await apply([
+        SetPartQuality(ownedShipId: gladius.id, portPath: 'cooler_left', itemId: 'ColdSnap', quality: 300),
+      ]);
+      expect((await repo.snapshot()).qualitiesOn(gladius.id)['cooler_left']!.quality, 300);
+      expect(await repo.undo(set.id), UndoResult.changedSince);
+      final cleared =
+          await apply([SetPartQuality(ownedShipId: gladius.id, portPath: 'cooler_left', itemId: 'ColdSnap')]);
+      expect((await repo.snapshot()).qualities, isEmpty);
+      expect(await repo.undo(cleared.id), UndoResult.undone);
+      expect((await repo.snapshot()).qualitiesOn(gladius.id)['cooler_left']!.quality, 300);
+    });
+
+    test('a quality outside 1-1000 is refused, nothing written', () async {
+      await expectLater(
+          apply([SetPartQuality(ownedShipId: gladius.id, portPath: 'c', itemId: 'C', quality: 0)]),
+          throwsArgumentError);
+      expect((await repo.snapshot()).qualities, isEmpty);
+    });
+
+    test('a new part in the port, back to stock or the ship removed: its quality goes too', () async {
+      await apply([
+        fit('gun_nose', 'FixedMount'),
+        SetPartQuality(ownedShipId: gladius.id, portPath: 'gun_nose/class_2', itemId: 'Panther', quality: 900),
+        SetPartQuality(ownedShipId: gladius.id, portPath: 'shield_left', itemId: 'Bulwark', quality: 700),
+      ]);
+      final swap = await apply([fit('gun_nose', 'OtherMount')]);
+      expect((await repo.snapshot()).qualitiesOn(gladius.id).keys, ['shield_left']);
+      expect(await repo.undo(swap.id), UndoResult.undone);
+      expect((await repo.snapshot()).qualitiesOn(gladius.id), hasLength(2));
+      await apply([ClearFittings(ownedShipId: gladius.id, portPaths: const ['shield_left'])]);
+      expect((await repo.snapshot()).qualitiesOn(gladius.id).keys, ['gun_nose/class_2']);
+      await apply([RemoveShip(gladius.id)]);
+      expect((await repo.snapshot()).qualities, isEmpty);
+    });
+
     test('a blueprint is removed, and undo gives it back', () async {
       await apply([const AddBlueprints([(id: 'bp1', name: 'Killshot Rifle')])]);
       final removed = await apply([const RemoveBlueprints(['bp1'])]);
@@ -190,7 +230,29 @@ void main() {
     expect(row.read<int>('user_version'), PilotDatabase.kSchemaVersion);
   });
 
-  test('a schema 1 pilot.sqlite is migrated to 2 and keeps what it held', () async {
+  test('a schema 2 pilot.sqlite gets the part quality table and keeps its loadouts', () async {
+    final dir = Directory.systemTemp.createTempSync('ava_pilot_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}${Platform.pathSeparator}pilot.sqlite');
+    final v2 = PilotDatabase(NativeDatabase(file));
+    await DriftPilotProfileRepository(v2)
+        .apply([const AddLoadout(id: 'L1', name: 'A')], source: ChangeSource.manual, summary: 'A');
+    await v2.customStatement('DROP TABLE part_qualities');
+    await v2.customStatement('PRAGMA user_version = 2');
+    await v2.close();
+
+    final v3 = PilotDatabase(NativeDatabase(file));
+    addTearDown(v3.close);
+    final migrated = DriftPilotProfileRepository(v3);
+    expect((await migrated.snapshot()).loadouts.single.name, 'A');
+    await migrated.apply(
+        [const SetPartQuality(ownedShipId: 's', portPath: 'p', itemId: 'i', quality: 600)],
+        source: ChangeSource.manual,
+        summary: 'q');
+    expect((await migrated.snapshot()).qualities.single.quality, 600);
+  });
+
+  test('a schema 1 pilot.sqlite is migrated to the current schema and keeps what it held', () async {
     final dir = Directory.systemTemp.createTempSync('ava_pilot_');
     addTearDown(() => dir.deleteSync(recursive: true));
     final file = File('${dir.path}${Platform.pathSeparator}pilot.sqlite');
@@ -201,6 +263,7 @@ void main() {
         source: ChangeSource.typed, summary: 'a Gladius added');
     await v1.customStatement('DROP TABLE personal_loadouts');
     await v1.customStatement('DROP TABLE gear_fittings');
+    await v1.customStatement('DROP TABLE part_qualities');
     await v1.customStatement('PRAGMA user_version = 1');
     await v1.close();
 
@@ -210,6 +273,6 @@ void main() {
     expect((await migrated.snapshot()).ships.single.name, 'Gladius');
     await migrated.apply([const AddLoadout(id: 'L1', name: 'A')], source: ChangeSource.manual, summary: 'A');
     expect((await migrated.snapshot()).loadouts.single.name, 'A');
-    expect((await v2.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 2);
+    expect((await v2.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), PilotDatabase.kSchemaVersion);
   });
 }

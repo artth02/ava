@@ -4,11 +4,12 @@ import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/net/disk_image_cache.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/game/domain/loadout/loadout.dart';
-import 'package:ava/game/presentation/screens/hangar/hangar_stats_panel.dart';
+import 'package:ava/game/domain/loadout/part_quality.dart';
 import 'package:ava/game/domain/lore/item_glyph.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/profile/hangar_catalog.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
+import 'package:ava/game/presentation/screens/hangar/hangar_quality.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_lists.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_ships_tab.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_widgets.dart';
@@ -152,7 +153,21 @@ class _Catalog implements HangarCatalog {
 
   @override
   Future<Map<Measure, MeasureValue>> shipStats(String shipId) async =>
-      {Measure.shieldsMax: MeasureValue.number(2), Measure.weaponPool: MeasureValue.number(4)};
+      {
+        Measure.shieldsMax: MeasureValue.number(2),
+        Measure.weaponPool: MeasureValue.number(4),
+        Measure.crossSectionLength: MeasureValue.number(9800),
+        Measure.crossSectionWidth: MeasureValue.number(12450),
+        Measure.crossSectionHeight: MeasureValue.number(7000),
+      };
+
+  /// The shields are crafted: strength x0.9 at quality 0, x1 at 500, x1.1 at 1000.
+  @override
+  Future<Map<String, List<QualityModifier>>> qualityModifiers(Iterable<String> itemIds) async => {
+        for (final id in itemIds)
+          if (id == 'AllStop' || id == 'Bulwark')
+            id: parseQualityModifiers('shield_maxhealth=0:0.9,500:1,1000:1.1'),
+      };
 }
 
 class _Repo implements PilotProfileRepository {
@@ -186,8 +201,9 @@ void main() {
     _Catalog? catalog,
     Map<String, Object> prefs = const {},
     List<Override> overrides = const [],
+    Size size = const Size(1600, 1200),
   }) async {
-    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues(prefs);
@@ -229,8 +245,9 @@ void main() {
           Fitting(ownedShipId: 'own-1', portPath: 'shield', itemId: 'Bulwark', itemName: 'Bulwark'),
         ]),
       );
-      expect(find.text('TURRETS'), findsOneWidget);
-      expect(find.text('SHIELDS'), findsNWidgets(2), reason: 'the category, and the stats panel\'s tile');
+      expect(find.text('TURRETS'), findsOneWidget, reason: 'grouped by type: the turret category');
+      expect(find.text('SHIELDS'), findsNWidgets(2), reason: 'the group, and the readout\'s tile');
+      expect(find.text('Takes S3 guns only'), findsOneWidget, reason: 'the gun under the gimbal');
       expect(find.text('PAINTS'), findsNothing);
       expect(find.text('VariPuck S3 Gimbal Mount'), findsOneWidget);
       expect(find.text('Mantis GT-220 Gatling'), findsOneWidget);
@@ -296,28 +313,89 @@ void main() {
     testWidgets('the stats panel: pips re-run the simulation, the mode switches shields off',
         (tester) async {
       await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
-      expect(find.text('3,960 HP, 600/s'), findsOneWidget);
+      expect(find.text('3,960 HP'), findsOneWidget);
+      expect(find.text('600/s regen'), findsOneWidget);
       expect(find.text('PILOT DPS'), findsOneWidget);
       expect(find.text('853.3'), findsOneWidget);
-      final shieldPips = find.byWidgetPredicate((w) => w is PipRow && w.label == 'AllStop');
+      expect(find.text('AS FITTED'), findsOneWidget);
+      final shieldPips = find.byKey(const ValueKey('shield'));
       expect(shieldPips, findsOneWidget);
-      expect(find.descendant(of: shieldPips, matching: find.text('3 / 3')), findsOneWidget);
+      expect(find.descendant(of: shieldPips, matching: find.text('3/3')), findsOneWidget);
 
-      // The top box on turns it off: 2 of 3 segments, 85% regen.
-      final boxes = find.descendant(of: shieldPips, matching: find.byType(InkWell));
-      await tester.tap(boxes.last);
+      // The top pip (first, the column reads bottom up) takes one off: 2 of
+      // 3 segments, 85% regen.
+      final pips = find.descendant(of: shieldPips, matching: find.byType(GestureDetector));
+      await tester.tap(pips.first);
       await tester.pumpAndSettle();
-      expect(find.descendant(of: shieldPips, matching: find.text('2 / 3')), findsOneWidget);
-      expect(find.text('3,960 HP, 510/s'), findsOneWidget);
+      expect(find.descendant(of: shieldPips, matching: find.text('2/3')), findsOneWidget);
+      expect(find.text('510/s regen'), findsOneWidget);
 
-      await tester.tap(find.text('All at most'));
+      await tester.tap(find.text('Rebalance'));
       await tester.pumpAndSettle();
-      expect(find.text('3,960 HP, 600/s'), findsOneWidget);
+      expect(find.text('600/s regen'), findsOneWidget);
 
       await tester.tap(find.text('Quantum travel'));
       await tester.pumpAndSettle();
-      expect(find.text('off'), findsOneWidget);
+      expect(find.text('Off'), findsOneWidget);
       expect(shieldPips, findsNothing, reason: 'the shields draw nothing in quantum travel');
+    });
+
+    testWidgets('the readout: the ship\'s largest cross-section; no radar, no aim assist', (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      expect(find.text('12,450'), findsOneWidget);
+      expect(find.text('cross-section'), findsOneWidget);
+      expect(find.text('not in the data yet'), findsOneWidget, reason: 'aim assist: no radar on this ship');
+    });
+
+    testWidgets('a crafted part: its quality scales the readout; the chip sets it', (tester) async {
+      await pump(
+        tester,
+        const HangarShipsTab(),
+        pilot: PilotSnapshot(ships: [
+          _gladius,
+        ], qualities: const [
+          PartQuality(ownedShipId: 'own-1', portPath: 'shield', itemId: 'AllStop', quality: 1000),
+        ]),
+      );
+      expect(find.text('4,356 HP'), findsOneWidget, reason: '3,960 x 1.1 at quality 1000');
+      expect(find.text('Q 1000'), findsOneWidget);
+
+      await tester.tap(find.text('Q 1000'));
+      await tester.pumpAndSettle();
+      expect(find.byType(QualityDialog), findsOneWidget);
+      expect(find.text('Shield strength'), findsOneWidget);
+      expect(find.text('+10.0%'), findsOneWidget);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('±0%'), findsOneWidget, reason: 'bought: stock stats');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final set = edits.single.$1.single as SetPartQuality;
+      expect((set.portPath, set.itemId, set.quality), ('shield', 'AllStop', null));
+    });
+
+    testWidgets('quality set for another part in that port counts for nothing', (tester) async {
+      await pump(
+        tester,
+        const HangarShipsTab(),
+        pilot: PilotSnapshot(ships: [
+          _gladius,
+        ], qualities: const [
+          PartQuality(ownedShipId: 'own-1', portPath: 'shield', itemId: 'Bulwark', quality: 1000),
+        ]),
+      );
+      expect(find.text('3,960 HP'), findsOneWidget);
+      expect(find.text('Stock'), findsOneWidget);
+    });
+
+    testWidgets('narrow: the readout and the pips go above the parts, nothing overflows',
+        (tester) async {
+      await pump(tester, const HangarShipsTab(),
+          pilot: PilotSnapshot(ships: [_gladius]), size: const Size(900, 1400));
+      expect(tester.takeException(), isNull);
+      final readout = tester.getTopLeft(find.text('AS FITTED')).dy;
+      final turrets = tester.getTopLeft(find.text('TURRETS')).dy;
+      expect(readout, lessThan(turrets));
     });
 
     testWidgets('no ships: says how to add one', (tester) async {
@@ -383,7 +461,8 @@ void main() {
         const EntityPicture(kind: EntityKind.ship, id: 'AEGS_Gladius'),
         catalog: catalog,
         overrides: [
-          // Pictures are off in the app; the path that shows them is kept.
+          // Ships always show their photo in the app; the switch is what this tests.
+          shipPicturesProvider.overrideWithValue(on),
           showPicturesProvider.overrideWithValue(on),
           diskImageCacheProvider.overrideWith((ref) async => DiskImageCache(dir: dir, fetcher: fetcher)),
         ],

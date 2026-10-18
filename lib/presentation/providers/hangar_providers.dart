@@ -14,6 +14,8 @@ import '../../core/net/disk_image_cache.dart';
 import '../../game/data/profile/drift_hangar_catalog.dart';
 import '../../game/domain/loadout/loadout.dart';
 import '../../game/domain/loadout/loadout_simulator.dart';
+import '../../game/domain/loadout/part_quality.dart';
+import '../../game/domain/loadout/power_budget.dart';
 import '../../game/domain/lore/item_glyph.dart';
 import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/profile/hangar_catalog.dart';
@@ -46,13 +48,16 @@ final hangarEditProvider = Provider<Future<ProfileChange> Function(List<ProfileE
 
 /// One owned ship as the editor shows it.
 class ShipLoadoutView {
-  const ShipLoadoutView({required this.ship, required this.slots, required this.parts});
+  const ShipLoadoutView({required this.ship, required this.slots, required this.parts, this.qualities = const {}});
 
   final OwnedShip ship;
   final List<LoadoutSlot> slots;
 
   /// Every part [slots] hold, by id.
   final Map<String, PartOption> parts;
+
+  /// Port path → the crafted part there and its quality ([PilotSnapshot.qualitiesOn]).
+  final Map<String, ({String itemId, int quality})> qualities;
 }
 
 /// Rebuilt on every profile change, so a fit said aloud shows at once.
@@ -69,7 +74,7 @@ final shipLoadoutProvider = FutureProvider.family<ShipLoadoutView?, String>((
     for (final s in slots)
       if (s.itemId != null) s.itemId!,
   });
-  return ShipLoadoutView(ship: ship, slots: slots, parts: parts);
+  return ShipLoadoutView(ship: ship, slots: slots, parts: parts, qualities: pilot.qualitiesOn(ship.id));
 });
 
 /// Which power mode the editor's stats show (session state).
@@ -84,12 +89,26 @@ final pipsProvider =
 /// What the simulator needs besides the port tree, fetched once per
 /// loadout (a pip only re-runs the simulation, never the queries).
 class SimInputs {
-  const SimInputs({required this.slots, required this.specs, required this.stats, required this.ship});
+  const SimInputs({required this.slots, required this.specs, required this.stats, required this.ship, this.quality = const {}, this.qualities = const {}});
 
   final List<LoadoutSlot> slots;
   final Map<String, ItemSpec> specs;
   final Map<String, Map<Measure, MeasureValue>> stats;
   final Map<Measure, MeasureValue> ship;
+
+  /// What crafting quality does to each part, by item id.
+  final Map<String, List<QualityModifier>> quality;
+
+  /// The pilot's crafted parts' quality, by port path.
+  final Map<String, ({String itemId, int quality})> qualities;
+
+  /// Each crafted part's stat factors, by port path: only where the port
+  /// still holds the part the quality was set for.
+  Map<String, Map<Measure, double>> get partFactors => {
+        for (final s in slots)
+          if (qualities[s.port.path] case final q? when q.itemId == s.itemId && quality[q.itemId] != null)
+            s.port.path: measureFactors(quality[q.itemId]!, q.quality),
+      };
 }
 
 final simInputsProvider = FutureProvider.family<SimInputs?, String>((ref, ownedShipId) async {
@@ -105,22 +124,29 @@ final simInputsProvider = FutureProvider.family<SimInputs?, String>((ref, ownedS
     specs: await catalog.items(ids),
     stats: await catalog.partStats(ids),
     ship: await catalog.shipStats(view.ship.shipId),
+    quality: await catalog.qualityModifiers(ids),
+    qualities: view.qualities,
   );
 });
 
-/// The owned ship's stats in the chosen mode with the pilot's pips; null
-/// until the inputs are in.
+/// The owned ship's stats in the chosen mode with the pilot's pips, fitted
+/// into what the plant makes ([simulateWithinPlant]); null until the inputs
+/// are in.
 final loadoutStatsProvider = Provider.family<LoadoutStats?, String>((ref, ownedShipId) {
   final inputs = ref.watch(simInputsProvider(ownedShipId)).value;
   if (inputs == null) return null;
   final mode = ref.watch(powerModeProvider);
-  return simulateLoadout(
-    slots: inputs.slots,
-    specs: inputs.specs,
-    stats: inputs.stats,
-    ship: inputs.ship,
-    mode: mode,
-    allocation: ref.watch(pipsProvider((ownedShipId: ownedShipId, mode: mode))),
+  return simulateWithinPlant(
+    (allocation) => simulateLoadout(
+      slots: inputs.slots,
+      specs: inputs.specs,
+      stats: inputs.stats,
+      ship: inputs.ship,
+      mode: mode,
+      allocation: allocation,
+      partFactors: inputs.partFactors,
+    ),
+    ref.watch(pipsProvider((ownedShipId: ownedShipId, mode: mode))),
   );
 });
 
@@ -149,13 +175,18 @@ final itemGlyphsProvider = FutureProvider<Map<String, ItemGlyph>>((ref) async {
   return catalog == null ? const {} : catalog.itemGlyphs();
 });
 
-/// An entity's picture on disk; null while pictures are off, when the
-/// corpus has none, or when it couldn't be fetched.
+/// Ships always show their photo (asked for in the Hangar's redesign,
+/// 1.71.0); everything else only while [showPicturesProvider] is on.
+final shipPicturesProvider = Provider<bool>((_) => true);
+
+/// An entity's picture on disk; null while pictures are off for its kind,
+/// when the corpus has none, or when it couldn't be fetched.
 final entityPictureProvider = FutureProvider.family<File?, ({EntityKind kind, String id})>((
   ref,
   key,
 ) async {
-  if (!ref.watch(showPicturesProvider)) return null;
+  final on = key.kind == EntityKind.ship ? ref.watch(shipPicturesProvider) : ref.watch(showPicturesProvider);
+  if (!on) return null;
   final catalog = await ref.watch(hangarCatalogProvider.future);
   if (catalog == null) return null;
   final url = (await catalog.pictures(key.kind, [key.id]))[key.id];

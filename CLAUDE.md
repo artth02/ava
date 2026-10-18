@@ -500,11 +500,22 @@ subtree, and a swapped mount brings its own ports (`itemPorts`, paths put
 under the mount's) with what they ship with; the editor, `LearnFromPilot`'s
 fits and "what's on my Gladius?" all read it. Fitting a new part drops the
 pilot's parts under the old one (`FitParts`), `ClearFittings` is back to
-stock. The editor shows the ports that take a part type pilots swap
+stock. The Ships tab is three columns: the pilot's ships (with their
+photos), then the editor (`ShipEditor`): the ship's photo, name and
+nickname over its parts **grouped by type** (`groupSlots`/`PartGroup`:
+weapons, turrets by the API's turret categories, missiles, shields, power,
+coolers, quantum, radar, mining/salvage/tractor, countermeasures/EMP,
+other; a top-level port's group holds the slots under it) in as many
+columns as fit (`_GroupColumns`, shortest column first), and on the right
+the readout and the power pips (`ShipReadout`, `PowerPipsCard`); under
+`kEditorSideBySide` (1040) wide they go above the parts and everything
+scrolls as one. Only ports that take a part type pilots swap show
 (`kSwappablePartTypes`: no screens, seats, fuses or paints; a paint port
-takes all ~980 paints) grouped by the API's category; the picker
-(`HangarCatalog.partsFor`) lists the listed parts whose type, sub type and
-size fit, with a headline stat and the cheapest terminal price.
+takes all ~980 paints). The picker (`HangarCatalog.partsFor`) lists the
+listed parts whose type, sub type and size fit (`PortSpec.accepts`: **a
+ship gun takes its port's own size only**, a mount is built for one gun
+size, so an S3 gimbal never holds an S2), with a headline stat and the
+cheapest terminal price.
 
 **Loadout simulation** (`simulateLoadout`,
 `lib/game/domain/loadout/loadout_simulator.dart`; model, sources and known
@@ -521,7 +532,34 @@ IR stat; Javelin and the Idris hold parts the item list lacks). The one
 deliberate difference: quantum-mode EM prices the power plant at the power
 drawn in that mode. Pips scale a part's draw, EM and coolant linearly between
 its least and most, and its output by its `power_ranges` modifier. A miss is
-documented, never tuned away.
+documented, never tuned away. **The Hangar keeps pips within the plant**
+(`power_budget.dart`, `simulateWithinPlant`, used by `loadoutStatsProvider`;
+`simulateLoadout` itself and `sim_check` stay at the stock totals'
+every-part-at-its-most): every draw gets its least, the rest of the plant's
+output goes round one segment at a time; once the pilot sets a pip the whole
+spread is kept as set (freeing a pip leaves it free), and a tap past the free
+segments is cut there and says so. "Rebalance" forgets the hand-set pips. The
+pips show as the game's power screen: the plant's segments, then a vertical
+column per draw (salvage heads, tractor beams and mining lasers included, any
+part with a draw) with its part's icon under it, dimmed below its least,
+dashed past what's free. The readout ("As fitted") shows pilot DPS with alpha
+and sustained, cooling in use, EM, IR, CS (the ship's largest of its three
+`cross_section` values: `LoadoutStats.crossSection`), the radar's aim assist
+(`Measure.aimAssistMin/Max`, from each radar's `radar.aim_assist`; the
+strongest radar's), shields, quantum, missiles; a value the corpus lacks is a
+dash, "not in the data yet". **Crafted quality** (`part_quality.dart`): a
+part a blueprint makes can be marked crafted at a quality 1-1000 (the chip on
+its row, `QualityChip`/`QualityDialog`, `hangar_quality.dart`; saved as
+`SetPartQuality` in `pilot.sqlite`'s `PartQualities`, schema 3, kept with the
+part it was set for: a new part in that port, back to stock or the ship
+removed drops it). The curve is the game's own, from each ship-part
+blueprint's detail (`tiers[0].requirements` groups, `Measure.qualityModifiers` on the
+blueprint, fetched by stage 1 for `kQualityPartTypes`): per group,
+piecewise-linear factors (most: x0.85 at 0, x1 at 500, x1.15 at 1000;
+guns x0.9-1.1); groups on one stat multiply; `kQualityProperties` maps a
+property (`weapon_damage`, `itemresource_coolantgeneration`,
+`shield_maxhealth`, `radar_maxaimassistdistance`, …) to the measures it
+scales, and the simulator scales that port's stats (`partFactors`).
 
 **Loadout tab** (`lib/game/presentation/screens/loadout/`, `LoadoutView`):
 a main page section (`HomeSection.loadout`, full height like the
@@ -713,7 +751,9 @@ item's and commodity's image **link** (starcitizen.tools, credit
 `docs/lore-corpus-sources.md`). **Pictures are off for good** (decided
 2026-10-17, 1.63.0): `showPicturesProvider` is fixed to false and the
 Lore card's "Show pictures" toggle is gone, so nothing is fetched and every
-entity shows its icon. The pieces stay so they can come back: with pictures
+entity shows its icon, **except ships** (1.71.0, the Hangar's redesign):
+`shipPicturesProvider` is on, so a ship's photo is fetched once and shown in
+the Hangar. The pieces stay so they can come back: with pictures
 on, the Hangar and the Loadout fetch each picture once over https into
 `<app-support>/images/` (`DiskImageCache`, `lib/core/net/`;
 `SettingsStore.showPictures` still holds the old choice) and read the file

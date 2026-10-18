@@ -507,32 +507,146 @@
   "@hangarUsedOf": {
     "placeholders": { "used": { "type": "String" }, "total": { "type": "String" } }
   },
-  "hangarSustained": "{value} sustained",
-  "@hangarSustained": {
-    "placeholders": { "value": { "type": "String" } }
+  "hangarAlphaSustained": "alpha {alpha} · {sustained} sustained",
+  "@hangarAlphaSustained": {
+    "placeholders": { "alpha": { "type": "String" }, "sustained": { "type": "String" } }
   },
-  "hangarMissileDamage": "{count}, {damage} damage",
-  "@hangarMissileDamage": {
-    "placeholders": { "count": { "type": "int" }, "damage": { "type": "String" } }
+  "hangarDamage": "{damage} damage",
+  "@hangarDamage": {
+    "placeholders": { "damage": { "type": "String" } }
   },
-  "hangarShieldValue": "{hp} HP, {regen}/s",
-  "@hangarShieldValue": {
-    "placeholders": { "hp": { "type": "String" }, "regen": { "type": "String" } }
+  "hangarRegen": "{regen}/s regen",
+  "@hangarRegen": {
+    "placeholders": { "regen": { "type": "String" } }
   },
-  "hangarShieldsOff": "off",
+  "hangarShieldsOff": "Off",
   "@hangarShieldsOff": {"description": "Shield stat in quantum travel, when the shields are off."},
-  "hangarPips": "POWER PIPS",
+  "hangarReadoutTitle": "As fitted",
+  "@hangarReadoutTitle": {"description": "Heading of the card with what the ship adds up to with its parts, pips and mode."},
+  "hangarStatCs": "CS",
+  "@hangarStatCs": {"description": "Cross-section signature."},
+  "hangarStatAimAssist": "Aim assist",
+  "@hangarStatAimAssist": {"description": "How far the radar's aim assist reaches."},
+  "hangarSigEm": "electromagnetic",
+  "@hangarSigEm": {},
+  "hangarSigIr": "infrared",
+  "@hangarSigIr": {},
+  "hangarSigCs": "cross-section",
+  "@hangarSigCs": {},
+  "hangarAimAssistFrom": "from {min} m",
+  "@hangarAimAssistFrom": {
+    "placeholders": { "min": { "type": "String" } }
+  },
+  "hangarQualityTitle": "Quality · {part}",
+  "@hangarQualityTitle": {
+    "placeholders": { "part": { "type": "String" } }
+  },
+  "hangarQualityShort": "Q {quality}",
+  "@hangarQualityShort": {
+    "description": "Chip on a crafted part: its crafting quality (1-1000).",
+    "placeholders": { "quality": { "type": "int" } }
+  },
+  "hangarQualityStock": "Stock",
+  "@hangarQualityStock": {"description": "Chip on a craftable part the pilot bought: store quality."},
+  "hangarQualityCrafted": "Crafted",
+  "@hangarQualityCrafted": {},
+  "hangarQualityCraftedHint": "Its stats follow the quality of the materials it was made from.",
+  "@hangarQualityCraftedHint": {},
+  "hangarQualityBoughtHint": "Bought from a store: stock stats.",
+  "@hangarQualityBoughtHint": {},
+  "hangarQualitySave": "Save",
+  "@hangarQualitySave": {},
+  "hangarQualityDamage": "Damage",
+  "@hangarQualityDamage": {},
+  "hangarQualityCoolant": "Coolant rating",
+  "@hangarQualityCoolant": {},
+  "hangarQualityPower": "Power output",
+  "@hangarQualityPower": {},
+  "hangarQualityShield": "Shield strength",
+  "@hangarQualityShield": {},
+  "hangarQualityAimMax": "Aim assist reach",
+  "@hangarQualityAimMax": {},
+  "hangarQualityAimMin": "Aim assist start",
+  "@hangarQualityAimMin": {},
+  "hangarQualityIntegrity": "Integrity",
+  "@hangarQualityIntegrity": {},
+  "hangarQualityQuantumSpeed": "Quantum speed",
+  "@hangarQualityQuantumSpeed": {},
+  "hangarQualityQuantumFuel": "Quantum fuel use",
+  "@hangarQualityQuantumFuel": {},
+  "hangarQualityTractorReach": "Tractor reach",
+  "@hangarQualityTractorReach": {},
+  "hangarQualityTractorFullStrength": "Tractor full-strength reach",
+  "@hangarQualityTractorFullStrength": {},
+  "hangarQualityTractorForce": "Tractor force",
+  "@hangarQualityTractorForce": {},
+  "hangarQualityTractorVolume": "Tractor max volume",
+  "@hangarQualityTractorVolume": {},
+  "hangarQualityScrapeEfficiency": "Scraping efficiency",
+  "@hangarQualityScrapeEfficiency": {},
+  "hangarQualityScrapeRadius": "Scraping radius",
+  "@hangarQualityScrapeRadius": {},
+  "hangarQualityScrapeSpeed": "Scraping speed",
+  "@hangarQualityScrapeSpeed": {},
+  "hangarNotInData": "not in the data yet",
+  "@hangarNotInData": {"description": "Under a stat the corpus doesn't hold yet."},
+  "hangarCoolingOk": "keeping up",
+  "@hangarCoolingOk": {},
+  "hangarCoolingOver": "overheating",
+  "@hangarCoolingOver": {},
+  "hangarPips": "Power",
   "@hangarPips": {},
-  "hangarPipsReset": "All at most",
-  "@hangarPipsReset": {"description": "Button: every part back to its most power segments."},
+  "hangarPipsReset": "Rebalance",
+  "@hangarPipsReset": {"description": "Button: forget the pips set by hand and share the plant's output out again."},
+  "hangarPipsHint": "Hover a column to see its part. Tap a pip to set it.",
+  "@hangarPipsHint": {},
+  "hangarPowerFree": "{amount} free",
+  "@hangarPowerFree": {
+    "placeholders": { "amount": { "type": "String" } }
+  },
+  "hangarPowerAllUsed": "all in use",
+  "@hangarPowerAllUsed": {},
+  "hangarShortBy": "{amount} short",
+  "@hangarShortBy": {
+    "placeholders": { "amount": { "type": "String" } }
+  },
+  "hangarNoPowerLeft": "The plant makes {total} segments and all are in use: take a pip off something first.",
+  "@hangarNoPowerLeft": {
+    "placeholders": { "total": { "type": "String" } }
+  },
   "hangarWeaponsPool": "Weapons",
-  "@hangarWeaponsPool": {"description": "The guns' shared power pool, one pip row."},
-  "hangarOverPower": "{amount} segments more than the plant makes: take pips off something.",
+  "@hangarWeaponsPool": {"description": "The guns' shared power pool, one pip column."},
+  "hangarOverPower": "The parts need {amount} segments more than the plant makes, even at their least.",
   "@hangarOverPower": {
     "placeholders": { "amount": { "type": "String" } }
   },
-  "hangarOverCooling": "More heat than the coolers carry off.",
-  "@hangarOverCooling": {},
+  "hangarTakesOnly": "Takes S{size} guns only",
+  "@hangarTakesOnly": {
+    "description": "Under a gun held by a mount: a mount takes one gun size.",
+    "placeholders": { "size": { "type": "int" } }
+  },
+  "hangarGroupWeapons": "Weapons",
+  "@hangarGroupWeapons": {},
+  "hangarGroupTurrets": "Turrets",
+  "@hangarGroupTurrets": {},
+  "hangarGroupMissiles": "Missiles and bombs",
+  "@hangarGroupMissiles": {},
+  "hangarGroupShields": "Shields",
+  "@hangarGroupShields": {},
+  "hangarGroupPower": "Power",
+  "@hangarGroupPower": {},
+  "hangarGroupCoolers": "Coolers",
+  "@hangarGroupCoolers": {},
+  "hangarGroupQuantum": "Quantum",
+  "@hangarGroupQuantum": {},
+  "hangarGroupRadar": "Radar",
+  "@hangarGroupRadar": {},
+  "hangarGroupUtility": "Mining, salvage and tractor",
+  "@hangarGroupUtility": {},
+  "hangarGroupDefense": "Countermeasures and EMP",
+  "@hangarGroupDefense": {},
+  "hangarGroupOther": "Other",
+  "@hangarGroupOther": {},
   "hangarUnknownParts": "{count, plural, =1{1 part isn't in the data: its draw is missing.} other{{count} parts aren't in the data: their draw is missing.}}",
   "@hangarUnknownParts": {
     "placeholders": { "count": { "type": "int" } }

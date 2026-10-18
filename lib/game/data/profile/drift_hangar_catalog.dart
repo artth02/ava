@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/text/normalize.dart';
 import '../../domain/loadout/loadout.dart';
+import '../../domain/loadout/part_quality.dart';
 import '../../domain/lore/item_glyph.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../../domain/profile/hangar_catalog.dart';
@@ -211,6 +212,22 @@ class DriftHangarCatalog extends DriftProfileCatalog implements HangarCatalog {
   @override
   Future<Map<Measure, MeasureValue>> shipStats(String shipId) async =>
       (await _db.attributesOf(EntityKind.ship, [shipId]))[shipId] ?? const {};
+
+  @override
+  Future<Map<String, List<QualityModifier>>> qualityModifiers(Iterable<String> itemIds) async {
+    final ids = itemIds.toSet();
+    if (ids.isEmpty) return const {};
+    final blueprints = await _db.blueprintsMaking(ids);
+    final attributes = await _db.attributesOf(EntityKind.blueprint, [for (final b in blueprints) b.id]);
+    final out = <String, List<QualityModifier>>{};
+    for (final b in blueprints) {
+      final text = attributes[b.id]?[Measure.qualityModifiers]?.text;
+      if (text == null || b.outputItemId == null) continue;
+      // Two blueprints for one item: the first one's curve.
+      out.putIfAbsent(b.outputItemId!, () => parseQualityModifiers(text));
+    }
+    return out;
+  }
 
   @override
   Future<Map<String, ItemGlyph>> itemGlyphs() async {

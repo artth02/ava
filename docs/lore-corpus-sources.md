@@ -49,7 +49,8 @@ full comparison.
 | `GET /api/commodities/{slug}?include=locations` (detail) | `uex_prices.purchase[]` — real per-terminal prices, dated; `kind` (harvestable / remains / mineable); `locations[]` — where it's got: each place's `name`, `type`, `parent_name`, `system`, and `resources[].group_name` (how) | One call per commodity (206 total). The API reports `0` for the direction a terminal doesn't do (buy-only vs. sell-only) — converted to `null` on our side, never both null. Each terminal also carries `starmap_location {name, slug, type_name, parent_name, star_system_name}` — its uuid is a starmap id no other source uses, so the shop is joined to `Locations` by name (`resolveShopLocations`, see "Data model" below). |
 | `GET /api/starsystems` | Official, multilingual system prose | Used directly from the list — no per-system detail call needed. |
 | `GET /api/galactapedia` | CIG's in-universe encyclopedia, multilingual, `translations` inline in the list | Filter out `"Pending review by the Ark research team..."` stub articles and anything under 30 characters — not every article has been written yet. |
-| `GET /api/blueprints` | Every crafting blueprint (1,606): `output_name`, `output_class`, `output.type_label`/`grade`, `craft_time_seconds`, `is_available_by_default`, `ingredients[{name, kind resource\|item, quantity_scu\|quantity}]` | Three rows have no `output_name` (named by `key`); 14 output names are shared by two blueprints. The list row has the ingredients; the detail has quality modifiers instead (not ingested). |
+| `GET /api/blueprints` | Every crafting blueprint (1,606): `output_name`, `output_class`, `output.type_label`/`grade`, `craft_time_seconds`, `is_available_by_default`, `ingredients[{name, kind resource\|item, quantity_scu\|quantity}]` | Three rows have no `output_name` (named by `key`); 14 output names are shared by two blueprints. The list row has the ingredients. |
+| `GET /api/blueprints/{uuid}` | One blueprint: `tiers[0].requirements` (ingredient groups, nested) and each group's `modifiers[{key, quality_range, modifier_range, value_segments}]`: what material quality (0-1000) does to the part it makes | Fetched only for blueprints whose output is a ship part (`kQualityPartTypes`, ~250 calls) → `Measure.qualityModifiers` on the blueprint (`parseBlueprintQuality`): per group and stat, (quality, factor) points from `value_segments` when given, else the `quality_range` ends with `modifier_range`. Stage 1 logs properties nothing simulates. |
 | `GET /api/missions?filter[has_blueprints]=true` | The missions that can award a blueprint (786) | The list names the blueprints but not the odds. |
 | `GET /api/missions/{uuid}` (detail) | `blueprints[{drop_chance, pool_uuid, items[{name, blueprint_link}]}]`: reward pools, one drop chance per pool | One call per mission (786). A pool shares one chance across its N blueprints and the pick within it isn't stated, so answers say "can drop from" and show the pool's chance, never a per-blueprint odds. An entry's `uuid` is the **item** it makes; the blueprint is the tail of `blueprint_link`. `star_systems` is empty, so missions have no location. |
 
@@ -234,7 +235,7 @@ them a name of their own (`EntityKind.blueprint`, lowest priority). The
 integrity check fails on a drop in an unknown mission, an ingredient of an
 unknown blueprint, or a blueprint twice in one pool; a drop naming a blueprint
 the blueprint list lacks is **dropped and counted**, like a stub loadout.
-**Not ingested** (yet): quality modifiers, dismantle returns, mission
+**Not ingested** (yet): dismantle returns, mission
 locations (the API has none), which blueprints the pilot owns (Phase E).
 
 **Images.** Every ship (vehicle detail), item (list page) and commodity (list

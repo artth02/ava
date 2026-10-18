@@ -1,6 +1,7 @@
 import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/game/domain/loadout/loadout.dart';
+import 'package:ava/game/domain/loadout/part_quality.dart';
 import 'package:ava/game/domain/lore/item_glyph.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/profile/hangar_catalog.dart';
@@ -130,6 +131,9 @@ class _Catalog implements HangarCatalog {
 
   @override
   Future<Map<Measure, MeasureValue>> shipStats(String shipId) async => const {};
+
+  @override
+  Future<Map<String, List<QualityModifier>>> qualityModifiers(Iterable<String> itemIds) async => const {};
 
   @override
   Future<List<({String id, String name})>> blueprintsFor(EntityRef target) async => const [];

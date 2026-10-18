@@ -66,17 +66,21 @@ void main() {
       fits: [PortFit('WeaponGun', 'Gun'), PortFit('Turret', 'Gun')],
     );
     final parts = await catalog.partsFor(port);
-    // No Attrition (size 4), no internal gun (unlisted), no gimbal (a
-    // GunTurret, the port takes Gun turrets), no shield; each name once: the
-    // copy a terminal sells, else the generic (shortest) id.
-    expect([for (final p in parts) p.spec.id], ['panther', 'badger']);
+    // No Attrition (size 4), no Badger (size 2: a gun takes its port's own
+    // size only), no internal gun (unlisted), no gimbal (a GunTurret, the
+    // port takes Gun turrets), no shield; each name once: the copy a
+    // terminal sells, else the generic (shortest) id.
+    expect([for (final p in parts) p.spec.id], ['panther']);
     final panther = parts.first;
     expect(panther.maker, 'Klaus & Werner');
     expect(panther.grade, 'A');
     expect(panther.headline, 'DPS 1,193');
     expect(panther.price, 7900.0, reason: 'the cheapest terminal');
-    expect(parts.last.price, isNull);
-    expect(parts.last.headline, '400 DPS (210 sustained)', reason: 'DPS said once');
+    final s2 = await catalog.partsFor(const PortSpec(
+        path: 'gun_wing', name: 'hardpoint_gun_wing', maxSize: 2, editable: true, fits: [PortFit('WeaponGun', 'Gun')]));
+    expect([for (final p in s2) p.spec.id], ['badger']);
+    expect(s2.single.price, isNull);
+    expect(s2.single.headline, '400 DPS (210 sustained)', reason: 'DPS said once');
   });
 
   test('a port with no type takes nothing', () async {

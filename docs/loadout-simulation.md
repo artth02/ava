@@ -92,6 +92,25 @@ on fewer segments:
   a shield on one segment regenerates at 70%): a cooler's cooling, a shield's
   regeneration. A shield's HP pool is unchanged; it refills slower.
 
+## Crafted quality
+
+A part a blueprint makes can be marked crafted at a quality (1-1000) in the
+Hangar. Its blueprint detail gives, per ingredient group, the factor a stat
+takes at each quality (`value_segments`, piecewise-linear; most curves are
+x0.85 at 0, x1 at 500, x1.15 at 1000); groups on the same stat multiply
+(`part_quality.dart`). The simulator scales that port's own measures by them
+(`partFactors`) before anything else, so a crafted cooler's better coolant
+rating feeds cooling, IR and the rest like a different cooler would. A stat
+whose property `kQualityProperties` doesn't map moves nothing (stage 1 logs
+them).
+
+## Aim assist and cross-section
+
+The readout's aim assist is the strongest radar's `radar.aim_assist`
+(`distance_min_assignment`..`distance_max_assignment`), crafted quality
+included. The cross-section is the ship's published `cross_section`, the
+largest of its three values; a loadout doesn't change it.
+
 ## Where it knowingly differs
 
 **EM in quantum mode.** The published totals price the power plant's EM at

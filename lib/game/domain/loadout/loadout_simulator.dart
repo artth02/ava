@@ -12,6 +12,7 @@ library;
 
 import '../lore/measure.dart';
 import 'loadout.dart';
+import 'part_quality.dart';
 
 /// A ship's two power modes: shields up, or quantum travel (shields off,
 /// the quantum drive on).
@@ -71,6 +72,9 @@ class LoadoutStats {
     required this.shieldRegen,
     this.quantumSpeed,
     this.quantumSpool,
+    this.aimAssistMin,
+    this.aimAssistMax,
+    this.crossSection,
     this.unknownParts = const [],
   });
 
@@ -105,6 +109,15 @@ class LoadoutStats {
   final double? quantumSpeed;
   final double? quantumSpool;
 
+  /// How far the radar's aim assist reaches (the strongest radar's), null
+  /// when no radar on record has one.
+  final double? aimAssistMin;
+  final double? aimAssistMax;
+
+  /// The ship's cross-section signature: the largest of its three
+  /// (length, width, height), null when the ship has none on record.
+  final double? crossSection;
+
   /// Parts the corpus doesn't have: their draw and signature are missing
   /// from the totals.
   final List<String> unknownParts;
@@ -125,6 +138,7 @@ LoadoutStats simulateLoadout({
   Map<Measure, MeasureValue> ship = const {},
   PowerMode mode = PowerMode.shields,
   Map<String, double> allocation = const {},
+  Map<String, Map<Measure, double>> partFactors = const {},
 }) {
   double? n(Map<Measure, MeasureValue> s, Measure m) => s[m]?.number;
   // Which groups a mode leaves out: the quantum drive with shields up, the
@@ -161,6 +175,7 @@ LoadoutStats simulateLoadout({
   var missileDamage = 0.0;
   var shieldHp = 0.0, shieldRegen = 0.0;
   double? quantumSpeed, quantumSpool;
+  double? aimAssistMin, aimAssistMax;
 
   void add(Map<String, double> group, String type, double v) => group[type] = (group[type] ?? 0) + v;
 
@@ -175,7 +190,8 @@ LoadoutStats simulateLoadout({
     final type = spec.type;
     // A docked vehicle is its own ship, not a part of this one.
     if (type.startsWith('NOITEM_Vehicle')) continue;
-    final s = stats[id] ?? const {};
+    // A crafted part's quality scales its own stats (partFactors, by port).
+    final s = scaleStats(stats[id] ?? const {}, partFactors[slot.port.path]);
 
     if (type == 'Armor') {
       armorPart = true;
@@ -194,6 +210,12 @@ LoadoutStats simulateLoadout({
       case 'QuantumDrive':
         quantumSpeed ??= n(s, Measure.quantumSpeed);
         quantumSpool ??= n(s, Measure.quantumSpool);
+      case 'Radar':
+        final reach = n(s, Measure.aimAssistMax);
+        if (reach != null && reach > (aimAssistMax ?? 0)) {
+          aimAssistMax = reach;
+          aimAssistMin = n(s, Measure.aimAssistMin);
+        }
     }
 
     final networked = s.containsKey(Measure.powerDraw) ||
@@ -330,6 +352,13 @@ LoadoutStats simulateLoadout({
     shieldRegen: shieldRegen,
     quantumSpeed: quantumSpeed,
     quantumSpool: quantumSpool,
+    aimAssistMin: aimAssistMin,
+    aimAssistMax: aimAssistMax,
+    crossSection: _largest([
+      n(ship, Measure.crossSectionLength),
+      n(ship, Measure.crossSectionWidth),
+      n(ship, Measure.crossSectionHeight),
+    ]),
     unknownParts: unknown,
   );
 }
@@ -367,4 +396,12 @@ double rangeModifier(String? ranges, double segments) {
     }
   }
   return found ? modifier : 1;
+}
+
+double? _largest(List<double?> values) {
+  double? best;
+  for (final v in values) {
+    if (v != null && (best == null || v > best)) best = v;
+  }
+  return best;
 }

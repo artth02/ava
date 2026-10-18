@@ -227,4 +227,40 @@ void main() {
     expect(rangeModifier(null, 1), 1);
     expect(() => rangeModifier('1-0.7', 1), throwsFormatException);
   });
+
+  group('quality, aim assist, cross-section', () {
+    test('a crafted part scales its own stats, by port: one shield at x1.1', () {
+      final s = _sim(_gladius, ship: _ship);
+      final crafted = simulateLoadout(
+        slots: _gladius,
+        specs: _specs,
+        stats: _stats,
+        ship: _ship,
+        partFactors: {
+          'shield_left': {Measure.shieldHp: 1.1},
+        },
+      );
+      expect(crafted.shieldHp, closeTo(s.shieldHp + 396, 1e-9), reason: 'only the left shield: 3,960 x 1.1');
+    });
+
+    test('the strongest radar\'s aim assist, and the ship\'s largest cross-section', () {
+      final stats = {
+        ..._stats,
+        'ecouter': {
+          ..._stats['ecouter']!,
+          Measure.aimAssistMin: MeasureValue.number(845),
+          Measure.aimAssistMax: MeasureValue.number(1105),
+        },
+      };
+      final s = _sim(_gladius, stats: stats, ship: {
+        ..._ship,
+        Measure.crossSectionLength: MeasureValue.number(9800),
+        Measure.crossSectionWidth: MeasureValue.number(12450),
+        Measure.crossSectionHeight: MeasureValue.number(7000),
+      });
+      expect((s.aimAssistMin, s.aimAssistMax), (845, 1105));
+      expect(s.crossSection, 12450);
+      expect(_sim(_gladius).crossSection, isNull, reason: 'no cross-section on record');
+    });
+  });
 }

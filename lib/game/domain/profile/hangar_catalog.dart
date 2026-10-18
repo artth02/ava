@@ -5,6 +5,7 @@
 library;
 
 import '../loadout/loadout.dart';
+import '../loadout/part_quality.dart';
 import '../lore/item_glyph.dart';
 import '../lore/lore_entities.dart';
 import 'profile_catalog.dart';
@@ -54,4 +55,9 @@ abstract interface class HangarCatalog implements ProfileCatalog {
   /// A ship's own measures: its power pools, armor multipliers, the turrets
   /// its pilot can slave, and its published stock totals.
   Future<Map<Measure, MeasureValue>> shipStats(String shipId);
+
+  /// What crafting quality does to each of [itemIds] (its blueprint's
+  /// [Measure.qualityModifiers]); an item no blueprint makes, or one whose
+  /// blueprint has none, is absent.
+  Future<Map<String, List<QualityModifier>>> qualityModifiers(Iterable<String> itemIds);
 }

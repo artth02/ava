@@ -11,9 +11,12 @@ import '../../../../presentation/providers/hangar_providers.dart';
 import '../../../../presentation/providers/profile_providers.dart';
 import '../../../../presentation/theme/ava_theme.dart';
 import '../../../domain/loadout/loadout.dart';
+import '../../../domain/lore/item_glyph.dart';
 import '../../../domain/lore/lore_entities.dart';
 import '../../../domain/profile/hangar_catalog.dart';
 import '../../../domain/profile/pilot_profile.dart';
+import '../../widgets/item_glyph_icon.dart';
+import 'hangar_quality.dart';
 import 'hangar_stats_panel.dart';
 import 'hangar_widgets.dart';
 
@@ -26,13 +29,6 @@ const kSwappablePartTypes = {
   'WeaponDefensive', 'WeaponMining', 'MiningModifier', 'TractorBeam', 'SalvageHead',
   'SalvageModifier', 'ToolArm', 'Module', 'EMP', 'QuantumInterdictionGenerator',
 };
-
-/// The API's port categories in the order a loadout reads; others follow.
-const _categoryOrder = [
-  'Weapons', 'Turrets', 'Manned Turrets', 'Remote Turrets', 'PDC Turrets',
-  'Missile & Bomb Racks', 'Shields', 'Power Plants', 'Coolers', 'Quantum Drives', 'Radars',
-  'Counter Measures', 'Mining & Salvage', 'Tractor Beams', 'Modules', 'EMP', 'QED',
-];
 
 bool isSwappable(LoadoutSlot s) => s.port.fits.any((f) => kSwappablePartTypes.contains(f.type));
 
@@ -176,7 +172,83 @@ class _ShipTile extends StatelessWidget {
   }
 }
 
-/// One owned ship: its name, nickname, and every swappable port.
+
+/// What a top-level port is, for grouping the loadout by type.
+enum PartGroup { weapons, turrets, missiles, shields, power, coolers, quantum, radar, utility, defense, other }
+
+const _turretCategories = {'Turrets', 'Manned Turrets', 'Remote Turrets', 'PDC Turrets'};
+
+/// [slot]'s group (a top-level port): turrets by the API's category, the
+/// rest by what the port takes.
+PartGroup partGroupOf(LoadoutSlot slot) {
+  if (_turretCategories.contains(slot.category)) return PartGroup.turrets;
+  final types = {for (final f in slot.port.fits) f.type};
+  bool any(Set<String> t) => types.any(t.contains);
+  if (any({'WeaponGun', 'Turret', 'TurretBase'})) return PartGroup.weapons;
+  if (any({'MissileLauncher', 'BombLauncher', 'Missile', 'Bomb'})) return PartGroup.missiles;
+  if (any({'Shield'})) return PartGroup.shields;
+  if (any({'PowerPlant'})) return PartGroup.power;
+  if (any({'Cooler'})) return PartGroup.coolers;
+  if (any({'QuantumDrive', 'JumpDrive'})) return PartGroup.quantum;
+  if (any({'Radar'})) return PartGroup.radar;
+  if (any({'WeaponMining', 'MiningModifier', 'TractorBeam', 'SalvageHead', 'SalvageModifier', 'ToolArm', 'UtilityTurret'})) {
+    return PartGroup.utility;
+  }
+  if (any({'WeaponDefensive', 'EMP', 'QuantumInterdictionGenerator'})) return PartGroup.defense;
+  return PartGroup.other;
+}
+
+ItemGlyph _groupGlyph(PartGroup g) => switch (g) {
+      PartGroup.weapons => ItemGlyph.repeater,
+      PartGroup.turrets => ItemGlyph.turret,
+      PartGroup.missiles => ItemGlyph.missile,
+      PartGroup.shields => ItemGlyph.shield,
+      PartGroup.power => ItemGlyph.powerPlant,
+      PartGroup.coolers => ItemGlyph.cooler,
+      PartGroup.quantum => ItemGlyph.quantumDrive,
+      PartGroup.radar => ItemGlyph.radar,
+      PartGroup.utility => ItemGlyph.tractorBeam,
+      PartGroup.defense => ItemGlyph.countermeasure,
+      PartGroup.other => ItemGlyph.module,
+    };
+
+String _groupName(AppL10n l10n, PartGroup g) => switch (g) {
+      PartGroup.weapons => l10n.hangarGroupWeapons,
+      PartGroup.turrets => l10n.hangarGroupTurrets,
+      PartGroup.missiles => l10n.hangarGroupMissiles,
+      PartGroup.shields => l10n.hangarGroupShields,
+      PartGroup.power => l10n.hangarGroupPower,
+      PartGroup.coolers => l10n.hangarGroupCoolers,
+      PartGroup.quantum => l10n.hangarGroupQuantum,
+      PartGroup.radar => l10n.hangarGroupRadar,
+      PartGroup.utility => l10n.hangarGroupUtility,
+      PartGroup.defense => l10n.hangarGroupDefense,
+      PartGroup.other => l10n.hangarGroupOther,
+    };
+
+/// The swappable slots by group, each top-level port with the slots under
+/// it, groups in [PartGroup] order.
+Map<PartGroup, List<LoadoutSlot>> groupSlots(List<LoadoutSlot> slots) {
+  final out = <PartGroup, List<LoadoutSlot>>{};
+  PartGroup? current;
+  for (final s in slots) {
+    if (s.depth == 0) current = isSwappable(s) ? partGroupOf(s) : null;
+    if (!isSwappable(s)) continue;
+    // A swappable part under a port that isn't one goes by its own type.
+    (out[current ?? partGroupOf(s)] ??= []).add(s);
+  }
+  return {for (final g in PartGroup.values) if (out[g] != null) g: out[g]!};
+}
+
+/// The editor is this wide or more: the readout and pips stand in their
+/// own column on the right; narrower, they go above the parts.
+const kEditorSideBySide = 1040.0;
+const _kSideWidth = 380.0;
+const _kGroupWidth = 380.0;
+
+/// One owned ship: its photo, name and nickname, its parts grouped by type
+/// in as many columns as fit, and beside them (or above them, narrow) what
+/// it adds up to and its power pips.
 class ShipEditor extends ConsumerWidget {
   const ShipEditor({super.key, required this.ownedShipId});
 
@@ -191,99 +263,61 @@ class ShipEditor extends ConsumerWidget {
     if (v == null) {
       return view.hasError ? HangarEmpty('${view.error}') : const SizedBox.shrink();
     }
-    final ship = v.ship;
-    final shown = [for (final s in v.slots) if (isSwappable(s)) s];
-    final byCategory = <String, List<LoadoutSlot>>{};
-    for (final s in shown) {
-      (byCategory[s.category ?? 'Other'] ??= []).add(s);
-    }
-    int rank(String c) {
-      final i = _categoryOrder.indexOf(c);
-      return i < 0 ? _categoryOrder.length : i;
+    final groups = groupSlots(v.slots);
+    String labelOf(String path) {
+      final slot = v.slots.where((s) => s.port.path == path).firstOrNull;
+      return slot == null ? path : portLabel(slot.port);
     }
 
-    final categories = byCategory.keys.toList()
-      ..sort((a, b) {
-        final r = rank(a).compareTo(rank(b));
-        return r != 0 ? r : a.compareTo(b);
-      });
-    final edit = ref.read(hangarEditProvider);
-    final anyFitted = v.slots.any((s) => s.fitted);
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final header = _ShipHeader(view: v);
+    final readout = ShipReadout(ownedShipId: v.ship.id);
+    final pips = PowerPipsCard(ownedShipId: v.ship.id, parts: v.parts, labelOf: labelOf);
+    Widget parts(double width) => groups.isEmpty
+        ? HangarEmpty(l10n.hangarNoLoadout)
+        : _GroupColumns(
+            width: width,
+            groups: groups,
+            view: v,
+            onPick: (s) => _pick(context, ref, v, s),
+          );
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.paddingOf(context).bottom),
-      children: [
-        Row(
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth >= kEditorSideBySide) {
+        return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            EntityPicture(kind: EntityKind.ship, id: ship.shipId, width: 132, height: 76),
-            const SizedBox(width: 16),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(ship.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  _NicknameField(
-                    key: ValueKey(ship.id),
-                    initial: ship.nickname,
-                    onSave: (name) => edit(
-                      [RenameShip(ownedShipId: ship.id, nickname: name)],
-                      name == null || name.trim().isEmpty
-                          ? 'the ${ship.name} nickname cleared'
-                          : 'the ${ship.name} named ${name.trim()}',
-                    ),
-                  ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, main) => ListView(
+                  padding: EdgeInsets.fromLTRB(20, 16, 10, 20 + bottom),
+                  children: [header, const SizedBox(height: 18), parts(main.maxWidth - 30)],
+                ),
               ),
             ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                TextButton.icon(
-                  icon: const Icon(Icons.restart_alt, size: 18),
-                  label: Text(l10n.hangarResetStock),
-                  onPressed: anyFitted
-                      ? () => edit([ClearFittings(ownedShipId: ship.id)],
-                          'the ${ship.name} back to stock')
-                      : null,
-                ),
-                TextButton.icon(
-                  icon: Icon(Icons.delete_outline, size: 18, color: AvaTheme.danger),
-                  label: Text(l10n.hangarRemoveShip, style: TextStyle(color: AvaTheme.danger)),
-                  onPressed: () => edit([RemoveShip(ship.id)], '${ship.name} removed'),
-                ),
-              ],
+            SizedBox(
+              width: _kSideWidth,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(10, 16, 20, 20 + bottom),
+                children: [readout, const SizedBox(height: 16), pips],
+              ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        LoadoutStatsPanel(
-          ownedShipId: ship.id,
-          parts: v.parts,
-          labelOf: (path) {
-            final slot = v.slots.where((s) => s.port.path == path).firstOrNull;
-            return slot == null ? path : portLabel(slot.port);
-          },
-        ),
-        const SizedBox(height: 4),
-        if (shown.isEmpty) HangarEmpty(l10n.hangarNoLoadout),
-        for (final c in categories) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 14, bottom: 4),
-            child: Text(c.toUpperCase(),
-                style: TextStyle(color: AvaTheme.textDim, fontSize: 11, letterSpacing: 1.5)),
-          ),
-          for (final s in byCategory[c]!)
-            PortRow(
-              slot: s,
-              part: v.parts[s.itemId],
-              onTap: s.port.editable ? () => _pick(context, ref, v, s) : null,
-            ),
+        );
+      }
+      return ListView(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 20 + bottom),
+        children: [
+          header,
+          const SizedBox(height: 16),
+          readout,
+          const SizedBox(height: 16),
+          pips,
+          const SizedBox(height: 18),
+          parts(box.maxWidth - 32),
         ],
-      ],
-    );
+      );
+    });
   }
 
   Future<void> _pick(BuildContext context, WidgetRef ref, ShipLoadoutView v, LoadoutSlot slot) async {
@@ -317,6 +351,191 @@ class ShipEditor extends ConsumerWidget {
     if (!slot.fitted) return null;
     final stock = slot.port.stockItemId;
     return stock == null ? '' : (v.parts[stock]?.spec.name ?? stock);
+  }
+}
+
+/// The ship's photo, its name, the nickname, and back-to-stock / remove.
+class _ShipHeader extends ConsumerWidget {
+  const _ShipHeader({required this.view});
+
+  final ShipLoadoutView view;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final ship = view.ship;
+    final edit = ref.read(hangarEditProvider);
+    final anyFitted = view.slots.any((s) => s.fitted);
+    return LayoutBuilder(builder: (context, box) {
+      final photoW = (box.maxWidth * 0.42).clamp(220.0, 420.0);
+      final details = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(ship.name.toUpperCase(),
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
+          const SizedBox(height: 10),
+          _NicknameField(
+            key: ValueKey(ship.id),
+            initial: ship.nickname,
+            onSave: (name) => edit(
+              [RenameShip(ownedShipId: ship.id, nickname: name)],
+              name == null || name.trim().isEmpty
+                  ? 'the ${ship.name} nickname cleared'
+                  : 'the ${ship.name} named ${name.trim()}',
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 4,
+            children: [
+              TextButton.icon(
+                icon: const Icon(Icons.restart_alt, size: 18),
+                label: Text(l10n.hangarResetStock),
+                onPressed: anyFitted
+                    ? () => edit([ClearFittings(ownedShipId: ship.id)], 'the ${ship.name} back to stock')
+                    : null,
+              ),
+              TextButton.icon(
+                icon: Icon(Icons.delete_outline, size: 18, color: AvaTheme.danger),
+                label: Text(l10n.hangarRemoveShip, style: TextStyle(color: AvaTheme.danger)),
+                onPressed: () => edit([RemoveShip(ship.id)], '${ship.name} removed'),
+              ),
+            ],
+          ),
+        ],
+      );
+      final photo = EntityPicture(kind: EntityKind.ship, id: ship.shipId, width: photoW, height: photoW * 9 / 16);
+      if (box.maxWidth < 560) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          EntityPicture(kind: EntityKind.ship, id: ship.shipId, width: box.maxWidth, height: box.maxWidth * 9 / 16),
+          const SizedBox(height: 14),
+          details,
+        ]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [photo, const SizedBox(width: 20), Expanded(child: details)],
+      );
+    });
+  }
+}
+
+/// The groups in as many columns as [width] holds, each group going to the
+/// shortest column so far (a masonry: a long weapons list doesn't leave a
+/// hole beside a one-line radar).
+class _GroupColumns extends StatelessWidget {
+  const _GroupColumns({required this.width, required this.groups, required this.view, required this.onPick});
+
+  final double width;
+  final Map<PartGroup, List<LoadoutSlot>> groups;
+  final ShipLoadoutView view;
+  final void Function(LoadoutSlot) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = 16.0;
+    final count = ((width + gap) / (_kGroupWidth + gap)).floor().clamp(1, 3);
+    final columns = List.generate(count, (_) => <PartGroup>[]);
+    final heights = List.filled(count, 0);
+    for (final e in groups.entries) {
+      var shortest = 0;
+      for (var i = 1; i < count; i++) {
+        if (heights[i] < heights[shortest]) shortest = i;
+      }
+      columns[shortest].add(e.key);
+      heights[shortest] += e.value.length + 2;
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < count; i++) ...[
+          if (i > 0) const SizedBox(width: gap),
+          Expanded(
+            child: Column(
+              children: [
+                for (final g in columns[i])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: gap),
+                    child: _GroupCard(group: g, slots: groups[g]!, view: view, onPick: onPick),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One type's parts: its icon and name, how many, then each port with what
+/// it holds. A gun under a mount says the one size it takes.
+class _GroupCard extends ConsumerWidget {
+  const _GroupCard({required this.group, required this.slots, required this.view, required this.onPick});
+
+  final PartGroup group;
+  final List<LoadoutSlot> slots;
+  final ShipLoadoutView view;
+  final void Function(LoadoutSlot) onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final craft = ref.watch(simInputsProvider(view.ship.id)).value?.quality ?? const {};
+    final top = slots.where((s) => s.depth == 0).length;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+      decoration: BoxDecoration(
+        color: AvaTheme.surfaceHi,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AvaTheme.textDim.withValues(alpha: 0.12)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            child: Row(
+              children: [
+                ItemGlyphIcon(_groupGlyph(group), size: 18, color: AvaTheme.accent),
+                const SizedBox(width: 10),
+                Text(_groupName(l10n, group).toUpperCase(),
+                    style: const TextStyle(fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 8),
+                Text('$top', style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
+              ],
+            ),
+          ),
+          for (final s in slots)
+            PortRow(
+              slot: s,
+              part: view.parts[s.itemId],
+              label: _gunSize(l10n, s),
+              trailing: switch (craft[s.itemId]) {
+                final mods? when s.itemId != null => QualityChip(
+                    ownedShipId: view.ship.id,
+                    slot: s,
+                    partName: view.parts[s.itemId]?.spec.name ?? s.itemId!,
+                    modifiers: mods,
+                    quality: switch (view.qualities[s.port.path]) {
+                      final q? when q.itemId == s.itemId => q.quality,
+                      _ => null,
+                    },
+                  ),
+                _ => null,
+              },
+              onTap: s.port.editable ? () => onPick(s) : null,
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// "Takes S3 guns only" for a gun port under a mount.
+  static String? _gunSize(AppL10n l10n, LoadoutSlot s) {
+    if (s.depth == 0) return null;
+    final size = s.port.maxSize;
+    if (size == null || !s.port.fits.any((f) => f.type == 'WeaponGun')) return null;
+    return l10n.hangarTakesOnly(size);
   }
 }
 
@@ -375,6 +594,7 @@ class PortRow extends StatelessWidget {
     this.label,
     this.badge,
     this.markYours = true,
+    this.trailing,
   });
 
   final LoadoutSlot slot;
@@ -387,6 +607,9 @@ class PortRow extends StatelessWidget {
 
   /// A tag after the part's name ("OWNED").
   final String? badge;
+
+  /// After the headline stat (the Hangar's crafted-quality chip).
+  final Widget? trailing;
 
   /// Tags the pilot's own part YOURS (a ship's port; in a personal loadout
   /// every part is the pilot's pick).
@@ -455,10 +678,17 @@ class PortRow extends StatelessWidget {
               ),
             ),
             if (part?.headline case final h?)
-              Padding(
-                padding: const EdgeInsets.only(left: 12),
-                child: Text(h, style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
+              // Gives way in a narrow card (a quality chip beside it).
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Text(h,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
+                ),
               ),
+            if (trailing case final t?) Padding(padding: const EdgeInsets.only(left: 10), child: t),
             if (onTap != null)
               Padding(
                 padding: const EdgeInsets.only(left: 8),

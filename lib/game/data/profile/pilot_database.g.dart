@@ -3321,6 +3321,424 @@ class GearFittingsCompanion extends UpdateCompanion<GearFittingRow> {
   }
 }
 
+class $PartQualitiesTable extends PartQualities
+    with TableInfo<$PartQualitiesTable, PartQualityRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PartQualitiesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownedShipIdMeta = const VerificationMeta(
+    'ownedShipId',
+  );
+  @override
+  late final GeneratedColumn<String> ownedShipId = GeneratedColumn<String>(
+    'owned_ship_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _portPathMeta = const VerificationMeta(
+    'portPath',
+  );
+  @override
+  late final GeneratedColumn<String> portPath = GeneratedColumn<String>(
+    'port_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<String> itemId = GeneratedColumn<String>(
+    'item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _qualityMeta = const VerificationMeta(
+    'quality',
+  );
+  @override
+  late final GeneratedColumn<int> quality = GeneratedColumn<int>(
+    'quality',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownedShipId,
+    portPath,
+    itemId,
+    quality,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'part_qualities';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PartQualityRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owned_ship_id')) {
+      context.handle(
+        _ownedShipIdMeta,
+        ownedShipId.isAcceptableOrUnknown(
+          data['owned_ship_id']!,
+          _ownedShipIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownedShipIdMeta);
+    }
+    if (data.containsKey('port_path')) {
+      context.handle(
+        _portPathMeta,
+        portPath.isAcceptableOrUnknown(data['port_path']!, _portPathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_portPathMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('quality')) {
+      context.handle(
+        _qualityMeta,
+        quality.isAcceptableOrUnknown(data['quality']!, _qualityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_qualityMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownedShipId, portPath};
+  @override
+  PartQualityRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PartQualityRow(
+      ownedShipId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owned_ship_id'],
+      )!,
+      portPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}port_path'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_id'],
+      )!,
+      quality: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quality'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PartQualitiesTable createAlias(String alias) {
+    return $PartQualitiesTable(attachedDatabase, alias);
+  }
+}
+
+class PartQualityRow extends DataClass implements Insertable<PartQualityRow> {
+  final String ownedShipId;
+  final String portPath;
+  final String itemId;
+  final int quality;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const PartQualityRow({
+    required this.ownedShipId,
+    required this.portPath,
+    required this.itemId,
+    required this.quality,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owned_ship_id'] = Variable<String>(ownedShipId);
+    map['port_path'] = Variable<String>(portPath);
+    map['item_id'] = Variable<String>(itemId);
+    map['quality'] = Variable<int>(quality);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PartQualitiesCompanion toCompanion(bool nullToAbsent) {
+    return PartQualitiesCompanion(
+      ownedShipId: Value(ownedShipId),
+      portPath: Value(portPath),
+      itemId: Value(itemId),
+      quality: Value(quality),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PartQualityRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PartQualityRow(
+      ownedShipId: serializer.fromJson<String>(json['ownedShipId']),
+      portPath: serializer.fromJson<String>(json['portPath']),
+      itemId: serializer.fromJson<String>(json['itemId']),
+      quality: serializer.fromJson<int>(json['quality']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownedShipId': serializer.toJson<String>(ownedShipId),
+      'portPath': serializer.toJson<String>(portPath),
+      'itemId': serializer.toJson<String>(itemId),
+      'quality': serializer.toJson<int>(quality),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  PartQualityRow copyWith({
+    String? ownedShipId,
+    String? portPath,
+    String? itemId,
+    int? quality,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => PartQualityRow(
+    ownedShipId: ownedShipId ?? this.ownedShipId,
+    portPath: portPath ?? this.portPath,
+    itemId: itemId ?? this.itemId,
+    quality: quality ?? this.quality,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PartQualityRow copyWithCompanion(PartQualitiesCompanion data) {
+    return PartQualityRow(
+      ownedShipId: data.ownedShipId.present
+          ? data.ownedShipId.value
+          : this.ownedShipId,
+      portPath: data.portPath.present ? data.portPath.value : this.portPath,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      quality: data.quality.present ? data.quality.value : this.quality,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PartQualityRow(')
+          ..write('ownedShipId: $ownedShipId, ')
+          ..write('portPath: $portPath, ')
+          ..write('itemId: $itemId, ')
+          ..write('quality: $quality, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(ownedShipId, portPath, itemId, quality, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PartQualityRow &&
+          other.ownedShipId == this.ownedShipId &&
+          other.portPath == this.portPath &&
+          other.itemId == this.itemId &&
+          other.quality == this.quality &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PartQualitiesCompanion extends UpdateCompanion<PartQualityRow> {
+  final Value<String> ownedShipId;
+  final Value<String> portPath;
+  final Value<String> itemId;
+  final Value<int> quality;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const PartQualitiesCompanion({
+    this.ownedShipId = const Value.absent(),
+    this.portPath = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.quality = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PartQualitiesCompanion.insert({
+    required String ownedShipId,
+    required String portPath,
+    required String itemId,
+    required int quality,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : ownedShipId = Value(ownedShipId),
+       portPath = Value(portPath),
+       itemId = Value(itemId),
+       quality = Value(quality),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<PartQualityRow> custom({
+    Expression<String>? ownedShipId,
+    Expression<String>? portPath,
+    Expression<String>? itemId,
+    Expression<int>? quality,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownedShipId != null) 'owned_ship_id': ownedShipId,
+      if (portPath != null) 'port_path': portPath,
+      if (itemId != null) 'item_id': itemId,
+      if (quality != null) 'quality': quality,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PartQualitiesCompanion copyWith({
+    Value<String>? ownedShipId,
+    Value<String>? portPath,
+    Value<String>? itemId,
+    Value<int>? quality,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PartQualitiesCompanion(
+      ownedShipId: ownedShipId ?? this.ownedShipId,
+      portPath: portPath ?? this.portPath,
+      itemId: itemId ?? this.itemId,
+      quality: quality ?? this.quality,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownedShipId.present) {
+      map['owned_ship_id'] = Variable<String>(ownedShipId.value);
+    }
+    if (portPath.present) {
+      map['port_path'] = Variable<String>(portPath.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<String>(itemId.value);
+    }
+    if (quality.present) {
+      map['quality'] = Variable<int>(quality.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PartQualitiesCompanion(')
+          ..write('ownedShipId: $ownedShipId, ')
+          ..write('portPath: $portPath, ')
+          ..write('itemId: $itemId, ')
+          ..write('quality: $quality, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$PilotDatabase extends GeneratedDatabase {
   _$PilotDatabase(QueryExecutor e) : super(e);
   $PilotDatabaseManager get managers => $PilotDatabaseManager(this);
@@ -3336,6 +3754,7 @@ abstract class _$PilotDatabase extends GeneratedDatabase {
     this,
   );
   late final $GearFittingsTable gearFittings = $GearFittingsTable(this);
+  late final $PartQualitiesTable partQualities = $PartQualitiesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3349,6 +3768,7 @@ abstract class _$PilotDatabase extends GeneratedDatabase {
     profileChanges,
     personalLoadouts,
     gearFittings,
+    partQualities,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -5213,6 +5633,242 @@ typedef $$GearFittingsTableProcessedTableManager =
       GearFittingRow,
       PrefetchHooks Function()
     >;
+typedef $$PartQualitiesTableCreateCompanionBuilder =
+    PartQualitiesCompanion Function({
+      required String ownedShipId,
+      required String portPath,
+      required String itemId,
+      required int quality,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$PartQualitiesTableUpdateCompanionBuilder =
+    PartQualitiesCompanion Function({
+      Value<String> ownedShipId,
+      Value<String> portPath,
+      Value<String> itemId,
+      Value<int> quality,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$PartQualitiesTableFilterComposer
+    extends Composer<_$PilotDatabase, $PartQualitiesTable> {
+  $$PartQualitiesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownedShipId => $composableBuilder(
+    column: $table.ownedShipId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get portPath => $composableBuilder(
+    column: $table.portPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quality => $composableBuilder(
+    column: $table.quality,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PartQualitiesTableOrderingComposer
+    extends Composer<_$PilotDatabase, $PartQualitiesTable> {
+  $$PartQualitiesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownedShipId => $composableBuilder(
+    column: $table.ownedShipId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get portPath => $composableBuilder(
+    column: $table.portPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get quality => $composableBuilder(
+    column: $table.quality,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PartQualitiesTableAnnotationComposer
+    extends Composer<_$PilotDatabase, $PartQualitiesTable> {
+  $$PartQualitiesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownedShipId => $composableBuilder(
+    column: $table.ownedShipId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get portPath =>
+      $composableBuilder(column: $table.portPath, builder: (column) => column);
+
+  GeneratedColumn<String> get itemId =>
+      $composableBuilder(column: $table.itemId, builder: (column) => column);
+
+  GeneratedColumn<int> get quality =>
+      $composableBuilder(column: $table.quality, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$PartQualitiesTableTableManager
+    extends
+        RootTableManager<
+          _$PilotDatabase,
+          $PartQualitiesTable,
+          PartQualityRow,
+          $$PartQualitiesTableFilterComposer,
+          $$PartQualitiesTableOrderingComposer,
+          $$PartQualitiesTableAnnotationComposer,
+          $$PartQualitiesTableCreateCompanionBuilder,
+          $$PartQualitiesTableUpdateCompanionBuilder,
+          (
+            PartQualityRow,
+            BaseReferences<
+              _$PilotDatabase,
+              $PartQualitiesTable,
+              PartQualityRow
+            >,
+          ),
+          PartQualityRow,
+          PrefetchHooks Function()
+        > {
+  $$PartQualitiesTableTableManager(
+    _$PilotDatabase db,
+    $PartQualitiesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PartQualitiesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PartQualitiesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PartQualitiesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownedShipId = const Value.absent(),
+                Value<String> portPath = const Value.absent(),
+                Value<String> itemId = const Value.absent(),
+                Value<int> quality = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PartQualitiesCompanion(
+                ownedShipId: ownedShipId,
+                portPath: portPath,
+                itemId: itemId,
+                quality: quality,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownedShipId,
+                required String portPath,
+                required String itemId,
+                required int quality,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PartQualitiesCompanion.insert(
+                ownedShipId: ownedShipId,
+                portPath: portPath,
+                itemId: itemId,
+                quality: quality,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PartQualitiesTable, PartQualityRow>(table),
+                  BaseReferences<
+                    _$PilotDatabase,
+                    $PartQualitiesTable,
+                    PartQualityRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PartQualitiesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PilotDatabase,
+      $PartQualitiesTable,
+      PartQualityRow,
+      $$PartQualitiesTableFilterComposer,
+      $$PartQualitiesTableOrderingComposer,
+      $$PartQualitiesTableAnnotationComposer,
+      $$PartQualitiesTableCreateCompanionBuilder,
+      $$PartQualitiesTableUpdateCompanionBuilder,
+      (
+        PartQualityRow,
+        BaseReferences<_$PilotDatabase, $PartQualitiesTable, PartQualityRow>,
+      ),
+      PartQualityRow,
+      PrefetchHooks Function()
+    >;
 
 class $PilotDatabaseManager {
   final _$PilotDatabase _db;
@@ -5233,4 +5889,6 @@ class $PilotDatabaseManager {
       $$PersonalLoadoutsTableTableManager(_db, _db.personalLoadouts);
   $$GearFittingsTableTableManager get gearFittings =>
       $$GearFittingsTableTableManager(_db, _db.gearFittings);
+  $$PartQualitiesTableTableManager get partQualities =>
+      $$PartQualitiesTableTableManager(_db, _db.partQualities);
 }

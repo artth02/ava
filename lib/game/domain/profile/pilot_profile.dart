@@ -45,6 +45,22 @@ class Fitting {
   final String itemName;
 }
 
+/// The quality (1-1000) of a crafted part the pilot has in one port; it
+/// counts only while that port holds [itemId].
+class PartQuality {
+  const PartQuality({
+    required this.ownedShipId,
+    required this.portPath,
+    required this.itemId,
+    required this.quality,
+  });
+
+  final String ownedShipId;
+  final String portPath;
+  final String itemId;
+  final int quality;
+}
+
 /// SCU of one commodity, at one place when the pilot said where.
 class CargoHold {
   const CargoHold({
@@ -118,6 +134,7 @@ class PilotSnapshot {
     this.blueprints = const [],
     this.loadouts = const [],
     this.gear = const [],
+    this.qualities = const [],
   });
 
   static const empty = PilotSnapshot();
@@ -131,6 +148,7 @@ class PilotSnapshot {
   /// Oldest first.
   final List<PersonalLoadout> loadouts;
   final List<GearFitting> gear;
+  final List<PartQuality> qualities;
 
   bool get isEmpty => ships.isEmpty && cargo.isEmpty && inventory.isEmpty && blueprints.isEmpty;
 
@@ -156,6 +174,12 @@ class PilotSnapshot {
   /// `resolveLoadout` takes.
   Map<String, String> fittedOn(String ownedShipId) => {
     for (final f in fittingsOf(ownedShipId)) f.portPath: f.itemId,
+  };
+
+  /// Port path → (part, quality) of the crafted parts on [ownedShipId].
+  Map<String, ({String itemId, int quality})> qualitiesOn(String ownedShipId) => {
+    for (final q in qualities)
+      if (q.ownedShipId == ownedShipId) q.portPath: (itemId: q.itemId, quality: q.quality),
   };
 
   /// SCU of [commodityId] across every place.
@@ -206,6 +230,16 @@ class ClearFittings extends ProfileEdit {
   const ClearFittings({required this.ownedShipId, this.portPaths});
   final String ownedShipId;
   final List<String>? portPaths;
+}
+
+/// The quality a crafted part in one port was made at; [quality] null makes
+/// it a store-bought (stock-quality) part again.
+class SetPartQuality extends ProfileEdit {
+  const SetPartQuality({required this.ownedShipId, required this.portPath, required this.itemId, this.quality});
+  final String ownedShipId;
+  final String portPath;
+  final String itemId;
+  final int? quality;
 }
 
 /// Cargo of one commodity at one place (or none): [add] (negative to sell)

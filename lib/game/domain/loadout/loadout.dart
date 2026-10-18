@@ -68,11 +68,14 @@ class PortSpec {
       );
 
   /// Whether [item] can go here: a type the port takes, and a size in its
-  /// range (a port or item with no size on record isn't held to one).
+  /// range (a port or item with no size on record isn't held to one). A
+  /// ship gun takes its port's own size only: a mount is built for one gun
+  /// size, so an S3 gimbal never holds an S2 gun.
   bool accepts(ItemSpec item) {
     if (!fits.any((f) => f.accepts(item))) return false;
     final size = item.size;
     if (size == null) return true;
+    if (item.type == 'WeaponGun' && maxSize != null) return size == maxSize;
     if (minSize != null && size < minSize!) return false;
     if (maxSize != null && size > maxSize!) return false;
     return true;
