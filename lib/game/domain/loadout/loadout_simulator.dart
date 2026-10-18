@@ -262,10 +262,18 @@ LoadoutStats simulateLoadout({
         quantumSpeed ??= n(s, Measure.quantumSpeed);
         quantumSpool ??= n(s, Measure.quantumSpool);
       case 'Radar':
-        final reach = n(s, Measure.aimAssistMax);
-        if (!off && reach != null && reach > (aimAssistMax ?? 0)) {
-          aimAssistMax = reach;
-          aimAssistMin = n(s, Measure.aimAssistMin);
+        // Aim assist reaches from its least (no power) to its most (every
+        // pip), in step with the radar's pips (Erkul: 1,200 + 410 x 5/6 =
+        // 1,542 m on 5 of 6).
+        final most = n(s, Measure.aimAssistMax);
+        final least = n(s, Measure.aimAssistMin) ?? most;
+        if (!off && most != null && least != null) {
+          final given = (allocation[slot.port.path] ?? powerMax).clamp(0, powerMax).toDouble();
+          final reach = powerMax <= 0 ? most : least + (most - least) * given / powerMax;
+          if (reach > (aimAssistMax ?? 0)) {
+            aimAssistMax = reach;
+            aimAssistMin = least;
+          }
         }
     }
 
@@ -366,25 +374,36 @@ LoadoutStats simulateLoadout({
 
   // The guns share the ship's weapon pool: their draw is capped at it, and
   // their EM scaled down with it. Pips on the pool scale both further.
+  // Weapon pips past what the guns draw: on the plant's budget, but they
+  // heat and emit nothing (erkul.games, 2026-10-18: the Shiv's EM on 5 weapon
+  // pips is its EM on the 4.2 its guns draw).
+  var idleWeaponPips = 0.0;
   if (weaponGunPower > 0) {
     final pooled = weaponPool == null ? weaponGunPower : weaponGunPower.clamp(0, weaponPool).toDouble();
-    final g = (allocation[kWeaponPoolPath] ?? pooled).clamp(0, pooled).toDouble();
+    // The pool's pips are the ship's weapon pool (the Shiv's 6), whole, as
+    // the game's power screen shows them; with none on record, the guns'
+    // draw. Unset, the guns draw what the stock totals count.
+    final pips = weaponPool ?? pooled;
+    final g = (allocation[kWeaponPoolPath] ?? pooled).clamp(0, pips).toDouble();
     power['WeaponGun'] = g;
-    consumers.add(PowerUse(path: kWeaponPoolPath, type: 'WeaponGun', min: 0, max: pooled, allocated: g));
+    if (g > pooled) idleWeaponPips = g - pooled;
+    consumers.add(PowerUse(path: kWeaponPoolPath, type: 'WeaponGun', min: 0, max: pips, allocated: g));
     var scale = 1.0;
     if (weaponPool != null && weaponPowerUncapped > weaponPool) scale = weaponPool / weaponPowerUncapped;
-    if (pooled > 0) scale *= g / pooled;
+    // Pips past what the guns draw charge them faster; they emit no more.
+    if (pooled > 0) scale *= (g < pooled ? g : pooled) / pooled;
     em['WeaponGun'] = (em['WeaponGun'] ?? 0) * scale;
   }
 
   bool counted(String type) => inMode(type) && !type.contains('Thruster');
   final powerUsed = [for (final e in power.entries) if (counted(e.key)) e.value].fold(0.0, (a, b) => a + b);
+  final powerDrawn = powerUsed - idleWeaponPips;
   final coolingUsed =
-      [for (final e in cooling.entries) if (counted(e.key)) e.value].fold(0.0, (a, b) => a + b) + powerUsed;
+      [for (final e in cooling.entries) if (counted(e.key)) e.value].fold(0.0, (a, b) => a + b) + powerDrawn;
 
   final generated = _availablePower(plants) ?? (plantGeneration > 0 ? plantGeneration.roundToDouble() : 0.0);
   final emPerSegment = plants.isNotEmpty && generated > 0 ? plantEm / generated : 0.0;
-  final emPowerPlant = (emPerSegment * powerUsed * armorEm).roundToDouble();
+  final emPowerPlant = (emPerSegment * powerDrawn * armorEm).roundToDouble();
   final emParts = [
     for (final e in em.entries)
       if (counted(e.key)) (e.value * armorEm).roundToDouble(),

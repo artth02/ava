@@ -530,7 +530,7 @@ share), so a stock ship simulates to the wiki's numbers:
 `tool/lore/sim_check.dart` checks all 290 (282-290 per power, cooling, EM and
 IR stat; Javelin and the Idris hold parts the item list lacks). The one
 deliberate difference: quantum-mode EM prices the power plant at the power
-drawn in that mode. Pips scale a part's draw, EM and coolant linearly between
+drawn in that mode. Pips scale a part's draw, EM and coolant linearly between (the weapons column is the ship's weapon pool in whole pips; a radar's aim assist grows with its pips, as erkul.games shows; EM and cooling still differ from Erkul, see `docs/loadout-simulation.md`)
 its least and most, and its output by its `power_ranges` modifier. A miss is
 documented, never tuned away. **The Hangar keeps pips within the plant**
 (`power_budget.dart`, `simulateWithinPlant`, used by `loadoutStatsProvider`;

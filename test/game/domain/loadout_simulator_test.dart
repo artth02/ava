@@ -179,9 +179,17 @@ void main() {
       final s = _sim(_gladius, allocation: {kWeaponPoolPath: 1});
       final pool = s.consumers.where((c) => c.type == 'WeaponGun').single;
       expect(pool.path, kWeaponPoolPath);
-      expect(pool.max, closeTo(2.1, 1e-9));
+      expect(pool.max, 4, reason: 'the ship weapon pool in whole pips, not the 2.1 the guns draw');
       expect(pool.allocated, 1);
       expect(s.powerUsed, closeTo(23, 1e-9));
+      final stock = _sim(_gladius).consumers.where((c) => c.type == 'WeaponGun').single;
+      expect(stock.allocated, closeTo(2.1, 1e-9), reason: 'unset: what the stock totals count');
+      final full = _sim(_gladius, allocation: {kWeaponPoolPath: 4});
+      expect(full.consumers.where((c) => c.type == 'WeaponGun').single.allocated, 4);
+      final drawn = _sim(_gladius, allocation: {kWeaponPoolPath: 2.1});
+      expect(full.powerUsed, closeTo(drawn.powerUsed + 1.9, 1e-9), reason: 'idle pips are on the budget');
+      expect((full.em, full.coolingUsed), (drawn.em, drawn.coolingUsed),
+          reason: 'but past the 2.1 the guns draw they heat and emit nothing');
     });
   });
 
@@ -285,6 +293,10 @@ void main() {
         Measure.crossSectionHeight: MeasureValue.number(7000),
       });
       expect((s.aimAssistMin, s.aimAssistMax), (845, 1105));
+      // Fewer pips, less reach: from its least toward its most in step
+      // with the pips (half of the radar's 5 here).
+      final half = _sim(_gladius, stats: stats, allocation: {'radar': 2.5});
+      expect(half.aimAssistMax, closeTo(845 + 260 * 0.5, 1e-9));
       expect(s.crossSection, 12450);
       expect(_sim(_gladius).crossSection, isNull, reason: 'no cross-section on record');
     });
