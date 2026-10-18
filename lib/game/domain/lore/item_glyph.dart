@@ -46,7 +46,8 @@ enum ItemGlyph {
   medPen,
   hackingChip,
   oxygen,
-  // Ship guns.
+  // Ship guns: [shipWeapon] stands for them all (the weapons pool).
+  shipWeapon,
   repeater,
   cannon,
   gatling,
@@ -71,6 +72,12 @@ enum ItemGlyph {
   fuelTank,
   lifeSupport,
   flightController,
+  jumpDrive,
+  mainThruster,
+  maneuveringThruster,
+  quantumFuelTank,
+  fuelIntake,
+  battery,
   hullArmor,
   module,
   selfDestruct,
@@ -181,12 +188,24 @@ ItemGlyph? _byType(String type, String? subType, String? line) {
       return ItemGlyph.cooler;
     case 'Shield':
       return ItemGlyph.shield;
-    case 'QuantumDrive' || 'JumpDrive' || 'MainThruster' || 'ManneuverThruster':
+    case 'QuantumDrive':
       return ItemGlyph.quantumDrive;
+    case 'JumpDrive':
+      return ItemGlyph.jumpDrive;
+    case 'MainThruster':
+      return ItemGlyph.mainThruster;
+    case 'ManneuverThruster':
+      return ItemGlyph.maneuveringThruster;
     case 'Radar':
       return ItemGlyph.radar;
-    case 'FuelTank' || 'QuantumFuelTank' || 'ExternalFuelTank' || 'FuelIntake':
+    case 'FuelTank' || 'ExternalFuelTank':
       return ItemGlyph.fuelTank;
+    case 'QuantumFuelTank':
+      return ItemGlyph.quantumFuelTank;
+    case 'FuelIntake':
+      return ItemGlyph.fuelIntake;
+    case 'Battery':
+      return ItemGlyph.battery;
     case 'LifeSupportGenerator':
       return ItemGlyph.lifeSupport;
     case 'FlightController':

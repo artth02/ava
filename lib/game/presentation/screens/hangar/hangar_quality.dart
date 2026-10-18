@@ -137,7 +137,8 @@ class _QualityDialogState extends State<QualityDialog> {
               value: _crafted,
               onChanged: (on) => setState(() => _crafted = on),
             ),
-            if (_crafted) ...[
+            // Always there: moving it marks the part crafted.
+            ...[
               Row(
                 children: [
                   Expanded(
@@ -147,14 +148,18 @@ class _QualityDialogState extends State<QualityDialog> {
                       max: kQualityMax.toDouble(),
                       divisions: kQualityMax - kQualityMin,
                       label: '$q',
-                      onChanged: (v) => setState(() => _q = v),
+                      onChanged: (v) => setState(() {
+                        _q = v;
+                        _crafted = true;
+                      }),
                     ),
                   ),
                   SizedBox(
                     width: 48,
                     child: Text('$q',
                         textAlign: TextAlign.right,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700, color: _crafted ? null : AvaTheme.textDim)),
                   ),
                 ],
               ),

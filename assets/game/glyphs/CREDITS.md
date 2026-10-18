@@ -24,16 +24,12 @@ them. Each file is named after the item type it stands for.
 | `cannon.svg` | anti-aircraft-gun | pierre-leducq |
 | `component.svg` | cog | lorc |
 | `container.svg` | cargo-crate | delapouite |
-| `cooler.svg` | snowflake-1 | lorc |
 | `countermeasure.svg` | smoke-bomb | darkzaitzev |
 | `crossbow.svg` | crossbow | carl-olsen |
 | `currency.svg` | coins | delapouite |
 | `drink.svg` | soda-bottle | caro-asercion |
-| `emp.svg` | lightning-dome | delapouite |
 | `flair.svg` | painted-pottery | delapouite |
-| `flight_controller.svg` | joystick | delapouite |
 | `food.svg` | hamburger | delapouite |
-| `fuel_tank.svg` | fuel-tank | delapouite |
 | `gatling.svg` | minigun | lorc |
 | `generic.svg` | cardboard-box | delapouite |
 | `glasses.svg` | sunglasses | delapouite |
@@ -41,31 +37,36 @@ them. Each file is named after the item type it stands for.
 | `hacking_chip.svg` | microchip | lorc |
 | `hat.svg` | billed-cap | delapouite |
 | `hull_armor.svg` | armor-upgrade | delapouite |
-| `interdiction.svg` | portal | lorc |
 | `jetpack.svg` | jetpack | lorc |
 | `knife.svg` | bowie-knife | lorc |
-| `life_support.svg` | gas-mask | lorc |
 | `med_gun.svg` | medical-pack | sbed |
-| `mining_laser.svg` | mining | lorc |
-| `missile.svg` | rocket | lorc |
 | `mobi_glas.svg` | smartphone | delapouite |
 | `module.svg` | cube | delapouite |
 | `ore.svg` | ore | faithtoken |
 | `oxygen.svg` | lungs | delapouite |
 | `paint.svg` | spray | lorc |
 | `pants.svg` | trousers | lorc |
-| `power_plant.svg` | reactor | sbed |
-| `quantum_drive.svg` | rocket-thruster | delapouite |
-| `radar.svg` | radar-sweep | lorc |
 | `repeater.svg` | autogun | lorc |
 | `rocket_launcher.svg` | missile-launcher | delapouite |
 | `rocket_pod.svg` | missile-swarm | lorc |
 | `salvage.svg` | circular-saw | sbed |
-| `self_destruct.svg` | nuclear | sbed |
-| `shield.svg` | energy-shield | lorc |
 | `shirt.svg` | t-shirt | delapouite |
 | `shoes.svg` | boots | lorc |
 | `torpedo.svg` | torpedo | delapouite |
-| `tractor_beam.svg` | magnet | lorc |
 | `trophy.svg` | trophy | lorc |
-| `turret.svg` | turret | sbed |
+
+**Star Citizen's own icons** (the ship parts, so the Hangar's pips and groups read like the
+game): from the Star Citizen Wiki's [Star Citizen icons](https://starcitizen.tools/Category:Star_Citizen_icons)
+category, intellectual property of Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd.,
+used as non-commercial fan content under the RSI Terms of Service. Changes: the XML header and
+the fill style were removed so the app can tint them. File (wiki name):
+`power_plant.svg` (Sc-icon-powerplant), `cooler.svg` (cooler), `shield.svg` (shieldgenerator),
+`quantum_drive.svg` (quantumdrive), `jump_drive.svg` (jumpdrive), `radar.svg` (radar),
+`fuel_tank.svg` (fueltank), `quantum_fuel_tank.svg` (quantumfueltank), `fuel_intake.svg`
+(fuelintake), `battery.svg` (battery), `life_support.svg` (lifesupport), `missile.svg`
+(missile), `missile_rack.svg` (missilerack), `turret.svg` (turret), `emp.svg` (emp),
+`self_destruct.svg` (selfdestruct), `mining_laser.svg` (mininglaser), `tractor_beam.svg`
+(tractorbeam), `interdiction.svg` (qed), `flight_controller.svg` (computer),
+`main_thruster.svg` (mainthruster), `maneuvering_thruster.svg` (maneuveringthruster),
+`ship_weapon.svg` (weapon). The signature icons in `assets/game/icons/` (`sig_em.svg`,
+`sig_ir.svg`, `sig_cs.svg`: electromagnetic, infrared, crosssection) are from the same set.

@@ -67,6 +67,12 @@ void main() {
     expect(glyph('powerPlant', 'PowerPlant', 'Power'), ItemGlyph.powerPlant);
     expect(glyph('shield', 'Shield'), ItemGlyph.shield);
     expect(glyph('quantumDrive', 'QuantumDrive'), ItemGlyph.quantumDrive);
+    expect(glyph('component', 'JumpDrive'), ItemGlyph.jumpDrive);
+    expect(glyph('component', 'MainThruster'), ItemGlyph.mainThruster);
+    expect(glyph('component', 'ManneuverThruster'), ItemGlyph.maneuveringThruster);
+    expect(glyph('component', 'QuantumFuelTank'), ItemGlyph.quantumFuelTank);
+    expect(glyph('component', 'FuelIntake'), ItemGlyph.fuelIntake);
+    expect(glyph('component', 'Battery'), ItemGlyph.battery);
     expect(glyph('missile', 'Missile', 'Torpedo'), ItemGlyph.torpedo);
     expect(glyph('missileRack', 'MissileLauncher', 'MissileRack'), ItemGlyph.missileRack);
     expect(glyph('utility', 'Radar', 'MidRangeRadar'), ItemGlyph.radar);

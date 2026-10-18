@@ -199,7 +199,7 @@ PartGroup partGroupOf(LoadoutSlot slot) {
 }
 
 ItemGlyph _groupGlyph(PartGroup g) => switch (g) {
-      PartGroup.weapons => ItemGlyph.repeater,
+      PartGroup.weapons => ItemGlyph.shipWeapon,
       PartGroup.turrets => ItemGlyph.turret,
       PartGroup.missiles => ItemGlyph.missile,
       PartGroup.shields => ItemGlyph.shield,

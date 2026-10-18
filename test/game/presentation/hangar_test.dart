@@ -374,6 +374,21 @@ void main() {
       expect((set.portPath, set.itemId, set.quality), ('shield', 'AllStop', null));
     });
 
+    testWidgets('a bought part: the slider is there, moving it makes the part crafted', (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      await tester.tap(find.text('Stock'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      await tester.drag(find.byType(Slider), const Offset(400, 0));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final set = edits.single.$1.single as SetPartQuality;
+      expect(set.quality, greaterThan(500));
+    });
+
     testWidgets('quality set for another part in that port counts for nothing', (tester) async {
       await pump(
         tester,

@@ -17,11 +17,11 @@ const _drawnGlyphs = {
 
 /// The bundled picture of each [ItemGlyph], under `assets/game/glyphs/`
 /// (who drew which: the folder's CREDITS.md). Two glyphs share a
-/// silhouette where the set has no better one.
+/// silhouette where the set has no better one. The ship parts are Star
+/// Citizen's own icons, so the Hangar reads like the game.
 String itemGlyphAsset(ItemGlyph g) {
   final file = switch (g) {
     ItemGlyph.scattergun => 'shotgun',
-    ItemGlyph.missileRack => 'rocket_launcher',
     _ => g.name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}'),
   };
   return 'assets/game/glyphs/$file.${_drawnGlyphs.contains(g) ? 'png' : 'svg'}';

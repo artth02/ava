@@ -6,6 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -45,11 +46,13 @@ class ShipReadout extends ConsumerWidget {
     final cooling = stats.coolingFraction;
     final tiles = [
       _Tile(
+        icon: const _Glyph(ItemGlyph.shipWeapon),
         label: l10n.hangarStatDps,
         value: _num1(stats.dps),
         sub: l10n.hangarAlphaSustained(_num1(stats.alpha), _num1(stats.dpsSustained)),
       ),
       _Tile(
+        icon: const _Glyph(ItemGlyph.cooler),
         label: l10n.hangarStatCooling,
         value: stats.coolingGenerated == 0 ? '—' : '${(cooling * 100).round()}%',
         sub: '${l10n.hangarUsedOf(_num1(stats.coolingUsed), _num1(stats.coolingGenerated))} · '
@@ -57,14 +60,16 @@ class ShipReadout extends ConsumerWidget {
         fill: stats.coolingGenerated == 0 ? null : cooling,
         warn: stats.overCooling,
       ),
-      _Tile(label: l10n.hangarStatEm, value: hangarNumber(stats.em), sub: l10n.hangarSigEm),
-      _Tile(label: l10n.hangarStatIr, value: hangarNumber(stats.ir), sub: l10n.hangarSigIr),
+      _Tile(icon: const _Signature('em'), label: l10n.hangarStatEm, value: hangarNumber(stats.em), sub: l10n.hangarSigEm),
+      _Tile(icon: const _Signature('ir'), label: l10n.hangarStatIr, value: hangarNumber(stats.ir), sub: l10n.hangarSigIr),
       _Tile(
+        icon: const _Signature('cs'),
         label: l10n.hangarStatCs,
         value: stats.crossSection == null ? '—' : hangarNumber(stats.crossSection!.roundToDouble()),
         sub: stats.crossSection == null ? l10n.hangarNotInData : l10n.hangarSigCs,
       ),
       _Tile(
+        icon: const _Glyph(ItemGlyph.radar),
         label: l10n.hangarStatAimAssist,
         value: stats.aimAssistMax == null ? '—' : '${hangarNumber(stats.aimAssistMax!.roundToDouble())} m',
         sub: switch (stats.aimAssistMin) {
@@ -74,14 +79,18 @@ class ShipReadout extends ConsumerWidget {
         },
       ),
       _Tile(
+        icon: const _Glyph(ItemGlyph.shield),
         label: l10n.hangarStatShields,
         value: quantum ? l10n.hangarShieldsOff : '${hangarNumber(stats.shieldHp)} HP',
         sub: quantum ? l10n.hangarModeQuantum : l10n.hangarRegen(_num1(stats.shieldRegen)),
       ),
       if (stats.quantumSpeed case final speed?)
-        _Tile(label: l10n.hangarStatQuantum, value: '${hangarNumber((speed / 1000).roundToDouble())} km/s'),
+        _Tile(
+            icon: const _Glyph(ItemGlyph.quantumDrive),
+            label: l10n.hangarStatQuantum, value: '${hangarNumber((speed / 1000).roundToDouble())} km/s'),
       if (stats.missiles > 0)
         _Tile(
+          icon: const _Glyph(ItemGlyph.missile),
           label: l10n.hangarStatMissiles,
           value: '${stats.missiles}',
           sub: l10n.hangarDamage(hangarNumber(stats.missileDamage)),
@@ -117,8 +126,10 @@ class ShipReadout extends ConsumerWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.label, required this.value, this.sub, this.fill, this.warn = false});
+  const _Tile({this.icon, required this.label, required this.value, this.sub, this.fill, this.warn = false});
 
+  /// The game's icon for the stat, before its label.
+  final Widget? icon;
   final String label;
   final String value;
   final String? sub;
@@ -131,8 +142,16 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label.toUpperCase(),
-              style: TextStyle(color: AvaTheme.textDim, fontSize: 10.5, letterSpacing: 1.2)),
+          Row(
+            children: [
+              if (icon != null) ...[icon!, const SizedBox(width: 5)],
+              Flexible(
+                child: Text(label.toUpperCase(),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: AvaTheme.textDim, fontSize: 10.5, letterSpacing: 1.2)),
+              ),
+            ],
+          ),
           const SizedBox(height: 2),
           Text(value,
               style: TextStyle(
@@ -155,6 +174,27 @@ class _Tile extends StatelessWidget {
             ),
         ],
       );
+}
+
+/// A readout tile's part icon.
+class _Glyph extends StatelessWidget {
+  const _Glyph(this.glyph);
+
+  final ItemGlyph glyph;
+
+  @override
+  Widget build(BuildContext context) => ItemGlyphIcon(glyph, size: 13, color: AvaTheme.textDim);
+}
+
+/// A signature's icon (`assets/game/icons/sig_{em,ir,cs}.svg`, the game's).
+class _Signature extends StatelessWidget {
+  const _Signature(this.kind);
+
+  final String kind;
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset('assets/game/icons/sig_$kind.svg',
+      width: 13, height: 13, colorFilter: ColorFilter.mode(AvaTheme.textDim, BlendMode.srcIn));
 }
 
 class _Note extends StatelessWidget {
@@ -298,7 +338,7 @@ class _PowerPipsCardState extends ConsumerState<PowerPipsCard> {
                     use: c,
                     free: free,
                     name: nameOf(c),
-                    glyph: c.path == kWeaponPoolPath ? ItemGlyph.gatling : glyphs[c.itemId],
+                    glyph: c.path == kWeaponPoolPath ? ItemGlyph.shipWeapon : glyphs[c.itemId],
                     width: slot,
                     onSet: (v) => setPip(c, v),
                     onHover: (on) => setState(() => _hovered = on ? c.path : null),
