@@ -1711,17 +1711,17 @@ abstract class AppL10n {
   /// **'Power'**
   String get hangarPips;
 
+  /// A power pip column whose part the pilot switched off.
+  ///
+  /// In en, this message translates to:
+  /// **'OFF'**
+  String get hangarPipOff;
+
   /// Button: forget the pips set by hand and share the plant's output out again.
   ///
   /// In en, this message translates to:
   /// **'Rebalance'**
   String get hangarPipsReset;
-
-  /// No description provided for @hangarPipsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Hover a column to see its part. Tap a pip to set it.'**
-  String get hangarPipsHint;
 
   /// No description provided for @hangarPowerFree.
   ///

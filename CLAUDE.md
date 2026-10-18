@@ -538,18 +538,18 @@ documented, never tuned away. **The Hangar keeps pips within the plant**
 every-part-at-its-most): every draw gets its least, the rest of the plant's
 output goes round one segment at a time; once the pilot sets a pip the whole
 spread is kept as set (freeing a pip leaves it free), and a tap past the free
-segments is cut there and says so. "Rebalance" forgets the hand-set pips. The
+segments is cut there and says so. "Rebalance" forgets the hand-set pips. Under its least a part is off (`PowerUse.off`: no draw, heat, signature or output): a pip below it, or a tap on the column's icon, which switches it back on as it was. The
 pips show as the game's power screen: the plant's segments, then a vertical
 column per draw (salvage heads, tractor beams and mining lasers included, any
 part with a draw) with its part's icon under it, dimmed below its least,
-dashed past what's free. The readout ("As fitted") shows pilot DPS with alpha
+dashed past what's free; hovering one names it in a `HoverToast` (`lib/presentation/widgets/`, the command lane's too). The readout ("As fitted") shows pilot DPS with alpha
 and sustained, cooling in use, EM, IR, CS (the ship's largest of its three
 `cross_section` values: `LoadoutStats.crossSection`), the radar's aim assist
 (`Measure.aimAssistMin/Max`, from each radar's `radar.aim_assist`; the
 strongest radar's), shields, quantum, missiles; a value the corpus lacks is a
 dash, "not in the data yet". **Crafted quality** (`part_quality.dart`): a
 part a blueprint makes can be marked crafted at a quality 1-1000 (the chip on
-its row, `QualityChip`/`QualityDialog`, `hangar_quality.dart`; saved as
+its row, a quality bar and "Q 500", "Stock" when bought, `QualityChip`/`QualityDialog`, `hangar_quality.dart`; saved as
 `SetPartQuality` in `pilot.sqlite`'s `PartQualities`, schema 3, kept with the
 part it was set for: a new part in that port, back to stock or the ship
 removed drops it). The curve is the game's own, from each ship-part
@@ -624,9 +624,9 @@ count; magazine and grenade tiles show just their number.
 **Main page: sections over a dock.** `TacticalPanel` is the open section
 (`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`), a
 HUD rail floating over the section: a carousel of circles on a thin glowing
-line. The open section is always the big circle in the middle, the others
-smaller beside it (`carouselSlot`: the order Assistant · Hangar · Loadout ·
-Logs wraps round, so a click brings that section to the middle); a hovered
+line. The open section is always the big circle, second from the left, the others
+smaller beside it, one left and two right (`carouselSlot`: the order Assistant · Hangar · Loadout ·
+Logs wraps round, so a click brings that section to the big circle); a hovered
 circle names itself under it, the open one never does (`_RailItem`). The
 Assistant has no border: it is `AvaVoiceBars.ring` (the voice bars round a
 circle, reacting to the voice on every section, still ticks at rest so an

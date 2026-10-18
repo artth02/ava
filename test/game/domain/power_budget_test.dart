@@ -39,6 +39,12 @@ void main() {
       expect(fitToPlant(draws, 20, const {}), {'wpn': 4, 'shd': 3, 'clr': 3});
     });
 
+    test('a pick under a draw\'s least is off and stays off; its segments go to the others', () {
+      expect(fitToPlant(draws, 7, const {'shd': 0}), {'wpn': 4, 'shd': 0, 'clr': 3});
+      expect(fitToPlant(draws, 2, const {'shd': 0, 'wpn': 4, 'clr': 1}), {'wpn': 1, 'shd': 0, 'clr': 1},
+          reason: 'an overrun takes from the picks, never turns an off one back on');
+    });
+
     test('the pilot\'s picks stand; the others share what is left', () {
       expect(fitToPlant(draws, 7, const {'wpn': 1}), {'wpn': 1, 'shd': 3, 'clr': 3});
     });

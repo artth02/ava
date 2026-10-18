@@ -48,8 +48,12 @@ class PowerUse {
   final double max;
   final double allocated;
 
-  /// Whether a pip can be moved (a 0.1 draw can't).
-  bool get adjustable => max - min >= 1;
+  /// Whether a pip can be moved (a 0.1 draw can't). Under [min] the part
+  /// is off, so a part on its least can still be emptied.
+  bool get adjustable => max >= 1;
+
+  /// Given less than it runs on: switched off.
+  bool get off => allocated < min - 1e-9;
 }
 
 class LoadoutStats {
@@ -198,6 +202,11 @@ LoadoutStats simulateLoadout({
       armorEm *= n(s, Measure.signalEm) ?? 1;
       armorIr *= n(s, Measure.signalIr) ?? 1;
     }
+    // Given fewer segments than it runs on, a part is off: no draw, heat,
+    // signature or output (a pip column the pilot emptied, or switched off).
+    final powerMax = n(s, Measure.powerDraw) ?? 0;
+    final powerMin = (n(s, Measure.powerDrawMin) ?? powerMax).clamp(0, powerMax).toDouble();
+    final off = powerMax > 0 && (allocation[slot.port.path] ?? powerMax) < powerMin - 1e-9;
     switch (type) {
       case 'WeaponGun' when !kCrewTurretCategories.contains(slot.category) ||
             pilotTurrets.contains(slot.port.path.split('/').first):
@@ -212,7 +221,7 @@ LoadoutStats simulateLoadout({
         quantumSpool ??= n(s, Measure.quantumSpool);
       case 'Radar':
         final reach = n(s, Measure.aimAssistMax);
-        if (reach != null && reach > (aimAssistMax ?? 0)) {
+        if (!off && reach != null && reach > (aimAssistMax ?? 0)) {
           aimAssistMax = reach;
           aimAssistMin = n(s, Measure.aimAssistMin);
         }
@@ -224,8 +233,6 @@ LoadoutStats simulateLoadout({
         s.containsKey(Measure.coolantGeneration);
     if (!networked) continue;
 
-    final powerMax = n(s, Measure.powerDraw) ?? 0;
-    final powerMin = (n(s, Measure.powerDrawMin) ?? powerMax).clamp(0, powerMax).toDouble();
     final coolantMax = n(s, Measure.coolantDraw) ?? 0;
     final coolantMin = n(s, Measure.coolantDrawMin) ?? coolantMax;
     final emMax = n(s, Measure.emissionEmMax) ?? 0;
@@ -242,6 +249,10 @@ LoadoutStats simulateLoadout({
           path: slot.port.path, itemId: id, type: type, min: powerMin, max: powerMax, allocated: g));
     }
 
+    if (off && !const {'QuantumDrive', 'PowerPlant', 'Turret', 'TurretBase', 'WeaponGun'}.contains(type)) {
+      draws(0);
+      continue;
+    }
     switch (type) {
       case 'QuantumDrive':
         // Counted as heat, not as a draw on the plant (as the published

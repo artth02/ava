@@ -156,6 +156,17 @@ void main() {
       expect(s.consumers.firstWhere((c) => c.path == 'radar').allocated, 5);
     });
 
+    test('under its least a part is off: no draw, no output; its column stays, empty', () {
+      final full = _sim(_gladius);
+      final s = _sim(_gladius, allocation: {'shield_left': 0, 'cooler_left': 0.5});
+      expect(s.powerUsed, closeTo(full.powerUsed - 3 - 3, 1e-9), reason: 'both draws gone');
+      expect((s.shieldHp, s.shieldRegen), (3960, 600), reason: 'one generator left');
+      expect(s.coolingGenerated, 34);
+      final shield = s.consumers.firstWhere((c) => c.path == 'shield_left');
+      expect((shield.allocated, shield.off, shield.adjustable), (0.0, true, true));
+      expect(s.consumers.firstWhere((c) => c.path == 'cooler_left').off, isTrue);
+    });
+
     test('the guns share one pool entry', () {
       final s = _sim(_gladius, allocation: {kWeaponPoolPath: 1});
       final pool = s.consumers.where((c) => c.type == 'WeaponGun').single;

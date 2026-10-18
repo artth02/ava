@@ -20,6 +20,8 @@ import 'package:ava/presentation/providers/hangar_providers.dart';
 import 'package:ava/presentation/providers/lore_providers.dart';
 import 'package:ava/presentation/providers/profile_providers.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
+import 'package:ava/presentation/widgets/hover_toast.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -340,6 +342,47 @@ void main() {
       expect(shieldPips, findsNothing, reason: 'the shields draw nothing in quantum travel');
     });
 
+    testWidgets('the icon switches a part off and back on; a pip under its least switches it off',
+        (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      final shieldPips = find.byKey(const ValueKey('shield'));
+      final taps = find.descendant(of: shieldPips, matching: find.byType(GestureDetector));
+      // Bottom up the pips, then the icon: the icon is the last.
+      await tester.tap(taps.last);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: shieldPips, matching: find.text('OFF')), findsOneWidget);
+      expect(find.text('Off'), findsNothing, reason: 'shields mode still: the readout counts the rest');
+
+      await tester.tap(taps.last);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: shieldPips, matching: find.text('3/3')), findsOneWidget,
+          reason: 'back on as it was');
+
+      // The bottom pip is its least: tapping it twice (to 1, then off).
+      await tester.tap(taps.at(taps.evaluate().length - 2));
+      await tester.pumpAndSettle();
+      await tester.tap(taps.at(taps.evaluate().length - 2));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: shieldPips, matching: find.text('OFF')), findsOneWidget);
+    });
+
+    testWidgets('hovering a pip column names its part in a toast; no hint under the pips', (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      expect(find.textContaining('Hover a column'), findsNothing);
+      expect(find.byType(HoverToast), findsNothing);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('shield'))));
+      await tester.pumpAndSettle();
+      expect(find.byType(HoverToast), findsOneWidget);
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(find.byType(HoverToast), findsNothing);
+    });
+
     testWidgets('the readout: the ship\'s largest cross-section; no radar, no aim assist', (tester) async {
       await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
       expect(find.text('12,450'), findsOneWidget);
@@ -401,6 +444,7 @@ void main() {
       );
       expect(find.text('3,960 HP'), findsOneWidget);
       expect(find.text('Stock'), findsOneWidget);
+      expect(find.text('Q 500'), findsOneWidget, reason: 'a bought part shows its stock quality on the chip');
     });
 
     testWidgets('narrow: the readout and the pips go above the parts, nothing overflows',

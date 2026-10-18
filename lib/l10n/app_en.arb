@@ -596,10 +596,10 @@
   "@hangarCoolingOver": {},
   "hangarPips": "Power",
   "@hangarPips": {},
+  "hangarPipOff": "OFF",
+  "@hangarPipOff": {"description": "A power pip column whose part the pilot switched off."},
   "hangarPipsReset": "Rebalance",
   "@hangarPipsReset": {"description": "Button: forget the pips set by hand and share the plant's output out again."},
-  "hangarPipsHint": "Hover a column to see its part. Tap a pip to set it.",
-  "@hangarPipsHint": {},
   "hangarPowerFree": "{amount} free",
   "@hangarPowerFree": {
     "placeholders": { "amount": { "type": "String" } }

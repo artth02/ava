@@ -15,6 +15,7 @@ import '../../../../presentation/theme/ava_theme.dart';
 import '../../../domain/loadout/loadout_simulator.dart';
 import '../../../domain/lore/item_glyph.dart';
 import '../../../domain/profile/hangar_catalog.dart';
+import '../../../../presentation/widgets/hover_toast.dart';
 import '../../widgets/item_glyph_icon.dart';
 import 'hangar_widgets.dart';
 
@@ -228,8 +229,10 @@ class PowerPipsCard extends ConsumerStatefulWidget {
 }
 
 class _PowerPipsCardState extends ConsumerState<PowerPipsCard> {
-  String? _hovered;
   String? _note;
+
+  /// What each part switched off had, to give it back when switched on.
+  final _lastOn = <String, double>{};
 
   @override
   Widget build(BuildContext context) {
@@ -250,10 +253,13 @@ class _PowerPipsCardState extends ConsumerState<PowerPipsCard> {
 
     void setPip(PowerUse c, double target) {
       final room = c.allocated + (free > 0 ? free : 0);
-      var v = target.clamp(c.min, c.max).toDouble();
+      // Under its least a part is off.
+      var v = target < c.min - 1e-9 ? 0.0 : target.clamp(c.min, c.max).toDouble();
       String? note;
-      if (v > room + 1e-9) {
-        v = room.clamp(c.min, c.max).toDouble();
+      // No plant on record: nothing to fit into.
+      if (generated > 0 && v > room + 1e-9) {
+        // Too little free to run it at all: it stays as it is.
+        v = room < c.min - 1e-9 ? c.allocated : room.clamp(c.min, c.max).toDouble();
         note = l10n.hangarNoPowerLeft(hangarNumber(generated));
       }
       // The first pip set takes the whole spread as it stands, so freeing
@@ -263,7 +269,16 @@ class _PowerPipsCardState extends ConsumerState<PowerPipsCard> {
       setState(() => _note = note);
     }
 
-    final hovered = columns.where((c) => c.path == _hovered).firstOrNull;
+    // The icon switches a part off (its pips freed) and back on as it was.
+    void toggle(PowerUse c) {
+      if (c.allocated > 1e-9) {
+        _lastOn[c.path] = c.allocated;
+        setPip(c, 0);
+      } else {
+        setPip(c, _lastOn[c.path] ?? (c.min > 0 ? c.min : c.max));
+      }
+    }
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: _card(),
@@ -338,24 +353,16 @@ class _PowerPipsCardState extends ConsumerState<PowerPipsCard> {
                     use: c,
                     free: free,
                     name: nameOf(c),
+                    title: c.path == kWeaponPoolPath ? nameOf(c) : widget.labelOf(c.path),
                     glyph: c.path == kWeaponPoolPath ? ItemGlyph.shipWeapon : glyphs[c.itemId],
                     width: slot,
                     onSet: (v) => setPip(c, v),
-                    onHover: (on) => setState(() => _hovered = on ? c.path : null),
+                    onToggle: () => toggle(c),
                   ),
               ],
             );
             return fits ? row : SingleChildScrollView(scrollDirection: Axis.horizontal, child: row);
           }),
-          const SizedBox(height: 8),
-          Text(
-            hovered == null
-                ? l10n.hangarPipsHint
-                : [nameOf(hovered), if (hovered.path != kWeaponPoolPath) widget.labelOf(hovered.path)].join(' · '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: AvaTheme.textDim, fontSize: 11.5),
-          ),
           if (_note != null) ...[
             const SizedBox(height: 6),
             _Note(_note!, warn: true),
@@ -408,78 +415,139 @@ const _kColumnHeightWide = 150.0;
 /// One draw's pips, bottom up, with its part's icon under them: lit up to
 /// what it's given, dimmed below its least (it needs those to run), dashed
 /// past what the plant has free. A tap sets it there; a tap on the top lit
-/// one takes that one off.
-class _PipColumn extends StatelessWidget {
+/// one takes that one off. Hovering it names it in a [HoverToast] above.
+class _PipColumn extends StatefulWidget {
   const _PipColumn({
     super.key,
     required this.use,
     required this.free,
     required this.name,
+    required this.title,
     required this.glyph,
     required this.width,
     required this.onSet,
-    required this.onHover,
+    required this.onToggle,
   });
 
   final PowerUse use;
   final double free;
+
+  /// The part ("Bracer"); the toast's second line when it differs from [title].
   final String name;
+
+  /// What it is on the ship ("Cooler left"): the toast's first line.
+  final String title;
   final ItemGlyph? glyph;
 
   /// Its share of the row; its pips widen with it.
   final double width;
   final ValueChanged<double> onSet;
-  final ValueChanged<bool> onHover;
+
+  /// A tap on the icon: off, or back on.
+  final VoidCallback onToggle;
+
+  @override
+  State<_PipColumn> createState() => _PipColumnState();
+}
+
+class _PipColumnState extends State<_PipColumn> {
+  final _toast = OverlayPortalController();
+  final _link = LayerLink();
 
   @override
   Widget build(BuildContext context) {
+    final use = widget.use;
     final boxes = use.max.ceil();
     final level = use.allocated.ceil();
-    final wide = width >= 64;
+    final wide = widget.width >= 64;
     final height = wide ? _kColumnHeightWide : _kColumnHeight;
     final cell = ((height - (boxes - 1) * 3) / boxes).clamp(3.0, wide ? 18.0 : 12.0);
-    final cellWidth = (width * 0.55).clamp(24.0, 56.0);
+    final cellWidth = (widget.width * 0.55).clamp(24.0, 56.0);
+    final off = use.allocated <= 1e-9 && use.max > 0;
     final adjustable = use.adjustable;
     return MouseRegion(
-      onEnter: (_) => onHover(true),
-      onExit: (_) => onHover(false),
-      child: Semantics(
-        label: name,
-        value: '${hangarNumber(use.allocated)} / ${hangarNumber(use.max)}',
-        child: SizedBox(
-          width: width,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('${hangarNumber(double.parse(use.allocated.toStringAsFixed(1)))}/${hangarNumber(double.parse(use.max.toStringAsFixed(1)))}',
-                  style: TextStyle(
-                      color: use.allocated > 0 ? AvaTheme.accent : AvaTheme.textDim,
-                      fontSize: 10.5,
-                      fontFeatures: const [FontFeature.tabularFigures()])),
-              const SizedBox(height: 6),
-              for (var i = boxes; i >= 1; i--)
-                Padding(
-                  padding: EdgeInsets.only(bottom: i == 1 ? 0 : 3),
-                  child: _PipCell(
-                    width: cellWidth,
-                    height: cell,
-                    on: i <= level,
-                    locked: i <= use.min + 1e-9,
-                    reachable: i - use.allocated <= free + 1e-9,
-                    onTap: !adjustable
-                        ? null
-                        : () => onSet(i == level ? i - 1.0 : i.toDouble()),
+      onEnter: (_) => setState(_toast.show),
+      onExit: (_) => setState(_toast.hide),
+      child: CompositedTransformTarget(
+        link: _link,
+        child: OverlayPortal(
+          controller: _toast,
+          overlayChildBuilder: (_) => Positioned(
+            left: 0,
+            top: 0,
+            child: CompositedTransformFollower(
+              link: _link,
+              showWhenUnlinked: false,
+              targetAnchor: Alignment.topCenter,
+              followerAnchor: Alignment.bottomCenter,
+              offset: const Offset(0, -4),
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: HoverToast(
+                    title: widget.title,
+                    detail: widget.name == widget.title ? null : widget.name,
+                    color: AvaTheme.accent,
                   ),
                 ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: 22,
-                height: 22,
-                child: glyph == null
-                    ? Icon(Icons.bolt, size: 18, color: AvaTheme.textDim)
-                    : ItemGlyphIcon(glyph!, size: 20, color: use.allocated > 0 ? AvaTheme.text : AvaTheme.textDim),
               ),
-            ],
+            ),
+          ),
+          child: Semantics(
+            label: widget.title == widget.name ? widget.name : '${widget.title}, ${widget.name}',
+            value: '${hangarNumber(use.allocated)} / ${hangarNumber(use.max)}',
+            child: SizedBox(
+              width: widget.width,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                      off
+                          ? AppL10n.of(context).hangarPipOff
+                          : '${hangarNumber(double.parse(use.allocated.toStringAsFixed(1)))}/${hangarNumber(double.parse(use.max.toStringAsFixed(1)))}',
+                      style: TextStyle(
+                          color: use.allocated > 0 ? AvaTheme.accent : AvaTheme.textDim,
+                          fontSize: 10.5,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
+                  const SizedBox(height: 6),
+                  for (var i = boxes; i >= 1; i--)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: i == 1 ? 0 : 3),
+                      child: _PipCell(
+                        width: cellWidth,
+                        height: cell,
+                        on: i <= level,
+                        locked: i <= use.min + 1e-9,
+                        reachable: i - use.allocated <= widget.free + 1e-9,
+                        onTap: !adjustable
+                            ? null
+                            : () => widget.onSet(i == level ? i - 1.0 : i.toDouble()),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  Semantics(
+                    button: true,
+                    toggled: !off,
+                    child: GestureDetector(
+                      onTap: widget.onToggle,
+                      child: MouseRegion(
+                        cursor: AvaTheme.clickable,
+                        child: Opacity(
+                          opacity: off ? 0.4 : 1,
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: widget.glyph == null
+                                ? Icon(Icons.bolt, size: 18, color: AvaTheme.textDim)
+                                : ItemGlyphIcon(widget.glyph!,
+                                    size: 20, color: use.allocated > 0 ? AvaTheme.text : AvaTheme.textDim),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -508,9 +576,9 @@ class _PipCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final dashed = !on && !reachable;
     return GestureDetector(
-      onTap: locked && on ? null : onTap,
+      onTap: onTap,
       child: MouseRegion(
-        cursor: onTap == null || (locked && on) ? MouseCursor.defer : AvaTheme.clickable,
+        cursor: onTap == null ? MouseCursor.defer : AvaTheme.clickable,
         child: Container(
           width: width,
           height: height,

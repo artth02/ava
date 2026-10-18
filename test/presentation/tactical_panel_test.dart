@@ -94,6 +94,8 @@ void main() {
         reason: 'and the biggest');
     expect(tester.getCenter(_circle('HANGAR')).dx, greaterThan(open.center.dx),
         reason: 'the next section sits on its right');
+    final xs = [for (final s in ['LOGS', 'ASSISTANT', 'HANGAR', 'LOADOUT']) tester.getCenter(_circle(s)).dx];
+    expect(xs, orderedEquals([...xs]..sort()), reason: 'the open one second: Logs wraps round to its left');
     expect(_labelOpacity(tester, 'ASSISTANT'), 0, reason: 'the open one is never named');
     expect(_labelOpacity(tester, 'HANGAR'), 0, reason: 'nor the others, until hovered');
     expect(find.byType(AvaStateLogo), findsOneWidget);
@@ -152,6 +154,8 @@ void main() {
     expect(tester.getCenter(_circle('LOADOUT')).dx, closeTo(middle, 1));
     expect(tester.getCenter(_circle('LOGS')).dx, greaterThan(middle));
     expect(tester.getCenter(_circle('HANGAR')).dx, lessThan(middle));
+    expect(tester.getCenter(_circle('ASSISTANT')).dx, greaterThan(tester.getCenter(_circle('LOGS')).dx),
+        reason: 'the order wraps round: one left of the open circle, two right of it');
     expect(tester.getSize(_circle('ASSISTANT')).width,
         lessThan(tester.getSize(_circle('LOADOUT')).width));
   });

@@ -1,5 +1,5 @@
 /// A crafted part's quality in the Hangar: a chip on each part a blueprint
-/// makes ("Q 820", or "Stock" when the pilot bought it), and the dialog
+/// makes (a quality bar and "Q 820", "Q 500 Stock" when the pilot bought it), and the dialog
 /// that sets it, showing what each stat becomes at that quality
 /// ([propertyFactors]). Saved as a [SetPartQuality], undoable like any
 /// other change.
@@ -66,19 +66,43 @@ class QualityChip extends ConsumerWidget {
         borderRadius: BorderRadius.circular(999),
         onTap: () => _open(context, ref),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-                color: crafted ? AvaTheme.accent.withValues(alpha: 0.55) : AvaTheme.textDim.withValues(alpha: 0.3)),
+            color: AvaTheme.accent.withValues(alpha: crafted ? 0.12 : 0.05),
+            border: Border.all(color: AvaTheme.accent.withValues(alpha: crafted ? 0.6 : 0.3)),
           ),
-          child: Text(
-            crafted ? l10n.hangarQualityShort(quality!) : l10n.hangarQualityStock,
-            style: TextStyle(
-              fontSize: 11,
-              color: crafted ? AvaTheme.accent : AvaTheme.textDim,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+          // The quality on a bar (1-1000), its number, and "Stock" for a bought part.
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: SizedBox(
+                  width: 30,
+                  height: 4,
+                  child: LinearProgressIndicator(
+                    value: (quality ?? kQualityStock) / kQualityMax,
+                    color: crafted ? AvaTheme.accent : AvaTheme.textDim,
+                    backgroundColor: AvaTheme.textDim.withValues(alpha: 0.18),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                l10n.hangarQualityShort(quality ?? kQualityStock),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: crafted ? AvaTheme.accent : AvaTheme.text,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (!crafted) ...[
+                const SizedBox(width: 5),
+                Text(l10n.hangarQualityStock, style: TextStyle(fontSize: 11, color: AvaTheme.textDim)),
+              ],
+            ],
           ),
         ),
       ),

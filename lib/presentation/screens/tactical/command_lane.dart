@@ -7,6 +7,7 @@ import '../../../game/presentation/widgets/keybind_chip.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
+import '../../widgets/hover_toast.dart';
 import 'chat_bubbles.dart';
 import 'details_dialog.dart';
 
@@ -331,7 +332,7 @@ class _StageSegmentState extends State<_StageSegment> {
                 offset: const Offset(0, -4),
                 child: IgnorePointer(
                   child: ExcludeSemantics(
-                    child: _StageToast(label: widget.label, what: _what, color: color),
+                    child: HoverToast(title: widget.label, detail: _what, color: color),
                   ),
                 ),
               ),
@@ -354,71 +355,6 @@ class _StageSegmentState extends State<_StageSegment> {
       ),
     );
   }
-}
-
-class _StageToast extends StatelessWidget {
-  const _StageToast({required this.label, required this.what, required this.color});
-
-  final String label;
-  final String what;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          constraints: const BoxConstraints(maxWidth: 280),
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          decoration: BoxDecoration(
-            color: AvaTheme.bg,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: color.withValues(alpha: 0.4)),
-            boxShadow: const [
-              BoxShadow(color: Colors.black54, blurRadius: 22, offset: Offset(0, 8)),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(label,
-                  style: TextStyle(
-                      color: AvaTheme.text, fontSize: 11.5, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text(what, style: TextStyle(color: color, fontSize: 11)),
-            ],
-          ),
-        ),
-        // The arrow, pointing down at the segment.
-        CustomPaint(size: const Size(12, 6), painter: _ArrowPainter(color)),
-      ],
-    );
-  }
-}
-
-class _ArrowPainter extends CustomPainter {
-  _ArrowPainter(this.border);
-
-  final Color border;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width / 2, size.height)
-      ..lineTo(size.width, 0);
-    canvas.drawPath(path, Paint()..color = AvaTheme.bg);
-    canvas.drawPath(
-        path,
-        Paint()
-          ..color = border.withValues(alpha: 0.4)
-          ..style = PaintingStyle.stroke);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ArrowPainter old) => old.border != border;
 }
 
 /// The whole trace as a vertical flow: Mic → VAD → Speech-to-text → Intent

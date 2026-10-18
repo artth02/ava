@@ -903,11 +903,10 @@ class AppL10nEn extends AppL10n {
   String get hangarPips => 'Power';
 
   @override
-  String get hangarPipsReset => 'Rebalance';
+  String get hangarPipOff => 'OFF';
 
   @override
-  String get hangarPipsHint =>
-      'Hover a column to see its part. Tap a pip to set it.';
+  String get hangarPipsReset => 'Rebalance';
 
   @override
   String hangarPowerFree(String amount) {

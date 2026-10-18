@@ -111,7 +111,7 @@ class SectionDock extends ConsumerWidget {
         section: section,
         label: label,
         selected: slot == 0,
-        faded: slot == -2,
+        faded: slot == 2,
         onTap: () => ref.read(homeSectionProvider.notifier).state = section,
       ),
     );
@@ -119,9 +119,10 @@ class SectionDock extends ConsumerWidget {
 }
 
 /// Where section [index] sits when [open] is the open one, of [count]: 0 is
-/// the middle, -1/+1 beside it, -2 the far left (the order wraps round).
+/// the big circle (second from the left), -1/+1 beside it, +2 the far right
+/// (the order wraps round).
 int carouselSlot(int index, int open, int count) =>
-    ((index - open + count + 2) % count) - 2;
+    ((index - open + count + 1) % count) - 1;
 
 /// The dock's full height: the open circle, and room under it for a hovered
 /// neighbour's name.
@@ -132,8 +133,8 @@ const double kRailY = _kTop + _kOpen / 2;
 
 const double _kTop = 8;
 const double _kOpen = 104; // the open section's circle
-const Map<int, double> _kSlotSize = {-2: 44, -1: 56, 0: _kOpen, 1: 56};
-const Map<int, double> _kSlotX = {-2: -196, -1: -108, 0: 0, 1: 108};
+const Map<int, double> _kSlotSize = {-1: 56, 0: _kOpen, 1: 56, 2: 44};
+const Map<int, double> _kSlotX = {-1: -108, 0: 0, 1: 108, 2: 196};
 const double _kRailWidth = 780;
 const Duration _kMove = Duration(milliseconds: 400);
 const Curve _kCurve = Cubic(0.2, 0.8, 0.2, 1);
