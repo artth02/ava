@@ -238,9 +238,19 @@ class GearEditor extends ConsumerWidget {
           children: [
             Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 8), child: header),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: FittedBox(fit: BoxFit.contain, child: BodyLayout(view: v, owned: owned)),
+              child: LayoutBuilder(
+                builder: (context, room) {
+                  final scale = loadoutScale(room.biggest);
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: Center(
+                      child: SizedBox(
+                        width: kBodyLayoutSize.width * scale,
+                        child: FittedBox(fit: BoxFit.fitWidth, child: BodyLayout(view: v, owned: owned)),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -250,6 +260,21 @@ class GearEditor extends ConsumerWidget {
   }
 }
 
+
+/// Below this the tiles get too small to read; a short window scrolls
+/// instead of shrinking past it.
+const double kMinLoadoutScale = 0.85;
+
+/// The scale the layout is drawn at in [room] (padding included): the whole
+/// layout when that's at least [kMinLoadoutScale], else that (or the full
+/// width, when narrower), the rest reached by scrolling.
+double loadoutScale(Size room) {
+  final w = (room.width - 24) / kBodyLayoutSize.width;
+  final h = (room.height - 12) / kBodyLayoutSize.height;
+  final whole = w < h ? w : h;
+  final floor = w < kMinLoadoutScale ? w : kMinLoadoutScale;
+  return whole > floor ? whole : floor;
+}
 
 /// The picker for one of loadout [v]'s slots, and the edit it makes: the
 /// item picked into the slot, or the slot emptied (a weapon's own magazine

@@ -60,6 +60,11 @@ const double _figureScale = 0.974;
 const double _weaponsX = 620;
 const double _weaponsWidth = 300;
 const Size _stage = Size(_weaponsX + _weaponsWidth, 640);
+
+/// The layout's size before it's scaled: its padding round the stage, the
+/// belt and the protection panel. The belt's height depends on what's worn;
+/// this is a typical one, enough to choose a scale by.
+const Size kBodyLayoutSize = Size(_weaponsX + _weaponsWidth + 24, 940);
 const double _small = 76;
 
 /// Where each body slot's tile sits.

@@ -278,6 +278,24 @@ void main() {
     expect(summary, contains('Venture Pack taken off: no longer fits'));
   });
 
+  test('loadoutScale: the whole layout when it reads, else a floor and the tab scrolls', () {
+    final whole = loadoutScale(const Size(1900, 1100));
+    expect(whole, greaterThan(kMinLoadoutScale), reason: 'a big window fits it whole');
+    expect(loadoutScale(const Size(1000, 480)), kMinLoadoutScale,
+        reason: 'a short window keeps the tiles readable and scrolls (it shrank to ~0.5 before)');
+    expect(loadoutScale(const Size(600, 1000)), closeTo((600 - 24) / kBodyLayoutSize.width, 1e-9),
+        reason: 'never wider than the tab');
+  });
+
+  testWidgets('a short window scrolls rather than shrinking the tiles', (tester) async {
+    await pump(tester, pilot: dressed, size: const Size(1100, 600));
+    expect(find.byType(BodyLayout), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.drag(find.byType(BodyLayout), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(find.text('43%').hitTestable(), findsOneWidget, reason: 'the protection panel, scrolled to');
+  });
+
   testWidgets('there is no list: a narrow tab shows the layout too, scaled to fit', (tester) async {
     await pump(tester, pilot: dressed, size: const Size(600, 1000));
     expect(find.byType(BodyLayout), findsOneWidget);

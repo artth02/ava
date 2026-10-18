@@ -567,8 +567,10 @@ this tab only. The canvas has fixed coordinates scaled down as a whole
 shared with the list); hovering a tile lights its part and wire, hovering
 the body lights the tile. It is the only view (the grouped list and its
 stats panel were removed in 1.63.0): `GearEditor` puts the header over it
-and scales it to fit the rest of the tab (`FittedBox` contain), on a glow
-that fades from the centre to the tab's edges. Each weapon tile carries its
+and scales it (`loadoutScale`) to fit the rest of the tab whole, but never
+below `kMinLoadoutScale` (0.85) unless the width forces it: a short window
+scrolls vertically instead of shrinking the tiles. It sits on a glow that
+fades from the centre to the tab's edges. Each weapon tile carries its
 handling (spread, zoom, recoil) under its DPS, rpm and range. Oxygen pens
 are "Pen N" with the pen icon. The belt (CARRIED) is grouped like the
 game's: Magazines (incl. the few `magAttach_N` pouches), Utility (utility
