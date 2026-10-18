@@ -4,6 +4,7 @@
 library;
 
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
@@ -192,4 +193,26 @@ final entityPictureProvider = FutureProvider.family<File?, ({EntityKind kind, St
   final url = (await catalog.pictures(key.kind, [key.id]))[key.id];
   if (url == null) return null;
   return (await ref.watch(diskImageCacheProvider.future)).file(url);
+});
+
+/// What the Hangar's banner says about a ship: its maker and role, and its
+/// own measures (crew, cargo, speed, hull, insurance).
+final shipBannerProvider =
+    FutureProvider.family<({ShipInfo? info, Map<Measure, MeasureValue> stats}), String>((ref, shipId) async {
+  final catalog = await ref.watch(hangarCatalogProvider.future);
+  if (catalog == null) return (info: null, stats: const <Measure, MeasureValue>{});
+  return (info: await catalog.shipInfo(shipId), stats: await catalog.shipStats(shipId));
+});
+
+/// A ship's photo and its size in pixels, read from the file's header (no
+/// full decode), so the banner never shows it larger than it is. Null with
+/// no photo; an unreadable file is an error, and the banner shows none.
+final shipPhotoProvider = FutureProvider.family<({File file, int width, int height})?, String>((ref, shipId) async {
+  final file = await ref.watch(entityPictureProvider((kind: EntityKind.ship, id: shipId)).future);
+  if (file == null) return null;
+  final buffer = await ui.ImmutableBuffer.fromUint8List(await file.readAsBytes());
+  final descriptor = await ui.ImageDescriptor.encoded(buffer);
+  final size = (file: file, width: descriptor.width, height: descriptor.height);
+  descriptor.dispose();
+  return size;
 });

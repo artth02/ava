@@ -1267,6 +1267,60 @@ abstract class AppL10n {
   /// **'Nickname'**
   String get hangarNickname;
 
+  /// Hint in the banner's inline nickname field.
+  ///
+  /// In en, this message translates to:
+  /// **'+ nickname'**
+  String get hangarNicknameAdd;
+
+  /// No description provided for @hangarShipOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{index} of {count}'**
+  String hangarShipOf(int index, int count);
+
+  /// A ship with none of the pilot's parts fitted.
+  ///
+  /// In en, this message translates to:
+  /// **'stock'**
+  String get hangarStockShip;
+
+  /// No description provided for @hangarPartsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 part changed} other{{count} parts changed}}'**
+  String hangarPartsChanged(int count);
+
+  /// No description provided for @hangarSpecCrew.
+  ///
+  /// In en, this message translates to:
+  /// **'Crew'**
+  String get hangarSpecCrew;
+
+  /// No description provided for @hangarSpecCargo.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo'**
+  String get hangarSpecCargo;
+
+  /// No description provided for @hangarSpecScm.
+  ///
+  /// In en, this message translates to:
+  /// **'SCM'**
+  String get hangarSpecScm;
+
+  /// No description provided for @hangarSpecHull.
+  ///
+  /// In en, this message translates to:
+  /// **'Hull'**
+  String get hangarSpecHull;
+
+  /// No description provided for @hangarSpecInsurance.
+  ///
+  /// In en, this message translates to:
+  /// **'Insurance'**
+  String get hangarSpecInsurance;
+
   /// No description provided for @hangarResetStock.
   ///
   /// In en, this message translates to:

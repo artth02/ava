@@ -424,6 +424,28 @@
   "hangarPickShip": "Pick a ship to see its loadout.",
   "@hangarPickShip": {},
   "hangarNickname": "Nickname",
+  "hangarNicknameAdd": "+ nickname",
+  "@hangarNicknameAdd": {"description": "Hint in the banner's inline nickname field."},
+  "hangarShipOf": "{index} of {count}",
+  "@hangarShipOf": {
+    "placeholders": { "index": { "type": "int" }, "count": { "type": "int" } }
+  },
+  "hangarStockShip": "stock",
+  "@hangarStockShip": {"description": "A ship with none of the pilot's parts fitted."},
+  "hangarPartsChanged": "{count, plural, =1{1 part changed} other{{count} parts changed}}",
+  "@hangarPartsChanged": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "hangarSpecCrew": "Crew",
+  "@hangarSpecCrew": {},
+  "hangarSpecCargo": "Cargo",
+  "@hangarSpecCargo": {},
+  "hangarSpecScm": "SCM",
+  "@hangarSpecScm": {},
+  "hangarSpecHull": "Hull",
+  "@hangarSpecHull": {},
+  "hangarSpecInsurance": "Insurance",
+  "@hangarSpecInsurance": {},
   "@hangarNickname": {},
   "hangarResetStock": "Reset to stock",
   "@hangarResetStock": {},

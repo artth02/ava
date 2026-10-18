@@ -26,6 +26,14 @@ class PartOption {
   final double? price;
 }
 
+/// A ship's maker and role, as the banner names it.
+class ShipInfo {
+  const ShipInfo({this.maker, required this.role});
+
+  final String? maker;
+  final String role;
+}
+
 abstract interface class HangarCatalog implements ProfileCatalog {
   /// Things of [kind] whose name contains every word of [query] (all of
   /// them for a blank query), names starting with it first, at most
@@ -55,6 +63,10 @@ abstract interface class HangarCatalog implements ProfileCatalog {
   /// A ship's own measures: its power pools, armor multipliers, the turrets
   /// its pilot can slave, and its published stock totals.
   Future<Map<Measure, MeasureValue>> shipStats(String shipId);
+
+  /// Who makes the ship and what it's for ("Gatac", "Light fighter"), for
+  /// the Hangar's banner; null for a ship the corpus doesn't have.
+  Future<ShipInfo?> shipInfo(String shipId);
 
   /// What crafting quality does to each of [itemIds] (its blueprint's
   /// [Measure.qualityModifiers]); an item no blueprint makes, or one whose

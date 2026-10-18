@@ -214,6 +214,16 @@ class DriftHangarCatalog extends DriftProfileCatalog implements HangarCatalog {
       (await _db.attributesOf(EntityKind.ship, [shipId]))[shipId] ?? const {};
 
   @override
+  Future<ShipInfo?> shipInfo(String shipId) async {
+    final ship = await (_db.select(_db.ships)..where((t) => t.id.equals(shipId))).getSingleOrNull();
+    if (ship == null) return null;
+    final maker = ship.manufacturerId == null
+        ? null
+        : await (_db.select(_db.manufacturers)..where((t) => t.id.equals(ship.manufacturerId!))).getSingleOrNull();
+    return ShipInfo(maker: maker?.name, role: ship.role);
+  }
+
+  @override
   Future<Map<String, List<QualityModifier>>> qualityModifiers(Iterable<String> itemIds) async {
     final ids = itemIds.toSet();
     if (ids.isEmpty) return const {};

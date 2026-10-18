@@ -500,9 +500,9 @@ subtree, and a swapped mount brings its own ports (`itemPorts`, paths put
 under the mount's) with what they ship with; the editor, `LearnFromPilot`'s
 fits and "what's on my Gladius?" all read it. Fitting a new part drops the
 pilot's parts under the old one (`FitParts`), `ClearFittings` is back to
-stock. The Ships tab is three columns: the pilot's ships (with their
-photos), then the editor (`ShipEditor`): the ship's photo, name and
-nickname over its parts **grouped by type** (`groupSlots`/`PartGroup`:
+stock. The Hangar's top bar holds the section pills on the right and, on Ships, the `ShipSwitcher` on the left (the open ship's photo, name and "1 of 2"; a tap lists every ship and "Add a ship"). The Ships tab is full width (design C): the
+editor (`ShipEditor`): a banner (the ship's photo on the right at its own pixel width at most, never scaled up (`shipPhotoProvider` reads its size from the file header), covering the height and fading in from the left; its maker and role from `HangarCatalog.shipInfo`, name, inline
+nickname, spec chips (crew, cargo, SCM, quantum, hull, insurance) and Reset to stock / Remove) over its parts **grouped by type** (`groupSlots`/`PartGroup`:
 weapons, turrets by the API's turret categories, missiles, shields, power,
 coolers, quantum, radar, mining/salvage/tractor, countermeasures/EMP,
 other; a top-level port's group holds the slots under it) in as many

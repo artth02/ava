@@ -3,6 +3,8 @@
 /// the parts that fit).
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,6 +50,30 @@ String _size(PortSpec p) {
   return lo == null || lo == hi ? 'S$hi' : 'S$lo-$hi';
 }
 
+/// The ship the Ships tab shows: the one picked, or the first by name when
+/// none (or a removed one) is.
+String? openShipId(PilotSnapshot pilot, String? chosen) {
+  final ships = [...pilot.ships]..sort((a, b) => a.name.compareTo(b.name));
+  return ships.any((s) => s.id == chosen) ? chosen : ships.firstOrNull?.id;
+}
+
+/// Asks which ship, adds it and opens it.
+Future<void> addShip(BuildContext context, WidgetRef ref) async {
+  final l10n = AppL10n.of(context);
+  final ship = await showEntitySearch(context, kind: EntityKind.ship, title: l10n.hangarAddShip);
+  if (ship == null) return;
+  await ref.read(hangarEditProvider)(
+    [AddShip(shipId: ship.id, name: ship.name)],
+    '${_a(ship.name)} ${ship.name} added',
+  );
+  final repo = await ref.read(pilotProfileRepositoryProvider.future);
+  final added = (await repo.snapshot()).shipsOf(ship.id).firstOrNull;
+  if (added != null) ref.read(selectedOwnedShipProvider.notifier).state = added.id;
+}
+
+/// The Ships tab: the open ship's banner, parts, readout and pips, full
+/// width. Which ship is open is the [ShipSwitcher]'s, in the Hangar's top
+/// bar.
 class HangarShipsTab extends ConsumerWidget {
   const HangarShipsTab({super.key});
 
@@ -55,123 +81,115 @@ class HangarShipsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
     final pilot = ref.watch(pilotSnapshotProvider).value ?? PilotSnapshot.empty;
-    final chosen = ref.watch(selectedOwnedShipProvider);
-    final ships = [...pilot.ships]..sort((a, b) => a.name.compareTo(b.name));
-    // The one picked, or the first when none (or a removed one) is.
-    final open = ships.any((s) => s.id == chosen) ? chosen : ships.firstOrNull?.id;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          width: 240,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.add, size: 18),
-                  label: Text(l10n.hangarAddShip),
-                  onPressed: () => _addShip(context, ref),
-                ),
-              ),
-              Expanded(
-                child: ships.isEmpty
-                    ? HangarEmpty(l10n.hangarNoShips)
-                    : ListView(
-                        children: [
-                          for (final s in ships)
-                            _ShipTile(
-                              ship: s,
-                              selected: s.id == open,
-                              own: pilot.fittingsOf(s.id).length,
-                              onTap: () => ref.read(selectedOwnedShipProvider.notifier).state = s.id,
-                            ),
-                        ],
-                      ),
-              ),
-              const PictureCredit(padding: EdgeInsets.all(12)),
-            ],
-          ),
+    final open = openShipId(pilot, ref.watch(selectedOwnedShipProvider));
+    if (open == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            HangarEmpty(l10n.hangarNoShips),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(l10n.hangarAddShip),
+              onPressed: () => addShip(context, ref),
+            ),
+          ],
         ),
-        VerticalDivider(width: 1, color: AvaTheme.dividerLow),
-        Expanded(
-          child: open == null ? HangarEmpty(l10n.hangarPickShip) : ShipEditor(ownedShipId: open),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _addShip(BuildContext context, WidgetRef ref) async {
-    final l10n = AppL10n.of(context);
-    final ship = await showEntitySearch(context, kind: EntityKind.ship, title: l10n.hangarAddShip);
-    if (ship == null) return;
-    await ref.read(hangarEditProvider)(
-      [AddShip(shipId: ship.id, name: ship.name)],
-      '${_a(ship.name)} ${ship.name} added',
-    );
-    final repo = await ref.read(pilotProfileRepositoryProvider.future);
-    final added = (await repo.snapshot()).shipsOf(ship.id).firstOrNull;
-    if (added != null) ref.read(selectedOwnedShipProvider.notifier).state = added.id;
+      );
+    }
+    return ShipEditor(ownedShipId: open);
   }
 }
 
-class _ShipTile extends StatelessWidget {
-  const _ShipTile({required this.ship, required this.selected, required this.own, required this.onTap});
-
-  final OwnedShip ship;
-  final bool selected;
-
-  /// Parts the pilot fitted on it.
-  final int own;
-  final VoidCallback onTap;
+/// The open ship as a chip (its photo, name, "1 of 2"); a tap lists every
+/// ship to switch to, and "Add a ship". With no ships, just the add button.
+class ShipSwitcher extends ConsumerWidget {
+  const ShipSwitcher({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
-    return Material(
-      color: selected ? AvaTheme.accent.withValues(alpha: 0.08) : Colors.transparent,
-      child: InkWell(
-        mouseCursor: AvaTheme.clickable,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              EntityPicture(kind: EntityKind.ship, id: ship.shipId, width: 56, height: 36),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(ship.nickname ?? ship.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: selected ? AvaTheme.accent : null)),
-                    if (ship.nickname != null || own > 0)
-                      Text(
-                        [
-                          if (ship.nickname != null) ship.name,
-                          if (own > 0) '$own ${l10n.hangarYours.toLowerCase()}',
-                        ].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: AvaTheme.textDim, fontSize: 11.5),
-                      ),
-                  ],
-                ),
+    final pilot = ref.watch(pilotSnapshotProvider).value ?? PilotSnapshot.empty;
+    final ships = [...pilot.ships]..sort((a, b) => a.name.compareTo(b.name));
+    final open = openShipId(pilot, ref.watch(selectedOwnedShipProvider));
+    if (open == null) {
+      return OutlinedButton.icon(
+        icon: const Icon(Icons.add, size: 18),
+        label: Text(l10n.hangarAddShip),
+        onPressed: () => addShip(context, ref),
+      );
+    }
+    final index = ships.indexWhere((s) => s.id == open);
+    final current = ships[index];
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, 6),
+      menuChildren: [
+        for (final s in ships)
+          MenuItemButton(
+            leadingIcon: EntityPicture(kind: EntityKind.ship, id: s.shipId, width: 64, height: 36),
+            onPressed: () => ref.read(selectedOwnedShipProvider.notifier).state = s.id,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s.nickname ?? s.name,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600, color: s.id == open ? AvaTheme.accent : null)),
+                  Text(
+                    [
+                      if (s.nickname != null) s.name,
+                      switch (pilot.fittingsOf(s.id).length) {
+                        0 => l10n.hangarStockShip,
+                        final n => l10n.hangarPartsChanged(n),
+                      },
+                    ].join(' · '),
+                    style: TextStyle(color: AvaTheme.textDim, fontSize: 11.5),
+                  ),
+                ],
               ),
-            ],
+            ),
+          ),
+        const Divider(height: 1),
+        MenuItemButton(
+          leadingIcon: Icon(Icons.add, color: AvaTheme.accent),
+          onPressed: () => addShip(context, ref),
+          child: Text(l10n.hangarAddShip, style: TextStyle(color: AvaTheme.accent, fontWeight: FontWeight.w600)),
+        ),
+      ],
+      builder: (context, controller, _) => Material(
+        color: AvaTheme.surfaceHi,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: AvaTheme.accent.withValues(alpha: 0.5)),
+        ),
+        child: InkWell(
+          mouseCursor: AvaTheme.clickable,
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => controller.isOpen ? controller.close() : controller.open(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                EntityPicture(kind: EntityKind.ship, id: current.shipId, width: 64, height: 36),
+                const SizedBox(width: 10),
+                Text(current.nickname ?? current.name,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
+                const SizedBox(width: 8),
+                Text(l10n.hangarShipOf(index + 1, ships.length),
+                    style: TextStyle(color: AvaTheme.textDim, fontSize: 11.5)),
+                const SizedBox(width: 4),
+                Icon(Icons.expand_more, size: 18, color: AvaTheme.textDim),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 }
-
 
 /// What a top-level port is, for grouping the loadout by type.
 enum PartGroup { weapons, turrets, missiles, shields, power, coolers, quantum, radar, utility, defense, other }
@@ -357,7 +375,9 @@ class ShipEditor extends ConsumerWidget {
   }
 }
 
-/// The ship's photo, its name, the nickname, and back-to-stock / remove.
+/// The open ship as a banner: its photo across the width, darkened from the
+/// left under its maker, name, nickname and role; its specs as chips at
+/// the foot, with Reset to stock and Remove beside them.
 class _ShipHeader extends ConsumerWidget {
   const _ShipHeader({required this.view});
 
@@ -368,59 +388,179 @@ class _ShipHeader extends ConsumerWidget {
     final l10n = AppL10n.of(context);
     final ship = view.ship;
     final edit = ref.read(hangarEditProvider);
-    final anyFitted = view.slots.any((s) => s.fitted);
-    return LayoutBuilder(builder: (context, box) {
-      final photoW = (box.maxWidth * 0.42).clamp(220.0, 420.0);
-      final details = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(ship.name.toUpperCase(),
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
-          const SizedBox(height: 10),
-          _NicknameField(
-            key: ValueKey(ship.id),
-            initial: ship.nickname,
-            onSave: (name) => edit(
-              [RenameShip(ownedShipId: ship.id, nickname: name)],
-              name == null || name.trim().isEmpty
-                  ? 'the ${ship.name} nickname cleared'
-                  : 'the ${ship.name} named ${name.trim()}',
+    final changed = view.slots.where((s) => s.fitted).length;
+    final banner = ref.watch(shipBannerProvider(ship.shipId)).value;
+    final info = banner?.info;
+    final specs = _shipSpecs(l10n, banner?.stats ?? const {});
+    final photo = ref.watch(shipPhotoProvider(ship.shipId)).value;
+    final buttonStyle = OutlinedButton.styleFrom(
+      backgroundColor: AvaTheme.bg.withValues(alpha: 0.6),
+      side: BorderSide(color: AvaTheme.text.withValues(alpha: 0.3)),
+    );
+    return LayoutBuilder(builder: (context, outer) {
+      final bannerWidth = outer.maxWidth;
+      return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 230),
+        child: Stack(
+          children: [
+            Positioned.fill(child: ColoredBox(color: AvaTheme.surfaceHi)),
+            // The photo on the right at its own pixel width at most (never
+            // scaled up, so never blurred on a wide screen), covering the
+            // banner's height (a crop, never a stretch), fading in from the
+            // left under the words.
+            if (photo != null)
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (rect) => const LinearGradient(
+                      colors: [Color(0x00000000), Color(0x59000000), Color(0xFF000000)],
+                      stops: [0, 0.22, 0.55],
+                    ).createShader(rect),
+                    child: Image.file(
+                      photo.file,
+                      width: math.min(photo.width / MediaQuery.devicePixelRatioOf(context), bannerWidth),
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.medium,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+              ),
+            // The card's colour from the left: invisible on the card, it keeps
+            // the words readable where a narrow banner puts the photo under them.
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AvaTheme.surfaceHi.withValues(alpha: 0.96),
+                      AvaTheme.surfaceHi.withValues(alpha: 0.78),
+                      AvaTheme.surfaceHi.withValues(alpha: 0),
+                    ],
+                    stops: const [0, 0.4, 0.78],
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 4,
-            children: [
-              TextButton.icon(
-                icon: const Icon(Icons.restart_alt, size: 18),
-                label: Text(l10n.hangarResetStock),
-                onPressed: anyFitted
-                    ? () => edit([ClearFittings(ownedShipId: ship.id)], 'the ${ship.name} back to stock')
-                    : null,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (info?.maker case final maker?)
+                    Text(maker.toUpperCase(),
+                        style: TextStyle(color: AvaTheme.textDim, fontSize: 11, letterSpacing: 1.4)),
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(ship.name.toUpperCase(),
+                          style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: 1.6)),
+                      _NicknameField(
+                        key: ValueKey(ship.id),
+                        initial: ship.nickname,
+                        onSave: (name) => edit(
+                          [RenameShip(ownedShipId: ship.id, nickname: name)],
+                          name == null || name.trim().isEmpty
+                              ? 'the ${ship.name} nickname cleared'
+                              : 'the ${ship.name} named ${name.trim()}',
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    [
+                      if (info != null) info.role,
+                      changed == 0 ? l10n.hangarStockShip : l10n.hangarPartsChanged(changed),
+                    ].join(' · '),
+                    style: TextStyle(color: AvaTheme.textDim, fontSize: 13),
+                  ),
+                  const SizedBox(height: 28),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    children: [
+                      for (final (label, value) in specs) _SpecChip(label: label, value: value),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            style: buttonStyle,
+                            icon: const Icon(Icons.restart_alt, size: 18),
+                            label: Text(l10n.hangarResetStock),
+                            onPressed: changed > 0
+                                ? () => edit([ClearFittings(ownedShipId: ship.id)], 'the ${ship.name} back to stock')
+                                : null,
+                          ),
+                          OutlinedButton.icon(
+                            style: buttonStyle.copyWith(
+                              side: WidgetStatePropertyAll(BorderSide(color: AvaTheme.danger.withValues(alpha: 0.5))),
+                            ),
+                            icon: Icon(Icons.delete_outline, size: 18, color: AvaTheme.danger),
+                            label: Text(l10n.hangarRemoveShip, style: TextStyle(color: AvaTheme.danger)),
+                            onPressed: () => edit([RemoveShip(ship.id)], '${ship.name} removed'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const PictureCredit(padding: EdgeInsets.only(top: 10), ships: true),
+                ],
               ),
-              TextButton.icon(
-                icon: Icon(Icons.delete_outline, size: 18, color: AvaTheme.danger),
-                label: Text(l10n.hangarRemoveShip, style: TextStyle(color: AvaTheme.danger)),
-                onPressed: () => edit([RemoveShip(ship.id)], '${ship.name} removed'),
-              ),
-            ],
-          ),
-        ],
-      );
-      final photo = EntityPicture(kind: EntityKind.ship, id: ship.shipId, width: photoW, height: photoW * 9 / 16);
-      if (box.maxWidth < 560) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          EntityPicture(kind: EntityKind.ship, id: ship.shipId, width: box.maxWidth, height: box.maxWidth * 9 / 16),
-          const SizedBox(height: 14),
-          details,
-        ]);
-      }
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [photo, const SizedBox(width: 20), Expanded(child: details)],
-      );
+            ),
+          ],
+        ),
+      ),
+    );
     });
   }
+}
+
+/// The banner's specs, those the corpus has: crew, cargo, SCM speed,
+/// quantum speed, hull, insurance claim time.
+List<(String, String)> _shipSpecs(AppL10n l10n, Map<Measure, MeasureValue> s) {
+  double? n(Measure m) => s[m]?.number;
+  String whole(double v) => hangarNumber(v.roundToDouble());
+  return [
+    if (n(Measure.crewMax) case final v?) (l10n.hangarSpecCrew, whole(v)),
+    if (n(Measure.cargoScu) case final v? when v > 0) (l10n.hangarSpecCargo, '${whole(v)} SCU'),
+    if (n(Measure.speedScm) case final v?) (l10n.hangarSpecScm, '${whole(v)} m/s'),
+    if (n(Measure.quantumSpeed) case final v?) (l10n.hangarStatQuantum, '${whole(v / 1e6)} Mm/s'),
+    if (n(Measure.hullHp) case final v?) (l10n.hangarSpecHull, whole(v)),
+    if (n(Measure.insuranceClaim) case final v?)
+      (l10n.hangarSpecInsurance, v >= 60 ? '${hangarNumber((v / 6).round() / 10)} h' : '${whole(v)} min'),
+  ];
+}
+
+class _SpecChip extends StatelessWidget {
+  const _SpecChip({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: AvaTheme.bg.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AvaTheme.textDim.withValues(alpha: 0.18)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label.toUpperCase(), style: TextStyle(color: AvaTheme.textDim, fontSize: 10, letterSpacing: 1.2)),
+            Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          ],
+        ),
+      );
 }
 
 /// The groups in as many columns as [width] holds, each group going to the
@@ -602,16 +742,23 @@ class _NicknameFieldState extends State<_NicknameField> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 260,
+        width: 220,
         child: Focus(
           onFocusChange: (has) {
             if (!has) _save();
           },
           child: TextField(
             controller: _controller,
+            // Inline beside the name: a dashed line, no box.
+            style: const TextStyle(fontSize: 15),
             decoration: InputDecoration(
               isDense: true,
-              hintText: AppL10n.of(context).hangarNickname,
+              filled: false,
+              hintText: AppL10n.of(context).hangarNicknameAdd,
+              border: UnderlineInputBorder(borderSide: BorderSide(color: AvaTheme.textDim.withValues(alpha: 0.4))),
+              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AvaTheme.textDim.withValues(alpha: 0.4))),
+              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AvaTheme.accent)),
+              contentPadding: const EdgeInsets.symmetric(vertical: 6),
             ),
             onSubmitted: (_) => _save(),
           ),

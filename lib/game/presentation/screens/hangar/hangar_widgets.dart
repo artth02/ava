@@ -85,15 +85,20 @@ class EntityPicture extends ConsumerWidget {
 }
 
 /// Where the pictures come from, while they're shown (the Hangar's ship
-/// list, the Loadout's stats).
+/// banner, the Loadout's stats).
 class PictureCredit extends ConsumerWidget {
-  const PictureCredit({super.key, this.padding = EdgeInsets.zero});
+  const PictureCredit({super.key, this.padding = EdgeInsets.zero, this.ships = false});
 
   final EdgeInsets padding;
 
+  /// Credits a ship photo: shown while ship pictures are on, whatever the
+  /// other pictures' setting.
+  final bool ships;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(showPicturesProvider)) return const SizedBox.shrink();
+    final on = ships ? ref.watch(shipPicturesProvider) : ref.watch(showPicturesProvider);
+    if (!on) return const SizedBox.shrink();
     final credit = ref.watch(corpusMetaProvider).value?['imageAttribution'];
     if (credit == null) return const SizedBox.shrink();
     return Padding(

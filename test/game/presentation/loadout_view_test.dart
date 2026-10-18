@@ -133,6 +133,9 @@ class _Catalog implements HangarCatalog {
   Future<Map<Measure, MeasureValue>> shipStats(String shipId) async => const {};
 
   @override
+  Future<ShipInfo?> shipInfo(String shipId) async => null;
+
+  @override
   Future<Map<String, List<QualityModifier>>> qualityModifiers(Iterable<String> itemIds) async => const {};
 
   @override

@@ -657,6 +657,43 @@ class AppL10nEn extends AppL10n {
   String get hangarNickname => 'Nickname';
 
   @override
+  String get hangarNicknameAdd => '+ nickname';
+
+  @override
+  String hangarShipOf(int index, int count) {
+    return '$index of $count';
+  }
+
+  @override
+  String get hangarStockShip => 'stock';
+
+  @override
+  String hangarPartsChanged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parts changed',
+      one: '1 part changed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get hangarSpecCrew => 'Crew';
+
+  @override
+  String get hangarSpecCargo => 'Cargo';
+
+  @override
+  String get hangarSpecScm => 'SCM';
+
+  @override
+  String get hangarSpecHull => 'Hull';
+
+  @override
+  String get hangarSpecInsurance => 'Insurance';
+
+  @override
   String get hangarResetStock => 'Reset to stock';
 
   @override

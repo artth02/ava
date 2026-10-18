@@ -12,6 +12,7 @@ import 'package:ava/game/domain/profile/hangar_catalog.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_quality.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_lists.dart';
+import 'package:ava/game/presentation/screens/hangar/hangar_screen.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_ships_tab.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_widgets.dart';
 import 'package:ava/game/presentation/widgets/item_glyph_icon.dart';
@@ -153,6 +154,10 @@ class _Catalog implements HangarCatalog {
           else if (id == 'Gatling_S3')
             id: {Measure.powerDraw: MeasureValue.number(0.1), Measure.dps: MeasureValue.number(853.3)},
       };
+
+  @override
+  Future<ShipInfo?> shipInfo(String shipId) async =>
+      shipId == 'AEGS_Gladius' ? const ShipInfo(maker: 'Aegis Dynamics', role: 'Light fighter') : null;
 
   @override
   Future<Map<Measure, MeasureValue>> shipStats(String shipId) async =>
@@ -512,6 +517,33 @@ void main() {
     testWidgets('no ships: says how to add one', (tester) async {
       await pump(tester, const HangarShipsTab());
       expect(find.textContaining('I bought a Gladius'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Add a ship'), findsOneWidget);
+    });
+
+    testWidgets('the banner: maker, name, role and whether it is stock', (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      expect(find.text('AEGIS DYNAMICS'), findsOneWidget);
+      expect(find.text('GLADIUS'), findsOneWidget);
+      expect(find.text('Light fighter · stock'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Remove ship'), findsOneWidget);
+    });
+
+    testWidgets('the switcher: the open ship, "1 of 2", a tap lists them all and Add a ship',
+        (tester) async {
+      final shiv = OwnedShip(id: 'own-2', shipId: 'GLSN_Shiv', name: 'Shiv', addedAt: DateTime.utc(2026, 9, 29));
+      await pump(tester, const HangarView(), pilot: PilotSnapshot(ships: [_gladius, shiv]));
+      final chip = find.byType(ShipSwitcher);
+      expect(find.descendant(of: chip, matching: find.text('Gladius')), findsOneWidget);
+      expect(find.descendant(of: chip, matching: find.text('1 of 2')), findsOneWidget);
+
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'Add a ship'), findsOneWidget);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Shiv'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: chip, matching: find.text('Shiv')), findsOneWidget);
+      expect(find.descendant(of: chip, matching: find.text('2 of 2')), findsOneWidget);
+      expect(find.text('SHIV'), findsOneWidget, reason: 'the banner follows');
     });
   });
 

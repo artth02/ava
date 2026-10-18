@@ -35,18 +35,29 @@ class HangarView extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // The open ship's switcher on the left (Ships only), the sections on
+        // the right; narrow, the sections wrap under it.
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
           child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
             children: [
-              for (final t in HangarTab.values)
-                _SectionPill(
-                  label: labels[t]!,
-                  selected: tab == t,
-                  onTap: () => ref.read(hangarTabProvider.notifier).state = t,
-                ),
+              if (tab == HangarTab.ships) const ShipSwitcher() else const SizedBox(height: 44),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  for (final t in HangarTab.values)
+                    _SectionPill(
+                      label: labels[t]!,
+                      selected: tab == t,
+                      onTap: () => ref.read(hangarTabProvider.notifier).state = t,
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -73,8 +84,7 @@ class HangarView extends ConsumerWidget {
   }
 }
 
-/// A Hangar section switch: a small pill, so it doesn't read as a fourth
-/// tab of the conversation area above it.
+/// A Hangar section switch: a pill, filled when open.
 class _SectionPill extends StatelessWidget {
   const _SectionPill({required this.label, required this.selected, required this.onTap});
 
@@ -83,21 +93,25 @@ class _SectionPill extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: selected ? AvaTheme.accent.withValues(alpha: 0.14) : AvaTheme.surfaceHi,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          mouseCursor: AvaTheme.clickable,
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: selected ? AvaTheme.accent : AvaTheme.textDim,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+  Widget build(BuildContext context) => Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+          color: selected ? AvaTheme.accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            mouseCursor: AvaTheme.clickable,
+            borderRadius: BorderRadius.circular(999),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: selected ? AvaTheme.bg : AvaTheme.textDim,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
