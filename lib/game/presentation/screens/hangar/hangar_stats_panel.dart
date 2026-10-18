@@ -44,59 +44,20 @@ class ShipReadout extends ConsumerWidget {
     final stats = ref.watch(loadoutStatsProvider(ownedShipId));
     if (stats == null) return const SizedBox.shrink();
     final quantum = stats.mode == PowerMode.quantum;
-    final cooling = stats.coolingFraction;
-    final tiles = [
-      _Tile(
-        icon: const _Glyph(ItemGlyph.shipWeapon),
-        label: l10n.hangarStatDps,
-        value: _num1(stats.dps),
-        sub: l10n.hangarAlphaSustained(_num1(stats.alpha), _num1(stats.dpsSustained)),
-      ),
-      _Tile(
-        icon: const _Glyph(ItemGlyph.cooler),
-        label: l10n.hangarStatCooling,
-        value: stats.coolingGenerated == 0 ? '—' : '${(cooling * 100).round()}%',
-        sub: '${l10n.hangarUsedOf(_num1(stats.coolingUsed), _num1(stats.coolingGenerated))} · '
-            '${stats.overCooling ? l10n.hangarCoolingOver : l10n.hangarCoolingOk}',
-        fill: stats.coolingGenerated == 0 ? null : cooling,
-        warn: stats.overCooling,
-      ),
-      _Tile(icon: const _Signature('em'), label: l10n.hangarStatEm, value: hangarNumber(stats.em), sub: l10n.hangarSigEm),
-      _Tile(icon: const _Signature('ir'), label: l10n.hangarStatIr, value: hangarNumber(stats.ir), sub: l10n.hangarSigIr),
-      _Tile(
-        icon: const _Signature('cs'),
-        label: l10n.hangarStatCs,
-        value: stats.crossSection == null ? '—' : hangarNumber(stats.crossSection!.roundToDouble()),
-        sub: stats.crossSection == null ? l10n.hangarNotInData : l10n.hangarSigCs,
-      ),
-      _Tile(
-        icon: const _Glyph(ItemGlyph.radar),
-        label: l10n.hangarStatAimAssist,
-        value: stats.aimAssistMax == null ? '—' : '${hangarNumber(stats.aimAssistMax!.roundToDouble())} m',
-        sub: switch (stats.aimAssistMin) {
-          _ when stats.aimAssistMax == null => l10n.hangarNotInData,
-          final min? => l10n.hangarAimAssistFrom(hangarNumber(min.roundToDouble())),
-          null => null,
-        },
-      ),
-      _Tile(
-        icon: const _Glyph(ItemGlyph.shield),
-        label: l10n.hangarStatShields,
-        value: quantum ? l10n.hangarShieldsOff : '${hangarNumber(stats.shieldHp)} HP',
-        sub: quantum ? l10n.hangarModeQuantum : l10n.hangarRegen(_num1(stats.shieldRegen)),
-      ),
-      if (stats.quantumSpeed case final speed?)
-        _Tile(
-            icon: const _Glyph(ItemGlyph.quantumDrive),
-            label: l10n.hangarStatQuantum, value: '${hangarNumber((speed / 1000).roundToDouble())} km/s'),
-      if (stats.missiles > 0)
-        _Tile(
-          icon: const _Glyph(ItemGlyph.missile),
-          label: l10n.hangarStatMissiles,
-          value: '${stats.missiles}',
-          sub: l10n.hangarDamage(hangarNumber(stats.missileDamage)),
-        ),
-    ];
+    // Past 100% when the heat outruns the coolers. With every cooler off
+    // there is nothing to divide by, so the heat is set against what the
+    // coolers make with every pip on, and the line says they are off.
+    final coolersOff = stats.coolingGenerated == 0 && stats.coolingCapacity > 0;
+    final against = coolersOff ? stats.coolingCapacity : stats.coolingGenerated;
+    final load = against > 0 ? stats.coolingUsed / against : null;
+    final coolingText = switch (load) {
+      final l? => '${hangarNumber((l * 100).roundToDouble())}%',
+      null when stats.coolingUsed > 0 => '∞%', // no cooler at all
+      null => '—',
+    };
+    final reach = stats.aimAssistMax;
+    final speed = stats.quantumSpeed;
+    final spool = stats.quantumSpool;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: _card(),
@@ -105,16 +66,83 @@ class ShipReadout extends ConsumerWidget {
         children: [
           _heading(l10n.hangarReadoutTitle),
           const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, box) {
-              final columns = (box.maxWidth / 150).floor().clamp(1, 4);
-              final w = (box.maxWidth - (columns - 1) * 14) / columns;
-              return Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                children: [for (final t in tiles) SizedBox(width: w, child: t)],
-              );
+          // The signatures on one line, as the game's power screen shows them.
+          // Always one line: each shrinks a little in a narrow card.
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final (kind, value, label) in [
+                ('ir', stats.ir, l10n.hangarStatIr),
+                ('em', stats.em, l10n.hangarStatEm),
+                ('cs', stats.crossSection, l10n.hangarStatCs),
+              ])
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _Signal(kind: kind, value: value, label: label),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: AvaTheme.textDim.withValues(alpha: 0.16)),
+          const SizedBox(height: 12),
+          _BarRow(
+            icon: const _Glyph(ItemGlyph.cooler),
+            label: l10n.hangarStatCooling,
+            fill: load ?? (stats.coolingUsed > 0 ? 1 : 0),
+            value: coolingText,
+            warn: stats.overCooling,
+            sub: '${l10n.hangarUsedOf(_num1(stats.coolingUsed), _num1(against))} · '
+                '${coolersOff ? l10n.hangarCoolersOff : stats.overCooling ? l10n.hangarCoolingOver : l10n.hangarCoolingOk}',
+          ),
+          const SizedBox(height: 10),
+          _BarRow(
+            icon: const _Glyph(ItemGlyph.radar),
+            label: l10n.hangarStatAimAssist,
+            fill: reach == null ? 0 : reach / kAimAssistBarScale,
+            value: reach == null ? '—' : '${hangarNumber(reach.roundToDouble())} m',
+            sub: switch (stats.aimAssistMin) {
+              _ when reach == null => l10n.hangarNotInData,
+              final min? => l10n.hangarAimAssistFrom(hangarNumber(min.roundToDouble())),
+              null => null,
             },
+          ),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: AvaTheme.textDim.withValues(alpha: 0.16)),
+          const SizedBox(height: 12),
+          // Shields and quantum side by side; the one the mode runs is tinted.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _ModeBox(
+                    icon: const _Glyph(ItemGlyph.shield),
+                    label: l10n.hangarStatShields,
+                    live: !quantum,
+                    value: quantum ? l10n.hangarShieldsOff : hangarNumber(stats.shieldHp),
+                    unit: quantum ? null : 'HP',
+                    sub: quantum ? l10n.hangarShieldsOffSub : l10n.hangarRegen(_num1(stats.shieldRegen)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _ModeBox(
+                    icon: const _Glyph(ItemGlyph.quantumDrive),
+                    label: l10n.hangarStatQuantum,
+                    live: quantum,
+                    value: speed == null ? '—' : hangarNumber((speed / 1e6).roundToDouble()),
+                    unit: speed == null ? null : 'Mm/s',
+                    sub: switch (spool) {
+                      _ when speed == null => l10n.hangarNotInData,
+                      final s? => l10n.hangarQuantumSpool(_num1(s)),
+                      null => null,
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
           if (stats.unknownParts.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -126,52 +154,110 @@ class ShipReadout extends ConsumerWidget {
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({this.icon, required this.label, required this.value, this.sub, this.fill, this.warn = false});
+/// How far the strongest radar in the game reaches with aim assist
+/// (measured on the corpus, 2026-10-18: 569 to 5,313 m over 63 radars): a
+/// full aim assist bar.
+const kAimAssistBarScale = 5313.0;
 
-  /// The game's icon for the stat, before its label.
-  final Widget? icon;
+/// "7.8k" past a thousand, else the whole number.
+String _compact(double v) =>
+    v >= 1000 ? '${hangarNumber((v / 100).round() / 10)}k' : hangarNumber(v.roundToDouble());
+
+/// One signature: its game icon, the value, its short name.
+class _Signal extends StatelessWidget {
+  const _Signal({required this.kind, required this.value, required this.label});
+
+  /// `ir`, `em` or `cs` (`assets/game/icons/sig_<kind>.svg`).
+  final String kind;
+
+  /// Null: not in the data yet.
+  final double? value;
   final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: '$label ${value == null ? '—' : hangarNumber(value!.roundToDouble())}',
+        excludeSemantics: true,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SvgPicture.asset('assets/game/icons/sig_$kind.svg',
+                width: 20, height: 20, colorFilter: ColorFilter.mode(AvaTheme.accent, BlendMode.srcIn)),
+            const SizedBox(width: 7),
+            Text(value == null ? '—' : _compact(value!),
+                style: const TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+            const SizedBox(width: 5),
+            Text(label, style: TextStyle(color: AvaTheme.textDim, fontSize: 10.5, letterSpacing: 1.2)),
+          ],
+        ),
+      );
+}
+
+/// A stat on a bar: its icon and name, the bar, the value at the end, and
+/// a line under it.
+class _BarRow extends StatelessWidget {
+  const _BarRow({
+    required this.icon,
+    required this.label,
+    required this.fill,
+    required this.value,
+    this.sub,
+    this.warn = false,
+  });
+
+  final Widget icon;
+  final String label;
+
+  /// 0-1; past 1 shows full.
+  final double fill;
   final String value;
   final String? sub;
-
-  /// A bar under the value (share of cooling in use).
-  final double? fill;
   final bool warn;
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              if (icon != null) ...[icon!, const SizedBox(width: 5)],
-              Flexible(
+              icon,
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 92,
                 child: Text(label.toUpperCase(),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: AvaTheme.textDim, fontSize: 10.5, letterSpacing: 1.2)),
               ),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: fill.clamp(0, 1).toDouble(),
+                    minHeight: 6,
+                    color: warn ? AvaTheme.danger : AvaTheme.accent,
+                    backgroundColor: AvaTheme.textDim.withValues(alpha: 0.16),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(value,
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: warn ? AvaTheme.danger : null,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
             ],
           ),
-          const SizedBox(height: 2),
-          Text(value,
-              style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w700, color: warn ? AvaTheme.danger : null)),
-          if (fill != null) ...[
-            const SizedBox(height: 4),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                value: fill!.clamp(0, 1).toDouble(),
-                minHeight: 3,
-                color: warn ? AvaTheme.danger : AvaTheme.accent,
-              ),
-            ),
-          ],
           if (sub != null)
             Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text(sub!, style: TextStyle(color: AvaTheme.textDim, fontSize: 11.5)),
+              padding: const EdgeInsets.only(left: 117, top: 3),
+              child: Text(sub!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
             ),
         ],
       );
@@ -185,17 +271,6 @@ class _Glyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ItemGlyphIcon(glyph, size: 13, color: AvaTheme.textDim);
-}
-
-/// A signature's icon (`assets/game/icons/sig_{em,ir,cs}.svg`, the game's).
-class _Signature extends StatelessWidget {
-  const _Signature(this.kind);
-
-  final String kind;
-
-  @override
-  Widget build(BuildContext context) => SvgPicture.asset('assets/game/icons/sig_$kind.svg',
-      width: 13, height: 13, colorFilter: ColorFilter.mode(AvaTheme.textDim, BlendMode.srcIn));
 }
 
 class _Note extends StatelessWidget {
@@ -245,7 +320,12 @@ class _PowerPipsCardState extends ConsumerState<PowerPipsCard> {
     final glyphs = ref.watch(itemGlyphsProvider).value ?? const {};
     final generated = stats.powerGenerated;
     final free = generated - stats.powerUsed;
-    final columns = [for (final c in stats.consumers) if (c.max > 0) c];
+    // In the game's order; a specialized part (tractor, salvage, mining) last.
+    final drawn = [for (final c in stats.consumers) if (c.max > 0) c];
+    final columns = [...drawn]..sort((a, b) {
+        final byType = _pipRank(a.type) - _pipRank(b.type);
+        return byType != 0 ? byType : drawn.indexOf(a) - drawn.indexOf(b);
+      });
 
     String nameOf(PowerUse c) => c.path == kWeaponPoolPath
         ? l10n.hangarWeaponsPool
@@ -324,14 +404,16 @@ class _PowerPipsCardState extends ConsumerState<PowerPipsCard> {
                     setState(() => _note = null);
                   },
                 ),
-              if (chosen.isNotEmpty)
-                TextButton(
-                  onPressed: () {
-                    ref.read(pipsProvider(key).notifier).state = const {};
-                    setState(() => _note = null);
-                  },
-                  child: Text(l10n.hangarPipsReset),
-                ),
+              // Always there; nothing to undo until a pip is set by hand.
+              TextButton(
+                onPressed: chosen.isEmpty
+                    ? null
+                    : () {
+                        ref.read(pipsProvider(key).notifier).state = const {};
+                        setState(() => _note = null);
+                      },
+                child: Text(l10n.hangarPipsReset),
+              ),
             ],
           ),
           if (generated > 0 && generated <= 80) ...[
@@ -353,8 +435,17 @@ class _PowerPipsCardState extends ConsumerState<PowerPipsCard> {
                     use: c,
                     free: free,
                     name: nameOf(c),
-                    title: c.path == kWeaponPoolPath ? nameOf(c) : widget.labelOf(c.path),
-                    glyph: c.path == kWeaponPoolPath ? ItemGlyph.shipWeapon : glyphs[c.itemId],
+                    title: switch (c.type) {
+                      _ when c.path == kWeaponPoolPath => nameOf(c),
+                      // The flight controller's draw is what the game's power screen calls thrusters.
+                      'FlightController' => l10n.hangarPipThrusters,
+                      _ => widget.labelOf(c.path),
+                    },
+                    glyph: c.path == kWeaponPoolPath
+                        ? ItemGlyph.shipWeapon
+                        : c.type == 'FlightController'
+                            ? ItemGlyph.mainThruster
+                            : glyphs[c.itemId],
                     width: slot,
                     onSet: (v) => setPip(c, v),
                     onToggle: () => toggle(c),
@@ -376,6 +467,18 @@ class _PowerPipsCardState extends ConsumerState<PowerPipsCard> {
     );
   }
 }
+
+/// Where a draw's column stands, as the game's power screen lists them.
+int _pipRank(String type) => switch (type) {
+      'WeaponGun' => 0,
+      'FlightController' => 1,
+      'Shield' => 2,
+      'QuantumDrive' => 3,
+      'Radar' => 4,
+      'LifeSupportGenerator' => 5,
+      'Cooler' => 6,
+      _ => 7,
+    };
 
 /// The plant's output as a row of segments, those in use lit.
 class _PlantSegments extends StatelessWidget {
@@ -595,4 +698,278 @@ class _PipCell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The turrets' share in [DamageCard]: told apart from the pilot's cyan in
+/// lightness as well as hue.
+const _kTurretColor = Color(0xFF5B8DEF);
+
+/// What the ship hits with, as fitted: every gun's DPS or one volley
+/// (burst), split between the pilot's guns and the crew's turrets, then the
+/// ordnance fired at once. A ship with no turrets has no turret row; one
+/// with no bombs, no bomb row.
+class DamageCard extends ConsumerStatefulWidget {
+  const DamageCard({super.key, required this.ownedShipId, required this.parts});
+
+  final String ownedShipId;
+
+  /// The parts on the ship, by id: the guns are named after them.
+  final Map<String, PartOption> parts;
+
+  @override
+  ConsumerState<DamageCard> createState() => _DamageCardState();
+}
+
+class _DamageCardState extends ConsumerState<DamageCard> {
+  bool _burst = false;
+
+  /// "2 × Breakneck S4 Gatling, 1 × Tormenter S3 Repeater".
+  String _guns(List<String> ids) {
+    final counts = <String, int>{};
+    for (final id in ids) {
+      final name = widget.parts[id]?.spec.name ?? id;
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return [for (final e in counts.entries) '${e.value} × ${e.key}'].join(', ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final stats = ref.watch(loadoutStatsProvider(widget.ownedShipId));
+    if (stats == null) return const SizedBox.shrink();
+    final pilot = _burst ? stats.alpha : stats.dps;
+    final crew = _burst ? stats.crewAlpha : stats.crewDps;
+    final total = pilot + crew;
+
+    String share(double v) => l10n.hangarDamageShare(total <= 0 ? '0' : '${(v / total * 100).round()}');
+    String sub(double v, double sustained) =>
+        _burst ? share(v) : l10n.hangarDamageSustained(share(v), _num1(sustained));
+
+    final guns = [
+      if (stats.pilotGuns.isNotEmpty)
+        (
+          color: AvaTheme.accent,
+          name: l10n.hangarDamagePilot,
+          what: _guns(stats.pilotGuns),
+          value: pilot,
+          sub: sub(pilot, stats.dpsSustained),
+        ),
+      if (stats.crewGuns.isNotEmpty)
+        (
+          color: _kTurretColor,
+          name: l10n.hangarDamageTurrets,
+          what: _guns(stats.crewGuns),
+          value: crew,
+          sub: sub(crew, stats.crewSustained),
+        ),
+    ];
+    final ordnance = [
+      if (stats.missiles > 0)
+        (
+          name: l10n.hangarDamageMissiles,
+          what: l10n.hangarDamageMissilesSub(stats.missiles),
+          value: hangarNumber(stats.missileDamage),
+        ),
+      if (stats.bombs > 0)
+        (
+          name: l10n.hangarDamageBombs,
+          what: stats.bombDamage == null
+              ? '${l10n.hangarDamageBombsSub(stats.bombs)} · ${l10n.hangarNotInData}'
+              : l10n.hangarDamageBombsSub(stats.bombs),
+          value: stats.bombDamage == null ? '—' : hangarNumber(stats.bombDamage!),
+        ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: _card(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The same chips as the pips' mode switch; they wrap when narrow.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Padding(padding: const EdgeInsets.only(right: 4), child: _heading(l10n.hangarDamageTitle)),
+              for (final burst in const [false, true])
+                ChoiceChip(
+                  label: Text(burst ? l10n.hangarDamageBurst : l10n.hangarDamageDps),
+                  selected: _burst == burst,
+                  onSelected: (_) => setState(() => _burst = burst),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              Text(guns.isEmpty ? '—' : _num1(total),
+                  style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: AvaTheme.accent,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(_burst ? l10n.hangarDamageBurstCaption : l10n.hangarDamageDpsCaption,
+                    style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
+              ),
+            ],
+          ),
+          if (total > 0) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                height: 8,
+                child: Row(
+                  children: [
+                    for (final g in guns)
+                      if (g.value > 0)
+                        Expanded(flex: (g.value / total * 1000).round(), child: ColoredBox(color: g.color)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          for (final (i, g) in guns.indexed)
+            _DamageRow(
+              stripe: i.isOdd,
+              dot: g.color,
+              name: g.name,
+              what: g.what,
+              value: _num1(g.value),
+              sub: g.sub,
+            ),
+          if (ordnance.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Divider(height: 1, color: AvaTheme.textDim.withValues(alpha: 0.16)),
+            const SizedBox(height: 8),
+            for (final (i, o) in ordnance.indexed)
+              _DamageRow(stripe: i.isOdd, dot: AvaTheme.warn, name: o.name, what: o.what, value: o.value),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DamageRow extends StatelessWidget {
+  const _DamageRow({
+    required this.stripe,
+    required this.dot,
+    required this.name,
+    required this.what,
+    required this.value,
+    this.sub,
+  });
+
+  final bool stripe;
+  final Color dot;
+  final String name;
+  final String what;
+  final String value;
+  final String? sub;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: BoxDecoration(
+          color: stripe ? Colors.white.withValues(alpha: 0.03) : null,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Container(
+                width: 8, height: 8, decoration: BoxDecoration(color: dot, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  Text(what,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+                  if (sub != null)
+                    Text(sub!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(value, style: const TextStyle(fontSize: 14, fontFeatures: [FontFeature.tabularFigures()])),
+          ],
+        ),
+      );
+}
+
+/// Shields or quantum in the readout: tinted while the power mode runs it.
+class _ModeBox extends StatelessWidget {
+  const _ModeBox({
+    required this.icon,
+    required this.label,
+    required this.live,
+    required this.value,
+    this.unit,
+    this.sub,
+  });
+
+  final Widget icon;
+  final String label;
+  final bool live;
+  final String value;
+  final String? unit;
+  final String? sub;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: live ? AvaTheme.accent.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.03),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                icon,
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(label.toUpperCase(),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: AvaTheme.textDim, fontSize: 10.5, letterSpacing: 1.2)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                    text: value,
+                    style: TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.w700, color: live ? null : AvaTheme.textDim)),
+                if (unit != null)
+                  TextSpan(text: ' $unit', style: TextStyle(fontSize: 11, color: AvaTheme.textDim)),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (sub != null)
+              Text(sub!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
+          ],
+        ),
+      );
 }

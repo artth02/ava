@@ -63,6 +63,7 @@ class LoadoutStats {
     required this.powerUsed,
     required this.consumers,
     required this.coolingGenerated,
+    this.coolingCapacity = 0,
     required this.coolingUsed,
     required this.em,
     required this.emPowerPlant,
@@ -72,6 +73,13 @@ class LoadoutStats {
     required this.alpha,
     required this.missiles,
     required this.missileDamage,
+    this.crewDps = 0,
+    this.crewSustained = 0,
+    this.crewAlpha = 0,
+    this.pilotGuns = const [],
+    this.crewGuns = const [],
+    this.bombs = 0,
+    this.bombDamage,
     required this.shieldHp,
     required this.shieldRegen,
     this.quantumSpeed,
@@ -92,6 +100,10 @@ class LoadoutStats {
   /// Coolant segments the coolers make, and the heat to carry off (the
   /// power plant's included: it heats with the power it delivers).
   final double coolingGenerated;
+
+  /// What the coolers (and plants) make with every pip on and none
+  /// switched off: the yardstick when every cooler is off.
+  final double coolingCapacity;
   final double coolingUsed;
 
   /// Signatures after the armor's multipliers; [emPowerPlant] is the power
@@ -106,6 +118,21 @@ class LoadoutStats {
   final double alpha;
   final int missiles;
   final double missileDamage;
+
+  /// The crew's turret guns (the ones the pilot can't slave): burst and
+  /// sustained DPS, and one volley.
+  final double crewDps;
+  final double crewSustained;
+  final double crewAlpha;
+
+  /// The guns counted in [dps] and in [crewDps], by item id (one per gun).
+  final List<String> pilotGuns;
+  final List<String> crewGuns;
+
+  /// Bombs fitted, and what they do together; null when the corpus has no
+  /// damage for one of them (it has none yet).
+  final int bombs;
+  final double? bombDamage;
 
   /// Zero in quantum mode: the shields are off.
   final double shieldHp;
@@ -168,6 +195,7 @@ LoadoutStats simulateLoadout({
   var plantGeneration = 0.0;
   var plantEm = 0.0;
   var coolingGenerated = 0.0;
+  var coolingCapacity = 0.0;
   var irTotal = 0.0;
   var armorEm = 1.0, armorIr = 1.0;
   var armorPart = false;
@@ -177,6 +205,10 @@ LoadoutStats simulateLoadout({
   var dps = 0.0, sustained = 0.0, alpha = 0.0;
   var missiles = 0;
   var missileDamage = 0.0;
+  var crewDps = 0.0, crewSustained = 0.0, crewAlpha = 0.0;
+  final pilotGuns = <String>[], crewGuns = <String>[];
+  var bombs = 0;
+  double? bombDamage = 0;
   var shieldHp = 0.0, shieldRegen = 0.0;
   double? quantumSpeed, quantumSpool;
   double? aimAssistMin, aimAssistMax;
@@ -213,9 +245,19 @@ LoadoutStats simulateLoadout({
         dps += n(s, Measure.dps) ?? 0;
         sustained += n(s, Measure.dpsSustained) ?? 0;
         alpha += n(s, Measure.alphaDamage) ?? 0;
+        pilotGuns.add(id);
+      case 'WeaponGun':
+        crewDps += n(s, Measure.dps) ?? 0;
+        crewSustained += n(s, Measure.dpsSustained) ?? 0;
+        crewAlpha += n(s, Measure.alphaDamage) ?? 0;
+        crewGuns.add(id);
       case 'Missile':
         missiles++;
         missileDamage += n(s, Measure.missileDamage) ?? 0;
+      case 'Bomb':
+        bombs++;
+        final d = n(s, Measure.missileDamage);
+        bombDamage = d == null || bombDamage == null ? null : bombDamage + d;
       case 'QuantumDrive':
         quantumSpeed ??= n(s, Measure.quantumSpeed);
         quantumSpool ??= n(s, Measure.quantumSpool);
@@ -249,6 +291,11 @@ LoadoutStats simulateLoadout({
           path: slot.port.path, itemId: id, type: type, min: powerMin, max: powerMax, allocated: g));
     }
 
+    // The coolers' full output counts whether they run or not.
+    if (type == 'Cooler') {
+      coolingCapacity += (n(s, Measure.coolantGeneration) ?? n(s, Measure.coolingRate) ?? 0) *
+          rangeModifier(s[Measure.powerRanges]?.text, powerMax);
+    }
     if (off && !const {'QuantumDrive', 'PowerPlant', 'Turret', 'TurretBase', 'WeaponGun'}.contains(type)) {
       draws(0);
       continue;
@@ -291,6 +338,7 @@ LoadoutStats simulateLoadout({
         plantGeneration += segments;
         if (segments > 0) plants.add((segments: segments, size: spec.size ?? 0));
         coolingGenerated += n(s, Measure.coolantGeneration) ?? 0;
+        coolingCapacity += n(s, Measure.coolantGeneration) ?? 0;
       case 'Cooler':
         final g = given();
         draws(g);
@@ -349,6 +397,7 @@ LoadoutStats simulateLoadout({
     powerUsed: powerUsed,
     consumers: consumers,
     coolingGenerated: coolingGenerated,
+    coolingCapacity: coolingCapacity,
     coolingUsed: coolingUsed,
     em: emParts + emPowerPlant,
     emPowerPlant: emPowerPlant,
@@ -359,6 +408,13 @@ LoadoutStats simulateLoadout({
     alpha: alpha,
     missiles: missiles,
     missileDamage: missileDamage,
+    crewDps: crewDps,
+    crewSustained: crewSustained,
+    crewAlpha: crewAlpha,
+    pilotGuns: pilotGuns,
+    crewGuns: crewGuns,
+    bombs: bombs,
+    bombDamage: bombs == 0 ? null : bombDamage,
     shieldHp: shieldHp,
     shieldRegen: shieldRegen,
     quantumSpeed: quantumSpeed,

@@ -4,6 +4,7 @@ import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/net/disk_image_cache.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/game/domain/loadout/loadout.dart';
+import 'package:ava/game/domain/loadout/loadout_simulator.dart';
 import 'package:ava/game/domain/loadout/part_quality.dart';
 import 'package:ava/game/domain/lore/item_glyph.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
@@ -168,7 +169,9 @@ class _Catalog implements HangarCatalog {
   Future<Map<String, List<QualityModifier>>> qualityModifiers(Iterable<String> itemIds) async => {
         for (final id in itemIds)
           if (id == 'AllStop' || id == 'Bulwark')
-            id: parseQualityModifiers('shield_maxhealth=0:0.9,500:1,1000:1.1'),
+            id: parseQualityModifiers('shield_maxhealth=0:0.9,500:1,1000:1.1')
+          else if (id == 'Panther_S3')
+            id: parseQualityModifiers('weapon_damage=0:0.9,500:1,1000:1.1'),
       };
 }
 
@@ -281,6 +284,11 @@ void main() {
       final picker = find.byType(PartPickerDialog);
       expect(find.descendant(of: picker, matching: find.text('CF-337 Panther Repeater')), findsOneWidget);
       expect(find.descendant(of: picker, matching: find.text('Bulwark')), findsNothing);
+      expect(find.descendant(of: picker, matching: find.text('CRAFTABLE')), findsOneWidget,
+          reason: 'the Panther has a blueprint; the stock Mantis has none');
+      await tester.tap(find.text('Craftable only'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: picker, matching: find.text('Mantis GT-220 Gatling')), findsNothing);
       expect(find.descendant(of: picker, matching: find.textContaining('Back to stock')), findsNothing,
           reason: 'the port holds its stock part already');
 
@@ -292,6 +300,21 @@ void main() {
       expect(fit.parts.single.portPath, 'gun_nose/class_2');
       expect(fit.parts.single.itemId, 'Panther_S3');
       expect(summary, 'a CF-337 Panther Repeater fitted to the Gladius');
+    });
+
+    testWidgets('a craftable gun fitted: its row has the quality chip, which opens the slider', (tester) async {
+      await pump(
+        tester,
+        const HangarShipsTab(),
+        pilot: PilotSnapshot(ships: [_gladius], fittings: const [
+          Fitting(ownedShipId: 'own-1', portPath: 'gun_nose/class_2', itemId: 'Panther_S3', itemName: 'CF-337 Panther Repeater'),
+        ]),
+      );
+      final chip = find.byType(QualityChip);
+      expect(find.descendant(of: chip, matching: find.text('Q 500')), findsWidgets);
+      await tester.tap(chip.first);
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsOneWidget);
     });
 
     testWidgets("the pilot's own part can go back to stock", (tester) async {
@@ -317,9 +340,13 @@ void main() {
       await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
       expect(find.text('3,960 HP'), findsOneWidget);
       expect(find.text('600/s regen'), findsOneWidget);
-      expect(find.text('PILOT DPS'), findsOneWidget);
-      expect(find.text('853.3'), findsOneWidget);
+      expect(find.text('DAMAGE'), findsOneWidget);
+      expect(find.text('853.3'), findsWidgets, reason: 'the total and the pilot guns row');
+      expect(find.text('1 × Mantis GT-220 Gatling'), findsOneWidget);
+      expect(find.text('Bombs'), findsNothing, reason: 'no bombs fitted: no bomb row');
       expect(find.text('AS FITTED'), findsOneWidget);
+      expect(find.text('∞%'), findsOneWidget, reason: 'no cooler fitted: its heat has nothing to carry it off');
+      expect(find.textContaining('overheating'), findsOneWidget);
       final shieldPips = find.byKey(const ValueKey('shield'));
       expect(shieldPips, findsOneWidget);
       expect(find.descendant(of: shieldPips, matching: find.text('3/3')), findsOneWidget);
@@ -366,6 +393,26 @@ void main() {
       expect(find.descendant(of: shieldPips, matching: find.text('OFF')), findsOneWidget);
     });
 
+    testWidgets('pips in the game\'s order; Rebalance is always there, live once a pip is set; racks head their rows',
+        (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      expect(tester.getCenter(find.byKey(const ValueKey(kWeaponPoolPath))).dx,
+          lessThan(tester.getCenter(find.byKey(const ValueKey('shield'))).dx),
+          reason: 'weapons first, then shields');
+      final rebalance = find.widgetWithText(TextButton, 'Rebalance');
+      expect(rebalance, findsOneWidget);
+      expect(tester.widget<TextButton>(rebalance).onPressed, isNull, reason: 'nothing set by hand yet');
+      final taps = find.descendant(of: find.byKey(const ValueKey('shield')), matching: find.byType(GestureDetector));
+      await tester.tap(taps.first);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextButton>(rebalance).onPressed, isNotNull);
+
+      final rows = tester.widgetList<PortRow>(find.byType(PortRow)).toList();
+      expect(rows.where((r) => r.header).map((r) => r.slot.depth), everyElement(0),
+          reason: 'a part holding others heads the rows under it');
+      expect(rows.any((r) => r.header), isTrue);
+    });
+
     testWidgets('hovering a pip column names its part in a toast; no hint under the pips', (tester) async {
       await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
       expect(find.textContaining('Hover a column'), findsNothing);
@@ -385,9 +432,10 @@ void main() {
 
     testWidgets('the readout: the ship\'s largest cross-section; no radar, no aim assist', (tester) async {
       await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
-      expect(find.text('12,450'), findsOneWidget);
-      expect(find.text('cross-section'), findsOneWidget);
-      expect(find.text('not in the data yet'), findsOneWidget, reason: 'aim assist: no radar on this ship');
+      expect(find.text('12.5k'), findsOneWidget, reason: 'the largest of 9,800, 12,450 and 7,000');
+      final y = [for (final s in ['IR', 'EM', 'CS']) tester.getCenter(find.text(s)).dy];
+      expect(y.toSet(), hasLength(1), reason: 'IR, EM and CS on one line');
+      expect(find.text('not in the data yet'), findsNWidgets(2), reason: 'no radar and no quantum drive on record');
     });
 
     testWidgets('a crafted part: its quality scales the readout; the chip sets it', (tester) async {

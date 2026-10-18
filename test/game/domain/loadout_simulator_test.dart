@@ -167,6 +167,14 @@ void main() {
       expect(s.consumers.firstWhere((c) => c.path == 'cooler_left').off, isTrue);
     });
 
+    test('every cooler off: no cooling made, the full capacity still known', () {
+      final s = _sim(_gladius, allocation: {'cooler_left': 0, 'cooler_right': 0});
+      expect(s.coolingGenerated, 0);
+      expect(s.coolingCapacity, 68, reason: 'what both make with every pip on');
+      expect(s.overCooling, isTrue);
+      expect(_sim(_gladius).coolingCapacity, 68);
+    });
+
     test('the guns share one pool entry', () {
       final s = _sim(_gladius, allocation: {kWeaponPoolPath: 1});
       final pool = s.consumers.where((c) => c.type == 'WeaponGun').single;
@@ -214,9 +222,16 @@ void main() {
         _slot('hardpoint_remote_turret/gun', 'panther', 'Remote Turrets'),
         _slot('hardpoint_manned_turret/gun', 'panther', 'Manned Turrets'),
       ];
-      expect(_sim(slots).dps, 0);
+      final crew = _sim(slots);
+      expect(crew.dps, 0);
+      expect(crew.crewDps, closeTo(545.6 * 2, 1e-9), reason: 'the crew guns: a total of their own');
+      expect(crew.pilotGuns, isEmpty);
+      expect(crew.crewGuns, ['panther', 'panther']);
       final slaved = _sim(slots, ship: {..._ship, Measure.pilotTurrets: MeasureValue.text('hardpoint_remote_turret')});
       expect(slaved.dps, closeTo(545.6, 1e-9));
+      expect(slaved.crewDps, closeTo(545.6, 1e-9));
+      expect(slaved.bombs, 0);
+      expect(slaved.bombDamage, isNull);
     });
 
     test('no armor part: the ship\'s own record of its armor (a ground vehicle)', () {

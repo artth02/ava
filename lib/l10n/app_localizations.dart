@@ -1447,23 +1447,11 @@ abstract class AppL10n {
   /// **'IR'**
   String get hangarStatIr;
 
-  /// No description provided for @hangarStatDps.
-  ///
-  /// In en, this message translates to:
-  /// **'Pilot DPS'**
-  String get hangarStatDps;
-
   /// No description provided for @hangarStatAlpha.
   ///
   /// In en, this message translates to:
   /// **'Alpha'**
   String get hangarStatAlpha;
-
-  /// No description provided for @hangarStatMissiles.
-  ///
-  /// In en, this message translates to:
-  /// **'Missiles'**
-  String get hangarStatMissiles;
 
   /// No description provided for @hangarStatShields.
   ///
@@ -1483,17 +1471,83 @@ abstract class AppL10n {
   /// **'{used} of {total}'**
   String hangarUsedOf(String used, String total);
 
-  /// No description provided for @hangarAlphaSustained.
+  /// No description provided for @hangarDamageTitle.
   ///
   /// In en, this message translates to:
-  /// **'alpha {alpha} · {sustained} sustained'**
-  String hangarAlphaSustained(String alpha, String sustained);
+  /// **'Damage'**
+  String get hangarDamageTitle;
 
-  /// No description provided for @hangarDamage.
+  /// No description provided for @hangarDamageDps.
   ///
   /// In en, this message translates to:
-  /// **'{damage} damage'**
-  String hangarDamage(String damage);
+  /// **'DPS'**
+  String get hangarDamageDps;
+
+  /// No description provided for @hangarDamageBurst.
+  ///
+  /// In en, this message translates to:
+  /// **'Burst'**
+  String get hangarDamageBurst;
+
+  /// No description provided for @hangarDamageDpsCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'damage per second, every gun'**
+  String get hangarDamageDpsCaption;
+
+  /// No description provided for @hangarDamageBurstCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'one volley, every gun'**
+  String get hangarDamageBurstCaption;
+
+  /// No description provided for @hangarDamagePilot.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot guns'**
+  String get hangarDamagePilot;
+
+  /// The crew's turret guns, the ones the pilot can't slave.
+  ///
+  /// In en, this message translates to:
+  /// **'Turrets'**
+  String get hangarDamageTurrets;
+
+  /// No description provided for @hangarDamageShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of the guns'**
+  String hangarDamageShare(String percent);
+
+  /// No description provided for @hangarDamageSustained.
+  ///
+  /// In en, this message translates to:
+  /// **'{share} · {sustained} sustained'**
+  String hangarDamageSustained(String share, String sustained);
+
+  /// No description provided for @hangarDamageMissiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Missiles'**
+  String get hangarDamageMissiles;
+
+  /// No description provided for @hangarDamageMissilesSub.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 missile} other{{count} missiles}}, all at once'**
+  String hangarDamageMissilesSub(int count);
+
+  /// No description provided for @hangarDamageBombs.
+  ///
+  /// In en, this message translates to:
+  /// **'Bombs'**
+  String get hangarDamageBombs;
+
+  /// No description provided for @hangarDamageBombsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 bomb} other{{count} bombs}}, all at once'**
+  String hangarDamageBombsSub(int count);
 
   /// No description provided for @hangarRegen.
   ///
@@ -1506,6 +1560,18 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Off'**
   String get hangarShieldsOff;
+
+  /// No description provided for @hangarShieldsOffSub.
+  ///
+  /// In en, this message translates to:
+  /// **'in quantum travel'**
+  String get hangarShieldsOffSub;
+
+  /// No description provided for @hangarQuantumSpool.
+  ///
+  /// In en, this message translates to:
+  /// **'spools in {seconds} s'**
+  String hangarQuantumSpool(String seconds);
 
   /// Heading of the card with what the ship adds up to with its parts, pips and mode.
   ///
@@ -1560,6 +1626,18 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Q {quality}'**
   String hangarQualityShort(int quality);
+
+  /// Tag in the part picker: a blueprint makes this part, so its quality can be set.
+  ///
+  /// In en, this message translates to:
+  /// **'CRAFTABLE'**
+  String get hangarCraftable;
+
+  /// No description provided for @hangarCraftableOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Craftable only'**
+  String get hangarCraftableOnly;
 
   /// Chip on a craftable part the pilot bought: store quality.
   ///
@@ -1705,11 +1783,23 @@ abstract class AppL10n {
   /// **'overheating'**
   String get hangarCoolingOver;
 
+  /// Every cooler switched off: the heat is shown against what they make with every pip on.
+  ///
+  /// In en, this message translates to:
+  /// **'coolers off'**
+  String get hangarCoolersOff;
+
   /// No description provided for @hangarPips.
   ///
   /// In en, this message translates to:
   /// **'Power'**
   String get hangarPips;
+
+  /// The flight controller's power column: the game calls this draw thrusters.
+  ///
+  /// In en, this message translates to:
+  /// **'Thrusters'**
+  String get hangarPipThrusters;
 
   /// A power pip column whose part the pilot switched off.
   ///

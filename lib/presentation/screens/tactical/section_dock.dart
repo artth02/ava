@@ -22,8 +22,8 @@ class SectionDock extends ConsumerWidget {
   const SectionDock({super.key});
 
   static const _order = [
-    HomeSection.assistant,
     HomeSection.hangar,
+    HomeSection.assistant,
     HomeSection.loadout,
     HomeSection.logs,
   ];

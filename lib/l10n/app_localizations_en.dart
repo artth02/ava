@@ -756,13 +756,7 @@ class AppL10nEn extends AppL10n {
   String get hangarStatIr => 'IR';
 
   @override
-  String get hangarStatDps => 'Pilot DPS';
-
-  @override
   String get hangarStatAlpha => 'Alpha';
-
-  @override
-  String get hangarStatMissiles => 'Missiles';
 
   @override
   String get hangarStatShields => 'Shields';
@@ -776,13 +770,62 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
-  String hangarAlphaSustained(String alpha, String sustained) {
-    return 'alpha $alpha · $sustained sustained';
+  String get hangarDamageTitle => 'Damage';
+
+  @override
+  String get hangarDamageDps => 'DPS';
+
+  @override
+  String get hangarDamageBurst => 'Burst';
+
+  @override
+  String get hangarDamageDpsCaption => 'damage per second, every gun';
+
+  @override
+  String get hangarDamageBurstCaption => 'one volley, every gun';
+
+  @override
+  String get hangarDamagePilot => 'Pilot guns';
+
+  @override
+  String get hangarDamageTurrets => 'Turrets';
+
+  @override
+  String hangarDamageShare(String percent) {
+    return '$percent% of the guns';
   }
 
   @override
-  String hangarDamage(String damage) {
-    return '$damage damage';
+  String hangarDamageSustained(String share, String sustained) {
+    return '$share · $sustained sustained';
+  }
+
+  @override
+  String get hangarDamageMissiles => 'Missiles';
+
+  @override
+  String hangarDamageMissilesSub(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count missiles',
+      one: '1 missile',
+    );
+    return '$_temp0, all at once';
+  }
+
+  @override
+  String get hangarDamageBombs => 'Bombs';
+
+  @override
+  String hangarDamageBombsSub(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bombs',
+      one: '1 bomb',
+    );
+    return '$_temp0, all at once';
   }
 
   @override
@@ -792,6 +835,14 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get hangarShieldsOff => 'Off';
+
+  @override
+  String get hangarShieldsOffSub => 'in quantum travel';
+
+  @override
+  String hangarQuantumSpool(String seconds) {
+    return 'spools in $seconds s';
+  }
 
   @override
   String get hangarReadoutTitle => 'As fitted';
@@ -825,6 +876,12 @@ class AppL10nEn extends AppL10n {
   String hangarQualityShort(int quality) {
     return 'Q $quality';
   }
+
+  @override
+  String get hangarCraftable => 'CRAFTABLE';
+
+  @override
+  String get hangarCraftableOnly => 'Craftable only';
 
   @override
   String get hangarQualityStock => 'Stock';
@@ -900,7 +957,13 @@ class AppL10nEn extends AppL10n {
   String get hangarCoolingOver => 'overheating';
 
   @override
+  String get hangarCoolersOff => 'coolers off';
+
+  @override
   String get hangarPips => 'Power';
+
+  @override
+  String get hangarPipThrusters => 'Thrusters';
 
   @override
   String get hangarPipOff => 'OFF';

@@ -272,6 +272,7 @@ class ShipEditor extends ConsumerWidget {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final header = _ShipHeader(view: v);
     final readout = ShipReadout(ownedShipId: v.ship.id);
+    final damage = DamageCard(ownedShipId: v.ship.id, parts: v.parts);
     final pips = PowerPipsCard(ownedShipId: v.ship.id, parts: v.parts, labelOf: labelOf);
     Widget parts(double width) => groups.isEmpty
         ? HangarEmpty(l10n.hangarNoLoadout)
@@ -299,7 +300,7 @@ class ShipEditor extends ConsumerWidget {
               width: _kSideWidth,
               child: ListView(
                 padding: EdgeInsets.fromLTRB(10, 16, 20, 20 + bottom),
-                children: [readout, const SizedBox(height: 16), pips],
+                children: [readout, const SizedBox(height: 16), damage, const SizedBox(height: 16), pips],
               ),
             ),
           ],
@@ -311,6 +312,8 @@ class ShipEditor extends ConsumerWidget {
           header,
           const SizedBox(height: 16),
           readout,
+          const SizedBox(height: 16),
+          damage,
           const SizedBox(height: 16),
           pips,
           const SizedBox(height: 18),
@@ -482,6 +485,7 @@ class _GroupCard extends ConsumerWidget {
     final l10n = AppL10n.of(context);
     final craft = ref.watch(simInputsProvider(view.ship.id)).value?.quality ?? const {};
     final top = slots.where((s) => s.depth == 0).length;
+    final rows = _rowLooks(slots);
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
       decoration: BoxDecoration(
@@ -505,9 +509,16 @@ class _GroupCard extends ConsumerWidget {
               ],
             ),
           ),
-          for (final s in slots)
+          for (final (i, s) in slots.indexed) ...[
+            if (rows[i].header && i > 0) const SizedBox(height: 8),
             PortRow(
               slot: s,
+              header: rows[i].header,
+              fill: rows[i].header
+                  ? AvaTheme.accent.withValues(alpha: 0.08)
+                  : rows[i].stripe
+                      ? Colors.white.withValues(alpha: 0.03)
+                      : null,
               part: view.parts[s.itemId],
               label: _gunSize(l10n, s),
               trailing: switch (craft[s.itemId]) {
@@ -525,9 +536,29 @@ class _GroupCard extends ConsumerWidget {
               },
               onTap: s.port.editable ? () => onPick(s) : null,
             ),
+          ],
         ],
       ),
     );
+  }
+
+  /// Each row's look: a part holding others (a rack, a turret) is a tinted
+  /// header; under it, and down a list of plain parts, every other row is
+  /// striped, counting again after each header.
+  static List<({bool header, bool stripe})> _rowLooks(List<LoadoutSlot> slots) {
+    final out = <({bool header, bool stripe})>[];
+    var n = 0;
+    for (final (i, s) in slots.indexed) {
+      final holds = s.depth == 0 && i + 1 < slots.length && slots[i + 1].depth > 0;
+      if (holds) {
+        n = 0;
+        out.add((header: true, stripe: false));
+      } else {
+        out.add((header: false, stripe: n.isOdd));
+        n++;
+      }
+    }
+    return out;
   }
 
   /// "Takes S3 guns only" for a gun port under a mount.
@@ -595,6 +626,8 @@ class PortRow extends StatelessWidget {
     this.badge,
     this.markYours = true,
     this.trailing,
+    this.fill,
+    this.header = false,
   });
 
   final LoadoutSlot slot;
@@ -615,14 +648,24 @@ class PortRow extends StatelessWidget {
   /// every part is the pilot's pick).
   final bool markYours;
 
+  /// The row's tint (the Hangar's groups: a rack header, every other row).
+  final Color? fill;
+
+  /// A part that holds others (a missile rack, a turret): its size and name
+  /// stand out over the rows under it.
+  final bool header;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final name = part?.spec.name ?? (slot.itemId ?? l10n.hangarEmptyPort);
     final caption = label ?? (slot.depth == 0 ? portLabel(slot.port) : null);
-    return InkWell(
+    // Ink, so the hover still shows over the tint.
+    return Ink(
+      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(8)),
+      child: InkWell(
       mouseCursor: onTap == null ? MouseCursor.defer : AvaTheme.clickable,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       child: Padding(
         padding: EdgeInsets.fromLTRB(8 + 20.0 * slot.depth, 7, 8, 7),
@@ -636,7 +679,8 @@ class PortRow extends StatelessWidget {
             SizedBox(
               width: 44,
               child: Text(_size(slot.port),
-                  style: TextStyle(color: AvaTheme.textDim, fontSize: 12, fontWeight: FontWeight.w600)),
+                  style: TextStyle(
+                      color: header ? AvaTheme.accent : AvaTheme.textDim, fontSize: 12, fontWeight: FontWeight.w600)),
             ),
             Padding(
               padding: const EdgeInsets.only(right: 10),
@@ -644,7 +688,9 @@ class PortRow extends StatelessWidget {
                   ? const SizedBox(width: 32, height: 24)
                   : EntityPicture(kind: EntityKind.item, id: slot.itemId!, width: 32, height: 24),
             ),
+            // The name before the headline stat when they share a narrow row.
             Expanded(
+              flex: 3,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -656,16 +702,17 @@ class PortRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: slot.itemId == null ? AvaTheme.textDim : null,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: header ? FontWeight.w600 : FontWeight.w500,
                             )),
                       ),
+                      // Badges give way too in a narrow card (a quality chip on the row).
                       if (markYours && slot.fitted) ...[
                         const SizedBox(width: 8),
-                        _Badge(l10n.hangarYours),
+                        Flexible(child: _Badge(l10n.hangarYours)),
                       ],
                       if (badge case final b?) ...[
                         const SizedBox(width: 8),
-                        _Badge(b),
+                        Flexible(child: _Badge(b)),
                       ],
                     ],
                   ),
@@ -680,6 +727,7 @@ class PortRow extends StatelessWidget {
             if (part?.headline case final h?)
               // Gives way in a narrow card (a quality chip beside it).
               Flexible(
+                flex: 2,
                 child: Padding(
                   padding: const EdgeInsets.only(left: 12),
                   child: Text(h,
@@ -696,6 +744,7 @@ class PortRow extends StatelessWidget {
               ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -714,6 +763,8 @@ class _Badge extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(text,
+            maxLines: 1,
+            overflow: TextOverflow.clip,
             style: TextStyle(
                 color: AvaTheme.accent, fontSize: 9.5, letterSpacing: 1, fontWeight: FontWeight.w700)),
       );
@@ -774,6 +825,8 @@ class _PartPickerDialogState extends ConsumerState<PartPickerDialog> {
     final catalog = await ref.read(hangarCatalogProvider.future);
     if (catalog == null) return const [];
     final all = await catalog.partsFor(widget.slot.port);
+    final craftable = (await catalog.qualityModifiers([for (final p in all) p.spec.id])).keys.toSet();
+    if (mounted) setState(() => _craftable = craftable);
     if (widget.ownedIds.isEmpty) return all;
     // Owned first, each side in the catalog's order.
     return [
@@ -784,6 +837,11 @@ class _PartPickerDialogState extends ConsumerState<PartPickerDialog> {
 
   String _query = '';
   bool _ownedOnly = false;
+  bool _craftableOnly = false;
+
+  /// The parts a blueprint makes with a quality curve: a CRAFTABLE tag, and
+  /// the quality chip once fitted.
+  Set<String> _craftable = const {};
 
   @override
   Widget build(BuildContext context) {
@@ -814,6 +872,15 @@ class _PartPickerDialogState extends ConsumerState<PartPickerDialog> {
                     onSelected: (on) => setState(() => _ownedOnly = on),
                   ),
                 ],
+                // Known once the list is in (it rebuilds then).
+                if (_craftable.isNotEmpty) ...[
+                  const SizedBox(width: 12),
+                  FilterChip(
+                    label: Text(l10n.hangarCraftableOnly),
+                    selected: _craftableOnly,
+                    onSelected: (on) => setState(() => _craftableOnly = on),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
@@ -826,7 +893,8 @@ class _PartPickerDialogState extends ConsumerState<PartPickerDialog> {
                   final parts = [
                     for (final p in all)
                       if (words.every((w) => p.spec.name.toLowerCase().contains(w)) &&
-                          (!_ownedOnly || widget.ownedIds.contains(p.spec.id)))
+                          (!_ownedOnly || widget.ownedIds.contains(p.spec.id)) &&
+                          (!_craftableOnly || _craftable.contains(p.spec.id)))
                         p,
                   ];
                   final stock = widget.stock;
@@ -857,6 +925,10 @@ class _PartPickerDialogState extends ConsumerState<PartPickerDialog> {
                             if (owned) ...[
                               const SizedBox(width: 8),
                               _Badge(l10n.loadoutOwned),
+                            ],
+                            if (_craftable.contains(p.spec.id)) ...[
+                              const SizedBox(width: 8),
+                              _Badge(l10n.hangarCraftable),
                             ],
                           ],
                         ),

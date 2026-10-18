@@ -493,12 +493,8 @@
   "@hangarStatEm": {},
   "hangarStatIr": "IR",
   "@hangarStatIr": {},
-  "hangarStatDps": "Pilot DPS",
-  "@hangarStatDps": {},
   "hangarStatAlpha": "Alpha",
   "@hangarStatAlpha": {},
-  "hangarStatMissiles": "Missiles",
-  "@hangarStatMissiles": {},
   "hangarStatShields": "Shields",
   "@hangarStatShields": {},
   "hangarStatQuantum": "Quantum",
@@ -507,13 +503,39 @@
   "@hangarUsedOf": {
     "placeholders": { "used": { "type": "String" }, "total": { "type": "String" } }
   },
-  "hangarAlphaSustained": "alpha {alpha} · {sustained} sustained",
-  "@hangarAlphaSustained": {
-    "placeholders": { "alpha": { "type": "String" }, "sustained": { "type": "String" } }
+  "hangarDamageTitle": "Damage",
+  "@hangarDamageTitle": {},
+  "hangarDamageDps": "DPS",
+  "@hangarDamageDps": {},
+  "hangarDamageBurst": "Burst",
+  "@hangarDamageBurst": {},
+  "hangarDamageDpsCaption": "damage per second, every gun",
+  "@hangarDamageDpsCaption": {},
+  "hangarDamageBurstCaption": "one volley, every gun",
+  "@hangarDamageBurstCaption": {},
+  "hangarDamagePilot": "Pilot guns",
+  "@hangarDamagePilot": {},
+  "hangarDamageTurrets": "Turrets",
+  "@hangarDamageTurrets": {"description": "The crew's turret guns, the ones the pilot can't slave."},
+  "hangarDamageShare": "{percent}% of the guns",
+  "@hangarDamageShare": {
+    "placeholders": { "percent": { "type": "String" } }
   },
-  "hangarDamage": "{damage} damage",
-  "@hangarDamage": {
-    "placeholders": { "damage": { "type": "String" } }
+  "hangarDamageSustained": "{share} · {sustained} sustained",
+  "@hangarDamageSustained": {
+    "placeholders": { "share": { "type": "String" }, "sustained": { "type": "String" } }
+  },
+  "hangarDamageMissiles": "Missiles",
+  "@hangarDamageMissiles": {},
+  "hangarDamageMissilesSub": "{count, plural, =1{1 missile} other{{count} missiles}}, all at once",
+  "@hangarDamageMissilesSub": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "hangarDamageBombs": "Bombs",
+  "@hangarDamageBombs": {},
+  "hangarDamageBombsSub": "{count, plural, =1{1 bomb} other{{count} bombs}}, all at once",
+  "@hangarDamageBombsSub": {
+    "placeholders": { "count": { "type": "int" } }
   },
   "hangarRegen": "{regen}/s regen",
   "@hangarRegen": {
@@ -521,6 +543,12 @@
   },
   "hangarShieldsOff": "Off",
   "@hangarShieldsOff": {"description": "Shield stat in quantum travel, when the shields are off."},
+  "hangarShieldsOffSub": "in quantum travel",
+  "@hangarShieldsOffSub": {},
+  "hangarQuantumSpool": "spools in {seconds} s",
+  "@hangarQuantumSpool": {
+    "placeholders": { "seconds": { "type": "String" } }
+  },
   "hangarReadoutTitle": "As fitted",
   "@hangarReadoutTitle": {"description": "Heading of the card with what the ship adds up to with its parts, pips and mode."},
   "hangarStatCs": "CS",
@@ -546,6 +574,10 @@
     "description": "Chip on a crafted part: its crafting quality (1-1000).",
     "placeholders": { "quality": { "type": "int" } }
   },
+  "hangarCraftable": "CRAFTABLE",
+  "@hangarCraftable": {"description": "Tag in the part picker: a blueprint makes this part, so its quality can be set."},
+  "hangarCraftableOnly": "Craftable only",
+  "@hangarCraftableOnly": {},
   "hangarQualityStock": "Stock",
   "@hangarQualityStock": {"description": "Chip on a craftable part the pilot bought: store quality."},
   "hangarQualityCrafted": "Crafted",
@@ -594,8 +626,12 @@
   "@hangarCoolingOk": {},
   "hangarCoolingOver": "overheating",
   "@hangarCoolingOver": {},
+  "hangarCoolersOff": "coolers off",
+  "@hangarCoolersOff": {"description": "Every cooler switched off: the heat is shown against what they make with every pip on."},
   "hangarPips": "Power",
   "@hangarPips": {},
+  "hangarPipThrusters": "Thrusters",
+  "@hangarPipThrusters": {"description": "The flight controller's power column: the game calls this draw thrusters."},
   "hangarPipOff": "OFF",
   "@hangarPipOff": {"description": "A power pip column whose part the pilot switched off."},
   "hangarPipsReset": "Rebalance",

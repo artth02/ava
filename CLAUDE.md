@@ -506,7 +506,7 @@ nickname over its parts **grouped by type** (`groupSlots`/`PartGroup`:
 weapons, turrets by the API's turret categories, missiles, shields, power,
 coolers, quantum, radar, mining/salvage/tractor, countermeasures/EMP,
 other; a top-level port's group holds the slots under it) in as many
-columns as fit (`_GroupColumns`, shortest column first), and on the right
+columns as fit (`_GroupColumns`, shortest column first; a part holding others, a rack or a turret, is an accent-tinted header and the rows under it, or down a plain list, are striped every other row: `_rowLooks`), and on the right
 the readout and the power pips (`ShipReadout`, `PowerPipsCard`); under
 `kEditorSideBySide` (1040) wide they go above the parts and everything
 scrolls as one. Only ports that take a part type pilots swap show
@@ -515,7 +515,7 @@ takes all ~980 paints). The picker (`HangarCatalog.partsFor`) lists the
 listed parts whose type, sub type and size fit (`PortSpec.accepts`: **a
 ship gun takes its port's own size only**, a mount is built for one gun
 size, so an S3 gimbal never holds an S2), with a headline stat and the
-cheapest terminal price.
+cheapest terminal price, and CRAFTABLE on a part a blueprint makes with a quality curve ("Craftable only" filters to them; a stock part with no blueprint, like the Shiv's guns, has no quality chip).
 
 **Loadout simulation** (`simulateLoadout`,
 `lib/game/domain/loadout/loadout_simulator.dart`; model, sources and known
@@ -539,14 +539,14 @@ every-part-at-its-most): every draw gets its least, the rest of the plant's
 output goes round one segment at a time; once the pilot sets a pip the whole
 spread is kept as set (freeing a pip leaves it free), and a tap past the free
 segments is cut there and says so. "Rebalance" forgets the hand-set pips. Under its least a part is off (`PowerUse.off`: no draw, heat, signature or output): a pip below it, or a tap on the column's icon, which switches it back on as it was. The
-pips show as the game's power screen: the plant's segments, then a vertical
+pips show as the game's power screen, in its order (weapons, thrusters: the flight controller's draw, shields, quantum, radar, life support, coolers, then a specialized ship's parts; `_pipRank`; "Rebalance" always shown): the plant's segments, then a vertical
 column per draw (salvage heads, tractor beams and mining lasers included, any
 part with a draw) with its part's icon under it, dimmed below its least,
-dashed past what's free; hovering one names it in a `HoverToast` (`lib/presentation/widgets/`, the command lane's too). The readout ("As fitted") shows pilot DPS with alpha
-and sustained, cooling in use, EM, IR, CS (the ship's largest of its three
+dashed past what's free; hovering one names it in a `HoverToast` (`lib/presentation/widgets/`, the command lane's too). The readout ("As fitted") shows IR, EM and CS on one line (compact, "7.8k"), cooling and aim assist as bars (aim assist against the strongest radar in the game, `kAimAssistBarScale`), then
+cooling in use (past 100% when the heat outruns it; with every cooler off, the heat against what they make with every pip on, `coolingCapacity`, marked "coolers off"; "∞%" only with no cooler at all), EM, IR, CS (the ship's largest of its three
 `cross_section` values: `LoadoutStats.crossSection`), the radar's aim assist
 (`Measure.aimAssistMin/Max`, from each radar's `radar.aim_assist`; the
-strongest radar's), shields, quantum, missiles; a value the corpus lacks is a
+strongest radar's), then shields and quantum side by side (`_ModeBox`: HP and regen, Mm/s and spool; the one the power mode runs is tinted, shields read Off in quantum travel); the Damage card (`DamageCard`, design B) every gun's DPS or one volley (Burst), split between the pilot's guns and the crew's turrets (`LoadoutStats.crewDps`/`crewGuns`; slaved turrets are the pilot's) on a share bar, then missiles and bombs fired at once (no bomb row without bombs; bomb damage isn't in the API's item data, so a bomb shows a dash); a value the corpus lacks is a
 dash, "not in the data yet". **Crafted quality** (`part_quality.dart`): a
 part a blueprint makes can be marked crafted at a quality 1-1000 (the chip on
 its row, a quality bar and "Q 500", "Stock" when bought, `QualityChip`/`QualityDialog`, `hangar_quality.dart`; saved as
@@ -625,7 +625,7 @@ count; magazine and grenade tiles show just their number.
 (`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`), a
 HUD rail floating over the section: a carousel of circles on a thin glowing
 line. The open section is always the big circle, second from the left, the others
-smaller beside it, one left and two right (`carouselSlot`: the order Assistant · Hangar · Loadout ·
+smaller beside it, one left and two right (`carouselSlot`: the order Hangar · Assistant · Loadout ·
 Logs wraps round, so a click brings that section to the big circle); a hovered
 circle names itself under it, the open one never does (`_RailItem`). The
 Assistant has no border: it is `AvaVoiceBars.ring` (the voice bars round a
