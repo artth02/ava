@@ -493,7 +493,11 @@ class _GroupCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AvaTheme.textDim.withValues(alpha: 0.12)),
       ),
-      child: Column(
+      // The rows' tints are Ink: they paint on the nearest Material, which
+      // must sit above the card's colour or the card hides them.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
@@ -538,6 +542,7 @@ class _GroupCard extends ConsumerWidget {
             ),
           ],
         ],
+      ),
       ),
     );
   }

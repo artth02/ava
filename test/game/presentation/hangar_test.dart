@@ -411,6 +411,10 @@ void main() {
       expect(rows.where((r) => r.header).map((r) => r.slot.depth), everyElement(0),
           reason: 'a part holding others heads the rows under it');
       expect(rows.any((r) => r.header), isTrue);
+      final ink = tester.widget<Material>(
+          find.ancestor(of: find.byType(PortRow).first, matching: find.byType(Material)).first);
+      expect(ink.type, MaterialType.transparency,
+          reason: 'the tints paint on the card\'s own Material, over its colour, not under it');
     });
 
     testWidgets('hovering a pip column names its part in a toast; no hint under the pips', (tester) async {
