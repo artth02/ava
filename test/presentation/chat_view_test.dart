@@ -10,8 +10,9 @@ import 'package:ava/presentation/providers/chat_providers.dart';
 import 'package:ava/presentation/providers/profile_providers.dart';
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
 import 'package:ava/presentation/screens/tactical/chat_view.dart';
-import 'package:ava/presentation/screens/tactical/command_trace_dialog.dart';
-import 'package:ava/presentation/screens/tactical/lore_trace_dialog.dart';
+import 'package:ava/presentation/screens/tactical/command_lane.dart';
+import 'package:ava/presentation/screens/tactical/details_dialog.dart';
+import 'package:ava/presentation/screens/tactical/lore_details.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -72,9 +73,10 @@ CommandFeedback _command({
     );
 
 void main() {
-  testWidgets('no messages: the hint to start', (tester) async {
+  testWidgets('no messages: an empty chat, no hint', (tester) async {
     await tester.pumpWidget(_host(const []));
-    expect(find.text('Ask A.V.A anything, or say a command.'), findsOneWidget);
+    expect(find.text('Ask A.V.A anything, or say a command.'), findsNothing);
+    expect(find.byType(ChatBubble), findsNothing);
   });
 
   testWidgets("the pilot's balloons sit right, A.V.A's left, newest at the bottom",
@@ -96,13 +98,43 @@ void main() {
     expect(ava.top, greaterThan(pilot.bottom));
   });
 
-  testWidgets("an answer's DETAILS opens the lore trace", (tester) async {
-    await tester.pumpWidget(_bubble(AvaAnswer(
-        question: 'where can I find tungsten?', reply: _reply('In Pyro.'))));
+  testWidgets("an answer's DETAILS opens how it was answered in the DETAILS modal",
+      (tester) async {
+    final reply = LoreReply(
+      answer: 'In Pyro.',
+      languageTag: 'en-US',
+      mode: LoreReplyMode.template,
+      outcome: LoreOutcome.answered,
+      understood: 'about: location · entity: Tungsten (commodity)',
+      sources: const ['Strata'],
+      stages: [
+        const TraceStep(label: 'Candidates', status: TraceStepStatus.ok, detail: '1 found', durationMs: 5),
+        const TraceStep(
+            label: 'Polish', status: TraceStepStatus.skipped, detail: 'English: the draft is the reply'),
+      ],
+      latency: const Duration(milliseconds: 12),
+    );
+    await tester.pumpWidget(_bubble(
+        AvaAnswer(question: 'where can I find tungsten?', reply: reply)));
 
     await tester.tap(find.text('DETAILS'));
     await tester.pumpAndSettle();
-    expect(find.byType(LoreTraceDialog), findsOneWidget);
+    expect(find.byType(DetailsDialog), findsOneWidget);
+    expect(find.text('where can I find tungsten?'), findsOneWidget, reason: 'the question heads it');
+    expect(find.byType(LoreDetails), findsOneWidget);
+    expect(find.text('ANSWERED'), findsOneWidget);
+    expect(find.text('TEMPLATE'), findsOneWidget);
+    expect(find.textContaining('Tungsten (commodity)', findRichText: true), findsOneWidget);
+    expect(find.text('Candidates'), findsOneWidget);
+    expect(find.text('5 ms'), findsOneWidget);
+    expect(find.text('SKIPPED'), findsOneWidget);
+    expect(find.text('TOTAL'), findsOneWidget);
+    expect(find.text('12 ms'), findsOneWidget);
+    expect(find.text('Strata'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailsDialog), findsNothing);
   });
 
   testWidgets('a note says what the pending ask still needs', (tester) async {
@@ -136,7 +168,8 @@ void main() {
 
       await tester.tap(find.text('DETAILS'));
       await tester.pumpAndSettle();
-      expect(find.byType(CommandTraceDialog), findsOneWidget);
+      expect(find.byType(DetailsDialog), findsOneWidget);
+      expect(find.byType(TraceFlow), findsOneWidget);
     });
 
     testWidgets('hovering a stage dot shows what that stage did, in the balloon',

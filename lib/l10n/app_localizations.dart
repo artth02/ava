@@ -165,12 +165,6 @@ abstract class AppL10n {
   /// **'Assistant'**
   String get assistantSection;
 
-  /// No description provided for @chatEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask A.V.A anything, or say a command.'**
-  String get chatEmpty;
-
   /// No description provided for @chatVoiceInput.
   ///
   /// In en, this message translates to:
@@ -249,17 +243,59 @@ abstract class AppL10n {
   /// **'Details'**
   String get logsDetails;
 
-  /// No description provided for @traceDialogTitle.
+  /// No description provided for @detailsKindCommand.
   ///
   /// In en, this message translates to:
-  /// **'Command trace'**
-  String get traceDialogTitle;
+  /// **'Command'**
+  String get detailsKindCommand;
 
-  /// No description provided for @traceTotalMs.
+  /// No description provided for @detailsKindQuestion.
   ///
   /// In en, this message translates to:
-  /// **'{ms}ms total'**
-  String traceTotalMs(int ms);
+  /// **'Question'**
+  String get detailsKindQuestion;
+
+  /// No description provided for @detailsHowItRan.
+  ///
+  /// In en, this message translates to:
+  /// **'How it ran'**
+  String get detailsHowItRan;
+
+  /// No description provided for @logsFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get logsFilterAll;
+
+  /// No description provided for @logsFilterCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands'**
+  String get logsFilterCommands;
+
+  /// No description provided for @logsFilterQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions'**
+  String get logsFilterQuestions;
+
+  /// No description provided for @logsFilterErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Errors'**
+  String get logsFilterErrors;
+
+  /// No description provided for @logsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search…'**
+  String get logsSearch;
+
+  /// No description provided for @loreHowAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'How it was answered'**
+  String get loreHowAnswered;
 
   /// No description provided for @traceTotal.
   ///
@@ -1015,18 +1051,6 @@ abstract class AppL10n {
   /// **'Cancel'**
   String get loreCancelAction;
 
-  /// No description provided for @loreTraceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Lore reply'**
-  String get loreTraceTitle;
-
-  /// No description provided for @loreTraceMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Mode'**
-  String get loreTraceMode;
-
   /// Trace mode badge: the template draft was reworded into natural speech by the local LLM.
   ///
   /// In en, this message translates to:
@@ -1044,12 +1068,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Template'**
   String get loreTraceModeTemplate;
-
-  /// No description provided for @loreTraceOutcome.
-  ///
-  /// In en, this message translates to:
-  /// **'Outcome'**
-  String get loreTraceOutcome;
 
   /// Trace row: what the lore pipeline took the question to mean (asked-about attribute, resolved entity, intent).
   ///
@@ -1110,12 +1128,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Facts used'**
   String get loreTraceUsedFacts;
-
-  /// No description provided for @loreTraceStages.
-  ///
-  /// In en, this message translates to:
-  /// **'Time by stage'**
-  String get loreTraceStages;
 
   /// No description provided for @loreTraceStageSkipped.
   ///

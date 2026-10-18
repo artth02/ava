@@ -12,8 +12,8 @@ import '../../providers/chat_providers.dart';
 import '../../providers/profile_providers.dart' show profileHistoryProvider;
 import '../../theme/ava_theme.dart';
 import 'ask_field.dart' show pendingPromptText;
-import 'command_trace_dialog.dart';
-import 'lore_trace_dialog.dart';
+import 'details_dialog.dart';
+
 
 /// Widest a balloon grows, as a share of the chat's width.
 const _kMaxWidthFactor = 0.8;
@@ -231,7 +231,9 @@ class _AvaFrame extends StatelessWidget {
                         InkWell(
                           mouseCursor: AvaTheme.clickable,
                           onTap: onDetails,
-                          child: Text(l10n.logsDetails.toUpperCase(),
+                          child: Text(
+                              l10n.logsDetails
+                                  .toUpperCase(),
                               style: _captionStyle.copyWith(
                                   color: AvaTheme.accent, letterSpacing: 1)),
                         ),
@@ -291,7 +293,8 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-/// A lore (or help) reply, asks and offers included.
+/// A lore (or help) reply, asks and offers included. DETAILS opens how it
+/// was answered in the DETAILS modal ([showLoreDetails]).
 class AnswerBubble extends StatelessWidget {
   const AnswerBubble({super.key, required this.message});
 
@@ -301,8 +304,8 @@ class AnswerBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return _AvaFrame(
       at: message.at,
-      onDetails: () =>
-          showLoreTraceDialog(context, message.question, message.reply),
+      onDetails: () => showLoreDetails(context,
+          question: message.question, reply: message.reply, at: message.at),
       child: SelectableText(message.reply.answer,
           style: const TextStyle(fontSize: 13, height: 1.4)),
     );
@@ -452,7 +455,12 @@ class CommandFeedbackBubble extends StatelessWidget {
     return _AvaFrame(
       at: m.at,
       accent: color,
-      onDetails: () => showCommandTraceDialog(context, m.trace),
+      onDetails: () => showCommandDetails(context,
+          label: label,
+          trace: m.trace,
+          status: (color: color, text: status),
+          keys: m.keys,
+          notPressed: m.notPressed),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

@@ -352,9 +352,11 @@ class _RingPainter extends CustomPainter {
     final r = size.shortestSide / 2;
     final center = size.center(Offset.zero);
     final inner = r * _kRingInner;
-    final width = math.max(1.5, r * 0.05);
+    final width = math.max(1.2, r * 0.03); // thin bars
     final rest = r * _kRingRest;
-    final travel = math.max(0.0, r - inner - width - rest);
+    // Spikes reach out past the box (the dock lets them): the resting ring
+    // is the size of a bordered circle of the same box.
+    final travel = r * _kRingReach;
     final paint = Paint()
       ..color = color
       ..strokeWidth = width
@@ -373,8 +375,9 @@ class _RingPainter extends CustomPainter {
 }
 
 const _kRingBars = 48;
-const _kRingInner = 0.62; // inner radius, as a share of the outer
-const _kRingRest = 0.06; // a resting bar's length, as a share of the outer radius
+const _kRingInner = 0.9; // where the bars start, as a share of the box's radius
+const _kRingReach = 0.32; // how far a full spike reaches out, same share
+const _kRingRest = 0.02; // a resting bar's length, as a share of the outer radius: a short tick
 
 class _BarsPainter extends CustomPainter {
   _BarsPainter({

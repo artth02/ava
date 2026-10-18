@@ -670,7 +670,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     switch (route) {
       case SessionRoute():
         // No CommandTrace for lore — its own [loreReply] log entry carries
-        // its trace (mode, facts used, latency; see lore_trace_dialog.dart).
+        // its trace (mode, facts used, latency; see lore_details.dart).
         await _continueLoreSession(command, console, lore);
         return false;
 

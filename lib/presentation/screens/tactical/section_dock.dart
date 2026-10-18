@@ -360,8 +360,8 @@ class _AssistantFace extends StatelessWidget {
           children: [
             // The page's colour behind it, so the rail doesn't run through.
             Container(
-              width: d * 0.62,
-              height: d * 0.62,
+              width: d * 0.88,
+              height: d * 0.88,
               decoration: BoxDecoration(shape: BoxShape.circle, color: AvaTheme.surface),
             ),
             Positioned(
@@ -384,7 +384,7 @@ class _AssistantFace extends StatelessWidget {
                           AvaTheme.accent.withValues(alpha: 0.05),
                           AvaTheme.accent.withValues(alpha: 0),
                         ],
-                        stops: const [0, 0.38, 0.5, 0.72, 1],
+                        stops: const [0, 0.54, 0.62, 0.8, 1],
                       ),
                     ),
                   ),

@@ -8,6 +8,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
 import 'chat_bubbles.dart';
+import 'details_dialog.dart';
 
 /// The Assistant's command lane, beside the conversation: every command
 /// attempt as a status-strip card ([CommandStripCard]), newest at the
@@ -133,7 +134,7 @@ Color commandStatusColor(CommandFeedbackStatus s) => switch (s) {
 /// One command attempt, compact: a status-coloured edge, the key(s), what
 /// ran and its status with the reason, the time, the pipeline as a track of
 /// segments (hover one: a toast names the stage and what it did) and
-/// DETAILS, which unfolds the whole trace in the card as a vertical flow.
+/// DETAILS, which opens the whole trace as a flow in the DETAILS modal.
 class CommandStripCard extends StatefulWidget {
   const CommandStripCard({super.key, required this.message});
 
@@ -144,7 +145,6 @@ class CommandStripCard extends StatefulWidget {
 }
 
 class _CommandStripCardState extends State<CommandStripCard> {
-  bool _open = false;
 
   @override
   Widget build(BuildContext context) {
@@ -238,23 +238,22 @@ class _CommandStripCardState extends State<CommandStripCard> {
                 const Spacer(),
                 InkWell(
                   mouseCursor: AvaTheme.clickable,
-                  onTap: () => setState(() => _open = !_open),
+                  onTap: () => showCommandDetails(context,
+                      label: label,
+                      trace: m.trace,
+                      status: (color: color, text: status),
+                      keys: m.keys,
+                      notPressed: m.notPressed),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Text(
-                      (_open ? l10n.traceHide : l10n.logsDetails).toUpperCase(),
+                      l10n.logsDetails.toUpperCase(),
                       style: TextStyle(
                           color: AvaTheme.accent, fontSize: 10.5, letterSpacing: 1),
                     ),
                   ),
                 ),
               ],
-            ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              alignment: Alignment.topCenter,
-              child: _open ? TraceFlow(trace: m.trace) : const SizedBox(width: double.infinity),
             ),
           ],
         ),
@@ -454,13 +453,7 @@ class TraceFlow extends StatelessWidget {
             label: _branch, step: byLabel[_branch], total: trace.totalMs, branch: true));
       }
     }
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.only(top: 8),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: AvaTheme.textDim.withValues(alpha: 0.14))),
-      ),
-      child: Stack(
+    return Stack(
         children: [
           // The main line through the chain's dots.
           Positioned(
@@ -501,7 +494,6 @@ class TraceFlow extends StatelessWidget {
             ],
           ),
         ],
-      ),
     );
   }
 }

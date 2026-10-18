@@ -392,11 +392,16 @@ still runs the full command/lore pipeline, a bare question goes straight to
 lore when it's on, and dev command-grammar testing still works unprefixed
 commands aside. Every lore turn logs via `ConsoleLog.loreReply` (its own
 `LogKind`, not `commandRun`) and is an `AvaAnswer` balloon in the chat (see
-"Main page" below) — `CommandTraceDialog`'s fixed mic-to-injection
-diagram doesn't fit lore's shape (retrieve → decide → synthesize), so its
-DETAILS link opens `LoreTraceDialog` instead: mode (LLM/template), outcome,
-latency, and — for the LLM path — the exact `usedFacts` lines the
-groundedness check verified, straight off the `LoreReply` already returned.
+"Main page" below). **DETAILS is one modal everywhere** (chat, command lane,
+Logs: `details_dialog.dart`, `DetailsDialog`): kind and time, the title,
+badges, then the flow. `showCommandDetails` shows a command's keys and its
+trace as `TraceFlow` (Mic → … → Win32 Injection, Spoken reply branching off
+Intent, each step's time and share of the total, then TOTAL);
+`showLoreDetails` shows the question, the answer and `LoreDetails`
+(`lore_details.dart`: outcome and mode badges, "Understood as" as chips, the
+timed stages as a flow with TOTAL, the draft before a polish, the
+`usedFacts` lines the groundedness check verified, and the sources), straight
+off the `LoreReply` already returned.
 
 **Conversation context: answer broadly, then narrow.** A place answer with
 more places than it names (mine sites > `kMaxPlacesNamed`, terminals >
@@ -605,10 +610,15 @@ narrower still there is no lane and commands are back in the chat as balloons.
 A strip card: a status-coloured edge, the keycaps, what ran, its status with
 the reason (the injection step's detail), the time, the pipeline as a track of
 segments (`StageTrack`: hovering one pops a toast, an `OverlayPortal`, never a
-`Tooltip`, with the stage and what it did) and DETAILS, which unfolds the
-trace in the card as a vertical flow (`TraceFlow`: Spoken reply branching off
-Intent, each step's time and share of the total, then TOTAL). There is no compact view (removed in 1.68.0); the Hangar, the
-Loadout and `ConsoleLogView` have no wordmark. Over those three, A.V.A's newest
+`Tooltip`, with the stage and what it did) and DETAILS (the DETAILS modal).
+There is no compact view (removed in 1.68.0). The **Logs** (`ConsoleLogView`)
+show the log as turns (`groupLogTurns`: a command or lore reply takes the
+pipeline lines logged before it within `kLogTurnWindow`; anything else stands
+alone) on a timeline (time and a status dot in a gutter, a kind badge, the
+summary and its status, the time it took, DETAILS), filtered (all, commands,
+questions, errors) and searched from the bar on top; a row opens its lines in
+place; Verbose adds the operational chatter. The Hangar, the
+Loadout and the Logs have no wordmark. Over those three, A.V.A's newest
 reply shows for `kReplyToastTime` (`ReplyToast`: only what arrives while it is
 open, never the pilot's own words; a tap opens the Assistant), so a spoken
 "Noted: …" and its Undo are seen in place. The chat is `chatLogProvider`

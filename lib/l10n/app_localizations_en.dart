@@ -45,9 +45,6 @@ class AppL10nEn extends AppL10n {
   String get assistantSection => 'Assistant';
 
   @override
-  String get chatEmpty => 'Ask A.V.A anything, or say a command.';
-
-  @override
   String get chatVoiceInput => 'Spoken';
 
   @override
@@ -96,12 +93,31 @@ class AppL10nEn extends AppL10n {
   String get logsDetails => 'Details';
 
   @override
-  String get traceDialogTitle => 'Command trace';
+  String get detailsKindCommand => 'Command';
 
   @override
-  String traceTotalMs(int ms) {
-    return '${ms}ms total';
-  }
+  String get detailsKindQuestion => 'Question';
+
+  @override
+  String get detailsHowItRan => 'How it ran';
+
+  @override
+  String get logsFilterAll => 'All';
+
+  @override
+  String get logsFilterCommands => 'Commands';
+
+  @override
+  String get logsFilterQuestions => 'Questions';
+
+  @override
+  String get logsFilterErrors => 'Errors';
+
+  @override
+  String get logsSearch => 'Search…';
+
+  @override
+  String get loreHowAnswered => 'How it was answered';
 
   @override
   String get traceTotal => 'Total';
@@ -526,12 +542,6 @@ class AppL10nEn extends AppL10n {
   String get loreCancelAction => 'Cancel';
 
   @override
-  String get loreTraceTitle => 'Lore reply';
-
-  @override
-  String get loreTraceMode => 'Mode';
-
-  @override
   String get loreTraceModePolished => 'LLM polish';
 
   @override
@@ -539,9 +549,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loreTraceModeTemplate => 'Template';
-
-  @override
-  String get loreTraceOutcome => 'Outcome';
 
   @override
   String get loreTraceUnderstood => 'Understood as';
@@ -572,9 +579,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loreTraceUsedFacts => 'Facts used';
-
-  @override
-  String get loreTraceStages => 'Time by stage';
 
   @override
   String get loreTraceStageSkipped => 'skipped';

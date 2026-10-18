@@ -6,6 +6,7 @@ import 'package:ava/presentation/providers/chat_providers.dart';
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
 import 'package:ava/presentation/screens/tactical/chat_view.dart';
 import 'package:ava/presentation/screens/tactical/command_lane.dart';
+import 'package:ava/presentation/screens/tactical/details_dialog.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -92,12 +93,13 @@ void main() {
     expect(find.text('Win32 Injection'), findsNothing);
   });
 
-  testWidgets('DETAILS unfolds the trace as a flow with the total, HIDE folds it',
+  testWidgets('DETAILS opens the trace as a flow with the total in the DETAILS modal',
       (tester) async {
     await tester.pumpWidget(_host([_lights()], const CommandLane()));
 
     await tester.tap(find.text('DETAILS'));
     await tester.pumpAndSettle();
+    expect(find.byType(DetailsDialog), findsOneWidget);
     expect(find.byType(TraceFlow), findsOneWidget);
     for (final step in ['Mic', 'VAD', 'Speech-to-text', 'Intent Engine',
         'Keybind Resolver', 'Win32 Injection', 'Spoken reply']) {
@@ -107,9 +109,9 @@ void main() {
     expect(find.text('DISABLED'), findsOneWidget);
     expect(find.text('TOTAL'), findsOneWidget);
 
-    await tester.tap(find.text('HIDE'));
+    await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
-    expect(find.byType(TraceFlow), findsNothing);
+    expect(find.byType(DetailsDialog), findsNothing);
   });
 
   testWidgets('the timeline chat leaves commands to the lane', (tester) async {

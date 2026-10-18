@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../l10n/app_localizations.dart';
 import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
 import 'chat_bubbles.dart';
@@ -29,15 +28,8 @@ class ChatView extends ConsumerWidget {
         ? all
         : [for (final m in all) if (m is! CommandFeedback) m];
     if (timeline) return _Timeline(messages: messages);
-    if (messages.isEmpty) {
-      return Center(
-        child: Text(
-          AppL10n.of(context).chatEmpty,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AvaTheme.textDim, letterSpacing: 0.5),
-        ),
-      );
-    }
+    // No messages: nothing at all (the ask field and the wordmark say enough).
+    if (messages.isEmpty) return const SizedBox.shrink();
     // Reversed: the list's start is the bottom, so the newest balloon stays
     // in view as messages arrive, with no scroll jump after each frame.
     return ListView.builder(
@@ -67,15 +59,7 @@ class _Timeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (messages.isEmpty) {
-      return Center(
-        child: Text(
-          AppL10n.of(context).chatEmpty,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AvaTheme.textDim, letterSpacing: 0.5),
-        ),
-      );
-    }
+    if (messages.isEmpty) return const SizedBox.shrink();
     final lastAva = messages.lastIndexWhere((m) => m is! PilotMessage);
     return InChatTimeline(
       child: ListView.builder(
