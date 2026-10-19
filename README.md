@@ -76,19 +76,18 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 - ✅ Hangar tab beside the chat and logs: your ships with an Erkul-style loadout editor (every swappable port,
   mounts included, a picker of the parts that fit with stats and prices), cargo with what
   it sells for, items, blueprints with their mission drops, and a history with Undo.
-  What you say aloud shows up there at once. Real pictures (starcitizen.tools) show by default (fetched once, kept
-  on disk; switch off in Configuration); without one, every item shows an icon of its type (a sniper rifle, a helmet,
-  a cooler…; icons by [game-icons.net](https://game-icons.net), CC BY 3.0, authors in
-  `assets/game/glyphs/CREDITS.md`)
+  What you say aloud shows up there at once. Every item shows an icon of its type (a sniper
+  rifle, a helmet, a cooler…; personal gear drawn for A.V.A, the rest by
+  [game-icons.net](https://game-icons.net), CC BY 3.0, authors in `assets/game/glyphs/CREDITS.md`)
 - ✅ Loadout simulation in the Hangar: power, cooling, EM and IR signature, pilot DPS,
   missiles, shields and quantum for your fit, in shields or quantum mode, with power
   pips. A stock ship adds up to the wiki's own published numbers (checked across all
   290 ships, see [docs/loadout-simulation.md](docs/loadout-simulation.md))
-- ✅ Loadout tab: as many personal gear loadouts as you like, laid out like Star
-  Citizen's inventory: a body in the middle tinted by how well each part is armored,
-  the undersuit, helmet, core, arms, legs and backpack around it, the weapons with
-  their optic, barrel and underbarrel, the magazines, med pens and gadgets they let you
-  carry (or as a plain list), from any item in the game, yours listed first. Shows
+- ✅ Loadout tab: as many personal gear loadouts as you like, in the look of Star
+  Citizen's character screen: the pilot in the middle, tinted by how well each part is
+  armored, the armor as tiles in a ring beside it wired to the part each covers, the
+  numbered weapons on the other side (optic, barrel, underbarrel, magazine under each)
+  and the belt below, from any item in the game, yours listed first. Shows
   protection per body area, g-force tolerance, temperature
   and radiation, pockets, weight and each weapon's DPS, spread, recoil and zoom as its
   attachments change them (see [docs/personal-loadout.md](docs/personal-loadout.md))
@@ -104,17 +103,31 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 - ✅ In-app downloads for Kokoro, whisper.cpp, sherpa-onnx and the on-device embedding
   classifier, with progress, cancel and resume
 - ✅ Windows installer (`Setup.exe`, per-user, no admin) alongside the portable zip
-- 🚧 Universe lore RAG: ask A.V.A about ships, weapons, components and "where do I buy or
+- ✅ Universe lore RAG: ask A.V.A about ships, weapons, components and "where do I buy or
   find X", answered from a local corpus (`api.star-citizen.wiki`-sourced, Drift/SQLite,
   chunk embeddings as blobs, brute-force cosine in Dart) instead of the keybind pipeline —
   a bare typed question or a call-worded voice question routes to lore, a command still
   routes to the injector, and a misheard question gets a second look at lore before it's
-  counted as a failed command. Answers phrase from a local `llama-server` (Qwen3, two
-  download-button tiers) when installed, falling back to a template synthesizer otherwise —
-  either way the LLM only ever phrases retrieved facts, never invents them. Missing: a
-  shipped/downloadable corpus (build it yourself via `tool/lore/fetch_sources.dart` +
-  `tool/lore/build_universe_db.dart`, see `docs/lore-corpus-sources.md`). Full design in
+  counted as a failed command. English answers come from a template built on the
+  retrieved facts, with no LLM; the local `llama-server` (Qwen3) is kept, switched off,
+  for other reply languages. The Windows installer bundles the corpus (refresh it with
+  `tool/lore/refresh_corpus.ps1`, see `docs/lore-corpus-sources.md`). Full design in
   `docs/lore-rag-plan.md`
+
+## Roadmap
+
+- Voice commands: lower speech-to-text latency, better transcription and intent accuracy
+  (`tool/bench/pipeline_bench.dart`, `test/fixtures/intent_corpus.json`)
+- Game questions: faster name resolution and turns, more questions understood
+  (`tool/bench/lore_bench.dart`, `test/fixtures/lore_question_corpus.json`)
+- Loadout simulator: personal gear stats checked against the game (protection, g-force,
+  temperature, radiation, weapon stats)
+- Ship loadout simulation: close the remaining misses (pilot DPS on 28 ships from turret
+  control and beam weapons, Javelin and Idris parts) and spot-check against erkul.games
+- App footprint: lower CPU and RAM of the app and its `whisper-server`/`llama-server`
+  children (`tool/measure_footprint.ps1`), idle stays at 0 fps
+- Improve design: a more polished, consistent look across the main page, chat, Hangar,
+  Loadout and the Settings and Configuration modals
 
 ## Install (Windows)
 

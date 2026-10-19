@@ -29,6 +29,7 @@ class AvaTheme {
   static Color get danger => _danger;
   static Color get accent => _accent;
   static Color get textDim => _textDim;
+  static Color get text => _text;
   static Color get surfaceHi => _surfaceHi;
 
   /// Input/field fill on a [surfaceHi] card — one tier lighter, so fields stay

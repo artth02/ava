@@ -82,8 +82,10 @@ and their damage summed.
 
 Stock totals put every part at its most. A part with a power range (a
 shield, a cooler, a radar) can be given fewer segments, down to its least
-(`usage.power.min`); the guns get one pooled entry, from 0 to the pool. A part
-on fewer segments:
+(`usage.power.min`), or switched off below it; the guns get one pooled entry,
+from 0 to the ship's weapon pool in whole pips (the Shiv's 6, as the game's
+power screen and erkul.games show it, not the 3.3 its guns draw; unset, the
+guns draw what the stock totals count). A part on fewer segments:
 
 - draws that many segments;
 - emits and needs cooling in proportion, linearly between its least and
@@ -91,6 +93,38 @@ on fewer segments:
 - works at its power range's modifier (`power_ranges`: "1:0.7 2:0.85 3:1",
   a shield on one segment regenerates at 70%): a cooler's cooling, a shield's
   regeneration. A shield's HP pool is unchanged; it refills slower.
+- a radar's aim assist reaches from its least (`aim_assist.distance_min`, no
+  power) toward its most in step with its pips: the Chernykh on 5 of 6 reaches
+  1,200 + 410 x 5/6 = 1,542 m, as erkul.games shows it.
+
+Checked against erkul.games (2026-10-18, the Shiv, its right cooler off, two
+pip spreads: weapons/thrusters/shield/radar/life support/cooler 5/1/3/5/1/3 and
+1/3/3/6/2/3). The weapon pool, aim assist and EM now agree on both (11,626
+vs 11.6k; 12,715 vs 12.7k): weapon pips past what the guns draw (the Shiv's
+4.2) are on the plant's budget but heat and emit nothing. Cooling is the
+miss: 77.1% vs 76% and 85.3% vs 81% (IR follows it, 4,691 vs 4.5k on the
+second). Both would fit if Erkul counted half the flight controller's draw as
+heat, but two samples can't tell that from another rule: documented, not
+tuned, until more checks agree.
+
+## Crafted quality
+
+A part a blueprint makes can be marked crafted at a quality (1-1000) in the
+Hangar. Its blueprint detail gives, per ingredient group, the factor a stat
+takes at each quality (`value_segments`, piecewise-linear; most curves are
+x0.85 at 0, x1 at 500, x1.15 at 1000); groups on the same stat multiply
+(`part_quality.dart`). The simulator scales that port's own measures by them
+(`partFactors`) before anything else, so a crafted cooler's better coolant
+rating feeds cooling, IR and the rest like a different cooler would. A stat
+whose property `kQualityProperties` doesn't map moves nothing (stage 1 logs
+them).
+
+## Aim assist and cross-section
+
+The readout's aim assist is the strongest radar's `radar.aim_assist`
+(`distance_min_assignment`..`distance_max_assignment`), crafted quality
+included. The cross-section is the ship's published `cross_section`, the
+largest of its three values; a loadout doesn't change it.
 
 ## Where it knowingly differs
 

@@ -1,8 +1,8 @@
 /// The main page's fourth tab: the pilot's personal loadouts, as many as
 /// they like, each the armor they wear and what it lets them carry, with
 /// what it adds up to (protection per body area, g-force tolerance,
-/// temperature, weapons as their attachments change them). Shown as the
-/// body with its slots around it ([BodyLayout]) or as a grouped list. Any
+/// temperature, weapons as their attachments change them), shown as the
+/// pilot with the slots in a ring around it ([BodyLayout]). Any
 /// item in the game can go in; the ones in the Hangar's inventory are
 /// listed first.
 library;
@@ -22,7 +22,6 @@ import '../../../domain/profile/pilot_profile.dart';
 import '../hangar/hangar_ships_tab.dart';
 import '../hangar/hangar_widgets.dart';
 import 'body_layout.dart';
-import 'gear_stats_panel.dart';
 
 class LoadoutView extends ConsumerWidget {
   const LoadoutView({super.key});
@@ -150,22 +149,17 @@ String gearSlotLabel(AppL10n l10n, PortSpec p) {
   if (n.startsWith('barrel')) return l10n.loadoutSlotBarrel;
   if (n.startsWith('underbarrel')) return l10n.loadoutSlotUnderbarrel;
   if (n == 'magazine_attach') return l10n.loadoutSlotMagazine;
-  if (n.startsWith('magazine_')) return l10n.loadoutSlotSpareMagazine(number);
+  if (n.startsWith('magazine_') || n.startsWith('magattach')) return l10n.loadoutSlotSpareMagazine(number);
   if (n.startsWith('grenade_')) return l10n.loadoutSlotThrowable(number);
   if (n.startsWith('medpen_')) return l10n.loadoutSlotMedPen(number);
   if (n.startsWith('oxypen_')) return l10n.loadoutSlotOxyPen(number);
-  if (n.startsWith('utility_') || n.startsWith('gadget_')) return l10n.loadoutSlotUtility(number);
+  // The second utility clip is where the game puts the knife.
+  if (n == 'utility_attach_2') return l10n.loadoutSlotMelee;
+  if (n.startsWith('utility_')) return l10n.loadoutSlotUtility(number);
+  if (n.startsWith('gadget_')) return l10n.loadoutSlotGadget(number);
   return portLabel(p);
 }
 
-String gearGroupLabel(AppL10n l10n, GearGroup g) => switch (g) {
-      GearGroup.armor => l10n.loadoutGroupArmor,
-      GearGroup.weapons => l10n.loadoutGroupWeapons,
-      GearGroup.utility => l10n.loadoutGroupUtility,
-      GearGroup.throwables => l10n.loadoutGroupThrowables,
-      GearGroup.consumables => l10n.loadoutGroupConsumables,
-      GearGroup.magazines => l10n.loadoutGroupMagazines,
-    };
 
 /// One loadout: its name, whether it's worn, its slots and its stats.
 class GearEditor extends ConsumerWidget {
@@ -224,97 +218,67 @@ class GearEditor extends ConsumerWidget {
       ],
     );
 
-    final slots = [
-      for (final g in GearGroup.values)
-        if (v.slots.any((s) => s.category == g.name)) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 14, bottom: 4),
-            child: Text(gearGroupLabel(l10n, g).toUpperCase(),
-                style: TextStyle(color: AvaTheme.textDim, fontSize: 11, letterSpacing: 1.5)),
-          ),
-          for (final s in v.slots.where((s) => s.category == g.name))
-            PortRow(
-              slot: s,
-              part: v.parts[s.itemId],
-              label: gearSlotLabel(l10n, s.port),
-              markYours: false,
-              badge: s.itemId != null && owned.contains(s.itemId) ? l10n.loadoutOwned : null,
-              onTap: () => pickGear(context, ref, v, s, owned),
+    // The layout lands on the tab itself: a glow behind the pilot fading out
+    // to the tab's edges, and the layout scaled to the room it has.
+    return Stack(
+      children: [
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                radius: 0.85,
+                colors: [Color(0xFF1F3A44), Color(0x8013222B), Color(0x000C0F13)],
+                stops: [0, 0.5, 1],
+              ),
             ),
-        ],
-    ];
-    final stats = GearStatsPanel(loadoutId: loadoutId, parts: v.parts);
-    final mode = ref.watch(loadoutViewModeProvider);
-
-    return LayoutBuilder(
-      builder: (context, box) {
-        // The scaled body would be unreadable this narrow: the list instead.
-        final narrow = box.maxWidth < kBodyLayoutMinWidth;
-        final top = Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: header),
-            if (!narrow) _ModeSwitch(mode: mode),
+            Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 8), child: header),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, room) {
+                  // The main page's dock floats over the foot (its height is
+                  // the bottom padding): leave it room, the layout scales to
+                  // what is left and scrolls under it.
+                  final dock = MediaQuery.paddingOf(context).bottom;
+                  final scale = loadoutScale(
+                      Size(room.maxWidth, room.maxHeight - dock));
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + dock),
+                    child: Center(
+                      child: SizedBox(
+                        width: kBodyLayoutSize.width * scale,
+                        child: FittedBox(fit: BoxFit.fitWidth, child: BodyLayout(view: v, owned: owned)),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ],
-        );
-        Widget twoColumns(List<Widget> left) => Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 12, 20), children: left),
-                ),
-                VerticalDivider(width: 1, color: AvaTheme.dividerLow),
-                SizedBox(
-                  width: 360,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                    children: [stats],
-                  ),
-                ),
-              ],
-            );
-        if (narrow || mode == LoadoutViewMode.list) {
-          if (box.maxWidth < 900) {
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              children: [top, const SizedBox(height: 12), stats, ...slots],
-            );
-          }
-          return twoColumns([top, ...slots]);
-        }
-        final body = BodyLayout(view: v, owned: owned);
-        if (box.maxWidth < 1200) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            children: [top, const SizedBox(height: 16), body, const SizedBox(height: 20), stats],
-          );
-        }
-        return twoColumns([top, const SizedBox(height: 16), body]);
-      },
+        ),
+      ],
     );
   }
 }
 
-/// LAYOUT | LIST: the body with its slots around it, or the grouped list.
-class _ModeSwitch extends ConsumerWidget {
-  const _ModeSwitch({required this.mode});
 
-  final LoadoutViewMode mode;
+/// Below this the tiles get too small to read; a short window scrolls
+/// instead of shrinking past it.
+const double kMinLoadoutScale = 0.85;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-    return SegmentedButton<LoadoutViewMode>(
-      showSelectedIcon: false,
-      style: const ButtonStyle(visualDensity: VisualDensity.compact),
-      segments: [
-        ButtonSegment(value: LoadoutViewMode.layout, label: Text(l10n.loadoutLayout)),
-        ButtonSegment(value: LoadoutViewMode.list, label: Text(l10n.loadoutList)),
-      ],
-      selected: {mode},
-      onSelectionChanged: (s) => ref.read(loadoutViewModeProvider.notifier).state = s.single,
-    );
-  }
+/// The scale the layout is drawn at in [room] (padding included): the whole
+/// layout when that's at least [kMinLoadoutScale], else that (or the full
+/// width, when narrower), the rest reached by scrolling.
+double loadoutScale(Size room) {
+  final w = (room.width - 24) / kBodyLayoutSize.width;
+  final h = (room.height - 12) / kBodyLayoutSize.height;
+  final whole = w < h ? w : h;
+  final floor = w < kMinLoadoutScale ? w : kMinLoadoutScale;
+  return whole > floor ? whole : floor;
 }
 
 /// The picker for one of loadout [v]'s slots, and the edit it makes: the
@@ -343,19 +307,39 @@ Future<void> pickGear(
   if (choice == null) return;
   final edit = ref.read(hangarEditProvider);
   final name = v.loadout.name;
+  final path = slot.port.path;
+
+  // The loadout after this change, and what it leaves unable to fit (a size 3
+  // backpack once the core is light, arms under a full suit): taken off in
+  // the same edit, as the game does, so one Undo puts it all back.
+  final after = {
+    for (final s in v.slots)
+      if (s.fitted && s.itemId != null && s.port.path != path) s.port.path: s.itemId!,
+    if (choice case PickedPart(:final part)) path: part.spec.id,
+  };
+  final catalog = await ref.read(hangarCatalogProvider.future);
+  final misfits = catalog == null ? const <String>[] : await gearMisfits(catalog, after);
+  final dropped = [
+    for (final p in misfits)
+      if (v.slots.where((s) => s.port.path == p).firstOrNull case final s?)
+        v.parts[s.itemId]?.spec.name ?? s.itemId!,
+  ];
+  final also = dropped.isEmpty ? '' : '; ${dropped.join(', ')} taken off: no longer fits';
+  final clear = misfits.isEmpty ? <ProfileEdit>[] : [ClearGear(loadoutId: v.loadout.id, slotPaths: misfits)];
+
   switch (choice) {
     case StockChoice():
-      await edit([ClearGear(loadoutId: v.loadout.id, slotPaths: [slot.port.path])],
-          '$label emptied in $name');
+      await edit([ClearGear(loadoutId: v.loadout.id, slotPaths: [path]), ...clear], '$label emptied in $name$also');
     case PickedPart(:final part):
       await edit(
         [
           FitGear(
             loadoutId: v.loadout.id,
-            parts: [(slotPath: slot.port.path, itemId: part.spec.id, itemName: part.spec.name)],
+            parts: [(slotPath: path, itemId: part.spec.id, itemName: part.spec.name)],
           ),
+          ...clear,
         ],
-        '${part.spec.name} as $name\'s ${label.toLowerCase()}',
+        '${part.spec.name} as $name\'s ${label.toLowerCase()}$also',
       );
   }
 }

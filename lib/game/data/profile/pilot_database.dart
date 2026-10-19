@@ -51,16 +51,34 @@ class CargoHolds extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// One kind of item at one place: [locationId] is the corpus location
+/// id, '' for none (a key column can't be null), so the same item can be
+/// kept at several places.
 @DataClassName('InventoryRow')
 class InventoryItems extends Table {
   TextColumn get itemId => text()();
   TextColumn get name => text()();
   IntColumn get quantity => integer()();
+  TextColumn get locationId => text().withDefault(const Constant(''))();
+  TextColumn get locationName => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override
-  Set<Column<Object>> get primaryKey => {itemId};
+  Set<Column<Object>> get primaryKey => {itemId, locationId};
+}
+
+/// A place the pilot keeps cargo and items at (a hangar, a station, a
+/// city), added before anything is stored there.
+@DataClassName('StorageLocationRow')
+class StorageLocations extends Table {
+  TextColumn get locationId => text()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {locationId};
 }
 
 @DataClassName('OwnedBlueprintRow')
@@ -102,6 +120,22 @@ class GearFittings extends Table {
   Set<Column<Object>> get primaryKey => {loadoutId, slotPath};
 }
 
+/// The quality (1-1000) of a crafted part the pilot has on a ship (schema
+/// 3): kept with the part it was set for, so a different part in that port
+/// is stock again.
+@DataClassName('PartQualityRow')
+class PartQualities extends Table {
+  TextColumn get ownedShipId => text()();
+  TextColumn get portPath => text()();
+  TextColumn get itemId => text()();
+  IntColumn get quality => integer()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {ownedShipId, portPath};
+}
+
 /// Every change, with each touched row as it was before and after (JSON),
 /// which is what undo restores.
 @DataClassName('ProfileChangeRow')
@@ -136,12 +170,15 @@ class ProfileChanges extends Table {
   ProfileChanges,
   PersonalLoadouts,
   GearFittings,
+  PartQualities,
+  StorageLocations,
 ])
 class PilotDatabase extends _$PilotDatabase {
   PilotDatabase(super.executor);
 
-  /// 2: personal loadouts (the Loadout tab).
-  static const int kSchemaVersion = 2;
+  /// 2: personal loadouts (the Loadout tab). 3: crafted parts' quality. 4: places
+  /// (storage locations) and items per place.
+  static const int kSchemaVersion = 4;
 
   @override
   int get schemaVersion => kSchemaVersion;
@@ -159,6 +196,18 @@ class PilotDatabase extends _$PilotDatabase {
           if (from < 2) {
             await m.createTable(personalLoadouts);
             await m.createTable(gearFittings);
+          }
+          if (from < 3) {
+            await m.createTable(partQualities);
+          }
+          if (from < 4) {
+            // Items gain a place (none for the ones already held) and the
+            // pilot's places their own table.
+            await m.alterTable(TableMigration(inventoryItems, newColumns: [
+              inventoryItems.locationId,
+              inventoryItems.locationName,
+            ]));
+            await m.createTable(storageLocations);
           }
         },
       );

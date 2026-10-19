@@ -475,22 +475,6 @@ class SidebarCollapsed extends Notifier<bool> {
   }
 }
 
-/// The chat/log area + ask field shown (true), or the compact view: the big
-/// voice bars and the latest exchange (persisted; the stored key predates the
-/// chat).
-final logPanelVisibleProvider =
-    NotifierProvider<LogPanelVisible, bool>(LogPanelVisible.new);
-
-class LogPanelVisible extends Notifier<bool> {
-  @override
-  bool build() => ref.watch(settingsStoreProvider).logPanelVisible;
-
-  Future<void> set(bool on) async {
-    await ref.read(settingsStoreProvider).setLogPanelVisible(on);
-    state = on;
-  }
-}
-
 /// Payload attached to a [LogKind.commandRun] entry — the finished trace plus
 /// the keybind it resolved to (if any), and — for a command that was
 /// recognised but not run — the chords it would have pressed, for the Logs
@@ -686,7 +670,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     switch (route) {
       case SessionRoute():
         // No CommandTrace for lore — its own [loreReply] log entry carries
-        // its trace (mode, facts used, latency; see lore_trace_dialog.dart).
+        // its trace (mode, facts used, latency; see lore_details.dart).
         await _continueLoreSession(command, console, lore);
         return false;
 
@@ -903,7 +887,10 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       label: shown.isEmpty
           ? outcome
           : shown
-              .map((r) => kIntentByAction[r.intent?.action]?.label ?? r.message)
+              .map((r) => switch (kIntentByAction[r.intent?.action]) {
+                    final spec? => commandTitle(spec, r.intent?.sourceText ?? ''),
+                    null => r.message,
+                  })
               .join(' · '),
       trace: finished,
       keys: [for (final r in shown) ...r.chords],

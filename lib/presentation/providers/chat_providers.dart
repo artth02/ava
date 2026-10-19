@@ -157,18 +157,11 @@ class ChatLog extends Notifier<List<ChatMessage>> {
   }
 }
 
-enum ConversationTab {
-  chat,
-  log,
-  hangar,
-  loadout;
+/// The main page's sections, picked from the dock at its foot: the
+/// Assistant (the wordmark, the conversation and the ask field), the pilot's
+/// Hangar, their personal loadouts and the log stream.
+enum HomeSection { assistant, hangar, loadout, logs }
 
-  /// A full-height editor: the wordmark and the voice bars step aside.
-  bool get fullHeight => this == hangar || this == loadout;
-}
-
-/// Which of the main page's views fills the conversation area (the chat, the
-/// log stream, the pilot's Hangar, their personal loadouts); starts on the
-/// chat every launch.
-final conversationTabProvider =
-    StateProvider<ConversationTab>((_) => ConversationTab.chat);
+/// Which section fills the main page; starts on the Assistant every launch.
+final homeSectionProvider =
+    StateProvider<HomeSection>((_) => HomeSection.assistant);

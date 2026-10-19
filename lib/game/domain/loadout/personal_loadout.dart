@@ -85,7 +85,8 @@ GearGroup? gearGroupOf(PortSpec p) {
   if (!p.fits.any((f) => _carried.contains(f.type))) return null;
   final n = p.name.toLowerCase();
   if (n.startsWith('wep_')) return GearGroup.weapons;
-  if (n.startsWith('magazine_')) return GearGroup.magazines;
+  // A few pieces name their magazine pouches `magAttach_N`.
+  if (n.startsWith('magazine_') || n.startsWith('magattach')) return GearGroup.magazines;
   if (n.startsWith('grenade_')) return GearGroup.throwables;
   if (n.startsWith('medpen_') || n.startsWith('oxypen_')) return GearGroup.consumables;
   if (n.startsWith('utility_') || n.startsWith('gadget_')) return GearGroup.utility;
@@ -114,6 +115,78 @@ int _slotOrder(PortSpec a, PortSpec b) {
   return a.name.compareTo(b.name);
 }
 
+/// The worn piece's port that holds [b]'s armor: one that takes its type
+/// (a helmet hook, which only stows one, doesn't count). Null when [ports]
+/// has none.
+PortSpec? _holderOf(BodySlot b, List<PortSpec> ports) => ports
+    .where((p) => p.parentPath == null && !p.name.toLowerCase().contains('hook') && p.fits.any((f) => f.type == b.type))
+    .firstOrNull;
+
+/// Body slot [b] as the worn pieces allow it, the game's rule from their
+/// ports: the undersuit holds the helmet, core, arms and legs (a light-only
+/// core port, or none at all: a full suit covers them), and the backpack
+/// hangs on the core, whose port sets its size (a light core takes size 1,
+/// a heavy one up to 3), or on the suit when there's no core. With no
+/// undersuit the armor pieces are open; the undersuit always is.
+Future<LoadoutSlot> _bodySlot(LoadoutCatalog catalog, BodySlot b, Map<String, String> fitted) async {
+  LoadoutSlot slot(PortSpec port, {SlotBlock? blocked}) => LoadoutSlot(
+        port: port,
+        category: GearGroup.armor.name,
+        itemId: fitted[b.path],
+        fitted: fitted.containsKey(b.path),
+        blocked: blocked,
+      );
+  LoadoutSlot held(PortSpec holder) => slot(PortSpec(
+        path: b.path,
+        name: b.path,
+        category: GearGroup.armor.name,
+        editable: true,
+        minSize: holder.minSize,
+        maxSize: holder.maxSize,
+        fits: [for (final f in holder.fits) if (f.type == b.type) f],
+      ));
+  LoadoutSlot closed(SlotBlock why) =>
+      slot(PortSpec(path: b.path, name: b.path, category: GearGroup.armor.name, editable: true), blocked: why);
+
+  if (b == BodySlot.undersuit) return slot(b.port);
+  final suit = fitted[BodySlot.undersuit.path];
+  final suitPorts = suit == null ? null : await catalog.itemPorts(suit);
+  if (b == BodySlot.backpack) {
+    final core = fitted[BodySlot.core.path];
+    final holder = core != null
+        ? _holderOf(b, await catalog.itemPorts(core))
+        : suitPorts == null
+            ? null
+            : _holderOf(b, suitPorts);
+    return holder == null ? closed(SlotBlock.noHolder) : held(holder);
+  }
+  if (suitPorts == null) return slot(b.port);
+  final holder = _holderOf(b, suitPorts);
+  return holder == null ? closed(SlotBlock.covered) : held(holder);
+}
+
+/// The slots of [fitted] whose item no longer fits: its slot is blocked, or
+/// the item's type or size is outside what the slot takes now (a size 3
+/// backpack once the core is a light one). Fitting a piece clears these in
+/// the same edit, as the game takes them off.
+Future<List<String>> gearMisfits(LoadoutCatalog catalog, Map<String, String> fitted) async {
+  final body = [
+    for (final b in BodySlot.values)
+      if (fitted.containsKey(b.path)) await _bodySlot(catalog, b, fitted),
+  ];
+  final specs = await catalog.items({for (final s in body) ?s.itemId});
+  bool misfit(LoadoutSlot s) {
+    if (s.blocked != null) return true;
+    final spec = specs[s.itemId];
+    return spec != null && !s.port.accepts(spec);
+  }
+
+  return [
+    for (final s in body)
+      if (s.itemId != null && misfit(s)) s.port.path,
+  ];
+}
+
 /// A personal loadout's slots with [fitted] (slot path → item id) in them:
 /// the six body slots, then each group's carry slots (a weapon followed by
 /// its attachment slots, the stock magazine in its own). A carry slot is
@@ -123,12 +196,7 @@ int _slotOrder(PortSpec a, PortSpec b) {
 Future<List<LoadoutSlot>> resolveGear(LoadoutCatalog catalog, Map<String, String> fitted) async {
   final out = [
     for (final b in BodySlot.values)
-      LoadoutSlot(
-        port: b.port,
-        category: GearGroup.armor.name,
-        itemId: fitted[b.path],
-        fitted: fitted.containsKey(b.path),
-      ),
+      await _bodySlot(catalog, b, fitted),
   ];
 
   final carry = <String, ({PortSpec port, GearGroup group})>{};

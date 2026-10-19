@@ -15,6 +15,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../../core/text/normalize.dart';
+import '../../../domain/loadout/part_quality.dart';
 import 'corpus_manifest.dart';
 import 'draft_rows.dart';
 
@@ -596,6 +597,9 @@ const _kFoundAtNotes = {
     ?number(Measure.emissionIr, _at(json, 'emission.ir')),
     ?number(Measure.emissionEmIdle, _at(json, 'emission.em_min')),
     ?number(Measure.emissionEmMax, _at(json, 'emission.em_max')),
+    // A radar's aim assist: it picks targets from the least out to the most.
+    ?number(Measure.aimAssistMin, _at(json, 'radar.aim_assist.distance_min_assignment')),
+    ?number(Measure.aimAssistMax, _at(json, 'radar.aim_assist.distance_max_assignment')),
   ];
   final prices = _parseUexPrices(json, id);
   final ports = <PortDraft>[];
@@ -957,6 +961,57 @@ const String _kGalactapediaPlaceholder = 'Pending review by the Ark research tea
   return (blueprint: blueprint, ingredients: ingredients);
 }
 
+/// One `GET /api/blueprints/{uuid}` detail → what material quality does to
+/// the part it makes ([Measure.qualityModifiers]), null when nothing. Read
+/// from `tiers[0].requirements`: each ingredient group (nested ones too) and its
+/// `modifiers`, as (quality, factor) points: the `value_segments` when the
+/// API gives them (most: x0.85 at 0, x1 at 500, x1.15 at 1000), else the
+/// `quality_range` ends with `modifier_range`'s factors. [onProperty] hears
+/// every property key met, so the fetch can log the ones nothing maps.
+AttributeDraft? parseBlueprintQuality(Map<String, dynamic> json, {void Function(String property)? onProperty}) {
+  final id = json['uuid'] as String;
+  final mods = <QualityModifier>[];
+  void walk(Object? node) {
+    if (node is! Map) return;
+    if (node['kind'] == 'group') {
+      for (final m in ((node['modifiers'] as List?) ?? const []).whereType<Map>()) {
+        final property = _text(m['key']) ?? _text(m['property_key']);
+        if (property == null) continue;
+        final points = <({double quality, double factor})>[];
+        for (final s in ((m['value_segments'] as List?) ?? const []).whereType<Map>()) {
+          final q0 = _num(s['quality_min']), q1 = _num(s['quality_max']);
+          final f0 = _num(s['modifier_at_start']), f1 = _num(s['modifier_at_end']);
+          if (q0 == null || q1 == null || f0 == null || f1 == null) continue;
+          points
+            ..add((quality: q0.toDouble(), factor: f0.toDouble()))
+            ..add((quality: q1.toDouble(), factor: f1.toDouble()));
+        }
+        if (points.isEmpty) {
+          final q0 = _num(_at(m, 'quality_range.min')), q1 = _num(_at(m, 'quality_range.max'));
+          final f0 = _num(_at(m, 'modifier_range.at_min_quality'));
+          final f1 = _num(_at(m, 'modifier_range.at_max_quality'));
+          if (q0 == null || q1 == null || f0 == null || f1 == null) continue;
+          points
+            ..add((quality: q0.toDouble(), factor: f0.toDouble()))
+            ..add((quality: q1.toDouble(), factor: f1.toDouble()));
+        }
+        points.sort((a, b) => a.quality.compareTo(b.quality));
+        onProperty?.call(property);
+        mods.add(QualityModifier(property, points));
+      }
+    }
+    for (final child in ((node['children'] as List?) ?? const [])) {
+      walk(child);
+    }
+  }
+
+  // The crafting tier holds them (one tier per blueprint as of 4.10).
+  final tiers = (json['tiers'] as List?) ?? const [];
+  walk(tiers.whereType<Map>().map((t) => t['requirements']).firstWhere((r) => r is Map, orElse: () => null));
+  if (mods.isEmpty) return null;
+  return AttributeDraft.text(EntityKind.blueprint, id, Measure.qualityModifiers, encodeQualityModifiers(mods));
+}
+
 /// Points each blueprint at the ingested item it makes: its output class is
 /// an item id, compared without case ("amrs_lasercannon_s1" is
 /// `AMRS_LaserCannon_S1`). A listed item only: a blueprint is reached
@@ -1176,6 +1231,11 @@ class StarCitizenWikiClient {
   /// One mission, with its blueprint reward pools (`blueprints[]`: one
   /// `drop_chance` per pool, and the pool's blueprints).
   Future<Map<String, dynamic>> fetchMissionDetail(String id) => _getData('missions/$id');
+
+  /// One blueprint, with what material quality does to what it makes
+  /// (`requirements`: ingredient groups and their modifiers). The list
+  /// rows don't carry it.
+  Future<Map<String, dynamic>> fetchBlueprintDetail(String id) => _getData('blueprints/$id');
 
   void close() => _client.close();
 }

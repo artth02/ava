@@ -68,11 +68,14 @@ class PortSpec {
       );
 
   /// Whether [item] can go here: a type the port takes, and a size in its
-  /// range (a port or item with no size on record isn't held to one).
+  /// range (a port or item with no size on record isn't held to one). A
+  /// ship gun takes its port's own size only: a mount is built for one gun
+  /// size, so an S3 gimbal never holds an S2 gun.
   bool accepts(ItemSpec item) {
     if (!fits.any((f) => f.accepts(item))) return false;
     final size = item.size;
     if (size == null) return true;
+    if (item.type == 'WeaponGun' && maxSize != null) return size == maxSize;
     if (minSize != null && size < minSize!) return false;
     if (maxSize != null && size > maxSize!) return false;
     return true;
@@ -104,13 +107,26 @@ class ItemSpec {
 
 /// One port of a ship as the pilot has it: what it holds now ([itemId]: the
 /// pilot's own part when [fitted], else what it ships with).
+/// Why a slot can't take anything as things stand.
+enum SlotBlock {
+  /// Nothing worn offers it (a backpack with no core to hang on).
+  noHolder,
+
+  /// What's worn covers it (a full suit has its own arms and legs).
+  covered,
+}
+
 class LoadoutSlot {
   const LoadoutSlot({
     required this.port,
     this.category,
     this.itemId,
     this.fitted = false,
+    this.blocked,
   });
+
+  /// Set when the slot can't take anything now; its port is then empty.
+  final SlotBlock? blocked;
 
   /// Path and parent path from the ship down.
   final PortSpec port;

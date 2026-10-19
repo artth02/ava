@@ -1234,4 +1234,88 @@ void main() {
       expect(kindOf({'is_mineable': false}).kind, 'trade');
     });
   });
+
+  test('a radar row: its aim assist reach (radar.aim_assist)', () {
+    final s = _measures(
+      parseItem({
+        ..._fixture('panther_repeater_item.json'),
+        'vehicle_weapon': null,
+        'radar': {
+          'aim_assist': {'distance_min_assignment': 845, 'distance_max_assignment': 1105},
+        },
+      }, kind: 'utility')!.attributes,
+    );
+    expect(s[Measure.aimAssistMin], MeasureValue.number(845));
+    expect(s[Measure.aimAssistMax], MeasureValue.number(1105));
+  });
+
+  group('parseBlueprintQuality (live 4.10 shapes)', () {
+    Map<String, dynamic> group(
+      String key,
+      List<Map<String, dynamic>> modifiers, [
+      List<Object> children = const [],
+    ]) => {'key': key, 'kind': 'group', 'modifiers': modifiers, 'children': children};
+
+    test('value segments when given, else the range ends; nested groups too (under tiers[0])', () {
+      final draft = parseBlueprintQuality({
+        'uuid': 'bp1',
+        'tiers': [
+          {
+            'requirements': {
+              'kind': 'root',
+              'children': [
+                group('COOLANT', [
+                  {
+                    'key': 'itemresource_coolantgeneration',
+                    'quality_range': {'min': 0, 'max': 500},
+                    'modifier_range': {'at_min_quality': 0.85, 'at_max_quality': 1},
+                    'value_segments': [
+                      {'quality_min': 0, 'quality_max': 500, 'modifier_at_start': 0.85, 'modifier_at_end': 1},
+                      {
+                        'quality_min': 501,
+                        'quality_max': 1000,
+                        'modifier_at_start': 1,
+                        'modifier_at_end': 1.15,
+                      },
+                    ],
+                  },
+                ]),
+                group('FRAME', [], [
+                  group('EMITTER', [
+                    {
+                      'property_key': 'weapon_damage',
+                      'quality_range': {'min': 0, 'max': 1000},
+                      'modifier_range': {'at_min_quality': 0.9, 'at_max_quality': 1.1},
+                    },
+                  ]),
+                  {'kind': 'resource', 'name': 'Tungsten'},
+                ]),
+              ],
+            },
+          },
+        ],
+      }, onProperty: (_) {})!;
+      expect(draft.entityKind, EntityKind.blueprint);
+      expect(draft.entityId, 'bp1');
+      expect(draft.measure, Measure.qualityModifiers);
+      expect(
+        draft.value.text,
+        'itemresource_coolantgeneration=0:0.85,500:1,501:1,1000:1.15 weapon_damage=0:0.9,1000:1.1',
+      );
+    });
+
+    test('nothing that changes with quality: no attribute', () {
+      expect(
+        parseBlueprintQuality({
+          'uuid': 'bp2',
+          'tiers': [
+            {
+              'requirements': {'kind': 'root', 'children': []},
+            },
+          ],
+        }),
+        isNull,
+      );
+    });
+  });
 }

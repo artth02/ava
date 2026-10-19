@@ -10,6 +10,7 @@ import '../../../../presentation/providers/profile_providers.dart';
 import '../../../../presentation/theme/ava_theme.dart';
 import '../../../domain/lore/lore_entities.dart';
 import '../../../domain/profile/pilot_profile.dart';
+import 'hangar_places.dart';
 import 'hangar_widgets.dart';
 
 // ---- cargo ------------------------------------------------------------------
@@ -29,8 +30,14 @@ class HangarCargoTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
-    final cargo = [...(ref.watch(pilotSnapshotProvider).value ?? PilotSnapshot.empty).cargo]
-      ..sort((a, b) => a.name.compareTo(b.name));
+    final pilot = ref.watch(pilotSnapshotProvider).value ?? PilotSnapshot.empty;
+    // The place the top bar picked: new cargo goes there.
+    final place = openPlace(pilot, ref.watch(hangarPlaceProvider));
+    final placeName = _placeName(pilot, place);
+    final cargo = [
+      for (final c in pilot.cargo)
+        if (inPlace(place, c.locationId)) c,
+    ]..sort((a, b) => a.name.compareTo(b.name));
     final edit = ref.read(hangarEditProvider);
 
     return _TabBody(
@@ -43,11 +50,18 @@ class HangarCargoTab extends ConsumerWidget {
           if (c == null || !context.mounted) return;
           final scu = await showAmountDialog(context, title: c.name, label: l10n.hangarAmountScu);
           if (scu == null) return;
-          await edit([ChangeCargo(commodityId: c.id, name: c.name, add: scu)],
-              '${hangarNumber(scu)} SCU of ${c.name} added');
+          await edit([
+            ChangeCargo(
+              commodityId: c.id,
+              name: c.name,
+              add: scu,
+              locationId: place == null || place.isEmpty ? null : place,
+              locationName: placeName,
+            ),
+          ], '${hangarNumber(scu)} SCU of ${c.name} added${placeName == null ? '' : ' at $placeName'}');
         },
       ),
-      empty: cargo.isEmpty ? l10n.hangarNoCargo : null,
+      empty: cargo.isEmpty ? (placeName == null ? l10n.hangarNoCargo : l10n.hangarNothingHere(placeName)) : null,
       children: [
         for (final h in cargo)
           _Row(
@@ -56,7 +70,7 @@ class HangarCargoTab extends ConsumerWidget {
             title: h.name,
             subtitle: [
               l10n.hangarScu(hangarNumber(h.scu)),
-              if (h.locationName != null) h.locationName!,
+              if (place == null && h.locationName != null) h.locationName!,
               _sale(l10n, ref.watch(_bestSaleProvider(h.commodityId)).value, h.scu,
                   loaded: ref.watch(_bestSaleProvider(h.commodityId)).hasValue),
             ].where((s) => s.isNotEmpty).join(' · '),
@@ -120,8 +134,14 @@ class _HangarItemsTabState extends ConsumerState<HangarItemsTab> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    final items = [...(ref.watch(pilotSnapshotProvider).value ?? PilotSnapshot.empty).inventory]
-      ..sort((a, b) => a.name.compareTo(b.name));
+    final pilot = ref.watch(pilotSnapshotProvider).value ?? PilotSnapshot.empty;
+    // The place the top bar picked: new items go there.
+    final place = openPlace(pilot, ref.watch(hangarPlaceProvider));
+    final placeName = _placeName(pilot, place);
+    final items = [
+      for (final i in pilot.inventory)
+        if (inPlace(place, i.locationId)) i,
+    ]..sort((a, b) => a.name.compareTo(b.name));
     final ids = (items.map((i) => i.itemId).toSet().toList()..sort()).join('\n');
     final specs = ref.watch(_itemSpecsProvider(ids)).value ?? const {};
     final kinds = {for (final s in specs.values) ?s}.toList()..sort();
@@ -139,7 +159,15 @@ class _HangarItemsTabState extends ConsumerState<HangarItemsTab> {
           final item =
               await showEntitySearch(context, kind: EntityKind.item, title: l10n.hangarAddItem);
           if (item == null) return;
-          await edit([ChangeItem(itemId: item.id, name: item.name, delta: 1)], '1 ${item.name} added');
+          await edit([
+            ChangeItem(
+              itemId: item.id,
+              name: item.name,
+              delta: 1,
+              locationId: place == null || place.isEmpty ? null : place,
+              locationName: placeName,
+            ),
+          ], '1 ${item.name} added${placeName == null ? '' : ' at $placeName'}');
         },
       ),
       filters: kinds.length < 2
@@ -161,22 +189,24 @@ class _HangarItemsTabState extends ConsumerState<HangarItemsTab> {
                   ),
               ],
             ),
-      empty: items.isEmpty ? l10n.hangarNoItems : null,
+      empty: items.isEmpty ? (placeName == null ? l10n.hangarNoItems : l10n.hangarNothingHere(placeName)) : null,
       children: [
         for (final i in shown)
           _Row(
-            key: ValueKey(i.itemId),
+            key: ValueKey('${i.itemId}@${i.locationId}'),
             leading: EntityPicture(kind: EntityKind.item, id: i.itemId),
             title: i.name,
             subtitle: [
               if (specs[i.itemId] case final k?) _kindLabel(k),
-            ].join(),
+              // Every place shown: say which.
+              if (place == null && i.locationName != null) i.locationName!,
+            ].join(' · '),
             actions: [
               IconButton(
                 icon: const Icon(Icons.remove, size: 18),
                 color: AvaTheme.textDim,
                 onPressed: () =>
-                    edit([ChangeItem(itemId: i.itemId, name: i.name, delta: -1)], '1 ${i.name} removed'),
+                    edit([_item(i, -1)], '1 ${i.name} removed'),
               ),
               SizedBox(
                 width: 36,
@@ -187,11 +217,11 @@ class _HangarItemsTabState extends ConsumerState<HangarItemsTab> {
                 icon: const Icon(Icons.add, size: 18),
                 color: AvaTheme.textDim,
                 onPressed: () =>
-                    edit([ChangeItem(itemId: i.itemId, name: i.name, delta: 1)], '1 ${i.name} added'),
+                    edit([_item(i, 1)], '1 ${i.name} added'),
               ),
               _RemoveButton(
                 onPressed: () => edit(
-                  [ChangeItem(itemId: i.itemId, name: i.name, delta: -i.quantity)],
+                  [_item(i, -i.quantity)],
                   '${i.quantity} ${i.name} removed',
                 ),
               ),
@@ -327,7 +357,7 @@ class _BlueprintDetail extends ConsumerWidget {
     final edit = ref.read(hangarEditProvider);
     final dim = TextStyle(color: AvaTheme.textDim, fontSize: 12.5);
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.paddingOf(context).bottom),
       children: [
         Row(
           children: [
@@ -410,7 +440,7 @@ class HangarHistoryTab extends ConsumerWidget {
     final loc = MaterialLocalizations.of(context);
 
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.only(top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom),
       children: [
         for (final c in history)
           _Row(
@@ -486,7 +516,10 @@ class _TabBody extends StatelessWidget {
           Expanded(
             child: empty != null
                 ? HangarEmpty(empty!)
-                : ListView(padding: const EdgeInsets.symmetric(vertical: 4), children: children),
+                : ListView(
+                    padding: EdgeInsets.only(
+                        top: 4, bottom: 4 + MediaQuery.paddingOf(context).bottom),
+                    children: children),
           ),
         ],
       );
@@ -548,3 +581,18 @@ class _RemoveButton extends StatelessWidget {
         onPressed: onPressed,
       );
 }
+
+/// [delta] more of [i], where [i] is kept.
+ChangeItem _item(InventoryItem i, int delta) => ChangeItem(
+      itemId: i.itemId,
+      name: i.name,
+      delta: delta,
+      locationId: i.locationId,
+      locationName: i.locationName,
+    );
+
+/// The picked place's name; null for every place or for nowhere said
+/// (new cargo or items then go nowhere in particular).
+String? _placeName(PilotSnapshot pilot, String? place) => place == null || place.isEmpty
+    ? null
+    : pilot.placesInUse.where((p) => p.locationId == place).firstOrNull?.name;

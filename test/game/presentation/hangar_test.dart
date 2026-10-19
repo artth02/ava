@@ -4,12 +4,16 @@ import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/net/disk_image_cache.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/game/domain/loadout/loadout.dart';
-import 'package:ava/game/presentation/screens/hangar/hangar_stats_panel.dart';
+import 'package:ava/game/domain/loadout/loadout_simulator.dart';
+import 'package:ava/game/domain/loadout/part_quality.dart';
 import 'package:ava/game/domain/lore/item_glyph.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/profile/hangar_catalog.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
+import 'package:ava/game/presentation/screens/hangar/hangar_quality.dart';
+import 'package:ava/game/presentation/screens/hangar/hangar_places.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_lists.dart';
+import 'package:ava/game/presentation/screens/hangar/hangar_screen.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_ships_tab.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_widgets.dart';
 import 'package:ava/game/presentation/widgets/item_glyph_icon.dart';
@@ -19,6 +23,8 @@ import 'package:ava/presentation/providers/hangar_providers.dart';
 import 'package:ava/presentation/providers/lore_providers.dart';
 import 'package:ava/presentation/providers/profile_providers.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
+import 'package:ava/presentation/widgets/hover_toast.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -151,8 +157,28 @@ class _Catalog implements HangarCatalog {
       };
 
   @override
+  Future<ShipInfo?> shipInfo(String shipId) async =>
+      shipId == 'AEGS_Gladius' ? const ShipInfo(maker: 'Aegis Dynamics', role: 'Light fighter') : null;
+
+  @override
   Future<Map<Measure, MeasureValue>> shipStats(String shipId) async =>
-      {Measure.shieldsMax: MeasureValue.number(2), Measure.weaponPool: MeasureValue.number(4)};
+      {
+        Measure.shieldsMax: MeasureValue.number(2),
+        Measure.weaponPool: MeasureValue.number(4),
+        Measure.crossSectionLength: MeasureValue.number(9800),
+        Measure.crossSectionWidth: MeasureValue.number(12450),
+        Measure.crossSectionHeight: MeasureValue.number(7000),
+      };
+
+  /// The shields are crafted: strength x0.9 at quality 0, x1 at 500, x1.1 at 1000.
+  @override
+  Future<Map<String, List<QualityModifier>>> qualityModifiers(Iterable<String> itemIds) async => {
+        for (final id in itemIds)
+          if (id == 'AllStop' || id == 'Bulwark')
+            id: parseQualityModifiers('shield_maxhealth=0:0.9,500:1,1000:1.1')
+          else if (id == 'Panther_S3')
+            id: parseQualityModifiers('weapon_damage=0:0.9,500:1,1000:1.1'),
+      };
 }
 
 class _Repo implements PilotProfileRepository {
@@ -186,8 +212,9 @@ void main() {
     _Catalog? catalog,
     Map<String, Object> prefs = const {},
     List<Override> overrides = const [],
+    Size size = const Size(1600, 1200),
   }) async {
-    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues(prefs);
@@ -229,8 +256,9 @@ void main() {
           Fitting(ownedShipId: 'own-1', portPath: 'shield', itemId: 'Bulwark', itemName: 'Bulwark'),
         ]),
       );
-      expect(find.text('TURRETS'), findsOneWidget);
-      expect(find.text('SHIELDS'), findsNWidgets(2), reason: 'the category, and the stats panel\'s tile');
+      expect(find.text('TURRETS'), findsOneWidget, reason: 'grouped by type: the turret category');
+      expect(find.text('SHIELDS'), findsNWidgets(2), reason: 'the group, and the readout\'s tile');
+      expect(find.text('Takes S3 guns only'), findsOneWidget, reason: 'the gun under the gimbal');
       expect(find.text('PAINTS'), findsNothing);
       expect(find.text('VariPuck S3 Gimbal Mount'), findsOneWidget);
       expect(find.text('Mantis GT-220 Gatling'), findsOneWidget);
@@ -262,6 +290,11 @@ void main() {
       final picker = find.byType(PartPickerDialog);
       expect(find.descendant(of: picker, matching: find.text('CF-337 Panther Repeater')), findsOneWidget);
       expect(find.descendant(of: picker, matching: find.text('Bulwark')), findsNothing);
+      expect(find.descendant(of: picker, matching: find.text('CRAFTABLE')), findsOneWidget,
+          reason: 'the Panther has a blueprint; the stock Mantis has none');
+      await tester.tap(find.text('Craftable only'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: picker, matching: find.text('Mantis GT-220 Gatling')), findsNothing);
       expect(find.descendant(of: picker, matching: find.textContaining('Back to stock')), findsNothing,
           reason: 'the port holds its stock part already');
 
@@ -273,6 +306,21 @@ void main() {
       expect(fit.parts.single.portPath, 'gun_nose/class_2');
       expect(fit.parts.single.itemId, 'Panther_S3');
       expect(summary, 'a CF-337 Panther Repeater fitted to the Gladius');
+    });
+
+    testWidgets('a craftable gun fitted: its row has the quality chip, which opens the slider', (tester) async {
+      await pump(
+        tester,
+        const HangarShipsTab(),
+        pilot: PilotSnapshot(ships: [_gladius], fittings: const [
+          Fitting(ownedShipId: 'own-1', portPath: 'gun_nose/class_2', itemId: 'Panther_S3', itemName: 'CF-337 Panther Repeater'),
+        ]),
+      );
+      final chip = find.byType(QualityChip);
+      expect(find.descendant(of: chip, matching: find.text('Q 500')), findsWidgets);
+      await tester.tap(chip.first);
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsOneWidget);
     });
 
     testWidgets("the pilot's own part can go back to stock", (tester) async {
@@ -296,33 +344,249 @@ void main() {
     testWidgets('the stats panel: pips re-run the simulation, the mode switches shields off',
         (tester) async {
       await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
-      expect(find.text('3,960 HP, 600/s'), findsOneWidget);
-      expect(find.text('PILOT DPS'), findsOneWidget);
-      expect(find.text('853.3'), findsOneWidget);
-      final shieldPips = find.byWidgetPredicate((w) => w is PipRow && w.label == 'AllStop');
+      expect(find.text('3,960 HP'), findsOneWidget);
+      expect(find.text('600/s regen'), findsOneWidget);
+      expect(find.text('DAMAGE'), findsOneWidget);
+      expect(find.text('853.3'), findsWidgets, reason: 'the total and the pilot guns row');
+      expect(find.text('1 × Mantis GT-220 Gatling'), findsOneWidget);
+      expect(find.text('Bombs'), findsNothing, reason: 'no bombs fitted: no bomb row');
+      expect(find.text('AS FITTED'), findsOneWidget);
+      expect(find.text('∞%'), findsOneWidget, reason: 'no cooler fitted: its heat has nothing to carry it off');
+      expect(find.textContaining('overheating'), findsOneWidget);
+      final shieldPips = find.byKey(const ValueKey('shield'));
       expect(shieldPips, findsOneWidget);
-      expect(find.descendant(of: shieldPips, matching: find.text('3 / 3')), findsOneWidget);
+      expect(find.descendant(of: shieldPips, matching: find.text('3/3')), findsOneWidget);
 
-      // The top box on turns it off: 2 of 3 segments, 85% regen.
-      final boxes = find.descendant(of: shieldPips, matching: find.byType(InkWell));
-      await tester.tap(boxes.last);
+      // The top pip (first, the column reads bottom up) takes one off: 2 of
+      // 3 segments, 85% regen.
+      final pips = find.descendant(of: shieldPips, matching: find.byType(GestureDetector));
+      await tester.tap(pips.first);
       await tester.pumpAndSettle();
-      expect(find.descendant(of: shieldPips, matching: find.text('2 / 3')), findsOneWidget);
-      expect(find.text('3,960 HP, 510/s'), findsOneWidget);
+      expect(find.descendant(of: shieldPips, matching: find.text('2/3')), findsOneWidget);
+      expect(find.text('510/s regen'), findsOneWidget);
 
-      await tester.tap(find.text('All at most'));
+      await tester.tap(find.text('Rebalance'));
       await tester.pumpAndSettle();
-      expect(find.text('3,960 HP, 600/s'), findsOneWidget);
+      expect(find.text('600/s regen'), findsOneWidget);
 
       await tester.tap(find.text('Quantum travel'));
       await tester.pumpAndSettle();
-      expect(find.text('off'), findsOneWidget);
+      expect(find.text('Off'), findsOneWidget);
       expect(shieldPips, findsNothing, reason: 'the shields draw nothing in quantum travel');
+    });
+
+    testWidgets('the icon switches a part off and back on; a pip under its least switches it off',
+        (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      final shieldPips = find.byKey(const ValueKey('shield'));
+      final taps = find.descendant(of: shieldPips, matching: find.byType(GestureDetector));
+      // Bottom up the pips, then the icon: the icon is the last.
+      await tester.tap(taps.last);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: shieldPips, matching: find.text('OFF')), findsOneWidget);
+      expect(find.text('Off'), findsNothing, reason: 'shields mode still: the readout counts the rest');
+
+      await tester.tap(taps.last);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: shieldPips, matching: find.text('3/3')), findsOneWidget,
+          reason: 'back on as it was');
+
+      // The bottom pip is its least: tapping it twice (to 1, then off).
+      await tester.tap(taps.at(taps.evaluate().length - 2));
+      await tester.pumpAndSettle();
+      await tester.tap(taps.at(taps.evaluate().length - 2));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: shieldPips, matching: find.text('OFF')), findsOneWidget);
+    });
+
+    testWidgets('pips in the game\'s order; Rebalance is always there, live once a pip is set; racks head their rows',
+        (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      expect(tester.getCenter(find.byKey(const ValueKey(kWeaponPoolPath))).dx,
+          lessThan(tester.getCenter(find.byKey(const ValueKey('shield'))).dx),
+          reason: 'weapons first, then shields');
+      final rebalance = find.widgetWithText(TextButton, 'Rebalance');
+      expect(rebalance, findsOneWidget);
+      expect(tester.widget<TextButton>(rebalance).onPressed, isNull, reason: 'nothing set by hand yet');
+      final taps = find.descendant(of: find.byKey(const ValueKey('shield')), matching: find.byType(GestureDetector));
+      await tester.tap(taps.first);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextButton>(rebalance).onPressed, isNotNull);
+
+      final rows = tester.widgetList<PortRow>(find.byType(PortRow)).toList();
+      expect(rows.where((r) => r.header).map((r) => r.slot.depth), everyElement(0),
+          reason: 'a part holding others heads the rows under it');
+      expect(rows.any((r) => r.header), isTrue);
+      final ink = tester.widget<Material>(
+          find.ancestor(of: find.byType(PortRow).first, matching: find.byType(Material)).first);
+      expect(ink.type, MaterialType.transparency,
+          reason: 'the tints paint on the card\'s own Material, over its colour, not under it');
+    });
+
+    testWidgets('hovering a pip column names its part in a toast; no hint under the pips', (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      expect(find.textContaining('Hover a column'), findsNothing);
+      expect(find.byType(HoverToast), findsNothing);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('shield'))));
+      await tester.pumpAndSettle();
+      expect(find.byType(HoverToast), findsOneWidget);
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(find.byType(HoverToast), findsNothing);
+    });
+
+    testWidgets('the readout: the ship\'s largest cross-section; no radar, no aim assist', (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      expect(find.text('12.5k'), findsOneWidget, reason: 'the largest of 9,800, 12,450 and 7,000');
+      final y = [for (final s in ['IR', 'EM', 'CS']) tester.getCenter(find.text(s)).dy];
+      expect(y.toSet(), hasLength(1), reason: 'IR, EM and CS on one line');
+      expect(find.text('not in the data yet'), findsNWidgets(2), reason: 'no radar and no quantum drive on record');
+    });
+
+    testWidgets('a crafted part: its quality scales the readout; the chip sets it', (tester) async {
+      await pump(
+        tester,
+        const HangarShipsTab(),
+        pilot: PilotSnapshot(ships: [
+          _gladius,
+        ], qualities: const [
+          PartQuality(ownedShipId: 'own-1', portPath: 'shield', itemId: 'AllStop', quality: 1000),
+        ]),
+      );
+      expect(find.text('4,356 HP'), findsOneWidget, reason: '3,960 x 1.1 at quality 1000');
+      expect(find.text('Q 1000'), findsOneWidget);
+
+      await tester.tap(find.text('Q 1000'));
+      await tester.pumpAndSettle();
+      expect(find.byType(QualityDialog), findsOneWidget);
+      expect(find.text('Shield strength'), findsOneWidget);
+      expect(find.text('+10.0%'), findsOneWidget);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('±0%'), findsOneWidget, reason: 'bought: stock stats');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final set = edits.single.$1.single as SetPartQuality;
+      expect((set.portPath, set.itemId, set.quality), ('shield', 'AllStop', null));
+    });
+
+    testWidgets('a bought part: the slider is there, moving it makes the part crafted', (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      await tester.tap(find.text('Stock'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      await tester.drag(find.byType(Slider), const Offset(400, 0));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final set = edits.single.$1.single as SetPartQuality;
+      expect(set.quality, greaterThan(500));
+    });
+
+    testWidgets('quality set for another part in that port counts for nothing', (tester) async {
+      await pump(
+        tester,
+        const HangarShipsTab(),
+        pilot: PilotSnapshot(ships: [
+          _gladius,
+        ], qualities: const [
+          PartQuality(ownedShipId: 'own-1', portPath: 'shield', itemId: 'Bulwark', quality: 1000),
+        ]),
+      );
+      expect(find.text('3,960 HP'), findsOneWidget);
+      expect(find.text('Stock'), findsOneWidget);
+      expect(find.text('Q 500'), findsOneWidget, reason: 'a bought part shows its stock quality on the chip');
+    });
+
+    testWidgets('narrow: the readout and the pips go above the parts, nothing overflows',
+        (tester) async {
+      await pump(tester, const HangarShipsTab(),
+          pilot: PilotSnapshot(ships: [_gladius]), size: const Size(900, 1400));
+      expect(tester.takeException(), isNull);
+      final readout = tester.getTopLeft(find.text('AS FITTED')).dy;
+      final turrets = tester.getTopLeft(find.text('TURRETS')).dy;
+      expect(readout, lessThan(turrets));
     });
 
     testWidgets('no ships: says how to add one', (tester) async {
       await pump(tester, const HangarShipsTab());
       expect(find.textContaining('I bought a Gladius'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Add a ship'), findsOneWidget);
+    });
+
+    testWidgets('the banner: maker, name, role and whether it is stock', (tester) async {
+      await pump(tester, const HangarShipsTab(), pilot: PilotSnapshot(ships: [_gladius]));
+      expect(find.text('AEGIS DYNAMICS'), findsOneWidget);
+      expect(find.text('GLADIUS'), findsOneWidget);
+      expect(find.text('Light fighter · stock'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Remove ship'), findsOneWidget);
+    });
+
+    testWidgets('the switcher: the open ship, "1 of 2", a tap lists them all and Add a ship',
+        (tester) async {
+      final shiv = OwnedShip(id: 'own-2', shipId: 'GLSN_Shiv', name: 'Shiv', addedAt: DateTime.utc(2026, 9, 29));
+      await pump(tester, const HangarView(), pilot: PilotSnapshot(ships: [_gladius, shiv]));
+      final chip = find.byType(ShipSwitcher);
+      expect(find.descendant(of: chip, matching: find.text('Gladius')), findsOneWidget);
+      expect(find.descendant(of: chip, matching: find.text('1 of 2')), findsOneWidget);
+
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'Add a ship'), findsOneWidget);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Shiv'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: chip, matching: find.text('Shiv')), findsOneWidget);
+      expect(find.descendant(of: chip, matching: find.text('2 of 2')), findsOneWidget);
+      expect(find.text('SHIV'), findsOneWidget, reason: 'the banner follows');
+    });
+  });
+
+  group('the top bar', () {
+    const lorville = CargoHold(
+        commodityId: 'Q', name: 'Quantainium', scu: 32, locationId: 'lor', locationName: 'Lorville');
+    const loose = CargoHold(commodityId: 'A', name: 'Agricium', scu: 8);
+    final pilot = PilotSnapshot(ships: [_gladius], cargo: const [lorville, loose]);
+
+    testWidgets('the picker follows the section: a ship, a place, then just a title', (tester) async {
+      await pump(tester, const HangarView(), pilot: pilot);
+      expect(find.byType(ShipSwitcher), findsOneWidget);
+      expect(find.byType(PlaceSwitcher), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.inventory_2_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShipSwitcher), findsNothing);
+      expect(find.descendant(of: find.byType(PlaceSwitcher), matching: find.text('All locations')), findsOneWidget);
+      expect(find.text('Quantainium'), findsOneWidget);
+      expect(find.text('Agricium'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.description_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlaceSwitcher), findsNothing);
+      expect(find.text('Blueprints'), findsWidgets);
+    });
+
+    testWidgets('a place picked shows only what is kept there; the menu offers No location and Add a location', (tester) async {
+      await pump(tester, const HangarView(), pilot: pilot, overrides: [
+        hangarTabProvider.overrideWith((ref) => HangarTab.cargo),
+        hangarPlaceProvider.overrideWith((ref) => 'lor'),
+      ]);
+      expect(find.descendant(of: find.byType(PlaceSwitcher), matching: find.text('Lorville')), findsOneWidget);
+      expect(find.text('Quantainium'), findsOneWidget);
+      expect(find.text('Agricium'), findsNothing, reason: 'kept nowhere said, not at Lorville');
+
+      await tester.tap(find.byType(PlaceSwitcher));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'No location'), findsOneWidget,
+          reason: 'something is kept nowhere said');
+      expect(find.widgetWithText(MenuItemButton, 'Add a location'), findsOneWidget);
+      expect(find.textContaining('Remove Lorville'), findsNothing, reason: 'it still holds cargo');
     });
   });
 
@@ -382,14 +646,17 @@ void main() {
         tester,
         const EntityPicture(kind: EntityKind.ship, id: 'AEGS_Gladius'),
         catalog: catalog,
-        prefs: {'hangar.showPictures': on},
         overrides: [
+          // Ships always show their photo in the app; the switch is what this tests.
+          shipPicturesProvider.overrideWithValue(on),
+          showPicturesProvider.overrideWithValue(on),
           diskImageCacheProvider.overrideWith((ref) async => DiskImageCache(dir: dir, fetcher: fetcher)),
         ],
       );
       // The fetch and the file write are real I/O: give it real time, and
-      // frames to pick the result up, a few rounds at most.
-      for (var i = 0; i < 20 && find.byType(Image).evaluate().isEmpty; i++) {
+      // frames to pick the result up. Up to ~2 s: a loaded machine (the full
+      // suite in parallel) overran 400 ms; the loop leaves as soon as it shows.
+      for (var i = 0; i < 100 && find.byType(Image).evaluate().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump();
       }

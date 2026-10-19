@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../../core/text/uuid.dart';
+import '../../domain/loadout/part_quality.dart' show kQualityMax, kQualityMin;
 import '../../domain/profile/pilot_profile.dart';
 import 'pilot_database.dart';
 
@@ -29,7 +30,14 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
           ..orderBy([(t) => OrderingTerm.asc(t.createdAt), (t) => OrderingTerm.asc(t.id)]))
         .get();
     final gear = await _db.select(_db.gearFittings).get();
+    final qualities = await _db.select(_db.partQualities).get();
+    final places = await _db.select(_db.storageLocations).get();
     return PilotSnapshot(
+      places: [for (final p in places) StoragePlace(locationId: p.locationId, name: p.name)],
+      qualities: [
+        for (final q in qualities)
+          PartQuality(ownedShipId: q.ownedShipId, portPath: q.portPath, itemId: q.itemId, quality: q.quality),
+      ],
       loadouts: [
         for (final l in loadouts)
           PersonalLoadout(id: l.id, name: l.name, wearing: l.wearing, createdAt: l.createdAt),
@@ -73,7 +81,14 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
           ),
       ],
       inventory: [
-        for (final i in items) InventoryItem(itemId: i.itemId, name: i.name, quantity: i.quantity),
+        for (final i in items)
+          InventoryItem(
+            itemId: i.itemId,
+            name: i.name,
+            quantity: i.quantity,
+            locationId: i.locationId.isEmpty ? null : i.locationId,
+            locationName: i.locationName,
+          ),
       ],
       blueprints: [
         for (final b in blueprints) OwnedBlueprint(blueprintId: b.blueprintId, name: b.name),
@@ -190,6 +205,7 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
           await track(_fittings, {'ownedShipId': ownedShipId, 'portPath': f.portPath});
         }
         await (_db.delete(_db.fittings)..where((t) => t.ownedShipId.equals(ownedShipId))).go();
+        await _clearQualities(ownedShipId, null, track);
       case RenameShip(:final ownedShipId, :final nickname):
         await track(_ships, {'id': ownedShipId});
         final name = nickname?.trim();
@@ -201,11 +217,14 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
         );
       case ClearFittings(:final ownedShipId, :final portPaths):
         await _clearFittings(ownedShipId, portPaths, track);
+        await _clearQualities(ownedShipId, portPaths, track);
       case FitParts(:final ownedShipId, :final parts):
         for (final p in parts) {
           // What the pilot fitted under the old part goes with it: the new
           // one brings its own slots.
           await _clearFittings(ownedShipId, [p.portPath], track, keepTop: true);
+          // A different part there is stock quality until the pilot says.
+          await _clearQualities(ownedShipId, [p.portPath], track);
           await track(_fittings, {'ownedShipId': ownedShipId, 'portPath': p.portPath});
           final old =
               await (_db.select(_db.fittings)..where(
@@ -224,6 +243,28 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
                   updatedAt: now,
                 ),
               );
+        }
+      case SetPartQuality(:final ownedShipId, :final portPath, :final itemId, :final quality):
+        if (quality != null && (quality < kQualityMin || quality > kQualityMax)) {
+          throw ArgumentError.value(quality, 'quality', 'must be $kQualityMin-$kQualityMax');
+        }
+        await track(_qualities, {'ownedShipId': ownedShipId, 'portPath': portPath});
+        final old = await (_db.select(_db.partQualities)
+              ..where((t) => t.ownedShipId.equals(ownedShipId) & t.portPath.equals(portPath)))
+            .getSingleOrNull();
+        if (quality == null) {
+          await (_db.delete(_db.partQualities)
+                ..where((t) => t.ownedShipId.equals(ownedShipId) & t.portPath.equals(portPath)))
+              .go();
+        } else {
+          await _db.into(_db.partQualities).insertOnConflictUpdate(PartQualitiesCompanion.insert(
+                ownedShipId: ownedShipId,
+                portPath: portPath,
+                itemId: itemId,
+                quality: quality,
+                createdAt: old?.createdAt ?? now,
+                updatedAt: now,
+              ));
         }
       case ChangeCargo():
         final held =
@@ -257,13 +298,17 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
               );
         }
       case ChangeItem(:final itemId, :final name, :final delta):
-        await track(_items, {'itemId': itemId});
-        final held = await (_db.select(
-          _db.inventoryItems,
-        )..where((t) => t.itemId.equals(itemId))).getSingleOrNull();
+        // No place is '' in the table (a key column).
+        final place = edit.locationId ?? '';
+        await track(_items, {'itemId': itemId, 'locationId': place});
+        final held = await (_db.select(_db.inventoryItems)
+              ..where((t) => t.itemId.equals(itemId) & t.locationId.equals(place)))
+            .getSingleOrNull();
         final quantity = (held?.quantity ?? 0) + delta;
         if (quantity <= 0) {
-          await (_db.delete(_db.inventoryItems)..where((t) => t.itemId.equals(itemId))).go();
+          await (_db.delete(_db.inventoryItems)
+                ..where((t) => t.itemId.equals(itemId) & t.locationId.equals(place)))
+              .go();
         } else {
           await _db
               .into(_db.inventoryItems)
@@ -272,11 +317,31 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
                   itemId: itemId,
                   name: name,
                   quantity: quantity,
+                  locationId: Value(place),
+                  locationName: Value(edit.locationName ?? held?.locationName),
                   createdAt: held?.createdAt ?? now,
                   updatedAt: now,
                 ),
               );
         }
+      case AddPlace(:final locationId, :final name):
+        await track(_places, {'locationId': locationId});
+        final old = await (_db.select(_db.storageLocations)..where((t) => t.locationId.equals(locationId)))
+            .getSingleOrNull();
+        await _db.into(_db.storageLocations).insertOnConflictUpdate(StorageLocationsCompanion.insert(
+              locationId: locationId,
+              name: name,
+              createdAt: old?.createdAt ?? now,
+              updatedAt: now,
+            ));
+      case RemovePlace(:final locationId):
+        final cargo = await (_db.select(_db.cargoHolds)..where((t) => t.locationId.equals(locationId))).get();
+        final items = await (_db.select(_db.inventoryItems)..where((t) => t.locationId.equals(locationId))).get();
+        if (cargo.isNotEmpty || items.isNotEmpty) {
+          throw StateError('place $locationId still holds cargo or items: move or remove them first');
+        }
+        await track(_places, {'locationId': locationId});
+        await (_db.delete(_db.storageLocations)..where((t) => t.locationId.equals(locationId))).go();
       case AddBlueprints(:final blueprints):
         for (final b in blueprints) {
           await track(_blueprints, {'blueprintId': b.id});
@@ -376,6 +441,23 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
     }
   }
 
+  /// Deletes [ownedShipId]'s part qualities at [paths] and under them (all
+  /// of them when [paths] is null).
+  Future<void> _clearQualities(
+    String ownedShipId,
+    List<String>? paths,
+    Future<void> Function(String table, Map<String, Object?> key) track,
+  ) async {
+    final held = await (_db.select(_db.partQualities)..where((t) => t.ownedShipId.equals(ownedShipId))).get();
+    for (final q in held) {
+      if (paths != null && !paths.any((p) => q.portPath == p || q.portPath.startsWith('$p/'))) continue;
+      await track(_qualities, {'ownedShipId': ownedShipId, 'portPath': q.portPath});
+      await (_db.delete(_db.partQualities)
+            ..where((t) => t.ownedShipId.equals(ownedShipId) & t.portPath.equals(q.portPath)))
+          .go();
+    }
+  }
+
   /// Deletes [ownedShipId]'s fittings at [paths] and under them (all of them
   /// when [paths] is null); [keepTop] spares the ones exactly at [paths].
   Future<void> _clearFittings(
@@ -441,6 +523,8 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
   static const _blueprints = 'ownedBlueprints';
   static const _loadouts = 'personalLoadouts';
   static const _gear = 'gearFittings';
+  static const _qualities = 'partQualities';
+  static const _places = 'storageLocations';
 
   static bool _same(Map<String, Object?> a, Map<String, Object?> b) =>
       a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
@@ -465,9 +549,18 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
           _db.cargoHolds,
         )..where((t) => t.id.equals(key['id']! as String))).getSingleOrNull())?.toJson();
       case _items:
-        return (await (_db.select(
-          _db.inventoryItems,
-        )..where((t) => t.itemId.equals(key['itemId']! as String))).getSingleOrNull())?.toJson();
+        // Changes recorded before schema 4 name no place: none.
+        return (await (_db.select(_db.inventoryItems)
+                  ..where((t) =>
+                      t.itemId.equals(key['itemId']! as String) &
+                      t.locationId.equals(key['locationId'] as String? ?? '')))
+                .getSingleOrNull())
+            ?.toJson();
+      case _places:
+        return (await (_db.select(_db.storageLocations)
+                  ..where((t) => t.locationId.equals(key['locationId']! as String)))
+                .getSingleOrNull())
+            ?.toJson();
       case _blueprints:
         return (await (_db.select(
               _db.ownedBlueprints,
@@ -475,6 +568,13 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
             ?.toJson();
       case _loadouts:
         return (await (_db.select(_db.personalLoadouts)..where((t) => t.id.equals(key['id']! as String)))
+                .getSingleOrNull())
+            ?.toJson();
+      case _qualities:
+        return (await (_db.select(_db.partQualities)
+                  ..where((t) =>
+                      t.ownedShipId.equals(key['ownedShipId']! as String) &
+                      t.portPath.equals(key['portPath']! as String)))
                 .getSingleOrNull())
             ?.toJson();
       case _gear:
@@ -510,12 +610,20 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
         await (_db.delete(_db.cargoHolds)..where((t) => t.id.equals(key['id']! as String))).go();
         if (before != null) await _db.into(_db.cargoHolds).insert(CargoRow.fromJson(before));
       case _items:
-        await (_db.delete(
-          _db.inventoryItems,
-        )..where((t) => t.itemId.equals(key['itemId']! as String))).go();
+        await (_db.delete(_db.inventoryItems)
+              ..where((t) =>
+                  t.itemId.equals(key['itemId']! as String) &
+                  t.locationId.equals(key['locationId'] as String? ?? '')))
+            .go();
         if (before != null) {
-          await _db.into(_db.inventoryItems).insert(InventoryRow.fromJson(before));
+          // A row saved before schema 4 has no place: none.
+          await _db.into(_db.inventoryItems).insert(InventoryRow.fromJson({'locationId': '', ...before}));
         }
+      case _places:
+        await (_db.delete(_db.storageLocations)
+              ..where((t) => t.locationId.equals(key['locationId']! as String)))
+            .go();
+        if (before != null) await _db.into(_db.storageLocations).insert(StorageLocationRow.fromJson(before));
       case _blueprints:
         await (_db.delete(
           _db.ownedBlueprints,
@@ -535,6 +643,13 @@ class DriftPilotProfileRepository implements PilotProfileRepository {
                   t.slotPath.equals(key['slotPath']! as String)))
             .go();
         if (before != null) await _db.into(_db.gearFittings).insert(GearFittingRow.fromJson(before));
+      case _qualities:
+        await (_db.delete(_db.partQualities)
+              ..where((t) =>
+                  t.ownedShipId.equals(key['ownedShipId']! as String) &
+                  t.portPath.equals(key['portPath']! as String)))
+            .go();
+        if (before != null) await _db.into(_db.partQualities).insert(PartQualityRow.fromJson(before));
       default:
         throw StateError('pilot.sqlite has no table "$table"');
     }

@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/audio/voice_listener.dart';
 import '../../../data/intent/fast_path_intent_parser.dart';
 import '../../../domain/intent_engine.dart';
 import '../../../game/domain/entities/game_profile.dart';
@@ -13,6 +12,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/audio_providers.dart';
 import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
+import '../../widgets/mic_state.dart';
 import '../../../game/presentation/screens/configuration_dialog.dart';
 import '../settings/settings_dialog.dart';
 
@@ -361,25 +361,7 @@ class _StatusBlock extends ConsumerWidget {
     // Live listening state — an icon (not a dot, unlike the lines above)
     // since it already has its own icon per phase, moved here from the
     // tactical panel header.
-    final voiceState = ref.watch(voicePipelineProvider);
-    final (IconData micStateIcon, Color micStateColor, String micStateText) =
-        switch (voiceState) {
-      _ when !voiceState.enabled => (Icons.mic_off, AvaTheme.textDim, l10n.micIdle),
-      _ when voiceState.blockedBy == VoiceBlock.permission =>
-        (Icons.mic_off, AvaTheme.warn, l10n.micBlocked),
-      _ when voiceState.blockedBy == VoiceBlock.engine =>
-        (Icons.mic_none, AvaTheme.textDim, l10n.micNoEngine),
-      _ => switch (voiceState.phase) {
-          VoiceListenerPhase.hearing =>
-            (Icons.graphic_eq, AvaTheme.ok, l10n.micHearing),
-          VoiceListenerPhase.transcribing =>
-            (Icons.pending, AvaTheme.accent, l10n.micTranscribing),
-          VoiceListenerPhase.listening =>
-            (Icons.mic, AvaTheme.ok, l10n.micListening),
-          VoiceListenerPhase.stopped =>
-            (Icons.mic_off, AvaTheme.textDim, l10n.micIdle),
-        },
-    };
+    final mic = micStateOf(ref.watch(voicePipelineProvider), l10n);
 
     return Padding(
       padding:
@@ -389,9 +371,9 @@ class _StatusBlock extends ConsumerWidget {
             collapsed ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
           _StatusIconLine(
-              icon: micStateIcon,
-              color: micStateColor,
-              text: micStateText,
+              icon: mic.icon,
+              color: mic.color,
+              text: mic.text,
               collapsed: collapsed),
           const SizedBox(height: 6),
           _StatusLine(

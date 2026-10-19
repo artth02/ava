@@ -37,6 +37,7 @@ tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only
 powershell -ExecutionPolicy Bypass -File tool/smoke_installer.ps1 -Setup <setup.exe> -Version x.y.z -KeepData   # install/uninstall check; the real uninstaller deletes %APPDATA%\com.ava\ava
 powershell -ExecutionPolicy Bypass -File tool/make_windows_icon.ps1   # app_icon.ico ← assets/branding/ava_logo.png
 # cross-platform bundles: push a vX.Y.Z tag → .github/workflows/release.yml
+# product site: site/ (static HTML, no build; index.html + how-it-works.html, fonts and screenshots in site/assets) → GitHub Pages via .github/workflows/pages.yml on a push to main that touches site/ (repo setting: Pages source = GitHub Actions); preview by opening site/index.html
 ```
 
 Regenerate codegen after touching any `@freezed` / `@JsonSerializable` /
@@ -392,11 +393,16 @@ still runs the full command/lore pipeline, a bare question goes straight to
 lore when it's on, and dev command-grammar testing still works unprefixed
 commands aside. Every lore turn logs via `ConsoleLog.loreReply` (its own
 `LogKind`, not `commandRun`) and is an `AvaAnswer` balloon in the chat (see
-"Main page chat" below) — `CommandTraceDialog`'s fixed mic-to-injection
-diagram doesn't fit lore's shape (retrieve → decide → synthesize), so its
-DETAILS link opens `LoreTraceDialog` instead: mode (LLM/template), outcome,
-latency, and — for the LLM path — the exact `usedFacts` lines the
-groundedness check verified, straight off the `LoreReply` already returned.
+"Main page" below). **DETAILS is one modal everywhere** (chat, command lane,
+Logs: `details_dialog.dart`, `DetailsDialog`): kind and time, the title,
+badges, then the flow. `showCommandDetails` shows a command's keys and its
+trace as `TraceFlow` (Mic → … → Win32 Injection, Spoken reply branching off
+Intent, each step's time and share of the total, then TOTAL);
+`showLoreDetails` shows the question, the answer and `LoreDetails`
+(`lore_details.dart`: outcome and mode badges, "Understood as" as chips, the
+timed stages as a flow with TOTAL, the draft before a polish, the
+`usedFacts` lines the groundedness check verified, and the sources), straight
+off the `LoreReply` already returned.
 
 **Conversation context: answer broadly, then narrow.** A place answer with
 more places than it names (mine sites > `kMaxPlacesNamed`, terminals >
@@ -480,9 +486,10 @@ carry uuids and timestamps for a later login sync (`PilotProfileRepository`
 is the seam). Where the pilot is stays session memory (`LoreSession`).
 
 **Hangar** (`lib/game/presentation/screens/hangar/`, `HangarView`): the
-profile as the main page's third tab, CHAT | LOGS | HANGAR | LOADOUT
-(`ConversationTab.hangar`). On it the wordmark and voice bars step aside so
-the editor gets the height; the ask field and the conversation are on CHAT only (A.V.A's reply to a statement is in the chat).
+profile as a main page section (`HomeSection.hangar`, from the dock, see
+"Main page" below), full height; the ask field and the conversation are on
+the Assistant only (A.V.A's reply to a statement is in the chat, and shows
+over the Hangar as a `ReplyToast`).
 Sections: Ships (the loadout editor), Cargo (with what a terminal pays),
 Items, Blueprints (search any, see drops and ingredients, add or remove),
 History (every change, Undo on each). Every tab watches the profile, so a
@@ -494,11 +501,22 @@ subtree, and a swapped mount brings its own ports (`itemPorts`, paths put
 under the mount's) with what they ship with; the editor, `LearnFromPilot`'s
 fits and "what's on my Gladius?" all read it. Fitting a new part drops the
 pilot's parts under the old one (`FitParts`), `ClearFittings` is back to
-stock. The editor shows the ports that take a part type pilots swap
+stock. The Hangar's top bar (nav design 6) holds the sections as an icon strip on the right (`_SectionStrip`: the open one a filled pill with its name and what it holds, the others icons naming themselves on hover, History set apart) and on the left a picker that follows the section: on Ships the `ShipSwitcher` (the open ship's photo, name and "1 of 2"; a tap lists every ship and "Add a ship"), on Cargo and Items the `PlaceSwitcher` (`hangar_places.dart`, `hangarPlaceProvider`: All locations, each place with what is kept there, No location when something is kept nowhere said, "Add a location" from the corpus places with storage, `kStorageLocationKinds`: landing zones, stations, outposts; Remove for an empty place), on Blueprints and History just the title. Cargo and items are kept per place (pilot.sqlite schema 4: `StorageLocations`, and `InventoryItems` keyed by item and place, '' for none; `AddPlace`/`RemovePlace`, refused while the place holds anything); the two sections show the picked place and add to it, and "I lost my rifle" takes it from wherever it is kept. The Ships tab is full width (design C): the
+editor (`ShipEditor`): a banner (the ship's photo on the right at its own pixel width at most, never scaled up (`shipPhotoProvider` reads its size from the file header), covering the height and fading in from the left; its maker and role from `HangarCatalog.shipInfo`, name, inline
+nickname, spec chips (crew, cargo, SCM, quantum, hull, insurance) and Reset to stock / Remove) over its parts **grouped by type** (`groupSlots`/`PartGroup`:
+weapons, turrets by the API's turret categories, missiles, shields, power,
+coolers, quantum, radar, mining/salvage/tractor, countermeasures/EMP,
+other; a top-level port's group holds the slots under it) in as many
+columns as fit (`_GroupColumns`, shortest column first; a part holding others, a rack or a turret, is an accent-tinted header and the rows under it, or down a plain list, are striped every other row: `_rowLooks`), and on the right
+the readout and the power pips (`ShipReadout`, `PowerPipsCard`); under
+`kEditorSideBySide` (1040) wide they go above the parts and everything
+scrolls as one. Only ports that take a part type pilots swap show
 (`kSwappablePartTypes`: no screens, seats, fuses or paints; a paint port
-takes all ~980 paints) grouped by the API's category; the picker
-(`HangarCatalog.partsFor`) lists the listed parts whose type, sub type and
-size fit, with a headline stat and the cheapest terminal price.
+takes all ~980 paints). The picker (`HangarCatalog.partsFor`) lists the
+listed parts whose type, sub type and size fit (`PortSpec.accepts`: **a
+ship gun takes its port's own size only**, a mount is built for one gun
+size, so an S3 gimbal never holds an S2), with a headline stat and the
+cheapest terminal price, and CRAFTABLE on a part a blueprint makes with a quality curve ("Craftable only" filters to them; a stock part with no blueprint, like the Shiv's guns, has no quality chip).
 
 **Loadout simulation** (`simulateLoadout`,
 `lib/game/domain/loadout/loadout_simulator.dart`; model, sources and known
@@ -513,12 +531,39 @@ share), so a stock ship simulates to the wiki's numbers:
 `tool/lore/sim_check.dart` checks all 290 (282-290 per power, cooling, EM and
 IR stat; Javelin and the Idris hold parts the item list lacks). The one
 deliberate difference: quantum-mode EM prices the power plant at the power
-drawn in that mode. Pips scale a part's draw, EM and coolant linearly between
+drawn in that mode. Pips scale a part's draw, EM and coolant linearly between (the weapons column is the ship's weapon pool in whole pips; a radar's aim assist grows with its pips, as erkul.games shows; EM and cooling still differ from Erkul, see `docs/loadout-simulation.md`)
 its least and most, and its output by its `power_ranges` modifier. A miss is
-documented, never tuned away.
+documented, never tuned away. **The Hangar keeps pips within the plant**
+(`power_budget.dart`, `simulateWithinPlant`, used by `loadoutStatsProvider`;
+`simulateLoadout` itself and `sim_check` stay at the stock totals'
+every-part-at-its-most): every draw gets its least, the rest of the plant's
+output goes round one segment at a time; once the pilot sets a pip the whole
+spread is kept as set (freeing a pip leaves it free), and a tap past the free
+segments is cut there and says so. "Rebalance" forgets the hand-set pips. Under its least a part is off (`PowerUse.off`: no draw, heat, signature or output): a pip below it, or a tap on the column's icon, which switches it back on as it was. The
+pips show as the game's power screen, in its order (weapons, thrusters: the flight controller's draw, shields, quantum, radar, life support, coolers, then a specialized ship's parts; `_pipRank`; "Rebalance" always shown): the plant's segments, then a vertical
+column per draw (salvage heads, tractor beams and mining lasers included, any
+part with a draw) with its part's icon under it, dimmed below its least,
+dashed past what's free; hovering one names it in a `HoverToast` (`lib/presentation/widgets/`, the command lane's too). The readout ("As fitted") shows IR, EM and CS on one line (compact, "7.8k"), cooling and aim assist as bars (aim assist against the strongest radar in the game, `kAimAssistBarScale`), then
+cooling in use (past 100% when the heat outruns it; with every cooler off, the heat against what they make with every pip on, `coolingCapacity`, marked "coolers off"; "∞%" only with no cooler at all), EM, IR, CS (the ship's largest of its three
+`cross_section` values: `LoadoutStats.crossSection`), the radar's aim assist
+(`Measure.aimAssistMin/Max`, from each radar's `radar.aim_assist`; the
+strongest radar's), then shields and quantum side by side (`_ModeBox`: HP and regen, Mm/s and spool; the one the power mode runs is tinted, shields read Off in quantum travel); the Damage card (`DamageCard`, design B) every gun's DPS or one volley (Burst), split between the pilot's guns and the crew's turrets (`LoadoutStats.crewDps`/`crewGuns`; slaved turrets are the pilot's) on a share bar, then missiles and bombs fired at once (no bomb row without bombs; bomb damage isn't in the API's item data, so a bomb shows a dash); a value the corpus lacks is a
+dash, "not in the data yet". **Crafted quality** (`part_quality.dart`): a
+part a blueprint makes can be marked crafted at a quality 1-1000 (the chip on
+its row, a quality bar and "Q 500", "Stock" when bought, `QualityChip`/`QualityDialog`, `hangar_quality.dart`; saved as
+`SetPartQuality` in `pilot.sqlite`'s `PartQualities`, schema 3, kept with the
+part it was set for: a new part in that port, back to stock or the ship
+removed drops it). The curve is the game's own, from each ship-part
+blueprint's detail (`tiers[0].requirements` groups, `Measure.qualityModifiers` on the
+blueprint, fetched by stage 1 for `kQualityPartTypes`): per group,
+piecewise-linear factors (most: x0.85 at 0, x1 at 500, x1.15 at 1000;
+guns x0.9-1.1); groups on one stat multiply; `kQualityProperties` maps a
+property (`weapon_damage`, `itemresource_coolantgeneration`,
+`shield_maxhealth`, `radar_maxaimassistdistance`, …) to the measures it
+scales, and the simulator scales that port's stats (`partFactors`).
 
 **Loadout tab** (`lib/game/presentation/screens/loadout/`, `LoadoutView`):
-the main page's fourth tab (`ConversationTab.loadout`, full height like the
+a main page section (`HomeSection.loadout`, full height like the
 Hangar), the pilot's personal gear loadouts, as many as they like, stored in
 `pilot.sqlite` (schema 2: `PersonalLoadouts`, `GearFittings`; one can be
 `wearing`). Every edit (`AddLoadout`, `RenameLoadout`, `RemoveLoadout`,
@@ -529,27 +574,93 @@ backpack), then the carry slots the worn pieces' ports offer, by port name
 (the API names them alike on every piece: `wep_stocked_3`, `magazine_attach_1`),
 an outer piece's winning a shared name (`kWearOrder`), then each weapon's
 attachment slots under it (`resolvePorts`, the ship editor's rule). The
+body slots follow the game's rules, read from the worn pieces' ports
+(`_bodySlot`): the undersuit's `Armor_Helmet`/`Armor_Torso`/`Armor_Arms`/
+`Armor_Legs` hold those pieces (a full suit's `AttachedPart` ports or a
+flight suit's missing ones make the slot `SlotBlock.covered`, "Part of the
+suit"; no undersuit leaves them open), and the backpack hangs on the core's
+`backpack` port, whose size range is the rule (light core 1, medium 1-2,
+heavy 1-3), else the suit's, else `SlotBlock.noHolder` ("Needs a core").
+Fitting a piece takes off in the same edit (one Undo) what it leaves unable to
+fit (`gearMisfits`: "Venture Pack taken off: no longer fits"). The
 picker offers any item that fits, the pilot's inventory first (OWNED, "Owned
 only"). `simulateGear` (`gear_stats.dart`; rules in `docs/personal-loadout.md`)
 adds it up: protection per body area (undersuit × piece), g-force (the pieces
 add up), temperature and radiation (what every worn armor piece covers, a
 stated model: the game doesn't publish its rule), pockets, weight, and each
 weapon with its attachments' multipliers. Height is in no source: not shown.
-**It shows like Star Citizen's inventory** (`BodyLayout`, `body_layout.dart`):
-a drawn figure (`BodyFigurePainter`, `body_figure.dart`) whose head, torso,
-arms and legs are tinted by their damage reduction, the armor tiles on its
-left at the height of the part each covers with a line to it, the backpack
-and the weapons (each with its attachment tiles) on its right, and the belt
-(utility, throwables, consumables, spare magazines) below. The canvas has
-fixed coordinates scaled down as a whole (`FittedBox`), so the lines stay
-straight. A tile or the figure's part opens the picker (`pickGear`, shared
-with the list); hovering a tile lights its part. LAYOUT | LIST
-(`loadoutViewModeProvider`) keeps the grouped list, which also shows
-whenever the tab is under `kBodyLayoutMinWidth` (640 px).
+**It looks like Star Citizen's character screen** (`BodyLayout`,
+`body_layout.dart`, "slot ring"; the look is drawn here, original frames,
+never the game's art): square cut-corner tiles (`_SlotTile`) in a ring
+round the pilot: helmet, core, arms and legs beside the body, each wired
+(`_WirePainter`) to the part it covers (`_hotspot`), undersuit and backpack
+outside them; the weapons on the other side, each a wide numbered tile with
+its DPS, rpm and range and its attachment tiles under it; below, the
+carried belt (utility, throwables, consumables, spare magazines) as small
+tiles and a panel with protection gauges per area and the totals. The
+figure is the drawn pilot (`BodyFigurePainter`,
+`body_figure.dart`: the pilot drawing `assets/game/figure/pilot.png`, cut
+out of `tool/figure/pilot_source.png` by `flutter test
+tool/figure/cut_pilot.dart` (the author's own art, see the folder's
+CREDITS.md), with hand-fitted head/torso/arms/legs outlines over it that
+are both what's tinted and what a tap hits; the tint maps the suit's black
+toward the accent and keeps its white linework; `bodyAreaOutline` lets the
+glyph preview draw them over the picture to check the fit) tinted by damage
+reduction. Type is Rajdhani with Share Tech Mono numbers (bundled, OFL),
+this tab only. The canvas has fixed coordinates scaled down as a whole
+(`FittedBox`). A tile or the figure's part opens the picker (`pickGear`,
+shared with the list); hovering a tile lights its part and wire, hovering
+the body lights the tile. It is the only view (the grouped list and its
+stats panel were removed in 1.63.0): `GearEditor` puts the header over it
+and scales it (`loadoutScale`) to fit the rest of the tab whole, but never
+below `kMinLoadoutScale` (0.85) unless the width forces it: a short window
+scrolls vertically instead of shrinking the tiles. It sits on a glow that
+fades from the centre to the tab's edges. Each weapon tile carries its
+handling (spread, zoom, recoil) under its DPS, rpm and range. Oxygen pens
+are "Pen N" with the pen icon. The belt (CARRIED) is grouped like the
+game's: Magazines (incl. the few `magAttach_N` pouches), Utility (utility
+and gadget slots, "Gadget N"), Throwables, Medical, each with a filled/total
+count; magazine and grenade tiles show just their number.
 
-**Main page chat.** The lower half of `TacticalPanel` is `ConversationPanel`
-(`chat_view.dart`): CHAT | LOGS | HANGAR | LOADOUT tabs over `ChatView`, the unchanged
-`ConsoleLogView`, the Hangar or the Loadout (above), with `AskField` under the chat only. The chat is `chatLogProvider`
+**Main page: sections over a dock.** `TacticalPanel` is the open section
+(`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`), a
+HUD rail floating over the section: a carousel of circles on a thin glowing
+line. The open section is always the big circle, second from the left, the others
+smaller beside it, one left and two right (`carouselSlot`: the order Hangar · Assistant · Loadout ·
+Logs wraps round, so a click brings that section to the big circle); a hovered
+circle names itself under it, the open one never does (`_RailItem`). The
+Assistant has no border: it is `AvaVoiceBars.ring` (the voice bars round a
+circle, reacting to the voice on every section, still ticks at rest so an
+idle window presents no frames) round a mic, lit from the bars outward when
+open. The section runs on under the whole dock
+and shows through it, blurred more toward the foot in thin bands (a gradient
+blur, `_Backdrop`, under a light tint). The dock's height is the sections' bottom
+MediaQuery padding, and every section's scroll view ends that far up (the
+Loadout scales to the room above it), so nothing rests under it; the Assistant's ask field stays clear. The mic state
+is the sidebar's alone (`micStateOf`). The **Assistant** (`AssistantSection`) holds the wordmark
+over `_AssistantBody`: the **command lane** (`CommandLane`, `command_lane.dart`)
+on the left, its own scrolling list of `CommandStripCard`s, newest at the
+bottom, on a thin timeline with a status-coloured dot per card; and the
+conversation as a **timeline** (`ChatView(timeline: true, showCommands:
+false)`: time and a dot in a left gutter, the pilot's balloons right, A.V.A's
+left under its name in the AVA font, `InChatTimeline`) with `AskField` under
+it, centred at most 920 wide. Narrower, the chat moves beside the lane;
+narrower still there is no lane and commands are back in the chat as balloons.
+A strip card: a status-coloured edge, what ran (a short title for what was asked: `commandTitle`, from `IntentSpec.asked` and `short`, "Request landing" or "Request take-off" for the one ATC binding) and the time, the keycaps on their own line, no status words (the edge and the track say how it went; the reason is in DETAILS),
+the pipeline as a track of
+segments (`StageTrack`: hovering one pops a toast, an `OverlayPortal`, never a
+`Tooltip`, with the stage and what it did) and DETAILS (the DETAILS modal).
+There is no compact view (removed in 1.68.0). The **Logs** (`ConsoleLogView`)
+show the log as turns (`groupLogTurns`: a command or lore reply takes the
+pipeline lines logged before it within `kLogTurnWindow`; anything else stands
+alone) on a timeline (time and a status dot in a gutter, a kind badge, the
+summary and its status, the time it took, DETAILS), filtered (all, commands,
+questions, errors) and searched from the bar on top; a row opens its lines in
+place; Verbose adds the operational chatter. The Hangar, the
+Loadout and the Logs have no wordmark. Over those three, A.V.A's newest
+reply shows for `kReplyToastTime` as one short line in a bubble pointing down at the dock's mic (`ReplyToast`, `shortReply`: an answer's first sentence, a command's spoken reply from its trace, else what ran or why not; only what arrives while it is
+open, never the pilot's own words; a tap opens the Assistant), so a spoken
+"Noted: …" and its Undo are seen in place. New chat balloons and command-lane cards arrive with motion (`Arrival`, `lib/presentation/widgets/arrival.dart`: a slide up and fade in, only for a message under `kArrivalWindow` old; A.V.A's own replies first show three pulsing dots for `kThinkingTime`, 650 ms, in the chat and the dock bubble alike, and a new command card lights its pipeline stages one after another (`StageTrack`'s `at`); all of it stops once arrived, so an idle window still draws no frames, and none of it runs with the system's reduced motion). The chat is `chatLogProvider`
 (`lib/presentation/providers/chat_providers.dart`, session memory, newest
 200): `PilotMessage` (typed text shows the moment it's sent; spoken text only
 once its call word matched, so background speech never enters the chat),
@@ -564,9 +675,7 @@ any list item): on Windows a tooltip in a scrolling list makes the
 accessibility bridge reject semantics updates ("Failed to update ui::AXTree …
 will not be in the tree", flutter/flutter#182444; measured 420 in 12 s of
 hovering), so hover detail is drawn in place (the S·I·K·J·R dots show their
-stage beside them); `chat_view_test` guards it. The collapse button gives the compact
-view (`logPanelVisibleProvider` false, stored key unchanged): the big voice
-bars and `LastExchange` (what the pilot last said, and A.V.A's balloons since).
+stage beside them); `chat_view_test` guards it.
 
 **Lore replies are English only for now** (decided 2026-09-26):
 `replyLanguageProvider` is fixed to `en-US`, and the Voice settings cards
@@ -640,11 +749,16 @@ the only thing the running app reads; missing is not an error, just "corpus
 not installed." Pictures are the same: `EntityImages` stores each ship's,
 item's and commodity's image **link** (starcitizen.tools, credit
 `kImageAttribution`), never the bytes (see "Images" in
-`docs/lore-corpus-sources.md`). **The one exception** (on by default since 1.60.0, the pilot's choice; they can turn it off): with "Show
-pictures" on (Configuration, Lore; `SettingsStore.showPictures`, default
-on) the Hangar and the Loadout fetch each picture they show once over https into
-`<app-support>/images/` (`DiskImageCache`, `lib/core/net/`) and read the
-file from then on; off, or a failed fetch, is its icon (an item's type: `itemGlyphOf`, `lib/game/domain/lore/item_glyph.dart`, from its kind, type and weapon line, drawn from the bundled game-icons.net SVGs in `assets/game/glyphs/`, CC BY 3.0, authors in its CREDITS.md; any other entity its kind's), and no
+`docs/lore-corpus-sources.md`). **Pictures are off for good** (decided
+2026-10-17, 1.63.0): `showPicturesProvider` is fixed to false and the
+Lore card's "Show pictures" toggle is gone, so nothing is fetched and every
+entity shows its icon, **except ships** (1.71.0, the Hangar's redesign):
+`shipPicturesProvider` is on, so a ship's photo is fetched once and shown in
+the Hangar. The pieces stay so they can come back: with pictures
+on, the Hangar and the Loadout fetch each picture once over https into
+`<app-support>/images/` (`DiskImageCache`, `lib/core/net/`;
+`SettingsStore.showPictures` still holds the old choice) and read the file
+from then on. The icon (an item's type: `itemGlyphOf`, `lib/game/domain/lore/item_glyph.dart`, from its kind, type and weapon line, drawn from the bundled SVGs in `assets/game/glyphs/`: the personal-gear ones (armor, personal weapons, attachments, belt items) are our own silhouettes written by `tool/glyphs/draw_gear_glyphs.dart`, except helmet, core, arms, legs (from the Loadout figure's drawing; arms is the left arm and its mirror, a frontal pair), multi-tool and undersuit (from the author's own drawings in `tool/figure/`), PNGs that `tool/figure/cut_pilot.dart` cuts (`ItemGlyphIcon` tints either kind; `tool/figure/grid.dart` shows a source region with a pixel grid for reading cut outlines off) (preview: `flutter test tool/glyphs/preview_glyphs.dart` → `reports/glyph_preview.png`), the ship parts Star Citizen's own icons (the wiki's "Star Citizen icons" set, Cloud Imperium's, fan content: pips, part groups, the readout's EM/IR/CS in `assets/game/icons/sig_*.svg`), the rest game-icons.net, CC BY 3.0, authors in its CREDITS.md; any other entity its kind's), and no
 layout ever waits on the network. **Credits:** the API states no
 data license (nothing here is CC BY-SA); the game data and text are Cloud
 Imperium's, used as non-commercial fan content. A reply's `sources` credit

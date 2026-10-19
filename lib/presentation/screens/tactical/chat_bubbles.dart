@@ -12,8 +12,8 @@ import '../../providers/chat_providers.dart';
 import '../../providers/profile_providers.dart' show profileHistoryProvider;
 import '../../theme/ava_theme.dart';
 import 'ask_field.dart' show pendingPromptText;
-import 'command_trace_dialog.dart';
-import 'lore_trace_dialog.dart';
+import 'details_dialog.dart';
+
 
 /// Widest a balloon grows, as a share of the chat's width.
 const _kMaxWidthFactor = 0.8;
@@ -45,6 +45,19 @@ class ChatBubble extends StatelessWidget {
       };
 }
 
+/// Marks balloons drawn on the Assistant's timeline ([ChatView] with
+/// `timeline`): the time and A.V.A's mark move to the timeline's gutter, so
+/// the balloons drop their own (A.V.A's get the "AVA" name above instead).
+class InChatTimeline extends InheritedWidget {
+  const InChatTimeline({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<InChatTimeline>() != null;
+
+  @override
+  bool updateShouldNotify(InChatTimeline oldWidget) => false;
+}
+
 String _clock(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
@@ -59,6 +72,7 @@ class PilotBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final spoken = message.via == ChatInput.voice;
+    final timeline = InChatTimeline.of(context);
     return LayoutBuilder(
       builder: (context, box) => Align(
         alignment: Alignment.centerRight,
@@ -95,9 +109,11 @@ class PilotBubble extends StatelessWidget {
                     semanticLabel:
                         spoken ? l10n.chatVoiceInput : l10n.chatTypedInput,
                   ),
-                  const SizedBox(width: 4),
-                  Text(_clock(message.at),
-                      style: _captionStyle.copyWith(color: AvaTheme.textDim)),
+                  if (!timeline) ...[
+                    const SizedBox(width: 4),
+                    Text(_clock(message.at),
+                        style: _captionStyle.copyWith(color: AvaTheme.textDim)),
+                  ],
                 ],
               ),
             ],
@@ -134,20 +150,34 @@ class _AvaFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final tint = accent;
+    final timeline = InChatTimeline.of(context);
     return LayoutBuilder(
       builder: (context, box) => Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          const _Avatar(),
-          const SizedBox(width: 8),
+          if (!timeline) ...[
+            const _Avatar(),
+            const SizedBox(width: 8),
+          ],
           Flexible(
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                  maxWidth: box.maxWidth * _kMaxWidthFactor - _kAvatarSize),
+                  maxWidth: box.maxWidth * _kMaxWidthFactor -
+                      (timeline ? 0 : _kAvatarSize)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (timeline)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text('AVA',
+                          style: TextStyle(
+                              fontFamily: AvaTheme.logoFontFamily,
+                              fontSize: 11,
+                              letterSpacing: 3,
+                              color: AvaTheme.accent)),
+                    ),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
@@ -189,24 +219,30 @@ class _AvaFrame extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(_clock(at),
-                          style: _captionStyle.copyWith(color: AvaTheme.textDim)),
+                      // On the timeline the time is in the gutter.
+                      if (!timeline)
+                        Text(_clock(at),
+                            style: _captionStyle.copyWith(color: AvaTheme.textDim)),
                       if (onDetails != null) ...[
-                        Text('  ·  ',
-                            style:
-                                _captionStyle.copyWith(color: AvaTheme.textDim)),
+                        if (!timeline)
+                          Text('  ·  ',
+                              style:
+                                  _captionStyle.copyWith(color: AvaTheme.textDim)),
                         InkWell(
                           mouseCursor: AvaTheme.clickable,
                           onTap: onDetails,
-                          child: Text(l10n.logsDetails.toUpperCase(),
+                          child: Text(
+                              l10n.logsDetails
+                                  .toUpperCase(),
                               style: _captionStyle.copyWith(
                                   color: AvaTheme.accent, letterSpacing: 1)),
                         ),
                       ],
                       if (action case final a?) ...[
-                        Text('  ·  ',
-                            style:
-                                _captionStyle.copyWith(color: AvaTheme.textDim)),
+                        if (!timeline || onDetails != null)
+                          Text('  ·  ',
+                              style:
+                                  _captionStyle.copyWith(color: AvaTheme.textDim)),
                         InkWell(
                           mouseCursor:
                               a.onTap == null ? MouseCursor.defer : AvaTheme.clickable,
@@ -257,7 +293,8 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-/// A lore (or help) reply, asks and offers included.
+/// A lore (or help) reply, asks and offers included. DETAILS opens how it
+/// was answered in the DETAILS modal ([showLoreDetails]).
 class AnswerBubble extends StatelessWidget {
   const AnswerBubble({super.key, required this.message});
 
@@ -267,8 +304,8 @@ class AnswerBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return _AvaFrame(
       at: message.at,
-      onDetails: () =>
-          showLoreTraceDialog(context, message.question, message.reply),
+      onDetails: () => showLoreDetails(context,
+          question: message.question, reply: message.reply, at: message.at),
       child: SelectableText(message.reply.answer,
           style: const TextStyle(fontSize: 13, height: 1.4)),
     );
@@ -345,7 +382,7 @@ class NoteBubble extends StatelessWidget {
 }
 
 /// Pipeline stages shown on the timeline: abbreviation → trace step label.
-const _stages = <(String, String)>[
+const commandStages = <(String, String)>[
   ('S', 'Speech-to-text'),
   ('I', 'Intent Engine'),
   ('K', 'Keybind Resolver'),
@@ -362,7 +399,19 @@ const _severity = [
   TraceStepStatus.ok,
 ];
 
-Color _statusColor(TraceStepStatus? s) => switch (s) {
+/// The step of [trace] labelled [label] with the worst status, or null when
+/// the trace never reached it.
+TraceStep? worstTraceStep(CommandTrace trace, String label) {
+  final steps = trace.steps.where((s) => s.label == label).toList();
+  for (final status in _severity) {
+    for (final s in steps) {
+      if (s.status == status) return s;
+    }
+  }
+  return null;
+}
+
+Color traceStatusColor(TraceStepStatus? s) => switch (s) {
       TraceStepStatus.ok => AvaTheme.ok,
       TraceStepStatus.skipped => AvaTheme.warn,
       TraceStepStatus.disabled => Colors.white38,
@@ -406,7 +455,12 @@ class CommandFeedbackBubble extends StatelessWidget {
     return _AvaFrame(
       at: m.at,
       accent: color,
-      onDetails: () => showCommandTraceDialog(context, m.trace),
+      onDetails: () => showCommandDetails(context,
+          label: label,
+          trace: m.trace,
+          status: (color: color, text: status),
+          keys: m.keys,
+          notPressed: m.notPressed),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -421,7 +475,7 @@ class CommandFeedbackBubble extends StatelessWidget {
               )),
           if (m.keys.any((k) => k.isBound)) ...[
             const SizedBox(height: 12),
-            _KeyDisplay(keys: m.keys, color: color),
+            CommandKeys(keys: m.keys, color: color),
           ],
           if (m.notPressed.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -483,8 +537,8 @@ class _StatusPill extends StatelessWidget {
 /// The chords a command pressed (or would have), as keycaps: a single chord is
 /// shown large; several (a macro or a chain) shrink and wrap, capped at
 /// [_maxChords] with a "+N" for the rest.
-class _KeyDisplay extends StatelessWidget {
-  const _KeyDisplay({required this.keys, required this.color});
+class CommandKeys extends StatelessWidget {
+  const CommandKeys({super.key, required this.keys, required this.color});
 
   final List<Keybind> keys;
   final Color color;
@@ -605,15 +659,7 @@ class _Timeline extends StatefulWidget {
 class _TimelineState extends State<_Timeline> {
   int? _hovered;
 
-  TraceStep? _worst(String label) {
-    final steps = widget.trace.steps.where((s) => s.label == label).toList();
-    for (final status in _severity) {
-      for (final s in steps) {
-        if (s.status == status) return s;
-      }
-    }
-    return null;
-  }
+  TraceStep? _worst(String label) => worstTraceStep(widget.trace, label);
 
   static String _describe(String label, TraceStep? step) {
     final detail = step?.detail ?? '';
@@ -622,7 +668,7 @@ class _TimelineState extends State<_Timeline> {
 
   @override
   Widget build(BuildContext context) {
-    final steps = [for (final (abbr, label) in _stages) (abbr, label, _worst(label))];
+    final steps = [for (final (abbr, label) in commandStages) (abbr, label, _worst(label))];
     final hovered = _hovered;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -667,7 +713,7 @@ class _StageDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _statusColor(step?.status);
+    final color = traceStatusColor(step?.status);
     return Container(
       width: 20,
       height: 20,

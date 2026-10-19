@@ -153,7 +153,19 @@ enum Measure {
   emShields(),
   emQuantum(),
   irShields(),
-  irQuantum();
+  irQuantum(),
+
+  /// A radar's aim assist (`radar.aim_assist`): it picks a target from the
+  /// least distance out to the most.
+  aimAssistMin(unit: 'm'),
+  aimAssistMax(unit: 'm'),
+
+  /// What crafting quality does to a blueprint's output (the blueprint
+  /// detail's ingredient groups): one `property:atLeast:atMost` per group
+  /// and stat, space-separated ("weapon_damage:0.9:1.1
+  /// weapon_damage:0.95:1.05"). Each is that group's factor at quality 0
+  /// and at 1000, linear between; groups on one stat multiply.
+  qualityModifiers(isText: true);
 
   const Measure({this.unit, this.isText = false});
 

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AVA · voice co-pilot for Star Citizen</title>
+  <meta name="description" content="A local voice co-pilot for Star Citizen: say the command, AVA presses your keybind and answers questions about the universe. Everything runs on your PC.">
+  <meta property="og:title" content="AVA · voice co-pilot for Star Citizen">
+  <meta property="og:description" content="Say the command. AVA presses the key you bound, says it's done, and answers what you ask about the 'verse.">
+  <meta property="og:image" content="assets/screens/assistant.png">
+  <meta name="theme-color" content="#080b0f">
+  <link rel="icon" href="assets/ava_logo.png">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#top" aria-label="AVA home">AVA</a>
+    <nav aria-label="Sections">
+      <a href="#commands">COMMANDS</a>
+      <a href="#lore">LORE</a>
+      <a href="#hangar">HANGAR</a>
+      <a href="#screens">SCREENS</a>
+      <a href="how-it-works.html">HOW IT WORKS</a>
+      <a class="gh" href="https://github.com/artth02/ava">GITHUB</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="wrap hero">
+      <p class="kicker">ADVANCED VOICE ASSISTANT · STAR CITIZEN</p>
+      <h1>Your ship,<br><em>by voice.</em></h1>
+      <p class="lead">Say the command. <span class="ava">AVA</span> presses the key you bound, says it's done, and answers what you ask about the 'verse. Everything runs on your PC.</p>
+
+      <div class="ring" data-ring aria-hidden="true">
+        <div class="glow"></div>
+        <div class="mic">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#35E0C8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" data-open-video>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>WATCH IT RUN
+        </button>
+        <a class="btn btn-ghost" href="how-it-works.html">HOW IT WORKS</a>
+      </div>
+    </section>
+
+    <section class="wrap" aria-label="Demo">
+      <button type="button" class="feed" data-open-video aria-label="Play the AVA video">
+        <span class="feed-bar"><span>FEED · LIVE CAPTURE</span><span class="live">● PLAY</span></span>
+        <video data-loop src="assets/ava-in-action.mp4" autoplay muted loop playsinline aria-hidden="true"></video>
+        <span class="play"><svg width="30" height="30" viewBox="0 0 24 24" fill="#35E0C8" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg></span>
+      </button>
+    </section>
+
+    <section id="commands" class="wrap split">
+      <div>
+        <p class="kicker">01 · COMMANDS</p>
+        <h2>Call it. It runs.</h2>
+        <p class="muted">Open with the ship's name or "<span class="ava">AVA</span>", then the command. It reads your own actionmaps.xml, so a rebind just works. Chain them: "request take-off, lights on and spool quantum".</p>
+      </div>
+      <div class="strip" aria-label="A command card">
+        <div class="strip-head"><strong>Request landing</strong><span>21:04:17</span></div>
+        <div class="keys"><span class="kbd">LALT</span><span class="kbd">N</span></div>
+        <div class="track" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="track-labels"><span>STT</span><span>INTENT</span><span>KEYS</span><span>INJECT</span><span>REPLY</span></div>
+      </div>
+    </section>
+
+    <section id="lore" class="wrap split">
+      <div class="chat" aria-label="A conversation">
+        <div class="me">where can I mine iron?</div>
+        <div class="them"><span class="ava">AVA</span><p>Iron is mined by ship in Stanton, Pyro and Nyx, on moons and planets, in asteroid fields and at Lagrange points. Richest: Adir in Pyro (~44%). Heading out to mine it? Tell me where you are and I'll point you to the closest spots.</p></div>
+        <div class="me">what's the fastest light fighter?</div>
+        <div class="them"><span class="ava">AVA</span><p>Fastest light fighters: Buccaneer (1,400 m/s), 125a (1,260 m/s) and Aurora Mk I MR (1,230 m/s).</p></div>
+      </div>
+      <div>
+        <p class="kicker">02 · ASK THE 'VERSE</p>
+        <h2>Answers from the data.</h2>
+        <p class="muted">Ships, parts, commodities, mining sites, prices and blueprints, built from the game's published data. Rankings, lists and follow-ups. If it isn't in the data, <span class="ava">AVA</span> says so.</p>
+      </div>
+    </section>
+
+    <section id="hangar" class="wrap">
+      <p class="kicker">03 · HANGAR &amp; LOADOUT</p>
+      <h2 class="section-gap">Your fleet, simulated.</h2>
+      <div class="tiles">
+        <div class="tile"><strong>Power pips</strong><p>The game's power screen, in its order, kept within the plant.</p></div>
+        <div class="tile"><strong>Signatures</strong><p>EM, IR, cross-section and cooling for the ship as you fitted it.</p></div>
+        <div class="tile"><strong>Damage</strong><p>Pilot guns and crew turrets, DPS and burst, missiles and bombs.</p></div>
+        <div class="tile"><strong>Gear</strong><p>Armor and weapons on a character screen, protection per body area.</p></div>
+      </div>
+    </section>
+
+    <section id="screens" class="wrap">
+      <p class="kicker">04 · SCREENS</p>
+      <h2 class="section-gap">Inside the cockpit.</h2>
+      <div class="tabs" role="tablist" aria-label="Screens">
+        <button type="button" role="tab" aria-selected="true" data-screen
+          data-src="assets/screens/assistant.png" data-alt="The Assistant: questions and answers on a timeline"
+          data-caption="Assistant: commands on the left, the conversation on a timeline, the dock with the voice ring.">ASSISTANT</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1" data-screen
+          data-src="assets/screens/hangar.png" data-alt="The Hangar: a ship, its parts and its stats"
+          data-caption="Hangar: your ships, every part by group, signatures, cooling, damage and power pips.">HANGAR</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1" data-screen
+          data-src="assets/screens/loadout.png" data-alt="The Loadout: armor slots around the pilot"
+          data-caption="Loadout: your armor and weapons on a character screen, protection per body area.">LOADOUT</button>
+      </div>
+      <figure class="screen" role="tabpanel">
+        <img data-screen-img src="assets/screens/assistant.png" alt="The Assistant: questions and answers on a timeline" width="1500" height="940">
+        <figcaption data-screen-caption>Assistant: commands on the left, the conversation on a timeline, the dock with the voice ring.</figcaption>
+      </figure>
+    </section>
+
+    <section class="wrap">
+      <div class="safety">
+        <div><h3>ON DEVICE</h3><p>Speech, intent and the offline voice run on your PC. No cloud speech, no cloud LLM, no telemetry.</p></div>
+        <div><h3>KEYS ONLY</h3><p>It never reads or writes game memory. It presses keys, like VoiceAttack, and only while the game has focus.</p></div>
+        <div><h3>OFF BY DEFAULT</h3><p>Every command starts switched off. You choose what may be pressed.</p></div>
+      </div>
+      <a class="more" href="how-it-works.html">THE ENGINEERING BEHIND IT →</a>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span><span class="ava">AVA</span> · FAN-MADE, NOT AFFILIATED WITH CLOUD IMPERIUM · SHIP IMAGES: STARCITIZEN.TOOLS</span>
+    <span>BUILT BY <a href="https://artth02.github.io/Nomus-Mobile/">ARTHUR FONSECA</a></span>
+  </footer>
+
+  <div class="modal" data-modal data-youtube="v8scMFte4t4" role="dialog" aria-modal="true" aria-label="AVA video" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <span><span class="ava">AVA</span> · IN ACTION</span>
+        <button type="button" class="modal-close" data-close aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="player" data-player></div>
+      <div class="modal-foot"><a href="https://www.youtube.com/watch?v=v8scMFte4t4" target="_blank" rel="noopener">OPEN ON YOUTUBE ↗</a></div>
+    </div>
+  </div>
+
+  <script src="assets/site.js"></script>
+</body>
+</html>

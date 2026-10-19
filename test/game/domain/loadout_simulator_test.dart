@@ -156,13 +156,40 @@ void main() {
       expect(s.consumers.firstWhere((c) => c.path == 'radar').allocated, 5);
     });
 
+    test('under its least a part is off: no draw, no output; its column stays, empty', () {
+      final full = _sim(_gladius);
+      final s = _sim(_gladius, allocation: {'shield_left': 0, 'cooler_left': 0.5});
+      expect(s.powerUsed, closeTo(full.powerUsed - 3 - 3, 1e-9), reason: 'both draws gone');
+      expect((s.shieldHp, s.shieldRegen), (3960, 600), reason: 'one generator left');
+      expect(s.coolingGenerated, 34);
+      final shield = s.consumers.firstWhere((c) => c.path == 'shield_left');
+      expect((shield.allocated, shield.off, shield.adjustable), (0.0, true, true));
+      expect(s.consumers.firstWhere((c) => c.path == 'cooler_left').off, isTrue);
+    });
+
+    test('every cooler off: no cooling made, the full capacity still known', () {
+      final s = _sim(_gladius, allocation: {'cooler_left': 0, 'cooler_right': 0});
+      expect(s.coolingGenerated, 0);
+      expect(s.coolingCapacity, 68, reason: 'what both make with every pip on');
+      expect(s.overCooling, isTrue);
+      expect(_sim(_gladius).coolingCapacity, 68);
+    });
+
     test('the guns share one pool entry', () {
       final s = _sim(_gladius, allocation: {kWeaponPoolPath: 1});
       final pool = s.consumers.where((c) => c.type == 'WeaponGun').single;
       expect(pool.path, kWeaponPoolPath);
-      expect(pool.max, closeTo(2.1, 1e-9));
+      expect(pool.max, 4, reason: 'the ship weapon pool in whole pips, not the 2.1 the guns draw');
       expect(pool.allocated, 1);
       expect(s.powerUsed, closeTo(23, 1e-9));
+      final stock = _sim(_gladius).consumers.where((c) => c.type == 'WeaponGun').single;
+      expect(stock.allocated, closeTo(2.1, 1e-9), reason: 'unset: what the stock totals count');
+      final full = _sim(_gladius, allocation: {kWeaponPoolPath: 4});
+      expect(full.consumers.where((c) => c.type == 'WeaponGun').single.allocated, 4);
+      final drawn = _sim(_gladius, allocation: {kWeaponPoolPath: 2.1});
+      expect(full.powerUsed, closeTo(drawn.powerUsed + 1.9, 1e-9), reason: 'idle pips are on the budget');
+      expect((full.em, full.coolingUsed), (drawn.em, drawn.coolingUsed),
+          reason: 'but past the 2.1 the guns draw they heat and emit nothing');
     });
   });
 
@@ -203,9 +230,16 @@ void main() {
         _slot('hardpoint_remote_turret/gun', 'panther', 'Remote Turrets'),
         _slot('hardpoint_manned_turret/gun', 'panther', 'Manned Turrets'),
       ];
-      expect(_sim(slots).dps, 0);
+      final crew = _sim(slots);
+      expect(crew.dps, 0);
+      expect(crew.crewDps, closeTo(545.6 * 2, 1e-9), reason: 'the crew guns: a total of their own');
+      expect(crew.pilotGuns, isEmpty);
+      expect(crew.crewGuns, ['panther', 'panther']);
       final slaved = _sim(slots, ship: {..._ship, Measure.pilotTurrets: MeasureValue.text('hardpoint_remote_turret')});
       expect(slaved.dps, closeTo(545.6, 1e-9));
+      expect(slaved.crewDps, closeTo(545.6, 1e-9));
+      expect(slaved.bombs, 0);
+      expect(slaved.bombDamage, isNull);
     });
 
     test('no armor part: the ship\'s own record of its armor (a ground vehicle)', () {
@@ -226,5 +260,45 @@ void main() {
     expect(rangeModifier('1:0.7 2:0.85 3:1', 0), 1, reason: 'below every range: nothing to scale by');
     expect(rangeModifier(null, 1), 1);
     expect(() => rangeModifier('1-0.7', 1), throwsFormatException);
+  });
+
+  group('quality, aim assist, cross-section', () {
+    test('a crafted part scales its own stats, by port: one shield at x1.1', () {
+      final s = _sim(_gladius, ship: _ship);
+      final crafted = simulateLoadout(
+        slots: _gladius,
+        specs: _specs,
+        stats: _stats,
+        ship: _ship,
+        partFactors: {
+          'shield_left': {Measure.shieldHp: 1.1},
+        },
+      );
+      expect(crafted.shieldHp, closeTo(s.shieldHp + 396, 1e-9), reason: 'only the left shield: 3,960 x 1.1');
+    });
+
+    test('the strongest radar\'s aim assist, and the ship\'s largest cross-section', () {
+      final stats = {
+        ..._stats,
+        'ecouter': {
+          ..._stats['ecouter']!,
+          Measure.aimAssistMin: MeasureValue.number(845),
+          Measure.aimAssistMax: MeasureValue.number(1105),
+        },
+      };
+      final s = _sim(_gladius, stats: stats, ship: {
+        ..._ship,
+        Measure.crossSectionLength: MeasureValue.number(9800),
+        Measure.crossSectionWidth: MeasureValue.number(12450),
+        Measure.crossSectionHeight: MeasureValue.number(7000),
+      });
+      expect((s.aimAssistMin, s.aimAssistMax), (845, 1105));
+      // Fewer pips, less reach: from its least toward its most in step
+      // with the pips (half of the radar's 5 here).
+      final half = _sim(_gladius, stats: stats, allocation: {'radar': 2.5});
+      expect(half.aimAssistMax, closeTo(845 + 260 * 0.5, 1e-9));
+      expect(s.crossSection, 12450);
+      expect(_sim(_gladius).crossSection, isNull, reason: 'no cross-section on record');
+    });
   });
 }

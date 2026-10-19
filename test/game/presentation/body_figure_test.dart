@@ -1,25 +1,31 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:ava/game/domain/loadout/personal_loadout.dart';
 import 'package:ava/game/presentation/screens/loadout/body_figure.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('bodyAreaAt: each part of the figure, nothing outside it', () {
-    expect(bodyAreaAt(const Offset(110, 40)), BodyArea.head);
-    expect(bodyAreaAt(const Offset(110, 160)), BodyArea.torso);
-    expect(bodyAreaAt(const Offset(110, 78)), BodyArea.torso, reason: 'the neck');
-    expect(bodyAreaAt(const Offset(44, 174)), BodyArea.arms, reason: 'left elbow');
-    expect(bodyAreaAt(const Offset(180, 245)), BodyArea.arms, reason: 'right hand');
-    expect(bodyAreaAt(const Offset(93, 342)), BodyArea.legs, reason: 'left knee');
-    expect(bodyAreaAt(const Offset(140, 436)), BodyArea.legs, reason: 'right foot');
-    expect(bodyAreaAt(const Offset(10, 10)), isNull);
-    expect(bodyAreaAt(const Offset(110, 300)), isNull, reason: 'between the legs');
+  test('bodyAreaAt: each part of the drawing, nothing outside it', () {
+    expect(bodyAreaAt(const Offset(136, 50)), BodyArea.head, reason: 'the visor');
+    expect(bodyAreaAt(const Offset(136, 150)), BodyArea.torso, reason: 'the chest unit');
+    expect(bodyAreaAt(const Offset(136, 270)), BodyArea.torso, reason: 'the belt');
+    expect(bodyAreaAt(const Offset(40, 130)), BodyArea.arms, reason: 'the left shoulder');
+    expect(bodyAreaAt(const Offset(30, 340)), BodyArea.arms, reason: 'the left glove');
+    expect(bodyAreaAt(const Offset(240, 340)), BodyArea.arms, reason: 'the right glove');
+    expect(bodyAreaAt(const Offset(85, 450)), BodyArea.legs, reason: 'the left knee');
+    expect(bodyAreaAt(const Offset(200, 600)), BodyArea.legs, reason: 'the right boot');
+    expect(bodyAreaAt(const Offset(5, 5)), isNull);
+    expect(bodyAreaAt(const Offset(136, 500)), isNull, reason: 'between the legs');
   });
 
-  test('every connector anchor is on the edge of its own part', () {
-    for (final MapEntry(key: area, value: at) in kBodyAnchors.entries) {
-      expect(bodyAreaAt(at + const Offset(3, 0)), area, reason: area.name);
-    }
+  testWidgets('the drawing in the bundle is the size the outlines are fitted to', (tester) async {
+    await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(File(kPilotFigureAsset).readAsBytesSync());
+      final image = (await codec.getNextFrame()).image;
+      expect(Size(image.width.toDouble(), image.height.toDouble()), kBodyFigureSize);
+    });
   });
 
   test('the tint grows with protection, from the base colour for nothing on', () {
@@ -36,6 +42,7 @@ void main() {
   test('repaints when protection, the backpack or the highlight changes, not otherwise', () {
     BodyFigurePainter p({Map<BodyArea, double> protection = const {}, bool backpack = false, Set<BodyArea> lit = const {}}) =>
         BodyFigurePainter(
+          image: null,
           protection: protection,
           backpack: backpack,
           highlight: lit,

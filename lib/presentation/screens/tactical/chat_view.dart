@@ -1,33 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../game/presentation/screens/hangar/hangar_screen.dart';
-import '../../../game/presentation/screens/loadout/loadout_view.dart';
-import '../../../l10n/app_localizations.dart';
-import '../../providers/app_providers.dart';
 import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
+import '../../widgets/arrival.dart';
 import 'chat_bubbles.dart';
-import 'console_log_view.dart';
+import 'command_lane.dart' show commandStatusColor;
 
 /// The conversation with A.V.A: the pilot's messages on the right, A.V.A's
 /// answers, asks, command feedback and notes on the left, newest at the
 /// bottom.
+///
+/// [timeline] draws it as the Assistant's timeline: a gutter on the left with
+/// each message's time and a dot on a thin line (hollow grey for the pilot,
+/// accent for A.V.A, the newest lit, a command's or a note's own colour).
+/// [showCommands] false leaves command feedback out (the Assistant's command
+/// lane shows it).
 class ChatView extends ConsumerWidget {
-  const ChatView({super.key});
+  const ChatView({super.key, this.timeline = false, this.showCommands = true});
+
+  final bool timeline;
+  final bool showCommands;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final messages = ref.watch(chatLogProvider);
-    if (messages.isEmpty) {
-      return Center(
-        child: Text(
-          AppL10n.of(context).chatEmpty,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AvaTheme.textDim, letterSpacing: 0.5),
-        ),
-      );
-    }
+    final all = ref.watch(chatLogProvider);
+    final messages = showCommands
+        ? all
+        : [for (final m in all) if (m is! CommandFeedback) m];
+    if (timeline) return _Timeline(messages: messages);
+    // No messages: nothing at all (the ask field and the wordmark say enough).
+    if (messages.isEmpty) return const SizedBox.shrink();
     // Reversed: the list's start is the bottom, so the newest balloon stays
     // in view as messages arrive, with no scroll jump after each frame.
     return ListView.builder(
@@ -43,86 +46,143 @@ class ChatView extends ConsumerWidget {
         return Padding(
           key: ObjectKey(message),
           padding: EdgeInsets.only(top: previous == null ? 0 : (sameSide ? 8 : 14)),
-          child: ChatBubble(message: message),
+          child: Arrival(
+            at: message.at,
+            thinking: avaReplies(message),
+            dotsAlignment: Alignment.centerLeft,
+            child: ChatBubble(message: message),
+          ),
         );
       },
     );
   }
 }
 
-/// The main page's conversation area: CHAT | LOG | HANGAR | LOADOUT tabs over
-/// the chat, the log stream, the pilot's Hangar or their personal loadouts,
-/// and the switch to the compact view.
-class ConversationPanel extends ConsumerWidget {
-  const ConversationPanel({super.key});
+class _Timeline extends StatelessWidget {
+  const _Timeline({required this.messages});
+
+  final List<ChatMessage> messages;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-    final tab = ref.watch(conversationTabProvider);
-    void select(ConversationTab t) =>
-        ref.read(conversationTabProvider.notifier).state = t;
+  Widget build(BuildContext context) {
+    if (messages.isEmpty) return const SizedBox.shrink();
+    final lastAva = messages.lastIndexWhere((m) => m is! PilotMessage);
+    return InChatTimeline(
+      child: ListView.builder(
+        reverse: true,
+        padding: const EdgeInsets.fromLTRB(0, 16, 0, 12),
+        itemCount: messages.length,
+        itemBuilder: (_, i) {
+          final index = messages.length - 1 - i;
+          final message = messages[index];
+          return _TimelineRow(
+            key: ObjectKey(message),
+            message: message,
+            latest: index == lastAva,
+          );
+        },
+      ),
+    );
+  }
+}
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+/// A.V.A's own words, the balloons her three dots stand in for at first.
+bool avaReplies(ChatMessage m) => m is AvaAnswer || m is ProfileAnswer || m is LearnedFact;
+
+const double _kTimeWidth = 44;
+const double _kDotColumn = 28;
+
+/// One message on the timeline: its time and dot in the gutter, the balloon
+/// beside them. The line is drawn per row, so consecutive rows join up.
+class _TimelineRow extends StatelessWidget {
+  const _TimelineRow({super.key, required this.message, required this.latest});
+
+  final ChatMessage message;
+  final bool latest;
+
+  @override
+  Widget build(BuildContext context) {
+    final pilot = message is PilotMessage;
+    final (Color color, bool hollow) = switch (message) {
+      PilotMessage() => (AvaTheme.textDim, true),
+      CommandFeedback m => (commandStatusColor(m.status), false),
+      LearnedFact m when m.changeId != null => (AvaTheme.ok, false),
+      AvaNote() => (AvaTheme.textDim, false),
+      _ => (AvaTheme.accent, false),
+    };
+    final glow = latest && !pilot;
+    // Level with the balloon's first line (A.V.A's sit under their name).
+    final dotTop = pilot ? 14.0 : 30.0;
+    final t = message.at;
+    final clock =
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+    return Stack(
       children: [
+        Positioned(
+          left: _kTimeWidth + _kDotColumn / 2 - 0.5,
+          top: 0,
+          bottom: 0,
+          width: 1,
+          child: ColoredBox(color: AvaTheme.textDim.withValues(alpha: 0.3)),
+        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+          padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PanelTabButton(
-                label: l10n.chatTab,
-                selected: tab == ConversationTab.chat,
-                onTap: () => select(ConversationTab.chat),
+              SizedBox(
+                width: _kTimeWidth,
+                child: Padding(
+                  padding: EdgeInsets.only(top: dotTop - 3),
+                  child: Text(clock,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                          color: AvaTheme.textDim,
+                          fontSize: 10.5,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
               ),
-              const SizedBox(width: 4),
-              PanelTabButton(
-                label: l10n.tacticalConsole,
-                selected: tab == ConversationTab.log,
-                onTap: () => select(ConversationTab.log),
+              SizedBox(
+                width: _kDotColumn,
+                child: Padding(
+                  padding: EdgeInsets.only(top: dotTop),
+                  child: Center(
+                    child: Container(
+                      width: glow ? 11 : 9,
+                      height: glow ? 11 : 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: hollow ? AvaTheme.surface : color,
+                        border: hollow ? Border.all(color: color, width: 1.5) : null,
+                        boxShadow: glow
+                            ? [BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 10)]
+                            : null,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              const SizedBox(width: 4),
-              PanelTabButton(
-                label: l10n.hangarTab,
-                selected: tab == ConversationTab.hangar,
-                onTap: () => select(ConversationTab.hangar),
-              ),
-              const SizedBox(width: 4),
-              PanelTabButton(
-                label: l10n.loadoutTab,
-                selected: tab == ConversationTab.loadout,
-                onTap: () => select(ConversationTab.loadout),
-              ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.unfold_less_rounded, size: 20),
-                color: AvaTheme.textDim,
-                tooltip: l10n.chatCollapse,
-                visualDensity: VisualDensity.compact,
-                onPressed: () =>
-                    ref.read(logPanelVisibleProvider.notifier).set(false),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Arrival(
+                  at: message.at,
+                  thinking: avaReplies(message),
+                  child: ChatBubble(message: message),
+                ),
               ),
             ],
           ),
-        ),
-        Divider(height: 1, color: AvaTheme.dividerLow),
-        Expanded(
-          child: switch (tab) {
-            ConversationTab.chat => const _Faded(child: ChatView()),
-            ConversationTab.log => const ConsoleLogView(),
-            ConversationTab.hangar => const HangarView(),
-            ConversationTab.loadout => const LoadoutView(),
-          },
         ),
       ],
     );
   }
 }
 
-/// Balloons scrolling up dissolve under the tab bar instead of cutting off at
-/// a line.
-class _Faded extends StatelessWidget {
-  const _Faded({required this.child});
+/// Balloons scrolling up dissolve under the wordmark instead of cutting off
+/// at a line.
+class TopFade extends StatelessWidget {
+  const TopFade({super.key, required this.child});
 
   final Widget child;
 
@@ -151,7 +211,7 @@ class _Faded extends StatelessWidget {
   }
 }
 
-/// An underlined tab label (the chat's CHAT | LOG, the Hangar's tabs).
+/// An underlined tab label (the Hangar's tabs).
 class PanelTabButton extends StatelessWidget {
   const PanelTabButton(
       {super.key, required this.label, required this.selected, required this.onTap});
@@ -187,78 +247,3 @@ class PanelTabButton extends StatelessWidget {
   }
 }
 
-/// The compact view's slice of the chat: what the pilot last said (one dim
-/// line) and A.V.A's balloons after it, with the button back to the full
-/// chat. Before any message, the chat's empty hint.
-class LastExchange extends ConsumerWidget {
-  const LastExchange({super.key, this.showExpand = true, this.maxHeight = 280});
-
-  /// The button back to the full chat (the main page's compact view); the
-  /// Hangar has no chat to go back to.
-  final bool showExpand;
-
-  /// Taller replies scroll inside this rather than push the bars away.
-  final double maxHeight;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-    final messages = ref.watch(chatLogProvider);
-    final lastPilot = messages.lastIndexWhere((m) => m is PilotMessage);
-    final said = lastPilot < 0 ? null : messages[lastPilot] as PilotMessage;
-    final replies = lastPilot < 0
-        ? [if (messages.isNotEmpty) messages.last]
-        : messages.sublist(lastPilot + 1);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  said == null ? l10n.chatEmpty : '"${said.text}"',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: AvaTheme.textDim, fontSize: 12.5),
-                ),
-              ),
-              if (showExpand)
-                IconButton(
-                  icon: const Icon(Icons.unfold_more_rounded, size: 20),
-                  color: AvaTheme.textDim,
-                  tooltip: l10n.chatExpand,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () =>
-                      ref.read(logPanelVisibleProvider.notifier).set(true),
-                ),
-            ],
-          ),
-          if (replies.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxHeight),
-              child: SingleChildScrollView(
-                reverse: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final m in replies)
-                      Padding(
-                        key: ObjectKey(m),
-                        padding: const EdgeInsets.only(top: 8),
-                        child: ChatBubble(message: m),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}

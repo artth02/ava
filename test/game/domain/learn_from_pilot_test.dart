@@ -107,6 +107,17 @@ void main() {
     expect((await repo.snapshot()).ships, hasLength(1));
   });
 
+  test('items lost come from wherever they are kept, those with no place first', () async {
+    const rifle = EntityRef(kind: EntityKind.item, id: 'p4', name: 'P4-AR Rifle');
+    await repo.apply([
+      const ChangeItem(itemId: 'p4', name: 'P4-AR Rifle', delta: 2, locationId: 'lor', locationName: 'Lorville'),
+      const ChangeItem(itemId: 'p4', name: 'P4-AR Rifle', delta: 1),
+    ], source: ChangeSource.manual, summary: '3 rifles');
+    expect(await say(const ItemLost(item: rifle, count: 2)), 'Noted: 2 P4-AR Rifles gone, 1 left.');
+    final left = (await repo.snapshot()).inventory.single;
+    expect((left.locationId, left.quantity), ('lor', 1));
+  });
+
   test('cargo: added, a total, sold in part and more than held', () async {
     expect(await say(const CargoGained(commodity: _quant, scu: 32)),
         'Noted: 32 SCU of Quantainium, 32 SCU in total.');

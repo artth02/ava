@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How AVA works</title>
+  <meta name="description" content="AVA's architecture, its voice pipeline and the engineering problems it solves: noise, latency, misheard words, keybinds, trustworthy answers.">
+  <meta name="theme-color" content="#080b0f">
+  <link rel="icon" href="assets/ava_logo.png">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="index.html" aria-label="AVA home">AVA</a>
+    <nav aria-label="Sections">
+      <a href="#architecture">ARCHITECTURE</a>
+      <a href="#pipeline">PIPELINE</a>
+      <a href="#problems">PROBLEMS SOLVED</a>
+      <a href="#stack">STACK</a>
+      <a class="here" href="index.html">← PRODUCT</a>
+      <a class="gh" href="https://github.com/artth02/ava">GITHUB</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="wrap" style="padding-top: 80px; padding-bottom: 64px">
+      <p class="kicker" style="letter-spacing: 0.3em; margin-bottom: 16px">ENGINEERING NOTES</p>
+      <h1 style="font-size: clamp(40px, 6vw, 72px); font-weight: 700; line-height: 1; margin: 0">How <span class="ava" style="color: var(--accent)">AVA</span> works</h1>
+      <p class="muted" style="max-width: 44em; font-size: 20px; margin: 24px 0 0">A voice co-pilot has to be fast, has to be right, and must never press the wrong key. Every model runs on the pilot's own machine, so latency, noise and trust are problems the app solves itself, not a cloud service.</p>
+    </section>
+
+    <section id="architecture" class="wrap">
+      <p class="kicker">01 · ARCHITECTURE</p>
+      <h2 class="section-gap">Clean layers, one game on top.</h2>
+      <div class="split" style="align-items: start; gap: 32px">
+        <div class="layers">
+          <div class="layer game"><strong>lib/game/</strong><p>Everything Star Citizen: keybind format, ship lexicon, intent catalog, the universe database, Hangar and Loadout. Layered the same way inside.</p></div>
+          <div class="layer"><strong>lib/presentation/</strong><p>Riverpod providers and widgets; the only layer that wires implementations to interfaces.</p></div>
+          <div class="layer"><strong>lib/data/</strong><p>Game-agnostic implementations: the fast/slow intent parser, settings.</p></div>
+          <div class="layer"><strong>lib/domain/</strong><p>Entities, repository interfaces and use cases of a generic voice pipeline.</p></div>
+          <div class="layer"><strong>lib/core/</strong><p>Win32 FFI, scancodes, audio, the ONNX embedder, logging. Pure Dart, no Flutter.</p></div>
+        </div>
+        <div class="runtime">
+          <p class="mono" style="font-size: 12px; letter-spacing: 0.2em; color: var(--dim); margin: 0">RUNTIME</p>
+          <div class="proc">
+            <strong class="mono" style="letter-spacing: 0.05em">ava.exe</strong>
+            <div class="cells" style="margin-top: 10px">
+              <span>UI isolate</span><span>Speech worker isolate</span><span>Kokoro voice isolate</span><span>ONNX intent embedder</span>
+            </div>
+          </div>
+          <div class="cells ext">
+            <span>whisper-server, in a Job Object: dies with the app</span>
+            <span>actionmaps.xml, watched for rebinds</span>
+            <span>universe.sqlite: the game corpus, read-only</span>
+            <span>pilot.sqlite: your profile, migrated, never rebuilt</span>
+          </div>
+          <div class="inject">SendInput scancodes → the game window, only while it has focus</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline" class="wrap">
+      <p class="kicker">02 · PIPELINE</p>
+      <h2 class="section-gap">From breath to key press.</h2>
+      <ol class="stages">
+        <li><span class="n">01</span><strong>Mic</strong><p>One owner, serialized starts and stops.</p></li>
+        <li><span class="n">02</span><strong>Gate</strong><p>Adapts to the room, drops clicks and near-silent clips.</p></li>
+        <li><span class="n">03</span><strong>Speech</strong><p>whisper.cpp server or sherpa-onnx, English models.</p></li>
+        <li><span class="n">04</span><strong>Call word</strong><p>Ship name or <span class="ava">AVA</span> first, or nothing runs.</p></li>
+        <li><span class="n">05</span><strong>Intent</strong><p>Keywords, then a 384-dim embedding classifier.</p></li>
+        <li><span class="n">06</span><strong>Keybind</strong><p>Your actionmaps.xml over the game defaults.</p></li>
+        <li><span class="n">07</span><strong>Inject</strong><p>Scancodes via SendInput, gated to the game window.</p></li>
+      </ol>
+    </section>
+
+    <section id="problems" class="wrap">
+      <p class="kicker">03 · PROBLEMS SOLVED</p>
+      <h2 class="section-gap">What made it hard.</h2>
+      <div class="problems">
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Whisper hears words in silence</h3><p>On room noise Whisper writes captions: "thank you", "subtitles by…".</p><p class="tag s">SOLUTION</p><p class="fix">A noise-adaptive gate, a clip dropped only when it scores as both no speech and low confidence, and a filter for caption phrases.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Hearing its own voice</h3><p>A spoken reply leaks back into the mic and becomes a new command.</p><p class="tag s">SOLUTION</p><p class="fix">Capture closes completely while a reply plays, and the mic has one owner with every start and stop serialized.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Fast enough to fly with</h3><p>A model call on every phrase is too slow for combat.</p><p class="tag s">SOLUTION</p><p class="fix">A keyword fast path answers most commands; the classifier only sees the rest. The speech server stays resident and every blocking model call runs off the UI thread.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Misheard words</h3><p>"Quantom drive", "landing gears" and odd ship names.</p><p class="tag s">SOLUTION</p><p class="fix">Matching by exact text, then edit distance, then a phonetic key, for commands and ship names alike.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Every pilot binds differently</h3><p>A fixed key list breaks the moment someone rebinds.</p><p class="tag s">SOLUTION</p><p class="fix">The game defaults merged with the pilot's actionmaps.xml, watched for changes. A key that can't be mapped is never pressed, never guessed.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Never the wrong window</h3><p>A command said while you type in chat or a browser.</p><p class="tag s">SOLUTION</p><p class="fix">Keys go only to the focused game, every command starts off, and spoken commands need the call word.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Answers you can trust</h3><p>Language models invent prices, places and stats.</p><p class="tag s">SOLUTION</p><p class="fix">The database decides every fact; a template writes the answer. A model may only reword it, and the reword is rejected if a number or name changes.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Ship numbers that match the game</h3><p>Loadout tools disagree on power, cooling and signatures.</p><p class="tag s">SOLUTION</p><p class="fix">A simulator that reproduces the published stock totals for 282 to 290 of 290 ships per stat; misses are documented, never tuned away.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>No orphaned engines</h3><p>A crash used to leave the speech server running.</p><p class="tag s">SOLUTION</p><p class="fix">Child processes live in a Windows Job Object, so the OS ends them with the app.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Idle means idle</h3><p>A window that keeps drawing makes other windows flicker.</p><p class="tag s">SOLUTION</p><p class="fix">No idle animation anywhere: at rest the window draws zero frames.</p></article>
+      </div>
+    </section>
+
+    <section id="stack" class="wrap">
+      <p class="kicker">04 · STACK</p>
+      <h2 class="section-gap">What it's built with.</h2>
+      <div class="table-box">
+        <table>
+          <tbody>
+            <tr><th scope="row">APP</th><td>Flutter Desktop (Dart), Riverpod</td></tr>
+            <tr><th scope="row">SPEECH</th><td>whisper.cpp (resident server) or sherpa-onnx (in-process, Moonshine or Zipformer with command hotwords)</td></tr>
+            <tr><th scope="row">INTENT</th><td>Keyword, edit-distance and phonetic matcher, then all-MiniLM-L6-v2 on ONNX Runtime</td></tr>
+            <tr><th scope="row">VOICE</th><td>Microsoft Edge neural voices, Kokoro (offline), system voices</td></tr>
+            <tr><th scope="row">INPUT</th><td>Win32 SendInput hardware scancodes via dart:ffi</td></tr>
+            <tr><th scope="row">DATA</th><td>Drift (SQLite): the universe corpus with embeddings searched in Dart, and the pilot profile</td></tr>
+            <tr><th scope="row">QUALITY</th><td>flutter analyze clean, coverage-gated tests, an intent accuracy corpus, latency benchmarks</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color: var(--dim); margin: 24px 0 0; max-width: 52em">Game data comes from api.star-citizen.wiki at build time only, with prices from UEX and mining yields from Strata; the running app never calls the network for it. Game data and text are Cloud Imperium's, used as non-commercial fan content.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span><span class="ava">AVA</span> · FAN-MADE, NOT AFFILIATED WITH CLOUD IMPERIUM</span>
+    <span>BUILT BY <a href="https://artth02.github.io/Nomus-Mobile/">ARTHUR FONSECA</a></span>
+  </footer>
+</body>
+</html>

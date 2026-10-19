@@ -23,6 +23,7 @@ import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart';
 import 'package:ava/game/data/lore/ingest/star_citizen_wiki_source.dart';
 import 'package:ava/game/data/lore/ingest/strata_mining_source.dart';
+import 'package:ava/game/domain/loadout/part_quality.dart';
 import 'package:http/http.dart' as http;
 
 void _log(String s) => stderr.writeln('[fetch_sources] $s');
@@ -177,6 +178,32 @@ Future<void> main(List<String> args) async {
     final join = joinBlueprintOutputs(draft);
     _log('  ${draft.blueprints.length} blueprints (${join.joined} craft an item we know, '
         '${join.standAlone} stand alone), ${draft.blueprintIngredients.length} ingredients');
+
+    // What crafting quality does to a ship part is only on the single
+    // blueprint: fetched for the blueprints that make one (the Hangar
+    // simulates them).
+    final itemType = {for (final i in draft.items) i.id: i.type};
+    final shipParts = [
+      for (final b in draft.blueprints)
+        if (kQualityPartTypes.contains(itemType[b.outputItemId])) b,
+    ];
+    _log('  fetching quality for ${shipParts.length} ship-part blueprints...');
+    final unmapped = <String, int>{};
+    var withQuality = 0;
+    for (var i = 0; i < shipParts.length; i++) {
+      final parsed = parseBlueprintQuality(await client.fetchBlueprintDetail(shipParts[i].id),
+          onProperty: (p) {
+        if (!kQualityProperties.containsKey(p)) unmapped[p] = (unmapped[p] ?? 0) + 1;
+      });
+      if (parsed != null) {
+        draft.attributes.add(parsed);
+        withQuality++;
+      }
+      if (i % 50 == 0) _log('  ...${i + 1}/${shipParts.length}');
+      await client.pace();
+    }
+    _log('  $withQuality with quality modifiers'
+        '${unmapped.isEmpty ? '' : '; properties nothing simulates: $unmapped'}');
 
     _log('blueprint missions...');
     final missionRows = await client.fetchBlueprintMissions();

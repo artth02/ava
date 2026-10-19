@@ -42,22 +42,18 @@ class AppL10nEn extends AppL10n {
   String get commandNotPressed => 'not pressed';
 
   @override
-  String get chatTab => 'Chat';
-
-  @override
-  String get chatEmpty => 'Ask A.V.A anything, or say a command.';
-
-  @override
-  String get chatCollapse => 'Compact view';
-
-  @override
-  String get chatExpand => 'Show the chat';
+  String get assistantSection => 'Assistant';
 
   @override
   String get chatVoiceInput => 'Spoken';
 
   @override
   String get chatTypedInput => 'Typed';
+
+  @override
+  String dockNotSent(String command) {
+    return '$command: not sent, the game isn\'t in front.';
+  }
 
   @override
   String get chatNeedsCallWord =>
@@ -102,12 +98,43 @@ class AppL10nEn extends AppL10n {
   String get logsDetails => 'Details';
 
   @override
-  String get traceDialogTitle => 'Command trace';
+  String get detailsKindCommand => 'Command';
 
   @override
-  String traceTotalMs(int ms) {
-    return '${ms}ms total';
-  }
+  String get detailsKindQuestion => 'Question';
+
+  @override
+  String get detailsHowItRan => 'How it ran';
+
+  @override
+  String get logsFilterAll => 'All';
+
+  @override
+  String get logsFilterCommands => 'Commands';
+
+  @override
+  String get logsFilterQuestions => 'Questions';
+
+  @override
+  String get logsFilterErrors => 'Errors';
+
+  @override
+  String get logsSearch => 'Search…';
+
+  @override
+  String get loreHowAnswered => 'How it was answered';
+
+  @override
+  String get traceTotal => 'Total';
+
+  @override
+  String get traceHide => 'Hide';
+
+  @override
+  String get commandLaneTitle => 'Commands';
+
+  @override
+  String get commandLaneEmpty => 'The commands you give show here.';
 
   @override
   String get traceClose => 'Close';
@@ -520,12 +547,6 @@ class AppL10nEn extends AppL10n {
   String get loreCancelAction => 'Cancel';
 
   @override
-  String get loreTraceTitle => 'Lore reply';
-
-  @override
-  String get loreTraceMode => 'Mode';
-
-  @override
   String get loreTraceModePolished => 'LLM polish';
 
   @override
@@ -533,9 +554,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loreTraceModeTemplate => 'Template';
-
-  @override
-  String get loreTraceOutcome => 'Outcome';
 
   @override
   String get loreTraceUnderstood => 'Understood as';
@@ -568,22 +586,12 @@ class AppL10nEn extends AppL10n {
   String get loreTraceUsedFacts => 'Facts used';
 
   @override
-  String get loreTraceStages => 'Time by stage';
-
-  @override
   String get loreTraceStageSkipped => 'skipped';
 
   @override
   String loreLatencyMs(int ms) {
     return '$ms ms';
   }
-
-  @override
-  String get loreShowPicturesTitle => 'Show pictures';
-
-  @override
-  String get loreShowPicturesSubtitle =>
-      'Ship and part pictures in the Hangar, downloaded from starcitizen.tools the first time each is shown and kept on this computer. Without one, an item shows an icon of its type (icons by game-icons.net, CC BY 3.0).';
 
   @override
   String get hangarTab => 'Hangar';
@@ -652,6 +660,108 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get hangarNickname => 'Nickname';
+
+  @override
+  String get hangarNicknameAdd => '+ nickname';
+
+  @override
+  String get hangarAllPlaces => 'All locations';
+
+  @override
+  String get hangarNoPlace => 'No location';
+
+  @override
+  String get hangarAddPlace => 'Add a location';
+
+  @override
+  String hangarRemovePlace(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String hangarPlaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count places',
+      one: '1 place',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hangarItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hangarNothingHere(String place) {
+    return 'Nothing kept at $place yet.';
+  }
+
+  @override
+  String hangarBlueprintsKnown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count known',
+      one: '1 known',
+      zero: 'none known yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hangarHistoryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes, each can be undone',
+      one: '1 change, can be undone',
+      zero: 'no changes yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hangarShipOf(int index, int count) {
+    return '$index of $count';
+  }
+
+  @override
+  String get hangarStockShip => 'stock';
+
+  @override
+  String hangarPartsChanged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parts changed',
+      one: '1 part changed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get hangarSpecCrew => 'Crew';
+
+  @override
+  String get hangarSpecCargo => 'Cargo';
+
+  @override
+  String get hangarSpecScm => 'SCM';
+
+  @override
+  String get hangarSpecHull => 'Hull';
+
+  @override
+  String get hangarSpecInsurance => 'Insurance';
 
   @override
   String get hangarResetStock => 'Reset to stock';
@@ -753,13 +863,7 @@ class AppL10nEn extends AppL10n {
   String get hangarStatIr => 'IR';
 
   @override
-  String get hangarStatDps => 'Pilot DPS';
-
-  @override
   String get hangarStatAlpha => 'Alpha';
-
-  @override
-  String get hangarStatMissiles => 'Missiles';
 
   @override
   String get hangarStatShields => 'Shields';
@@ -773,39 +877,270 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
-  String hangarSustained(String value) {
-    return '$value sustained';
+  String get hangarDamageTitle => 'Damage';
+
+  @override
+  String get hangarDamageDps => 'DPS';
+
+  @override
+  String get hangarDamageBurst => 'Burst';
+
+  @override
+  String get hangarDamageDpsCaption => 'damage per second, every gun';
+
+  @override
+  String get hangarDamageBurstCaption => 'one volley, every gun';
+
+  @override
+  String get hangarDamagePilot => 'Pilot guns';
+
+  @override
+  String get hangarDamageTurrets => 'Turrets';
+
+  @override
+  String hangarDamageShare(String percent) {
+    return '$percent% of the guns';
   }
 
   @override
-  String hangarMissileDamage(int count, String damage) {
-    return '$count, $damage damage';
+  String hangarDamageSustained(String share, String sustained) {
+    return '$share · $sustained sustained';
   }
 
   @override
-  String hangarShieldValue(String hp, String regen) {
-    return '$hp HP, $regen/s';
+  String get hangarDamageMissiles => 'Missiles';
+
+  @override
+  String hangarDamageMissilesSub(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count missiles',
+      one: '1 missile',
+    );
+    return '$_temp0, all at once';
   }
 
   @override
-  String get hangarShieldsOff => 'off';
+  String get hangarDamageBombs => 'Bombs';
 
   @override
-  String get hangarPips => 'POWER PIPS';
+  String hangarDamageBombsSub(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bombs',
+      one: '1 bomb',
+    );
+    return '$_temp0, all at once';
+  }
 
   @override
-  String get hangarPipsReset => 'All at most';
+  String hangarRegen(String regen) {
+    return '$regen/s regen';
+  }
+
+  @override
+  String get hangarShieldsOff => 'Off';
+
+  @override
+  String get hangarShieldsOffSub => 'in quantum travel';
+
+  @override
+  String hangarQuantumSpool(String seconds) {
+    return 'spools in $seconds s';
+  }
+
+  @override
+  String get hangarReadoutTitle => 'As fitted';
+
+  @override
+  String get hangarStatCs => 'CS';
+
+  @override
+  String get hangarStatAimAssist => 'Aim assist';
+
+  @override
+  String get hangarSigEm => 'electromagnetic';
+
+  @override
+  String get hangarSigIr => 'infrared';
+
+  @override
+  String get hangarSigCs => 'cross-section';
+
+  @override
+  String hangarAimAssistFrom(String min) {
+    return 'from $min m';
+  }
+
+  @override
+  String hangarQualityTitle(String part) {
+    return 'Quality · $part';
+  }
+
+  @override
+  String hangarQualityShort(int quality) {
+    return 'Q $quality';
+  }
+
+  @override
+  String get hangarCraftable => 'CRAFTABLE';
+
+  @override
+  String get hangarCraftableOnly => 'Craftable only';
+
+  @override
+  String get hangarQualityStock => 'Stock';
+
+  @override
+  String get hangarQualityCrafted => 'Crafted';
+
+  @override
+  String get hangarQualityCraftedHint =>
+      'Its stats follow the quality of the materials it was made from.';
+
+  @override
+  String get hangarQualityBoughtHint => 'Bought from a store: stock stats.';
+
+  @override
+  String get hangarQualitySave => 'Save';
+
+  @override
+  String get hangarQualityDamage => 'Damage';
+
+  @override
+  String get hangarQualityCoolant => 'Coolant rating';
+
+  @override
+  String get hangarQualityPower => 'Power output';
+
+  @override
+  String get hangarQualityShield => 'Shield strength';
+
+  @override
+  String get hangarQualityAimMax => 'Aim assist reach';
+
+  @override
+  String get hangarQualityAimMin => 'Aim assist start';
+
+  @override
+  String get hangarQualityIntegrity => 'Integrity';
+
+  @override
+  String get hangarQualityQuantumSpeed => 'Quantum speed';
+
+  @override
+  String get hangarQualityQuantumFuel => 'Quantum fuel use';
+
+  @override
+  String get hangarQualityTractorReach => 'Tractor reach';
+
+  @override
+  String get hangarQualityTractorFullStrength => 'Tractor full-strength reach';
+
+  @override
+  String get hangarQualityTractorForce => 'Tractor force';
+
+  @override
+  String get hangarQualityTractorVolume => 'Tractor max volume';
+
+  @override
+  String get hangarQualityScrapeEfficiency => 'Scraping efficiency';
+
+  @override
+  String get hangarQualityScrapeRadius => 'Scraping radius';
+
+  @override
+  String get hangarQualityScrapeSpeed => 'Scraping speed';
+
+  @override
+  String get hangarNotInData => 'not in the data yet';
+
+  @override
+  String get hangarCoolingOk => 'keeping up';
+
+  @override
+  String get hangarCoolingOver => 'overheating';
+
+  @override
+  String get hangarCoolersOff => 'coolers off';
+
+  @override
+  String get hangarPips => 'Power';
+
+  @override
+  String get hangarPipThrusters => 'Thrusters';
+
+  @override
+  String get hangarPipOff => 'OFF';
+
+  @override
+  String get hangarPipsReset => 'Rebalance';
+
+  @override
+  String hangarPowerFree(String amount) {
+    return '$amount free';
+  }
+
+  @override
+  String get hangarPowerAllUsed => 'all in use';
+
+  @override
+  String hangarShortBy(String amount) {
+    return '$amount short';
+  }
+
+  @override
+  String hangarNoPowerLeft(String total) {
+    return 'The plant makes $total segments and all are in use: take a pip off something first.';
+  }
 
   @override
   String get hangarWeaponsPool => 'Weapons';
 
   @override
   String hangarOverPower(String amount) {
-    return '$amount segments more than the plant makes: take pips off something.';
+    return 'The parts need $amount segments more than the plant makes, even at their least.';
   }
 
   @override
-  String get hangarOverCooling => 'More heat than the coolers carry off.';
+  String hangarTakesOnly(int size) {
+    return 'Takes S$size guns only';
+  }
+
+  @override
+  String get hangarGroupWeapons => 'Weapons';
+
+  @override
+  String get hangarGroupTurrets => 'Turrets';
+
+  @override
+  String get hangarGroupMissiles => 'Missiles and bombs';
+
+  @override
+  String get hangarGroupShields => 'Shields';
+
+  @override
+  String get hangarGroupPower => 'Power';
+
+  @override
+  String get hangarGroupCoolers => 'Coolers';
+
+  @override
+  String get hangarGroupQuantum => 'Quantum';
+
+  @override
+  String get hangarGroupRadar => 'Radar';
+
+  @override
+  String get hangarGroupUtility => 'Mining, salvage and tractor';
+
+  @override
+  String get hangarGroupDefense => 'Countermeasures and EMP';
+
+  @override
+  String get hangarGroupOther => 'Other';
 
   @override
   String hangarUnknownParts(int count) {
@@ -843,9 +1178,6 @@ class AppL10nEn extends AppL10n {
   String get loadoutDelete => 'Delete';
 
   @override
-  String get loadoutWearing => 'WEARING';
-
-  @override
   String get loadoutWearThis => 'I\'m wearing this';
 
   @override
@@ -856,24 +1188,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loadoutClearSlot => 'Empty this slot';
-
-  @override
-  String get loadoutGroupArmor => 'Armor';
-
-  @override
-  String get loadoutGroupWeapons => 'Weapons';
-
-  @override
-  String get loadoutGroupUtility => 'Utility';
-
-  @override
-  String get loadoutGroupThrowables => 'Throwables';
-
-  @override
-  String get loadoutGroupConsumables => 'Consumables';
-
-  @override
-  String get loadoutGroupMagazines => 'Spare magazines';
 
   @override
   String get loadoutSlotUndersuit => 'Undersuit';
@@ -931,12 +1245,26 @@ class AppL10nEn extends AppL10n {
 
   @override
   String loadoutSlotOxyPen(int number) {
-    return 'Oxygen pen $number';
+    return 'Pen $number';
   }
 
   @override
   String loadoutSlotUtility(int number) {
     return 'Utility $number';
+  }
+
+  @override
+  String get loadoutSlotNeedsCore => 'Needs a core';
+
+  @override
+  String get loadoutSlotPartOfSuit => 'Part of the suit';
+
+  @override
+  String get loadoutSlotMelee => 'Melee';
+
+  @override
+  String loadoutSlotGadget(int number) {
+    return 'Gadget $number';
   }
 
   @override
@@ -955,15 +1283,6 @@ class AppL10nEn extends AppL10n {
   String get loadoutAreaLegs => 'Legs';
 
   @override
-  String get loadoutDamage => 'Damage';
-
-  @override
-  String get loadoutStun => 'Stun';
-
-  @override
-  String get loadoutNoProtection => 'Nothing worn protects yet.';
-
-  @override
   String get loadoutGforce => 'G-force tolerance';
 
   @override
@@ -979,55 +1298,17 @@ class AppL10nEn extends AppL10n {
   String get loadoutWeight => 'Weight';
 
   @override
-  String loadoutLimitedBy(String names) {
-    return 'limited by $names';
-  }
+  String get loadoutCarried => 'Carried';
 
   @override
-  String loadoutSpareMagazines(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count spare magazines',
-      one: '1 spare magazine',
-    );
-    return '$_temp0';
-  }
+  String get loadoutBeltMagazines => 'Magazines';
 
   @override
-  String get loadoutWeaponAlpha => 'Per shot';
+  String get loadoutBeltUtility => 'Utility';
 
   @override
-  String get loadoutWeaponRpm => 'Rate';
+  String get loadoutBeltThrowables => 'Throwables';
 
   @override
-  String get loadoutWeaponMagazine => 'Magazine';
-
-  @override
-  String get loadoutWeaponRange => 'Range';
-
-  @override
-  String get loadoutWeaponFalloff => 'Full damage to';
-
-  @override
-  String get loadoutWeaponSpread => 'Spread (hip)';
-
-  @override
-  String get loadoutWeaponRecoil => 'Recoil';
-
-  @override
-  String get loadoutWeaponZoom => 'Zoom';
-
-  @override
-  String get loadoutWeaponVelocity => 'Projectile speed';
-
-  @override
-  String get loadoutHeightNote =>
-      'Height isn\'t in the game data: every character is the same size.';
-
-  @override
-  String get loadoutLayout => 'Layout';
-
-  @override
-  String get loadoutList => 'List';
+  String get loadoutBeltMedical => 'Medical';
 }
