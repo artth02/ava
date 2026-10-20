@@ -3,8 +3,27 @@
 /// §5). Questions never become keystrokes, imperatives never become chat.
 library;
 
+import '../../../core/text/normalize.dart';
+import '../../../domain/request_frame.dart';
+import '../intent_catalog.dart';
 import '../usecases/execute_voice_command.dart';
 import '../utterance_outcome.dart';
+import 'lore_entities.dart';
+import 'question_parser.dart';
+
+/// True when [text] asks to be told something ([isQuestionShaped]), except
+/// "show me …" followed by a command's own words that name nothing in the
+/// game data: "show me the inventory" opens the inventory, "show me the
+/// Gladius" is a question.
+bool asksForInfo(String text, List<EntityHit> hits) {
+  if (!isQuestionShaped(text)) return false;
+  final request = analyzeRequest(text);
+  if (request.cue != RequestCue.showMe || hits.isNotEmpty) return true;
+  final core = ' ${request.core} ';
+  final namesCommand = kIntentCatalog.any(
+      (s) => s.keywords.any((k) => core.contains(' ${normalizeName(k)} ')));
+  return !namesCommand;
+}
 
 sealed class Route {
   const Route();

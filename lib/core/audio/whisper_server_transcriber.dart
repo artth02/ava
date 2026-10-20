@@ -51,17 +51,41 @@ String parseWhisperResponse(String body, {ConsoleLog? log}) {
   return text;
 }
 
+/// One `POST /inference` for [pcm16] (16 kHz mono): English, greedy at
+/// temperature 0, `verbose_json` for [parseWhisperResponse]. [prompt] is
+/// whisper's initial prompt: words it should expect (see
+/// `buildWhisperPrompt`); empty sends none. The app and the bench build
+/// their requests here, so they can't drift.
+http.MultipartRequest whisperInferenceRequest(Uri uri, Uint8List pcm16, {String prompt = ''}) {
+  final req = http.MultipartRequest('POST', uri)
+    ..fields['response_format'] = 'verbose_json'
+    ..fields['language'] = 'en'
+    ..fields['temperature'] = '0'
+    ..files.add(http.MultipartFile.fromBytes(
+      'file',
+      pcm16ToWav(pcm16),
+      filename: 'utt.wav',
+    ));
+  if (prompt.isNotEmpty) req.fields['prompt'] = prompt;
+  return req;
+}
+
 /// [SpeechTranscriber] that talks to a resident [WhisperServerManager] over
 /// HTTP — one `multipart POST /inference` per utterance, model already loaded.
 class WhisperServerTranscriber implements SpeechTranscriber {
   WhisperServerTranscriber({
     required this.manager,
     this.log,
+    this.prompt = '',
     http.Client? client,
   }) : _client = client ?? http.Client();
 
   final WhisperServerManager manager;
   final ConsoleLog? log;
+
+  /// Whisper's initial prompt for every utterance: see
+  /// [whisperInferenceRequest].
+  final String prompt;
   final http.Client _client;
 
   @override
@@ -75,16 +99,7 @@ class WhisperServerTranscriber implements SpeechTranscriber {
   Future<String> transcribe(Uint8List pcm16) async {
     if (!manager.isReady) return '';
     try {
-      final req = http.MultipartRequest('POST', manager.inferenceUri)
-        ..fields['response_format'] = 'verbose_json'
-        ..fields['language'] = 'en'
-        ..fields['temperature'] = '0'
-        ..files.add(http.MultipartFile.fromBytes(
-          'file',
-          pcm16ToWav(pcm16),
-          filename: 'utt.wav',
-        ));
-
+      final req = whisperInferenceRequest(manager.inferenceUri, pcm16, prompt: prompt);
       final streamed = await _client
           .send(req)
           .timeout(const Duration(seconds: 20));

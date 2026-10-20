@@ -16,8 +16,21 @@ class SettingsStore {
 
   final SharedPreferences _prefs;
 
-  static Future<SettingsStore> open() async =>
-      SettingsStore(await SharedPreferences.getInstance());
+  static Future<SettingsStore> open() async {
+    final store = SettingsStore(await SharedPreferences.getInstance());
+    await store.keepSpeechModelOfExistingInstall();
+    return store;
+  }
+
+  /// The default speech model changed from whisper `base.en` to the
+  /// Zipformer (1.87.0: measured on real voice, see CLAUDE.md "Voice
+  /// latency"). An install that already has settings but never picked a
+  /// model ran on the old default: that is written down as its choice, so an
+  /// update never swaps its engine. Only a new install gets the new default.
+  Future<void> keepSpeechModelOfExistingInstall() async {
+    if (_prefs.containsKey(_kSttModel) || _prefs.getKeys().isEmpty) return;
+    await _prefs.setString(_kSttModel, 'whisperStandard');
+  }
 
   static const _kMicDeviceId = 'audio.input.deviceId';
   static const _kContinuousListening = 'audio.input.continuousListening';
@@ -131,8 +144,10 @@ class SettingsStore {
 
   // ---- speech-to-text ---------------------------------------------------
 
-  /// English STT model tier: `fast` / `standard` (default) / `accurate`.
-  String get sttModel => _prefs.getString(_kSttModel) ?? 'standard';
+  /// Speech model id (`SttModel.id`). Default: the Zipformer
+  /// (`sherpaTransducer`) for a new install; see
+  /// [keepSpeechModelOfExistingInstall] for one that predates it.
+  String get sttModel => _prefs.getString(_kSttModel) ?? 'sherpaTransducer';
 
   Future<void> setSttModel(String id) => _prefs.setString(_kSttModel, id);
 

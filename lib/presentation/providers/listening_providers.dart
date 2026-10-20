@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/audio/clip_recorder.dart';
 import '../../core/audio/fake_microphone_service.dart';
 import '../../core/audio/fake_speech_transcriber.dart';
 import '../../core/audio/mic_level_probe.dart';
@@ -128,6 +129,9 @@ final speechTranscriberProvider = Provider<SpeechTranscriber>((ref) {
     server: WhisperServerTranscriber(
       manager: ref.watch(whisperServerManagerProvider),
       log: log,
+      // The game's jargon, so "chaff" isn't "Chef" (measured: see
+      // whisperJargonPrompt).
+      prompt: whisperJargonPrompt(),
     ),
     cli: WhisperCliTranscriber(
       log: log,
@@ -228,6 +232,7 @@ final voiceListenerProvider = Provider<VoiceListener>((ref) {
     mic: ref.watch(microphoneServiceProvider),
     transcriber: ref.watch(speechTranscriberProvider),
     log: ref.watch(consoleLogProvider),
+    clips: ClipRecorder.fromEnvironment(log: ref.watch(consoleLogProvider)),
     vadFactory: () => VoiceActivityDetector(
       silenceHangover: Duration(milliseconds: hangoverMs),
     ),

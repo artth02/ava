@@ -948,7 +948,7 @@ abstract class AppL10n {
   /// No description provided for @sttModelStandard.
   ///
   /// In en, this message translates to:
-  /// **'Whisper Standard · recommended'**
+  /// **'Whisper Standard · best on clean speech'**
   String get sttModelStandard;
 
   /// No description provided for @sttModelAccurate.
@@ -966,7 +966,7 @@ abstract class AppL10n {
   /// No description provided for @sttModelTransducer.
   ///
   /// In en, this message translates to:
-  /// **'Sherpa Transducer · command-biased'**
+  /// **'Sherpa Zipformer · recommended for commands'**
   String get sttModelTransducer;
 
   /// No description provided for @settingsSttDelay.

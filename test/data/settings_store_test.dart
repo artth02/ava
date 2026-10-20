@@ -32,6 +32,26 @@ void main() {
     expect(IntentEngine.fromId(b.intentEngine), IntentEngine.embedding);
   });
 
+  group('speech model default', () {
+    test('a new install gets the Zipformer', () async {
+      final store = await SettingsStore.open();
+      expect(store.sttModel, 'sherpaTransducer');
+    });
+
+    test('an install that never picked one keeps whisper, the old default', () async {
+      SharedPreferences.setMockInitialValues({'tts.source': 'edge'});
+      final store = await SettingsStore.open();
+      expect(store.sttModel, 'whisperStandard');
+      expect((await SharedPreferences.getInstance()).getString('stt.model'), 'whisperStandard',
+          reason: 'written down, so it stays when the default changes again');
+    });
+
+    test('a model the pilot picked is left alone', () async {
+      SharedPreferences.setMockInitialValues({'tts.source': 'edge', 'stt.model': 'sherpaMoonshine'});
+      expect((await SettingsStore.open()).sttModel, 'sherpaMoonshine');
+    });
+  });
+
   test('setupCompleted defaults to false', () async {
     final s = await SettingsStore.open();
     expect(s.setupCompleted, isFalse);

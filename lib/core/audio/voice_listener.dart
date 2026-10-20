@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../logging/console_log.dart';
 import '../trace/command_trace.dart';
+import 'clip_recorder.dart';
 import 'microphone_service.dart';
 import 'pcm.dart';
 import 'speech_transcriber.dart';
@@ -49,6 +50,7 @@ class VoiceListener {
     required this.mic,
     required this.transcriber,
     this.log,
+    this.clips,
     VoiceActivityDetector Function()? vadFactory,
     Duration maxSegmentAge = const Duration(milliseconds: 3500),
     int maxPendingDepth = 6,
@@ -59,6 +61,10 @@ class VoiceListener {
   final MicrophoneService mic;
   final SpeechTranscriber transcriber;
   final ConsoleLog? log;
+
+  /// Saves each utterance and what was heard for the bench
+  /// (`AVA_SAVE_CLIPS`); null in normal use.
+  final ClipRecorder? clips;
   final VoiceActivityDetector Function() _vadFactory;
 
   /// A queued utterance older than this when [_drain] reaches it is dropped
@@ -360,6 +366,7 @@ class VoiceListener {
           // A transcriber must never wedge the pipeline on "transcribing".
           log?.warning('Transcription failed: $e');
         }
+        clips?.save(seg.pcm, text.trim());
         // Muted / paused / a newer command fired while this was transcribing →
         // it may be A.V.A's own voice or stale chatter; drop it.
         if (!_muted &&
