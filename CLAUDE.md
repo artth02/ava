@@ -115,8 +115,16 @@ conversation doesn't even resolve names.
 "could you please", "would you mind", "I need you to", "go ahead and") and
 a closing courtesy ("please", "for me") come off; then an information
 wrapper ("tell me", "do you know", "any idea"), a question word ("what",
-"is", "can I", "do" only before a subject), "show me …" or a bare "…?"
-makes it information, anything else an action. So "can you turn on the
+"is", "can I", "do" only before a subject), "can I"/"do we" anywhere (a
+misheard question word: "or can I find Arrow"; speech engines like the
+Zipformer give no "?"), "show me …" or a bare "…?" makes it information,
+anything else an action. A sentence opening on such a word ("can you turn
+…") is never taken for a near spelling of a ship's name
+(`_sentenceOpeners`, `command_address.dart`; only an exact call counts
+there). Without the call word a question is answered when it is about the
+game (`namesGameVocabulary`): it names game data, or is a list or a
+ranking over one of the game's kinds ("what's the fastest light fighter?";
+"what's the fastest car?" is not). So "can you turn on the
 lights?" is a command and "can you tell me where I can find a multitool?"
 a question, called or not. `isQuestionShaped` (plus list requests) is
 built on it, `asksForInfo` (`utterance_router.dart`) adds that "show me"

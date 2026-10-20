@@ -749,16 +749,14 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final hits = loreTrace.stepSync<List<EntityHit>>(
         'Resolve names', () => repo.resolveEntities(text),
         detail: describeHits);
+    final frame = const QuestionParser().parse(text, entityHits: hits);
     final route = routeUnaddressed(
       questionShaped: questionShaped,
-      // "List some blueprints" names no one thing, but its nouns are game
-      // vocabulary.
-      namesGameData: hits.isNotEmpty || isListRequest(text, hits),
+      namesGameData: namesGameVocabulary(frame, text, hits),
       inConversation: inConversation,
       sessionTakes: session.claimsUnaddressed(text, hits),
       locationStatement: isLocationStatement(text, hits),
-      followsUp: session.lastSubject != null &&
-          const QuestionParser().parse(text, entityHits: hits).followsUp,
+      followsUp: session.lastSubject != null && frame.followsUp,
     );
     if (route == null) return false;
 

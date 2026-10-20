@@ -35,6 +35,12 @@
     { "say": "can you tell me where I can find a multitool", "addressed": false, "names": "multitool", "expect": "lore" },
     { "say": "where can I mine iron?", "addressed": false, "names": "iron", "expect": "lore" },
     { "say": "can you pass me the multitool", "addressed": false, "names": "multitool", "expect": "ignored" },
+    { "say": "what's the fastest light fighter?", "addressed": false, "expect": "lore" },
+    { "say": "WHAT IS THE BIGGEST CARGO SHIP", "addressed": false, "expect": "lore" },
+    { "say": "what's the fastest car?", "addressed": false, "expect": "ignored" },
+    { "say": "OR CAN I FIND ARROW", "addressed": false, "names": "Arrow", "expect": "lore" },
+    { "say": "WHERE CAN I FIND TUNGSTEN", "addressed": false, "names": "Tungsten", "expect": "lore" },
+    { "say": "CAN YOU TURN ON LIGHTS", "addressed": false, "expect": "ignored" },
     { "say": "can you hear me", "addressed": false, "expect": "ignored" }
   ]
 }

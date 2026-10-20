@@ -21,6 +21,15 @@ const _fillers = <String>{
   'hey', 'ok', 'okay', 'hi', 'hello', 'yo', 'ava', 'a v a',
 };
 
+/// Words a request or a question opens on. No ship name starts with one
+/// (checked against `sc_ships.json`), so a near spelling starting there is
+/// a sentence, not a call.
+const _sentenceOpeners = <String>{
+  'can', 'could', 'would', 'will', 'please', 'you', 'what', 'whats', 'where', 'when', 'why',
+  'how', 'who', 'which', 'is', 'are', 'do', 'does', 'did', 'tell', 'i', 'im', 'we', 'turn',
+  'let', 'lets', 'go', 'try', 'any', 'show', 'give', 'list',
+};
+
 /// Require the utterance to be `[a ship name / generic word] + [a command]`.
 ///
 /// The call is the run of 1–3 leading words (or everything before an early
@@ -71,10 +80,15 @@ AddressParse _parseFrom(List<String> rest, ShipLexicon lexicon) {
 
   // No comma: try the longest leading call (3 → 1 words), leaving ≥1 for the
   // command.
+  // A sentence that opens like a request or a question ("can you turn …",
+  // "where can I …") isn't opening on a ship's name: such words only count
+  // as an exact call, never as a near spelling of one ("can you turn"
+  // once sounded like a three-word ship name).
+  final opensAsSentence = _sentenceOpeners.contains(_bareWord(rest.first));
   final maxTake = rest.length - 1 < 3 ? rest.length - 1 : 3;
   for (var take = maxTake; take >= 1; take--) {
     final call = rest.sublist(0, take).join(' ');
-    if (lexicon.isCall(call)) {
+    if (opensAsSentence ? lexicon.isExactCall(call) : lexicon.isCall(call)) {
       return AddressParse(
         addressed: true,
         call: call,
