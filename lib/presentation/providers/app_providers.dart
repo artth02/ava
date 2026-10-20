@@ -626,7 +626,6 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final loreEnabled = ref.read(loreEnabledProvider);
     final commandsEnabled = ref.read(enabledCommandsProvider).isNotEmpty;
     final session = ref.read(loreSessionProvider);
-    final questionShaped = isQuestionShaped(command);
 
     // Names are resolved once per utterance: routing needs them, and the
     // lore turn reuses them (and this timing) rather than resolving again.
@@ -642,6 +641,9 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     }
     final hits = loreHits ?? const <EntityHit>[];
     final hasEntityHit = hits.isNotEmpty;
+    // What is asked for, not how it is worded: "can you turn on the lights?"
+    // is an action, "can you tell me where …" a question.
+    final questionShaped = asksForInfo(command, hits);
     final lore = (hits: loreHits, trace: loreTrace);
 
     // The pilot's own progress comes first: "I bought a Gladius" is neither

@@ -6,17 +6,12 @@
 library;
 
 import '../../../core/text/normalize.dart';
+import '../../../domain/request_frame.dart';
 import 'exploration.dart';
 import 'lore_entities.dart';
 
 const _leadingFillers = [
   'hey', 'ok', 'okay', 'so', 'well', 'um', 'uh', 'please',
-];
-
-const _questionOpeners = [
-  "what's", 'whats', 'what', 'which', 'where', 'when', 'why', 'how', 'who',
-  'is there', 'are there', 'does', 'do', 'can i', 'tell me', 'describe',
-  'explain', 'show me', 'info on',
 ];
 
 final _cancelPattern =
@@ -95,17 +90,18 @@ bool isCancelWord(String text) => _cancelPattern.hasMatch(text);
 /// True if [text] contains an "I don't know" / "whatever" style marker.
 bool hasUnknownMarker(String text) => _unknownPattern.hasMatch(text);
 
-/// After skipping leading fillers, true if [text] opens with a question word
-/// or phrase, or a request to list something ("list the blueprints", "can
-/// you show me some ships"), or ends with '?'.
+/// True if [text] asks to be told something rather than to have something
+/// done ([analyzeRequest], `lib/domain/request_frame.dart`): a question word
+/// or an information wrapper once the polite frame is off ("can you tell me
+/// where …"), "show me …", a bare "…?", or a request to list something that
+/// names a set ("list the blueprints", "can you show me some ships"). "Can
+/// you turn on the lights?" is not: what follows the frame is an action.
 bool isQuestionShaped(String text) {
-  final trimmed = text.trim();
-  if (trimmed.isEmpty) return false;
-  if (trimmed.endsWith('?')) return true;
-
-  final rest = _withoutFillers(normalizeName(trimmed));
-  return _questionOpeners.any((o) => rest == o || rest.startsWith('$o ')) ||
-      (_listStart.hasMatch(rest) && namesListNoun(rest));
+  final request = analyzeRequest(text);
+  if (request.isInfo) return true;
+  return request.kind == RequestKind.action &&
+      _listStart.hasMatch(request.core) &&
+      namesListNoun(request.core);
 }
 
 String _withoutFillers(String normalized) {

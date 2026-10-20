@@ -480,7 +480,7 @@ class AppL10nEn extends AppL10n {
   String get sttModelFast => 'Whisper Tiny · near-instant';
 
   @override
-  String get sttModelStandard => 'Whisper Standard · recommended';
+  String get sttModelStandard => 'Whisper Standard · best on clean speech';
 
   @override
   String get sttModelAccurate => 'Whisper Accurate · slower';
@@ -489,7 +489,8 @@ class AppL10nEn extends AppL10n {
   String get sttModelMoonshine => 'Sherpa Moonshine · fastest';
 
   @override
-  String get sttModelTransducer => 'Sherpa Transducer · command-biased';
+  String get sttModelTransducer =>
+      'Sherpa Zipformer · recommended for commands';
 
   @override
   String get settingsSttDelay => 'End-of-speech delay';

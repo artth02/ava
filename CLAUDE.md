@@ -27,7 +27,8 @@ flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus (fo
 
 # Performance guard rails — run before/after any STT / parser / pipeline change
 powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
-flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, intent accuracy, UI stall (options: file header)
+flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, game-term recall, intent accuracy, UI stall; AVA_BENCH_ENGINE=sherpa|whisper, AVA_BENCH_PROMPT=none|jargon|vocabulary (whisper's initial prompt), beam/audio-ctx/hotwords knobs (options: file header)
+flutter run -d windows --dart-define=AVA_SAVE_CLIPS=reports/real_wavs   # saves every heard utterance as a WAV + manifest.json entry (heard text, verified:false) for real-voice benching; fix "transcript"/"action", set "verified": true, then AVA_BENCH_WAVS=reports/real_wavs
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
 powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app and its whisper-server/llama-server children
 # accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
@@ -108,7 +109,22 @@ Nyx"), a follow-up ("where can I find it?") or what answers the pending ask
 (`LoreSession.claimsUnaddressed`: a slot option or a place only, never a
 spoken yes/no/cancel). Anything else without a call word is ignored and
 never enters the chat; chatter that isn't question-shaped outside a
-conversation doesn't even resolve names. Each `IntentCatalog` action also has an on/off switch
+conversation doesn't even resolve names.
+**What is asked for decides, not the wording** (`analyzeRequest`,
+`lib/domain/request_frame.dart`): fillers and a polite frame ("can you",
+"could you please", "would you mind", "I need you to", "go ahead and") and
+a closing courtesy ("please", "for me") come off; then an information
+wrapper ("tell me", "do you know", "any idea"), a question word ("what",
+"is", "can I", "do" only before a subject), "show me …" or a bare "…?"
+makes it information, anything else an action. So "can you turn on the
+lights?" is a command and "can you tell me where I can find a multitool?"
+a question, called or not. `isQuestionShaped` (plus list requests) is
+built on it, `asksForInfo` (`utterance_router.dart`) adds that "show me"
+plus a command's own words naming no game data ("show me the inventory")
+is an action, and `ExecuteCommandChain` hands the parser each clause
+without its wrapper (`commandWords`; an "and" frame comes off before the
+split, `withoutAndFrame`). `test/fixtures/routing_corpus.json` pins the
+decisions end to end. Each `IntentCatalog` action also has an on/off switch
 (`enabledCommandsProvider`, persisted, **default off**, Commands tab);
 `ExecuteVoiceCommand` rejects a disabled action with
 `CommandOutcome.commandDisabled` before injecting.
@@ -144,10 +160,14 @@ builds. There is no per-request language — the server launches `-l en`, both
 transcribers hard-code English.
 
 STT path (`lib/core/audio/`). `SttModel` (`stt_model.dart`) spans two engines,
-selected in Voice settings:
+selected in Voice settings. **The default is the sherpa Zipformer**
+(`sherpaTransducer`, since 1.87.0: better and ~10x faster than whisper on
+real voice, measured below). An install from before that which never picked
+a model keeps whisper `Standard`: `SettingsStore.keepSpeechModelOfExistingInstall`
+writes it down when settings open, so an update never swaps the engine.
 
 - **whisper.cpp** (`SttEngine.whisper`) — `whisperFast/Standard/Accurate`
-  (`ggml-{tiny,base,small}.en`, default `Standard`). `WhisperServerManager`
+  (`ggml-{tiny,base,small}.en`). `WhisperServerManager`
   spawns a resident `whisper-server`; `_AutoTranscriber` uses it, dropping to
   `WhisperCliTranscriber` until ready and upgrading per-call on
   `manager.isReady` (no listener restart). Beam `5`, flash-attn on.
@@ -166,6 +186,35 @@ selected in Voice settings:
 Both feed the existing batch `SpeechTranscriber` (VAD-segmented PCM in, text
 out); the energy VAD (`silenceHangover`, default 380 ms) and the hangover slider
 apply to both. GPU on Windows: `OfflineModelConfig.provider = 'cuda'`.
+
+**Measured (2026-10-19, i9-12900K CPU, the 24 synthetic clips, nothing else
+running):** whisper `base.en` decodes a ~2 s command in ~1.4 s (whisper
+encodes a fixed 30 s window; beam 1 is no faster), word error rate 5.6%;
+sherpa Zipformer ~0.09 s, 12.9%. `--audio-ctx 512` cuts whisper to ~0.5 s
+but more than doubles its errors (13.9%): not used. **Real voice tells
+another story** (21 labelled clips of the author in game, game audio on;
+`AVA_SAVE_CLIPS`, above; small sample, re-run as clips grow):
+
+| engine | WER | intent | decode p50 |
+|---|---|---|---|
+| sherpa Moonshine | 65.5% | 12/21 | 108 ms |
+| sherpa Zipformer | 29.9% | 17/21 | 124 ms |
+| **sherpa Zipformer + hotwords (as the app runs it)** | **13.7%** | **20/21** | 123 ms |
+| whisper base.en | 46.5% | 16/21 | 1,257 ms |
+| whisper base.en + jargon prompt (as the app runs it) | 25.1% | 20/21 | 1,352 ms |
+| whisper base.en + ship names and jargon | 28.6% | 20/21 | 1,060 ms |
+
+Footprint, same run (the bench's "memory" and "CPU per decode"; sherpa's
+is this process's growth, so an upper bound): Zipformer ~230 MB loaded,
+~260 MB after decoding, ~0.44 CPU-s per command; Moonshine ~150/180 MB,
+~0.44 CPU-s; whisper-server (its own process) ~210 MB loaded, ~450 MB after
+decoding, ~7.6 CPU-s per command, about 17x Zipformer's CPU.
+Synthetic TTS clips are too clean to choose an engine on. Moonshine misses
+the game's words ("ship flare" → "she flew", "decoy" → "the coin") and
+can't be biased. **Whisper gets the jargon prompt** (`whisperJargonPrompt`:
+"AVA" + `kWhisperJargon`, `stt_hotwords.dart`, sent as
+`whisperInferenceRequest`'s `prompt`); on the synthetic clips it only
+changed casing and once glued "launch chaff" into one word.
 
 **Mic capture is single-owner and serialized.** `RecordMicrophoneService`,
 `VoiceListener` (`start`/`stop`/`pauseForPlayback`/restart), and

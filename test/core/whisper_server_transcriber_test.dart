@@ -106,6 +106,14 @@ void main() {
       expect(sent, contains('en'));
       expect(sent, contains('verbose_json'));
       expect(sent, contains('RIFF')); // the WAV header the server needs
+      expect(sent, isNot(contains('name="prompt"')), reason: 'no prompt unless given one');
+    });
+
+    test('a vocabulary prompt goes with every request when given', () {
+      final req = whisperInferenceRequest(Uri.parse('http://127.0.0.1:1/inference'), pcm,
+          prompt: 'AVA, quantum, chaff');
+      expect(req.fields['prompt'], 'AVA, quantum, chaff');
+      expect(req.fields['language'], 'en');
     });
 
     test('a server that is not ready is never called', () async {

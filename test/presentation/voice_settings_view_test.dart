@@ -34,7 +34,9 @@ void main() {
       AppHarness.pump(
         tester,
         const VoiceSettingsView(),
-        prefs: prefs,
+        // These tests start on whisper (an install from before the Zipformer
+        // default); a test that needs another model says so.
+        prefs: {'stt.model': 'whisperStandard', ...prefs},
         overrides: [
           ...voiceEdges(mic: mic, stt: stt, tts: tts),
           // Nothing touches the real disk or network: by default every download
@@ -99,7 +101,7 @@ void main() {
     expect(app.container.read(sttModelProvider), SttModel.whisperStandard);
 
     await choose<SttModel>(
-        tester, 'Whisper Standard · recommended', 'Whisper Tiny · near-instant');
+        tester, 'Whisper Standard · best on clean speech', 'Whisper Tiny · near-instant');
 
     expect(app.container.read(sttModelProvider), SttModel.whisperFast);
     expect((await tester.runAsync(app.reopenSettings))!.sttModel, 'whisperFast');
@@ -453,21 +455,21 @@ void main() {
               DependencyId.whisperModelStandard,
               DependencyId.embeddingModel,
             }));
-        await openMenu(tester, 'Whisper Standard · recommended');
+        await openMenu(tester, 'Whisper Standard · best on clean speech');
 
         // Standard is installed; the other four models are not.
         expect(download, findsNWidgets(4));
         expect(find.text('not downloaded'), findsNWidgets(4));
         expect(
             find.descendant(
-                of: rowOf('Whisper Standard · recommended').first,
+                of: rowOf('Whisper Standard · best on clean speech').first,
                 matching: download),
             findsNothing);
       });
 
       testWidgets('everything installed: no buttons', (tester) async {
         await open(tester);
-        await openMenu(tester, 'Whisper Standard · recommended');
+        await openMenu(tester, 'Whisper Standard · best on clean speech');
         expect(download, findsNothing);
         expect(find.text('not downloaded'), findsNothing);
       });
@@ -478,7 +480,7 @@ void main() {
         final probe = FakeDependencyProbe({DependencyId.embeddingModel});
         final installer = FakeDependencyInstaller(probe: probe);
         await open(tester, installer: installer, probe: probe);
-        await openMenu(tester, 'Whisper Standard · recommended');
+        await openMenu(tester, 'Whisper Standard · best on clean speech');
 
         await tester.tap(find.descendant(
             of: rowOf('Whisper Tiny · near-instant').first, matching: download));
@@ -510,7 +512,7 @@ void main() {
             {DependencyId.whisperBinary, DependencyId.embeddingModel});
         final installer = FakeDependencyInstaller(probe: probe);
         await open(tester, installer: installer, probe: probe);
-        await openMenu(tester, 'Whisper Standard · recommended');
+        await openMenu(tester, 'Whisper Standard · best on clean speech');
 
         await tester.tap(find.descendant(
             of: rowOf('Sherpa Moonshine · fastest').first, matching: download));
@@ -524,7 +526,7 @@ void main() {
         final probe = FakeDependencyProbe();
         final installer = FakeDependencyInstaller(probe: probe);
         await open(tester, installer: installer, probe: probe);
-        await openMenu(tester, 'Whisper Standard · recommended');
+        await openMenu(tester, 'Whisper Standard · best on clean speech');
         await tester.tap(find.descendant(
             of: rowOf('Sherpa Moonshine · fastest').first, matching: download));
         await let(tester);
@@ -548,7 +550,7 @@ void main() {
       testWidgets('choosing a model still selects it (the button is separate)',
           (tester) async {
         final app = await open(tester, probe: FakeDependencyProbe());
-        await choose<SttModel>(tester, 'Whisper Standard · recommended',
+        await choose<SttModel>(tester, 'Whisper Standard · best on clean speech',
             'Whisper Tiny · near-instant');
         expect(app.container.read(sttModelProvider), SttModel.whisperFast);
       });

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:ava/game/data/intent/fake_intent_parser.dart';
 import 'package:ava/game/domain/intent_catalog.dart';
+import 'package:ava/game/domain/usecases/execute_command_chain.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Accuracy guard for the offline intent parser: every phrase in
@@ -48,7 +49,8 @@ void main() {
     for (final c in corpus.cast<Map<String, dynamic>>()) {
       final say = c['say'] as String;
       final want = c['expect'] as String?;
-      final got = await parser.parse(say);
+      // The words the chain hands the parser: a polite wrapper is off.
+      final got = await parser.parse(commandWords(say));
       final action = got.isActionable ? got.action : null;
       final ok = action == want;
 

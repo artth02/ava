@@ -341,7 +341,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     category: 'combat',
     bindingIds: ['v_weapon_countermeasure_decoy_launch'],
     label: 'Launch decoy',
-    keywords: ['decoy', 'flare', 'launch decoy', 'countermeasure', 'flares'],
+    keywords: ['decoy', 'flare', 'launch decoy', 'countermeasure', 'countermeasures', 'flares', 'pop flares', 'drop flares', 'release decoy', 'deploy decoy', 'flair', 'flairs'],
     reply: 'Decoy away.',
   ),
   IntentSpec(
@@ -349,7 +349,7 @@ const List<IntentSpec> kIntentCatalog = <IntentSpec>[
     category: 'combat',
     bindingIds: ['v_weapon_countermeasure_noise_launch'],
     label: 'Launch noise',
-    keywords: ['noise', 'chaff', 'launch noise', 'jam'],
+    keywords: ['noise', 'chaff', 'launch noise', 'jam', 'release noise', 'pop noise', 'drop chaff', 'deploy noise'],
     reply: 'Noise away.',
   ),
   IntentSpec(

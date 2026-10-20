@@ -30,8 +30,16 @@ void main() {
       expect(isQuestionShaped('hey, what size is the panther'), isTrue);
     });
 
-    test('ending in a question mark always counts', () {
+    test('ending in a question mark counts when nothing wraps the words', () {
       expect(isQuestionShaped('panther repeater?'), isTrue);
+    });
+
+    test('what is asked for decides, not the "?"', () {
+      expect(isQuestionShaped('can you turn on the lights?'), isFalse);
+      expect(isQuestionShaped('could you lower the gear please?'), isFalse);
+      expect(isQuestionShaped('can you tell me where I can find a multitool'), isTrue);
+      expect(isQuestionShaped('do a barrel roll'), isFalse);
+      expect(isQuestionShaped('do I have any iron'), isTrue);
     });
   });
 

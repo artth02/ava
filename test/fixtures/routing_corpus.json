@@ -1,0 +1,40 @@
+{
+  "_comment": "What AVA does with an utterance, lore on and every command switched on. addressed: the call word was said (it is already cut off here). names: the game-data name the utterance contains, if any (stands in for the corpus lookup). expect: command:<action>, lore, or ignored. Run by test/game/domain/routing_corpus_test.dart.",
+  "cases": [
+    { "say": "can you turn on the lights?", "addressed": true, "expect": "command:toggle_lights" },
+    { "say": "can you turn on the lights, please?", "addressed": true, "expect": "command:toggle_lights" },
+    { "say": "could you lower the landing gear please?", "addressed": true, "expect": "command:toggle_landing_gear" },
+    { "say": "please lower the landing gear", "addressed": true, "expect": "command:toggle_landing_gear" },
+    { "say": "would you mind opening the doors?", "addressed": true, "expect": "command:open_doors" },
+    { "say": "I need you to close the doors", "addressed": true, "expect": "command:close_doors" },
+    { "say": "go ahead and request landing", "addressed": true, "expect": "command:request_atc" },
+    { "say": "noise", "addressed": true, "expect": "command:launch_noise" },
+    { "say": "release noise", "addressed": true, "expect": "command:launch_noise" },
+    { "say": "drop chaff now", "addressed": true, "expect": "command:launch_noise" },
+    { "say": "countermeasures", "addressed": true, "expect": "command:launch_decoy" },
+    { "say": "decoy", "addressed": true, "expect": "command:launch_decoy" },
+    { "say": "pop flares", "addressed": true, "expect": "command:launch_decoy" },
+    { "say": "landing gear", "addressed": true, "expect": "command:toggle_landing_gear" },
+    { "say": "lights", "addressed": true, "expect": "command:toggle_lights" },
+    { "say": "show me the inventory", "addressed": true, "expect": "command:open_inventory" },
+
+    { "say": "can you tell me where I can find a multitool?", "addressed": true, "names": "multitool", "expect": "lore" },
+    { "say": "can you tell me where I can find a multitool", "addressed": true, "names": "multitool", "expect": "lore" },
+    { "say": "do you know the Gladius DPS", "addressed": true, "names": "Gladius", "expect": "lore" },
+    { "say": "can you tell me the Gladius DPS", "addressed": true, "names": "Gladius", "expect": "lore" },
+    { "say": "any idea where to sell iron", "addressed": true, "names": "iron", "expect": "lore" },
+    { "say": "tell me about the Gladius", "addressed": true, "names": "Gladius", "expect": "lore" },
+    { "say": "show me the Gladius", "addressed": true, "names": "Gladius", "expect": "lore" },
+    { "say": "what's the fastest light fighter?", "addressed": true, "expect": "lore" },
+    { "say": "where can I mine iron", "addressed": true, "names": "iron", "expect": "lore" },
+    { "say": "Gladius loadout", "addressed": true, "names": "Gladius", "expect": "lore" },
+
+    { "say": "can you turn on the lights?", "addressed": false, "expect": "ignored" },
+    { "say": "noise", "addressed": false, "expect": "ignored" },
+    { "say": "release noise", "addressed": false, "expect": "ignored" },
+    { "say": "can you tell me where I can find a multitool", "addressed": false, "names": "multitool", "expect": "lore" },
+    { "say": "where can I mine iron?", "addressed": false, "names": "iron", "expect": "lore" },
+    { "say": "can you pass me the multitool", "addressed": false, "names": "multitool", "expect": "ignored" },
+    { "say": "can you hear me", "addressed": false, "expect": "ignored" }
+  ]
+}
