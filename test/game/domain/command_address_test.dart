@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:ava/game/domain/command_address.dart';
 import 'package:ava/game/domain/ship_lexicon.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,5 +78,30 @@ void main() {
     expect(parse('ava turn on the ship').command, 'turn on the ship');
     // still fine as a pure filler in front of a real ship name
     expect(parse('ava Perseus turn on lights').command, 'turn on lights');
+  });
+
+  group('with every real ship name', () {
+    final real = ShipLexicon.fromJson(File('assets/game/data/sc_ships.json').readAsStringSync());
+
+    test('a request or a question is not mistaken for a call', () {
+      for (final t in [
+        'Can you turn on lights?',
+        'can you turn on the lights',
+        'Could you lower the gear',
+        'Where can I find tungsten?',
+        'what is the fastest light fighter',
+        'please open the doors',
+      ]) {
+        expect(parseAddressedCommand(t, lexicon: real).addressed, isFalse,
+            reason: '"$t" once read "can you turn" as a ship name');
+      }
+    });
+
+    test('a real call still works, and an exact call opening like a sentence too', () {
+      expect(parseAddressedCommand('Ship, turn on lights', lexicon: real).command, 'turn on lights');
+      expect(parseAddressedCommand('Gladius gear down', lexicon: real).command, 'gear down');
+      expect(parseAddressedCommand('Glaedius gear down', lexicon: real).addressed, isTrue,
+          reason: 'a near spelling of a name still counts');
+    });
   });
 }

@@ -38,7 +38,7 @@ void main() {
     if (!addressed) {
       final route = routeUnaddressed(
         questionShaped: isQuestionShaped(say),
-        namesGameData: hits.isNotEmpty,
+        namesGameData: namesGameVocabulary(const QuestionParser().parse(say, entityHits: hits), say, hits),
         inConversation: false,
         sessionTakes: false,
         locationStatement: false,

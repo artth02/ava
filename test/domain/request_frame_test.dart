@@ -54,6 +54,12 @@ void main() {
     });
   });
 
+  test('"can I" makes a question even when its question word was misheard', () {
+    expect(read('OR CAN I FIND ARROW').kind, RequestKind.info);
+    expect(read('there can I find tungsten').kind, RequestKind.info);
+    expect(read('can you turn on lights').kind, RequestKind.action);
+  });
+
   test('"do" is a question only with a subject after it', () {
     expect(read('do a barrel roll').kind, RequestKind.action);
     expect(read('do you have shields').kind, RequestKind.info);

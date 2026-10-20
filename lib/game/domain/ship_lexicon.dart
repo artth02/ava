@@ -63,6 +63,12 @@ class ShipLexicon {
     );
   }
 
+  /// Whether [phrase] is a call word exactly as listed (no near spelling).
+  bool isExactCall(String phrase) {
+    final n = normalizeName(phrase);
+    return _generic.contains(n) || _names.contains(n);
+  }
+
   /// Whether [phrase] (1–3 words) names a ship or is the generic call word.
   bool isCall(String phrase) {
     final n = normalizeName(phrase);

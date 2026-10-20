@@ -77,7 +77,9 @@ const _questionOpeners = [
   'can i', 'could i', 'should i', 'would i', 'may i', 'shall i', 'will i',
 ];
 
-const _doSubjects = {'i', 'you', 'we', 'they', 'my', 'our', 'it', 'the', 'any'};
+final _askingWhatICan = RegExp(r'\b(?:can|could|should|do) (?:i|we)\b');
+
+const _doSubjects ={'i', 'you', 'we', 'they', 'my', 'our', 'it', 'the', 'any'};
 
 /// Courtesy at the end: "…, please", "… for me", "… now", "… thanks".
 const _closings = [
@@ -177,6 +179,10 @@ RequestFrame analyzeRequest(String text) {
     return RequestFrame(RequestKind.info, _after(t, 'show me'), RequestCue.showMe);
   }
   if (_opensQuestion(t)) return RequestFrame(RequestKind.info, t, RequestCue.question);
+  // The question word can be misheard ("where can I find Arrow" heard as
+  // "or can I find Arrow", "there can I …"), but "can I" stays: a command
+  // never asks what the pilot can do.
+  if (_askingWhatICan.hasMatch(t)) return RequestFrame(RequestKind.info, t, RequestCue.question);
   // A "?" only makes a question of words with no wrapper around them: "can
   // you turn on the lights?" is still an action.
   if (!framed && trimmed.endsWith('?')) {

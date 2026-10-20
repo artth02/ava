@@ -8,8 +8,19 @@ import '../../../domain/request_frame.dart';
 import '../intent_catalog.dart';
 import '../usecases/execute_voice_command.dart';
 import '../utterance_outcome.dart';
+import 'exploration.dart' show namesListNoun;
 import 'lore_entities.dart';
 import 'question_parser.dart';
+
+/// Whether a question spoken without the call word is about the game, so
+/// AVA may answer it: it names something in the game data ([hits]), or it
+/// is a list ("list some blueprints") or a ranking over one of the game's
+/// kinds ("what's the fastest light fighter?") — no one thing named, but
+/// game vocabulary. "What's the fastest car?" is neither.
+bool namesGameVocabulary(QuestionFrame frame, String text, List<EntityHit> hits) =>
+    hits.isNotEmpty ||
+    frame.listing != null ||
+    (frame.ranking != null && namesListNoun(normalizeName(text)));
 
 /// True when [text] asks to be told something ([isQuestionShaped]), except
 /// "show me …" followed by a command's own words that name nothing in the
