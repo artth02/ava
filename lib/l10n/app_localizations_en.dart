@@ -343,6 +343,13 @@ class AppL10nEn extends AppL10n {
       'Commands run silently · no voice output.';
 
   @override
+  String get settingsBargeIn => 'Talk over replies';
+
+  @override
+  String get settingsBargeInHint =>
+      'Speak while A.V.A is talking to cut it off · best with a headset; on speakers, speak up';
+
+  @override
   String get settingsVoiceSource => 'Voice source';
 
   @override

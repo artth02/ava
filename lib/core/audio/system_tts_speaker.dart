@@ -83,6 +83,7 @@ class SystemTtsSpeaker implements TtsSpeaker {
     required double volume,
     double speed = 1.0,
     double pitch = 0.0,
+    void Function()? onStart,
   }) async {
     try {
       if (!_completionAwaited) {
@@ -91,6 +92,9 @@ class SystemTtsSpeaker implements TtsSpeaker {
       }
       await _tts.setVolume(volume.clamp(0.0, 1.0));
       await _tts.setVoice({'name': voiceId, 'locale': languageTag});
+      // The OS voice gives no start callback we can rely on everywhere, and
+      // starts within a few ms of the call.
+      onStart?.call();
       await _tts.speak(text);
     } catch (e) {
       log?.warning('System TTS speak failed: $e');

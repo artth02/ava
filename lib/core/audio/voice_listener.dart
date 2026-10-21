@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../logging/console_log.dart';
 import '../trace/command_trace.dart';
+import 'barge_in_gate.dart';
 import 'clip_recorder.dart';
 import 'microphone_service.dart';
 import 'pcm.dart';
@@ -27,6 +28,17 @@ class VoiceTranscript extends VoiceEvent {
   /// Mic/VAD/STT steps already recorded — the command pipeline continues
   /// recording into this same trace.
   final TraceRecorder trace;
+}
+
+/// The pilot talked over A.V.A's reply ([VoiceListener.guardPlayback]): stop
+/// the speaker. Capture is already back to normal listening, and what the pilot
+/// is saying arrives as a [VoiceTranscript] like any other utterance.
+class VoiceBargeIn extends VoiceEvent {
+  const VoiceBargeIn({required this.echoPeak, required this.threshold});
+
+  /// The loudest A.V.A reached the mic, and the gate the pilot cleared.
+  final double echoPeak;
+  final double threshold;
 }
 
 /// One captured utterance awaiting transcription, tagged with the wall-clock
@@ -54,7 +66,10 @@ class VoiceListener {
     VoiceActivityDetector Function()? vadFactory,
     Duration maxSegmentAge = const Duration(milliseconds: 3500),
     int maxPendingDepth = 6,
+    BargeInGate Function(double floorGate)? gateFactory,
   })  : _vadFactory = vadFactory ?? VoiceActivityDetector.new,
+        _gateFactory =
+            gateFactory ?? ((floor) => BargeInGate(floorGate: floor)),
         _maxSegmentAge = maxSegmentAge,
         _maxPendingDepth = maxPendingDepth;
 
@@ -66,6 +81,7 @@ class VoiceListener {
   /// (`AVA_SAVE_CLIPS`); null in normal use.
   final ClipRecorder? clips;
   final VoiceActivityDetector Function() _vadFactory;
+  final BargeInGate Function(double floorGate) _gateFactory;
 
   /// A queued utterance older than this when [_drain] reaches it is dropped
   /// unheard — by then the pilot has moved on, and transcribing it only makes a
@@ -91,6 +107,10 @@ class VoiceListener {
   bool _running = false;
   bool _muted = false;
   bool _paused = false;
+
+  /// Non-null while A.V.A speaks with capture kept open ([guardPlayback]):
+  /// audio goes to it instead of the VAD.
+  BargeInGate? _gate;
   int _muteGen = 0;
   int _fireGen = 0;
   int _streamGen = 0;
@@ -164,6 +184,47 @@ class VoiceListener {
         _emitPhase(VoiceListenerPhase.listening);
       });
 
+  /// The barge-in alternative to [pauseForPlayback]: capture stays open while
+  /// A.V.A speaks, but nothing it hears is transcribed. Audio feeds a
+  /// [BargeInGate] instead; when the pilot talks over the reply the listener
+  /// emits [VoiceBargeIn], goes straight back to normal listening, and hands
+  /// the start of what the pilot said to the VAD so the utterance is whole.
+  ///
+  /// Like [pauseForPlayback] it drops anything queued or in flight. False when
+  /// there is no capture to keep open (not running, or paused): the caller
+  /// then plays the reply the old way. Call [playbackStarted] when the
+  /// speaker's output starts and [endGuard] once the reply and its tail are
+  /// over (a no-op after a barge-in).
+  Future<bool> guardPlayback() => _serialized(() async {
+        if (!_running || _paused || _sub == null) return false;
+        _muteGen++;
+        _fireGen++;
+        _pending.clear();
+        final vad = _vad;
+        // Drop any half-heard utterance; the room's floor estimate stays.
+        vad?.flush();
+        _gate = lastGate = _gateFactory(
+            vad?.openThreshold ?? VoiceActivityDetector.kDefaultStartThreshold);
+        _emitPhase(VoiceListenerPhase.listening);
+        return true;
+      });
+
+  /// The guarded reply is now audible: the gate starts measuring the echo.
+  void playbackStarted() => _gate?.playbackStarted();
+
+  bool get isGuardingPlayback => _gate != null;
+
+  /// The latest reply's gate, kept after it ends so a bench can read what it
+  /// measured (`tool/bench/barge_in_probe.dart`).
+  BargeInGate? lastGate;
+
+  /// The guarded reply ended without a barge-in: back to normal listening.
+  Future<void> endGuard() => _serialized(() async {
+        if (_gate == null) return;
+        _gate = null;
+        _vad?.flush(); // nothing was fed it meanwhile; start it clean anyway
+      });
+
   Future<void> resumeAfterPlayback() => _serialized(() async {
         if (!_running || !_paused) return;
         _paused = false;
@@ -189,6 +250,7 @@ class VoiceListener {
         _deviceId = deviceId;
         _muted = false;
         _paused = false;
+        _gate = null;
         _restarts = 0;
         _running = true;
         _vad = _vadFactory();
@@ -273,6 +335,7 @@ class VoiceListener {
     if (!_running) return;
     _running = false;
     _paused = false;
+    _gate = null;
     _streamGen++;
     await _sub?.cancel();
     _sub = null;
@@ -294,6 +357,22 @@ class VoiceListener {
   void _onAudio(Uint8List chunk) {
     if (_muted || _paused) return;
     _pushLevel(pcm16Rms(chunk));
+    final gate = _gate;
+    if (gate != null) {
+      if (!gate.add(chunk)) return;
+      // Synchronously, so no chunk falls between the gate and the VAD.
+      _gate = null;
+      log?.info('Voice: barge-in (A.V.A at '
+          '${gate.echoPeak.toStringAsFixed(3)}, gate '
+          '${gate.threshold.toStringAsFixed(3)})');
+      _emit(VoiceBargeIn(echoPeak: gate.echoPeak, threshold: gate.threshold));
+      _feedVad(gate.onset);
+      return;
+    }
+    _feedVad(chunk);
+  }
+
+  void _feedVad(Uint8List chunk) {
     final vad = _vad;
     if (vad == null) return;
     final wasSpeaking = vad.isSpeaking;
