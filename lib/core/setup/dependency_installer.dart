@@ -63,8 +63,31 @@ class HttpDependencyInstaller implements DependencyInstaller {
   static Future<String> _appSupport() async =>
       (await getApplicationSupportDirectory()).path;
 
+  /// An `async*` generator alone can't honour a cancel while it waits for the
+  /// next chunk: cancel() only takes effect at a `yield`, so a stalled download
+  /// would hold the partial file open until the server sent something. This
+  /// wrapper tells the generator, which ends its chunk stream at once; the
+  /// cancel() future completes once the generator has cleaned up.
   @override
-  Stream<DownloadProgress> install(DependencyId id) async* {
+  Stream<DownloadProgress> install(DependencyId id) {
+    final cancelled = Completer<void>();
+    StreamSubscription<DownloadProgress>? run;
+    late final StreamController<DownloadProgress> out;
+    out = StreamController<DownloadProgress>(
+      onListen: () => run = _install(id, cancelled.future)
+          .listen(out.add, onError: out.addError, onDone: out.close),
+      onPause: () => run?.pause(),
+      onResume: () => run?.resume(),
+      onCancel: () {
+        if (!cancelled.isCompleted) cancelled.complete();
+        return run?.cancel();
+      },
+    );
+    return out.stream;
+  }
+
+  Stream<DownloadProgress> _install(
+      DependencyId id, Future<void> cancelled) async* {
     final entry = kManifest[id]!;
     final artifacts = entry.artifactsFor(_os);
     if (artifacts.isEmpty) {
@@ -110,9 +133,11 @@ class HttpDependencyInstaller implements DependencyInstaller {
         final length = res.contentLength;
         var received = 0;
         var lastTick = -1;
+        var stopped = false;
         final sink = target.openWrite();
         try {
-          await for (final chunk in res.stream) {
+          await for (final chunk in _untilCancelled(res.stream, cancelled,
+              onCancelled: () => stopped = true)) {
             sink.add(chunk);
             received += chunk.length;
             final soFar = finished + received;
@@ -131,6 +156,7 @@ class HttpDependencyInstaller implements DependencyInstaller {
         } finally {
           await sink.close();
         }
+        if (stopped) return; // cancelled: the outer finally removes the partial
         if (length != null && length > 0 && received != length) {
           throw StateError('the download of ${a.destName} was cut short '
               '($received of $length bytes) — try again');
@@ -162,6 +188,30 @@ class HttpDependencyInstaller implements DependencyInstaller {
         if (f.existsSync()) f.deleteSync();
       }
     }
+  }
+
+  /// [body] until [cancelled] completes, then done (and [body] cancelled), so
+  /// an `await for` over it ends even while no chunk is arriving.
+  static Stream<List<int>> _untilCancelled(
+      Stream<List<int>> body, Future<void> cancelled,
+      {required void Function() onCancelled}) {
+    StreamSubscription<List<int>>? sub;
+    late final StreamController<List<int>> c;
+    c = StreamController<List<int>>(
+      onListen: () {
+        sub = body.listen(c.add, onError: c.addError, onDone: c.close);
+        cancelled.then((_) {
+          if (c.isClosed) return;
+          onCancelled();
+          sub?.cancel();
+          c.close();
+        });
+      },
+      onPause: () => sub?.pause(),
+      onResume: () => sub?.resume(),
+      onCancel: () => sub?.cancel(),
+    );
+    return c.stream;
   }
 
   /// Unpacks [archive] into [dir], and lifts the contents of a lone wrapper
