@@ -48,14 +48,28 @@ class KokoroTtsSpeaker implements TtsSpeaker {
           KokoroModelFiles files, KokoroAccent accent) =>
       SherpaKokoroSynth.spawn(files, accent);
 
-  Future<void> _play(Uint8List wav, double volume) async {
+  Future<void> _play(Uint8List wav, double volume, void Function()? onStart) async {
     final custom = _playback;
-    if (custom != null) return custom(wav, volume);
+    if (custom != null) {
+      onStart?.call();
+      return custom(wav, volume);
+    }
+    final stopped = _stopSignal = Completer<void>();
     await _player.stop();
     await _player.play(BytesSource(wav, mimeType: 'audio/wav'), volume: volume);
-    await _player.onPlayerComplete.first
+    if (stopped.isCompleted) {
+      await _player.stop(); // [stop] landed while the player was starting
+      return;
+    }
+    onStart?.call();
+    // `onPlayerComplete` never fires for a stopped player: [stop] ends the wait.
+    await Future.any([_player.onPlayerComplete.first, stopped.future])
         .timeout(const Duration(seconds: 20), onTimeout: () {});
   }
+
+  /// Bumped by [stop]: a [speak] that started before it plays nothing.
+  int _stopGen = 0;
+  Completer<void>? _stopSignal;
 
   /// A reply is a few words; anything slower than this is a stuck synthesiser.
   static const _synthTimeout = Duration(seconds: 30);
@@ -98,7 +112,9 @@ class KokoroTtsSpeaker implements TtsSpeaker {
     required double volume,
     double speed = 1.0,
     double pitch = 0.0,
+    void Function()? onStart,
   }) async {
+    final gen = _stopGen;
     final sid = kKokoroSpeakerIds[voiceId];
     if (sid == null) {
       log?.warning('Kokoro voice "$voiceId" is not in the speaker table');
@@ -128,9 +144,10 @@ class KokoroTtsSpeaker implements TtsSpeaker {
       log?.warning('Kokoro returned no audio');
       return;
     }
+    if (gen != _stopGen) return; // stopped while synthesising
     try {
       await _play(encodeWav16(shiftPitch(audio.samples, shift), audio.sampleRate),
-          volume.clamp(0.0, 1.0));
+          volume.clamp(0.0, 1.0), onStart);
     } catch (e) {
       log?.warning('Kokoro playback failed: $e');
     }
@@ -176,8 +193,18 @@ class KokoroTtsSpeaker implements TtsSpeaker {
 
   @override
   Future<void> stop() async {
+    _stopGen++;
+    final signal = _stopSignal;
+    if (signal != null && !signal.isCompleted) signal.complete();
     try {
       await _lazyPlayer?.stop();
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> setVolume(double volume) async {
+    try {
+      await _lazyPlayer?.setVolume(volume.clamp(0.0, 1.0));
     } catch (_) {}
   }
 

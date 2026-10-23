@@ -373,6 +373,34 @@ void main() {
       await s.speak('x', voiceId: 'bf_emma', languageTag: 'en-GB', volume: 1);
       expect(warned('playback failed'), isTrue);
     });
+
+    test('reports when the audio starts', () async {
+      installModel();
+      var started = 0;
+      await speaker().speak('x',
+          voiceId: 'bf_emma',
+          languageTag: 'en-GB',
+          volume: 1,
+          onStart: () => started++);
+      expect(started, 1);
+      expect(played, hasLength(1));
+    });
+
+    test('stopped while synthesising, it plays nothing (barge-in)', () async {
+      installModel();
+      final s = speaker();
+      var started = 0;
+      final spoken = s.speak('x',
+          voiceId: 'bf_emma',
+          languageTag: 'en-GB',
+          volume: 1,
+          onStart: () => started++);
+      await s.stop(); // the pilot talked before the reply was ready
+      await spoken;
+      expect(synth.calls, hasLength(1));
+      expect(played, isEmpty);
+      expect(started, 0);
+    });
   });
 
   test('disposing releases the loaded model', () async {

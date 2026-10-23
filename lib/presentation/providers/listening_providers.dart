@@ -412,6 +412,8 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
         );
       case VoiceTranscript(:final text, :final trace):
         unawaited(_dispatch(text, trace));
+      case VoiceBargeIn():
+        break; // the reply's own player stops the speaker
     }
   }
 

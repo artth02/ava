@@ -31,6 +31,7 @@ flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, game-ter
 flutter run -d windows --dart-define=AVA_SAVE_CLIPS=reports/real_wavs   # saves every heard utterance as a WAV + manifest.json entry (heard text, verified:false) for real-voice benching; fix "transcript"/"action", set "verified": true, then AVA_BENCH_WAVS=reports/real_wavs
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test tool/bench/llm_parser_bench.dart   # would a local LLM understand questions better than the rules? Every corpus question with an `about` plus rephrasings the rules' word list lacks, scored rules vs LLM on what each is about, LLM ms per question; AVA_LLM_MODEL=<abs .gguf> (default Qwen3-0.6B), AVA_LLAMA_THREADS; own llama-server on :8180 -> reports/llm_parser_bench.json
+flutter run -d windows --release -t tool/bench/barge_in_probe.dart   # barge-in on the real mic/speakers: long Kokoro replies with nobody talking (must never fire), then a bench clip over a quieter reply (detect + stop ms) -> reports/barge_in_probe.json; uses the app's saved mic, AVA_MIC_DEVICE overrides; quiet room
 powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app and its whisper-server/llama-server children
 # accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
 flutter run -d windows --dart-define=AVA_FRAME_STATS=true   # prints frames/second; an idle window must read 0 fps
@@ -240,6 +241,42 @@ can't trip the 3-strike restart counter. The settings meter's `MicLevelProbe`
 confirmations call `listener.pauseForPlayback()` / `resumeAfterPlayback()` —
 capture is fully closed during TTS (the macOS output would drop it anyway, and
 this kills the self-hearing path).
+
+**Barge-in** (Voice settings "Talk over replies", `bargeInProvider`, **default
+off**, Windows only: `bargeInSupportedProvider`) keeps capture open instead.
+`SpokenReplyPlayer` (`lib/core/audio/spoken_reply_player.dart`) is the playback
+state machine both modes go through: with barge-in it calls
+`listener.guardPlayback()`, and audio feeds a `BargeInGate`
+(`barge_in_gate.dart`) instead of the VAD. The gate does nothing until the
+speaker's `onStart` (a `TtsSpeaker.speak` param: called when output actually
+starts, after Kokoro's synthesis or Edge's download), calibrates on A.V.A's
+echo for 500 ms, then fires on 120 ms of audio over `max(0.012, room gate,
+2.5 x echo)`. A barge-in emits `VoiceBargeIn` and hands the onset to the VAD
+(the pilot's words are a normal utterance). **Sound alone never stops a
+reply: it ducks it, the words decide** (1.89.0). The player lowers the reply
+to `duckVolume` (20%, `TtsSpeaker.setVolume`; the system voice can't change a
+line already speaking) and waits for the transcript (`hearWindow` 2.5 s for
+transcription to start, longer while the VAD still hears the pilot, up to
+`kMaxHeard` 8 s; `transcribeWindow` 4 s once it has). It then asks
+`interrupts` (`CommandRunner.interruptsSpokenReply` → `interruptsReply`,
+`utterance_router.dart`): a stop request opening what was said ("stop",
+"quiet", "never mind", "that's all"; "don't stop me now" isn't one), anything
+with the call word, or a question A.V.A would answer without it (not a quiet
+conversation try, not small talk) calls `speaker.stop()`. Anything else
+(noise, a knock the VAD drops, chatter, a squadmate) brings the volume back
+and guards the rest of the reply again (`guardPlayback` + `playbackStarted`).
+The words are dispatched as usual either way, so a real question is also
+answered.
+Kokoro and Edge `stop()` now end a pending `speak` too (audioplayers'
+`onPlayerComplete` never fires on stop) and skip playback when stopped
+mid-synthesis. No real AEC: `record_windows` ignores `echoCancel`, and only
+Kokoro exposes its samples. Measured with `tool/bench/barge_in_probe.dart`
+(2026-10-21, JBL Quantum headset through NVIDIA Broadcast): A.V.A peaked at
+0.0005-0.0056 RMS at the mic against a 0.012-0.014 gate, so it never fired;
+every trigger was the room (a voice 16x A.V.A, or, before the gate waited for
+`onStart`, chatter during a 7-15 s Kokoro synthesis). Talk-over latency could
+not be measured there: the headset keeps the stand-in clip out of the mic.
+Speakers are unmeasured.
 
 Noise rejection is layered: (1) `VoiceActivityDetector` adapts an open gate to
 the room's background level (`floor * noiseMargin`), debounces single-frame

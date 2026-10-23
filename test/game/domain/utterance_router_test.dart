@@ -271,4 +271,28 @@ void main() {
       }
     });
   });
+
+  group('interruptsReply: what stops A.V.A mid-reply', () {
+    bool cuts(String text, {bool addressed = false, bool answered = false}) =>
+        interruptsReply(text, addressed: addressed, answeredUnaddressed: answered);
+
+    test('a request to stop, said on its own', () {
+      for (final t in ['stop', 'Stop!', 'ok stop', 'AVA, stop', 'quiet', 'enough', 'hold on',
+          'shut up', 'never mind', 'cancel', "that's all", 'be quiet']) {
+        expect(cuts(t), isTrue, reason: t);
+      }
+    });
+
+    test('anything with the call word, or a question A.V.A would answer', () {
+      expect(cuts('lower the gear', addressed: true), isTrue);
+      expect(cuts('where can I mine iron', answered: true), isTrue);
+    });
+
+    test('chatter, a squadmate, noise made words: the reply carries on', () {
+      for (final t in ['nice weather today', 'thanks', 'yeah', 'hold my beer, watch this',
+          "don't stop me now", 'can you hear me']) {
+        expect(cuts(t), isFalse, reason: t);
+      }
+    });
+  });
 }

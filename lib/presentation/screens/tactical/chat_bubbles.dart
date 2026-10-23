@@ -325,7 +325,9 @@ class AnswerBubble extends StatelessWidget {
 
 /// A comparison's table ([LoreReply.table]): the things compared across
 /// the top, a stat per row, the best value on a stat lit in the accent. A
-/// missing value is a dash. Scrolls sideways when the balloon is narrower.
+/// missing value is a dash. The stat names take what they need and the
+/// columns share the rest, a long value (a maker's full name) wrapping, so
+/// the table always fits its balloon.
 /// No [Tooltip]: it sits in a scrolling list (see the chat's note on the
 /// Windows accessibility bridge).
 class LoreTableView extends StatelessWidget {
@@ -337,10 +339,12 @@ class LoreTableView extends StatelessWidget {
   Widget build(BuildContext context) {
     const cellPad = EdgeInsets.symmetric(horizontal: 10, vertical: 5);
     final dim = TextStyle(fontSize: 11.5, color: AvaTheme.textDim);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return ConstrainedBox(
+      // As wide as its columns need, never wider than the balloon.
+      constraints: BoxConstraints(maxWidth: 160.0 * (table.columns.length + 1)),
       child: Table(
-        defaultColumnWidth: const IntrinsicColumnWidth(),
+        columnWidths: const {0: IntrinsicColumnWidth()},
+        defaultColumnWidth: const FlexColumnWidth(),
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
         border: TableBorder(horizontalInside: BorderSide(color: AvaTheme.surfaceHi)),
         children: [

@@ -761,19 +761,8 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final hits = loreTrace.stepSync<List<EntityHit>>(
         'Resolve names', () => repo.resolveEntities(text),
         detail: describeHits);
-    final frame = const QuestionParser().parse(text, entityHits: hits);
-    final route = routeUnaddressed(
-      questionShaped: questionShaped,
-      namesGameData: namesGameVocabulary(frame, text, hits),
-      inConversation: inConversation,
-      sessionTakes: session.claimsUnaddressed(text, hits),
-      locationStatement: isLocationStatement(text, hits),
-      followsUp: session.lastSubject != null && frame.followsUp,
-      // "And the Arrow", "the second one": no "?" from the speech engine,
-      // but plainly the conversation going on.
-      pointsBack: _pointsBack(text, hits, session, frame: frame),
-      smallTalk: smallTalkOf(text) != null,
-    );
+    final route = _unaddressedRoute(text, hits, session,
+        questionShaped: questionShaped, inConversation: inConversation);
     if (route == null) return false;
 
     final lore = (hits: hits, trace: loreTrace);
@@ -1156,6 +1145,49 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     );
     _logLore(ref.read(consoleLogProvider), question, reply);
     state = AsyncData(LoreReplied(reply));
+  }
+
+  /// What [routeUnaddressed] makes of [text] (names already resolved: [hits]).
+  static Route? _unaddressedRoute(String text, List<EntityHit> hits, LoreSession session,
+      {required bool questionShaped, required bool inConversation}) {
+    final frame = const QuestionParser().parse(text, entityHits: hits);
+    return routeUnaddressed(
+      questionShaped: questionShaped,
+      namesGameData: namesGameVocabulary(frame, text, hits),
+      inConversation: inConversation,
+      sessionTakes: session.claimsUnaddressed(text, hits),
+      locationStatement: isLocationStatement(text, hits),
+      followsUp: session.lastSubject != null && frame.followsUp,
+      // "And the Arrow", "the second one": no "?" from the speech engine,
+      // but plainly the conversation going on.
+      pointsBack: _pointsBack(text, hits, session, frame: frame),
+      smallTalk: smallTalkOf(text) != null,
+    );
+  }
+
+  /// Whether [text], said while A.V.A was speaking, should cut the reply off
+  /// (`SpokenReplyPlayer.interrupts`, [interruptsReply]): a request to stop,
+  /// anything with the call word, or a question A.V.A would answer without
+  /// it. Synchronous, from what is already loaded: with the ship lexicon or
+  /// the corpus not loaded yet, only what can be told without them counts.
+  bool interruptsSpokenReply(String text) {
+    final lexicon = ref.read(shipLexiconProvider).value;
+    final addressed = lexicon != null && parseAddressedCommand(text, lexicon: lexicon).addressed;
+    var answered = false;
+    final repo = ref.read(loreEnabledProvider) ? ref.read(loreRepositoryProvider).value : null;
+    if (!addressed && repo != null) {
+      final session = ref.read(loreSessionProvider);
+      final questionShaped = isQuestionShaped(text);
+      final inConversation = session.talkedWithin(kUnaddressedWindow);
+      if (questionShaped || inConversation) {
+        final route = _unaddressedRoute(text, repo.resolveEntities(text), session,
+            questionShaped: questionShaped, inConversation: inConversation);
+        // Not a quiet try (any question in a conversation) nor small talk:
+        // those may be someone else talking.
+        answered = route is SessionRoute || (route is LoreRoute && !route.quiet);
+      }
+    }
+    return interruptsReply(text, addressed: addressed, answeredUnaddressed: answered);
   }
 
   /// [text] points back at the lore conversation: an ordinal naming an entry

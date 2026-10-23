@@ -705,6 +705,18 @@ abstract class AppL10n {
   /// **'Commands run silently · no voice output.'**
   String get settingsSpokenRepliesOff;
 
+  /// No description provided for @settingsBargeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk over replies'**
+  String get settingsBargeIn;
+
+  /// No description provided for @settingsBargeInHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak while A.V.A is talking to cut it off · best with a headset; on speakers, speak up'**
+  String get settingsBargeInHint;
+
   /// No description provided for @settingsVoiceSource.
   ///
   /// In en, this message translates to:

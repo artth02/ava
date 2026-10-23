@@ -62,7 +62,9 @@ class EdgeTtsSpeaker implements TtsSpeaker {
     required double volume,
     double speed = 1.0,
     double pitch = 0.0,
+    void Function()? onStart,
   }) async {
+    final gen = _stopGen;
     Uint8List audio;
     try {
       audio = await _synthesize(text, voiceId, languageTag)
@@ -75,23 +77,46 @@ class EdgeTtsSpeaker implements TtsSpeaker {
       log?.warning('Edge TTS returned no audio');
       return;
     }
+    if (gen != _stopGen) return; // stopped while fetching
+    final stopped = _stopSignal = Completer<void>();
     try {
       await _player.stop();
       await _player.play(
         BytesSource(audio, mimeType: 'audio/mpeg'),
         volume: volume.clamp(0.0, 1.0),
       );
-      await _player.onPlayerComplete.first
+      if (stopped.isCompleted) {
+        await _player.stop(); // [stop] landed while the player was starting
+        return;
+      }
+      onStart?.call();
+      // `onPlayerComplete` never fires for a stopped player: [stop] ends the
+      // wait.
+      await Future.any([_player.onPlayerComplete.first, stopped.future])
           .timeout(const Duration(seconds: 20), onTimeout: () {});
     } catch (e) {
       log?.warning('Edge TTS playback failed: $e');
     }
   }
 
+  /// Bumped by [stop]: a [speak] that started before it plays nothing.
+  int _stopGen = 0;
+  Completer<void>? _stopSignal;
+
   @override
   Future<void> stop() async {
+    _stopGen++;
+    final signal = _stopSignal;
+    if (signal != null && !signal.isCompleted) signal.complete();
     try {
       await (_injectedPlayer ?? _lazyPlayer)?.stop();
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> setVolume(double volume) async {
+    try {
+      await (_injectedPlayer ?? _lazyPlayer)?.setVolume(volume.clamp(0.0, 1.0));
     } catch (_) {}
   }
 

@@ -273,6 +273,15 @@ class _InteractionCard extends ConsumerWidget {
           value: spoken,
           onChanged: (v) => ref.read(spokenRepliesProvider.notifier).set(v),
         ),
+        // Only where capture survives playback (Windows), and only matters
+        // with both the mic and the voice on.
+        if (ref.watch(bargeInSupportedProvider) && listening && spoken)
+          SettingsToggleRow(
+            title: l10n.settingsBargeIn,
+            subtitle: l10n.settingsBargeInHint,
+            value: ref.watch(bargeInProvider),
+            onChanged: (v) => ref.read(bargeInProvider.notifier).set(v),
+          ),
       ],
     );
   }

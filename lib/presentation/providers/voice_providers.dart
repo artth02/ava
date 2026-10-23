@@ -7,6 +7,7 @@ import '../../core/audio/edge_tts_speaker.dart';
 import '../../core/audio/fake_tts_capability_service.dart';
 import '../../core/audio/fake_tts_speaker.dart';
 import '../../core/audio/kokoro_tts_speaker.dart';
+import '../../core/audio/spoken_reply_player.dart';
 import '../../core/audio/system_tts_speaker.dart';
 import '../../core/audio/tts_capability_service.dart';
 import '../../core/audio/tts_speaker.dart';
@@ -142,7 +143,30 @@ class SpokenReplies extends Notifier<bool> {
   }
 }
 
-typedef VoiceOption = ({TtsVoice voice, VoiceAvailability availability});
+/// Barge-in can only work where `record`'s capture survives audio output: on
+/// macOS opening the output tears the capture tap down (see
+/// `RecordMicrophoneService`), so there replies always close capture.
+final bargeInSupportedProvider = Provider<bool>((ref) => Platform.isWindows);
+
+/// Whether the pilot can talk over A.V.A's spoken reply to cut it off. The
+/// persisted switch, honoured only where [bargeInSupportedProvider] says so.
+/// Off by default.
+final bargeInProvider = NotifierProvider<BargeIn, bool>(BargeIn.new);
+
+class BargeIn extends Notifier<bool> {
+  @override
+  bool build() =>
+      ref.watch(bargeInSupportedProvider) &&
+      ref.watch(settingsStoreProvider).bargeIn;
+
+  Future<void> set(bool on) async {
+    await ref.read(settingsStoreProvider).setBargeIn(on);
+    state = on && ref.read(bargeInSupportedProvider);
+    ref.read(consoleLogProvider).info('Barge-in: ${on ? 'on' : 'off'}');
+  }
+}
+
+typedef VoiceOption =({TtsVoice voice, VoiceAvailability availability});
 
 /// Voices for the active source, each with live availability.
 final voiceOptionsProvider = FutureProvider<List<VoiceOption>>((ref) async {
@@ -235,10 +259,6 @@ class ConfirmationSpeaker {
 
   final Ref _ref;
 
-  /// Mic stays muted this long after playback ends, to clear speaker decay /
-  /// room reverb before listening resumes.
-  static const _tail = Duration(milliseconds: 700);
-
   Future<void> speak(String phrase) async {
     if (phrase.trim().isEmpty) return;
     final speaker = _ref.read(activeTtsSpeakerProvider);
@@ -253,18 +273,24 @@ class ConfirmationSpeaker {
     final speed = _ref.read(ttsSpeedProvider);
     final pitch = _ref.read(ttsPitchProvider);
 
-    // Close capture entirely while we talk: on macOS the audio output would
-    // drop the `record` stream anyway, and this also removes the self-hearing
-    // path (A.V.A transcribing its own reply into the next command).
-    final listener = _ref.read(voiceListenerProvider);
-    await listener.pauseForPlayback();
-    // _ref.mounted: this provider can be disposed mid-playback (container
-    // teardown, pipeline rebuild) — reading it after that async gap would
-    // throw rather than just being a no-op.
-    if (_ref.mounted) _ref.read(isSpeakingProvider.notifier).state = true;
-    try {
-      await speaker.speak(
-        phrase,
+    // By default capture closes entirely while we talk: on macOS the audio
+    // output would drop the `record` stream anyway, and this also removes the
+    // self-hearing path (A.V.A transcribing its own reply into the next
+    // command). With barge-in on (Windows only) it stays open behind a gate,
+    // so the pilot can talk over the reply.
+    // Talked over, the reply only ducks; it stops for words that matter
+    // ("stop", the call word, a question A.V.A would answer), not for noise
+    // or someone else talking.
+    final runner = _ref.read(commandRunnerProvider.notifier);
+    final player = SpokenReplyPlayer(
+      listener: _ref.read(voiceListenerProvider),
+      log: _ref.read(consoleLogProvider),
+      interrupts: runner.interruptsSpokenReply,
+    );
+    await player.play(
+      speaker,
+      (
+        text: phrase,
         voiceId: voice.id,
         // The voice's own tag (en-GB for a British voice), so Edge is asked in
         // the accent it is about to speak.
@@ -272,11 +298,14 @@ class ConfirmationSpeaker {
         volume: volume,
         speed: speed,
         pitch: pitch,
-      );
-    } finally {
-      await Future<void>.delayed(_tail);
-      await listener.resumeAfterPlayback();
-      if (_ref.mounted) _ref.read(isSpeakingProvider.notifier).state = false;
-    }
+      ),
+      bargeIn: _ref.read(bargeInProvider),
+      // _ref.mounted: this provider can be disposed mid-playback (container
+      // teardown, pipeline rebuild) — reading it after that async gap would
+      // throw rather than just being a no-op.
+      onSpeaking: (on) {
+        if (_ref.mounted) _ref.read(isSpeakingProvider.notifier).state = on;
+      },
+    );
   }
 }

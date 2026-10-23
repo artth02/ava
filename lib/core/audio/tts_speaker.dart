@@ -19,7 +19,9 @@ abstract interface class TtsSpeaker {
   /// Speak [text] with [voiceId] at [volume] (0..1). [speed] is a multiplier on
   /// the voice's natural pace (1 = as trained) and [pitch] a shift in semitones
   /// (0 = as trained, negative = deeper); engines that cannot change them ignore
-  /// them. Completes when playback finishes (or immediately on failure).
+  /// them. [onStart] is called once, when the output actually starts (after
+  /// synthesis or download), never when nothing is played. Completes when
+  /// playback finishes, on [stop], or immediately on failure.
   Future<void> speak(
     String text, {
     required String voiceId,
@@ -27,10 +29,17 @@ abstract interface class TtsSpeaker {
     required double volume,
     double speed = 1.0,
     double pitch = 0.0,
+    void Function()? onStart,
   });
 
-  /// Cut off any in-progress speech.
+  /// Cut off any in-progress speech: a [speak] still synthesising plays
+  /// nothing, one playing ends now.
   Future<void> stop();
+
+  /// Change the volume (0..1) of the line playing now, without stopping it
+  /// (lowered while the pilot may be talking over it). Engines that can only
+  /// set a volume before speaking ignore it.
+  Future<void> setVolume(double volume);
 
   Future<void> dispose();
 }
