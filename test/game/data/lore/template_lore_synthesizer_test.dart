@@ -1155,4 +1155,81 @@ void main() {
     expect(itemTypeNoun('FPS_Consumable'), 'medical item');
     expect(itemTypeNoun('Char_Head_Piercings'), 'head piercings');
   });
+
+  group('comparisons', () {
+    LoreCandidate ship(String name, Map<Measure, double> stats) => LoreCandidate(
+          ref: EntityRef(kind: EntityKind.ship, id: name, name: name),
+          measures: {for (final e in stats.entries) e.key: MeasureValue.number(e.value)},
+        );
+    Future<String> say(Comparison c, List<LoreCandidate> cs) async {
+      final ctx = LoreContext(
+          frame: QuestionFrame(rawText: 'x', kind: QuestionKind.describe, comparison: c), candidates: cs);
+      return (await TemplateLoreSynthesizer(random: Random(1), withOpeners: false)
+              .synthesize(Answer(ctx), languageTag: 'en-US'))
+          .answer;
+    }
+
+    final gladius = ship('Gladius', {Measure.speedMax: 1193, Measure.mass: 55646});
+    final arrow = ship('Arrow', {Measure.speedMax: 1215});
+
+    test('a value one side lacks is said, never compared past', () async {
+      expect(await say(const Comparison(attribute: LoreAttribute.mass, word: 'heavier', yesNo: true), [gladius, arrow]),
+          "I don't have mass data for the Arrow. The Gladius weighs 55,646 kg.");
+    });
+
+    test('"No," when the first one named loses; a tie says so', () async {
+      expect(await say(const Comparison(attribute: LoreAttribute.speed, word: 'faster', yesNo: true), [gladius, arrow]),
+          'No, the Arrow is faster: 1,215 m/s, against 1,193 m/s for the Gladius.');
+      expect(await say(const Comparison(attribute: LoreAttribute.speed), [gladius, gladius]),
+          'They have the same speed: 1,193 m/s.');
+    });
+
+    test('a named attribute with no comparative: higher or lower', () async {
+      expect(await say(const Comparison(attribute: LoreAttribute.speed, order: RankOrder.lowest), [gladius, arrow]),
+          'The Gladius has the lower speed: 1,193 m/s, against 1,215 m/s for the Arrow.');
+    });
+
+    test('a general comparison comes with a table: the best value per stat lit, a gap a dash', () async {
+      final ctx = LoreContext(
+          frame: const QuestionFrame(rawText: 'x', kind: QuestionKind.describe, comparison: Comparison()),
+          candidates: [
+            LoreCandidate(
+                ref: const EntityRef(kind: EntityKind.ship, id: 'g', name: 'Gladius'),
+                facts: const {'role': 'Light Fighter'},
+                measures: {
+                  Measure.speedMax: MeasureValue.number(1193),
+                  Measure.shieldHp: MeasureValue.number(6336),
+                  Measure.mass: MeasureValue.number(55646),
+                }),
+            LoreCandidate(
+                ref: const EntityRef(kind: EntityKind.ship, id: 'a', name: 'Arrow'),
+                facts: const {'role': 'Light Fighter'},
+                measures: {Measure.speedMax: MeasureValue.number(1215), Measure.mass: MeasureValue.number(35564)}),
+          ]);
+      final table = (await TemplateLoreSynthesizer(random: Random(1)).synthesize(Answer(ctx), languageTag: 'en-US'))
+          .table!;
+      expect(table.columns, ['Gladius', 'Arrow']);
+      final rows = {for (final r in table.rows) r.label: r};
+      expect(rows['Role']!.values, ['light fighter', 'light fighter']);
+      expect(rows['Speed']!.values, ['1,193 m/s', '1,215 m/s']);
+      expect(rows['Speed']!.best, 1);
+      expect(rows['Shield']!.values, ['6,336 HP', null]);
+      expect(rows['Shield']!.best, isNull, reason: 'one side has no value');
+      expect(rows['Mass']!.best, isNull, reason: 'more mass is not better');
+    });
+
+    test('a comparison on one stat is a sentence, no table', () async {
+      final ctx = LoreContext(
+          frame: const QuestionFrame(
+              rawText: 'x', kind: QuestionKind.describe, comparison: Comparison(attribute: LoreAttribute.speed)),
+          candidates: [gladius, arrow]);
+      expect((await TemplateLoreSynthesizer(random: Random(1)).synthesize(Answer(ctx), languageTag: 'en-US')).table,
+          isNull);
+    });
+
+    test('no stat both sides have: says so', () async {
+      expect(await say(const Comparison(), [ship('A', {}), ship('B', {})]),
+          "I don't have stats to compare the A and B on.");
+    });
+  });
 }

@@ -59,6 +59,14 @@ class PhraseBank {
         'No luck there.',
         "Can't find that one.",
       ];
+
+  /// What follows a not-found opener. Each says "I don't have", which the
+  /// question corpus guards on.
+  List<String> get notFoundTails => const [
+        "I don't have anything on that yet.",
+        "I don't have that on file yet.",
+        "I don't have data on that one.",
+      ];
 }
 
 /// Cycles [options] as a shuffled bag so every option is used once before any
@@ -229,6 +237,7 @@ String _predicate(LoreAttribute attr, String value) => switch (attr) {
       LoreAttribute.size => 'is size $value',
       LoreAttribute.grade => 'is grade $value',
       LoreAttribute.manufacturer => 'is made by $value',
+      LoreAttribute.role => 'is ${_article(value)} ${value.toLowerCase()}',
       LoreAttribute.crew => 'takes a crew of $value',
       LoreAttribute.cargo => 'carries $value of cargo',
       LoreAttribute.loadout => 'comes with $value',
@@ -415,6 +424,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     _ask = _SeededPicker(bank.askOpeners, _random);
     _teach = _SeededPicker(bank.teachOpeners, _random);
     _notFound = _SeededPicker(bank.notFoundOpeners, _random);
+    _notFoundTail = _SeededPicker(bank.notFoundTails, _random);
   }
 
   final PhraseBank bank;
@@ -424,6 +434,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   late final _SeededPicker _ask;
   late final _SeededPicker _teach;
   late final _SeededPicker _notFound;
+  late final _SeededPicker _notFoundTail;
 
   @override
   Future<LoreReply> synthesize(
@@ -438,6 +449,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     var used = const <String>[];
     var hedged = false;
     String? followUp;
+    LoreTable? table;
     switch (decision) {
       case Answer(:final context) when context.list != null:
         final list = listReply(context.list!);
@@ -462,6 +474,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         used = body.used;
         hedged = body.hedged;
         outcome = LoreOutcome.answered;
+        table = _comparisonTable(context);
       case AskLocation():
         answer = kAskLocationText;
         outcome = LoreOutcome.asked;
@@ -479,7 +492,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         used = [kFacetExplainers[facet] ?? ''];
         outcome = LoreOutcome.taught;
       case NotFound():
-        answer = "${_notFound.next()} I don't have anything on that yet.";
+        answer = '${_notFound.next()} ${_notFoundTail.next()}';
         outcome = LoreOutcome.notFound;
     }
     sw.stop();
@@ -495,6 +508,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       understood: understandingOf(decision),
       hedged: hedged,
       followUp: followUp,
+      table: table,
       stages: [
         TraceStep(label: 'Draft', status: TraceStepStatus.ok, durationMs: sw.elapsedMilliseconds),
       ],
@@ -502,6 +516,9 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   }
 
   _Body _answerBody(LoreContext ctx) {
+    if (ctx.frame.comparison case final comparison? when ctx.candidates.length >= 2) {
+      return _compared(ctx.candidates, comparison);
+    }
     if (_blueprintAnswer(ctx) case final body?) return body;
     if (ctx.frame.ranking case final ranking?) {
       if (_ranked(ctx, ranking) case final body?) return body;
@@ -1138,6 +1155,156 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     }
     return out;
   }
+
+  // ---- comparison: named things side by side --------------------------------
+
+  /// What a general comparison sets side by side, per kind, in this order.
+  static const _comparedStats = {
+    EntityKind.ship: [
+      LoreAttribute.speed, LoreAttribute.dps, LoreAttribute.shield, LoreAttribute.hull, LoreAttribute.cargo,
+    ],
+    EntityKind.item: [
+      LoreAttribute.dps, LoreAttribute.shield, LoreAttribute.powerOutput, LoreAttribute.coolingRate,
+      LoreAttribute.quantumSpeed, LoreAttribute.range, LoreAttribute.mass,
+    ],
+    EntityKind.commodity: [LoreAttribute.instability, LoreAttribute.resistance],
+  };
+
+  /// The rows a comparison table shows, per kind, and whether more is
+  /// better on each (the best column is lit only then).
+  static const _tableRows = {
+    EntityKind.ship: [
+      (LoreAttribute.role, false), (LoreAttribute.manufacturer, false), (LoreAttribute.speed, true),
+      (LoreAttribute.boostSpeed, true), (LoreAttribute.dps, true), (LoreAttribute.shield, true),
+      (LoreAttribute.hull, true), (LoreAttribute.armor, true), (LoreAttribute.cargo, true),
+      (LoreAttribute.crew, false), (LoreAttribute.quantumRange, true), (LoreAttribute.mass, false),
+    ],
+    EntityKind.item: [
+      (LoreAttribute.role, false), (LoreAttribute.manufacturer, false), (LoreAttribute.size, false),
+      (LoreAttribute.grade, false), (LoreAttribute.dps, true), (LoreAttribute.alphaDamage, true),
+      (LoreAttribute.rateOfFire, true), (LoreAttribute.range, true), (LoreAttribute.shield, true),
+      (LoreAttribute.shieldRegen, true), (LoreAttribute.powerOutput, true), (LoreAttribute.coolingRate, true),
+      (LoreAttribute.quantumSpeed, true), (LoreAttribute.mass, false),
+    ],
+    EntityKind.commodity: [
+      (LoreAttribute.instability, false), (LoreAttribute.resistance, false), (LoreAttribute.rarity, false),
+    ],
+  };
+
+  /// A general comparison ("compare the Gladius and the Hull C") as a
+  /// table: every row of [_tableRows] at least one side has. Null for any
+  /// other answer, and for a comparison on one stat (its sentence says it).
+  LoreTable? _comparisonTable(LoreContext ctx) {
+    final cs = ctx.candidates;
+    if (ctx.frame.comparison?.attribute != null || ctx.frame.comparison == null || cs.length < 2) {
+      return null;
+    }
+    final rows = <LoreTableRow>[];
+    for (final (attr, moreIsBetter) in _tableRows[cs.first.ref.kind] ?? const <(LoreAttribute, bool)>[]) {
+      final measured = attr.rankMeasure != null && attr != LoreAttribute.crew;
+      final cells = [
+        for (final c in cs) measured ? _comparedValue(attr, c) : null,
+      ];
+      final values = [
+        for (final (i, c) in cs.indexed) measured ? cells[i]?.text : _tableText(attr, c),
+      ];
+      if (values.every((v) => v == null)) continue;
+      int? best;
+      if (moreIsBetter && cells.every((v) => v != null)) {
+        final top = cells.map((v) => v!.number).reduce(max);
+        final at = [for (final (i, v) in cells.indexed) if (v!.number == top) i];
+        if (at.length == 1) best = at.single;
+      }
+      rows.add(LoreTableRow(label: _capitalize(attr.label), values: values, best: best));
+    }
+    return rows.length < 2 ? null : LoreTable(columns: [for (final c in cs) c.ref.name], rows: rows);
+  }
+
+  /// A table cell for a stat with no single measure: as the fact reads,
+  /// a role or class in lower case ("light fighter").
+  String? _tableText(LoreAttribute attr, LoreCandidate c) {
+    final v = attr.valueIn(c.facts);
+    if (v == null) return null;
+    return attr == LoreAttribute.role ? v.toLowerCase() : v;
+  }
+
+  /// [c]'s value on [attr]'s sort measure, as a number and as the answer
+  /// prints it ("1,236 m/s"); null when it has none.
+  ({double number, String text})? _comparedValue(LoreAttribute attr, LoreCandidate c) {
+    final measure = attr.rankMeasure;
+    if (measure == null) {
+      final n = double.tryParse(attr.valueIn(c.facts) ?? '');
+      return n == null ? null : (number: n, text: '${attr.label} ${attr.valueIn(c.facts)}');
+    }
+    final v = c.measures[measure];
+    final n = v?.number;
+    if (v == null || n == null) return null;
+    return (number: n, text: attr.format({measure: v}) ?? '$v${measure.unit == null ? '' : ' ${measure.unit}'}');
+  }
+
+  /// "The Arrow is faster: 1,236 m/s, against 1,193 m/s for the Gladius."
+  /// "Is the Arrow faster than the Gladius?" opens on "Yes," or "No,". With
+  /// no attribute, the kind's key stats side by side: "Gladius vs Hull C:
+  /// speed 1,193 vs 900 m/s, cargo …". A value one side lacks is said, never
+  /// guessed past.
+  _Body _compared(List<LoreCandidate> cs, Comparison comparison) {
+    final used = <String>[];
+    final attr = comparison.attribute;
+    if (attr == null) {
+      final parts = <String>[];
+      for (final a in _comparedStats[cs.first.ref.kind] ?? const <LoreAttribute>[]) {
+        final values = [for (final c in cs) _comparedValue(a, c)];
+        if (values.any((v) => v == null)) continue;
+        final measure = a.rankMeasure;
+        final unit = measure?.unit;
+        final numbers = [
+          for (final c in cs) unit == null ? values[cs.indexOf(c)]!.text : '${c.measures[measure]}',
+        ];
+        used.addAll(numbers);
+        parts.add('${a.label} ${numbers.join(' vs ')}${unit == null ? '' : ' $unit'}');
+      }
+      final names = cs.map((c) => c.ref.name).join(' vs ');
+      return parts.isEmpty
+          ? (text: "I don't have stats to compare the ${naturalJoin(cs.map((c) => c.ref.name).toList())} on.", hedged: true, used: used)
+          : (text: '$names: ${parts.take(4).join(', ')}.', hedged: false, used: used);
+    }
+
+    final rows = [for (final c in cs) (c: c, v: _comparedValue(attr, c))];
+    final missing = [for (final r in rows) if (r.v == null) r.c];
+    final known = [for (final r in rows) if (r.v != null) (c: r.c, v: r.v!)];
+    if (known.length < 2) {
+      final gap = "I don't have ${attr.label} data for ${naturalJoin(missing.map(_objectName).toList())}.";
+      final one = known.isEmpty ? null : '${_subject(known.single.c)} ${_predicate(attr, known.single.v.text)}.';
+      used.addAll(known.map((k) => k.v.text));
+      return (text: [gap, ?one].join(' '), hedged: true, used: used);
+    }
+    final ordered = [...known]..sort((a, b) => comparison.order == RankOrder.highest
+        ? b.v.number.compareTo(a.v.number)
+        : a.v.number.compareTo(b.v.number));
+    final best = ordered.first;
+    final rest = ordered.skip(1).toList();
+    used.addAll(ordered.map((k) => k.v.text));
+    final String sentence;
+    if (rest.every((r) => r.v.number == best.v.number)) {
+      sentence = '${comparison.yesNo ? 'No, they' : 'They'} have the same ${attr.label}: ${best.v.text}.';
+    } else {
+      final against = naturalJoin([for (final r in rest) '${r.v.text} for ${_objectName(r.c)}']);
+      final verb = comparison.word != null && !_superlativeWord(comparison.word!)
+          ? 'is ${comparison.word}'
+          : 'has the ${comparison.order == RankOrder.highest ? 'higher' : 'lower'} ${attr.label}';
+      final said = '$verb: ${best.v.text}, against $against.';
+      sentence = comparison.yesNo
+          ? '${best.c.ref == cs.first.ref ? 'Yes' : 'No'}, ${_objectName(best.c)} $said'
+          : '${_subject(best.c)} $said';
+    }
+    final gap = missing.isEmpty
+        ? null
+        : "I don't have ${attr.label} data for ${naturalJoin(missing.map(_objectName).toList())}.";
+    return (text: [sentence, ?gap].join(' '), hedged: false, used: used);
+  }
+
+  /// "fastest" names the winner of a ranking, not a comparative to say back.
+  static bool _superlativeWord(String word) => word.endsWith('est') || word.startsWith('most ');
 
   // ---- comparison: a family, asked about specific attributes ------------
 

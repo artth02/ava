@@ -20,7 +20,7 @@ dart run tool/kokoro_probe.dart      # one WAV per Kokoro voice + real-time fact
 powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1   # both lore corpus stages, in order; run before tool/release.sh windows to bundle a fresh corpus
 dart run tool/lore/fetch_sources.dart [--out tool/lore/out] [--cache tool/lore/cache]   # lore corpus stage 1 alone: pulls api.star-citizen.wiki -> normalized.json (build-time only, see docs/lore-corpus-sources.md); --cache reuses saved responses while working on the parsers, never for a release
 flutter run -d windows --release -t tool/lore/build_universe_db.dart   # lore corpus stage 2 alone: embeds normalized.json -> <app-support>/universe/universe.sqlite (needs the embedding model already installed)
-$env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`)
+$env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`; `AVA_LORE_VERBOSE=1` prints the fixture run too)
 dart run tool/lore/audit_corpus.dart   # where the corpus is missing data or can't be understood: stat coverage per kind, spoken names that don't resolve, alias groups, listings (reads normalized.json; run after every refresh)
 dart run tool/lore/sim_check.dart [--ship AEGS_Gladius] [--misses "pilot DPS"]   # the loadout simulator on every ship's stock loadout vs the API's published totals (power, cooling, EM, IR, pilot DPS): per-stat match counts, worst misses, named ships in full (reads normalized.json; run after a refresh or a simulator change)
 flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus (follow-up turns too) through the FULL pipeline with the installed LLM tier: question -> draft -> polished (or which guard kept the draft), time by stage per turn and the mean per stage; `AVA_LORE_MODEL=quality` for the 1.7B tier, `AVA_LLAMA_THREADS=N` to compare llama-server thread counts, `AVA_LORE_MODEL_FILE=<abs .gguf>` to try any model, `AVA_LORE_LANG=<tag>` for another reply language (each read from the environment, else `--dart-define`, so one `flutter build windows --release -t tool/lore/eval_lore.dart` runs any number of comparisons from the project root). Writes reports/eval_lore.txt and reports/eval_lore.json (changed / identical / rejected polishes, polish ms, token rates, every turn). Runs its own llama-server on :8179 (a running app keeps :8178). Overwrites build/windows Release ava.exe, like build_universe_db
@@ -30,6 +30,7 @@ powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once:
 flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, game-term recall, intent accuracy, UI stall; AVA_BENCH_ENGINE=sherpa|whisper, AVA_BENCH_PROMPT=none|jargon|vocabulary (whisper's initial prompt), beam/audio-ctx/hotwords knobs (options: file header)
 flutter run -d windows --dart-define=AVA_SAVE_CLIPS=reports/real_wavs   # saves every heard utterance as a WAV + manifest.json entry (heard text, verified:false) for real-voice benching; fix "transcript"/"action", set "verified": true, then AVA_BENCH_WAVS=reports/real_wavs
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
+$env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test tool/bench/llm_parser_bench.dart   # would a local LLM understand questions better than the rules? Every corpus question with an `about` plus rephrasings the rules' word list lacks, scored rules vs LLM on what each is about, LLM ms per question; AVA_LLM_MODEL=<abs .gguf> (default Qwen3-0.6B), AVA_LLAMA_THREADS; own llama-server on :8180 -> reports/llm_parser_bench.json
 powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app and its whisper-server/llama-server children
 # accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
 flutter run -d windows --dart-define=AVA_FRAME_STATS=true   # prints frames/second; an idle window must read 0 fps
@@ -105,11 +106,17 @@ never needs a call word anyway): `CommandRunner._answerUnaddressed` →
 `routeUnaddressed` (`utterance_router.dart`) answers a question that names
 something in the game data ("where can I mine iron?"), and, within
 `kUnaddressedWindow` (2 min) of a lore turn, where the pilot is ("I'm in
-Nyx"), a follow-up ("where can I find it?") or what answers the pending ask
+Nyx"), a follow-up ("where can I find it?"), words pointing back at the
+last answer even with no "?" ("and the Arrow", "the second one"), small
+talk ("thanks", "that's all") or what answers the pending ask
 (`LoreSession.claimsUnaddressed`: a slot option or a place only, never a
-spoken yes/no/cancel). Anything else without a call word is ignored and
-never enters the chat; chatter that isn't question-shaped outside a
-conversation doesn't even resolve names.
+spoken yes/no/cancel); any other question in that window is tried quietly
+(`LoreRoute(quiet: true)` → `AskLore.askIfAnswerable`): answered when
+there's something to say, else nothing enters the chat. "That's all"
+(`SmallTalk.goodbye`, `lib/domain/small_talk.dart`) closes the window
+(`LoreSession.endConversation`). Anything else without a call word is
+ignored and never enters the chat; chatter that isn't question-shaped
+outside a conversation doesn't even resolve names.
 **What is asked for decides, not the wording** (`analyzeRequest`,
 `lib/domain/request_frame.dart`): fillers and a polite frame ("can you",
 "could you please", "would you mind", "I need you to", "go ahead and") and
@@ -504,7 +511,36 @@ standing in for the subject ("it", "its", "them") carries it whatever else is
 said, and a place named alongside becomes the reference. **"Only in X?"**
 (`QuestionFrame.onlyIn`) is a yes/no: "No, Tungsten is also mined by ship at
 L-Point Field (Type F) in Stanton (~29%). In Pyro: …" or "Yes, … only … in
-Pyro: …". **System
+Pyro: …". **The conversation remembers what it named and asked**
+(`LoreSession.mentioned`, `lastQuestion`, both `kSubjectMemory`), read by
+`AskLore._inConversation` before anything else: "the second one", "the last
+one" (`ordinalReference`) is that entry of the last ranking, comparison or
+list page; "which one is slower?", "which has more shields?" compares what
+was just named; "and the Arrow?", "no, I meant the Gladius", "what about in
+Nyx?" (`QuestionFrame.elliptical`: a name and only glue words) is the last
+question again about what it names, or relative to the place it names
+(`carriedQuestion`, "question: carried from earlier" in the trace).
+**Comparisons** (`QuestionFrame.comparison`, `Comparison`): two or more
+named things of one kind with a comparative ("faster", "more shields"), a
+compare word ("compare", "vs", "or", "than") or a superlative
+("which is the fastest, the Gladius or the Arrow?"); the names keep the
+order said. `DriftLoreRepository._compared` builds one candidate per name
+(a group or family hit is no comparison) and the template says "The Arrow
+is faster: 1,215 m/s, against 1,193 m/s for the Gladius.", "Yes, …"/"No, …"
+for "is X faster than Y?", the kind's key stats side by side when nothing
+names one ("Gladius vs MISC Hull C: speed 1,193 vs 890 m/s, …"), and a
+value one side lacks as "I don't have mass data for the Arrow." A general
+comparison also carries `LoreReply.table` (`LoreTable`: a column per thing,
+a row per stat of the kind, `_tableRows`; the best value lit where more is
+better), drawn under the spoken summary by `LoreTableView`
+(`chat_bubbles.dart`). Plain adjectives compare inside a "which" question
+("so, which one is slow then?" → slower), and comparison words never
+fuzzy-match a name (`kComparisonWords` in `EntityIndex`'s `_notAName`:
+"slow" once matched the commodity Glow). "What's it
+good for?" is `LoreAttribute.role` (a ship's role, else an item's class).
+Small talk (thanks, greetings, "how are you", "got it", "that's all") gets
+a short line back (`SmallTalkRoute`, called or not in a conversation)
+instead of a failed command. **System
 rankings:** a superlative with "system(s)" is a place ranking at
 `PlaceLevel.system`: mine sites (or, with a trading verb, terminals) grouped
 by star system, each by its best site ("Best systems to mine Aluminum:
@@ -701,7 +737,12 @@ bottom, on a thin timeline with a status-coloured dot per card; and the
 conversation as a **timeline** (`ChatView(timeline: true, showCommands:
 false)`: time and a dot in a left gutter, the pilot's balloons right, A.V.A's
 left under its name in the AVA font, `InChatTimeline`) with `AskField` under
-it, centred at most 920 wide. Narrower, the chat moves beside the lane;
+it, centred at most 920 wide. The ask field is a capsule (design B): a spark
+mark, the field, and `AskSendButton` inside it on the right (a dim ring while
+there's nothing to send, accent-filled once there is, a spinner while a turn
+runs); the capsule's border lights in the accent on focus. It sits in its
+own row under the lane and the chat, always centred on the panel (over the
+dock's mic). Narrower, the chat moves beside the lane (the field stays centred);
 narrower still there is no lane and commands are back in the chat as balloons.
 A strip card: a status-coloured edge, what ran (a short title for what was asked: `commandTitle`, from `IntentSpec.asked` and `short`, "Request landing" or "Request take-off" for the one ATC binding) and the time, the keycaps on their own line, no status words (the edge and the track say how it went; the reason is in DETAILS),
 the pipeline as a track of

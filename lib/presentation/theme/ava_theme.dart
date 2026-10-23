@@ -15,6 +15,7 @@ class AvaTheme {
   static const Color _text = Color(0xFFD7DEE8);
   static const Color _textDim = Color(0xFF8A94A3);
   static const Color _dividerLow = Color(0x33232B38); // same hue, lower opacity
+  static const Color _fieldBorder = Color(0xFF2A3342); // a resting field outline
 
   /// Bundled fonts (pubspec `fonts:`). Inter is the UI font everywhere; the
   /// AVA face is reserved for the home-screen logo wordmark.
@@ -31,6 +32,7 @@ class AvaTheme {
   static Color get textDim => _textDim;
   static Color get text => _text;
   static Color get surfaceHi => _surfaceHi;
+  static Color get fieldBorder => _fieldBorder;
 
   /// Input/field fill on a [surfaceHi] card — one tier lighter, so fields stay
   /// distinct from the card they sit on.
@@ -109,7 +111,7 @@ class AvaTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
-          borderSide: const BorderSide(color: Color(0xFF2A3342)),
+          borderSide: const BorderSide(color: _fieldBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),

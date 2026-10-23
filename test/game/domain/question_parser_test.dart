@@ -631,4 +631,81 @@ void main() {
       expect(isListRequest('what are you doing tonight', const []), isFalse);
     });
   });
+  _conversationTests();
+}
+
+void _conversationTests() {
+  EntityHit hit(EntityKind kind, String id, String name) =>
+      EntityHit(ref: EntityRef(kind: kind, id: id, name: name), score: 1, matchedText: name.toLowerCase());
+  final gladius = hit(EntityKind.ship, 'AEGS_Gladius', 'Gladius');
+  final arrow = hit(EntityKind.ship, 'ANVL_Arrow', 'Arrow');
+  final ranger = hit(EntityKind.item, 'QDRV_Ranger', 'Ranger');
+  final nyx = hit(EntityKind.location, 'NYX', 'Nyx');
+  QuestionFrame parse(String q, List<EntityHit> hits) => const QuestionParser().parse(q, entityHits: hits);
+
+  group('comparisons', () {
+    test('a comparative names the attribute and which end wins; the names keep their order', () {
+      final f = parse('Which is faster, the Gladius or the Arrow?', [arrow, gladius]);
+      expect(f.comparison?.attribute, LoreAttribute.speed);
+      expect(f.comparison?.order, RankOrder.highest);
+      expect(f.comparison?.word, 'faster');
+      expect(f.entityHits.map((h) => h.ref.name), ['Gladius', 'Arrow']);
+      expect(f.ranking, isNull);
+      expect(f.listing, isNull);
+
+      expect(parse('which one is lighter, gladius or arrow', [gladius, arrow]).comparison?.order,
+          RankOrder.lowest);
+
+      final slow = parse('so, which one is slow then, the gladius or the arrow?', [gladius, arrow]).comparison!;
+      expect((slow.attribute, slow.order, slow.word), (LoreAttribute.speed, RankOrder.lowest, 'slower'));
+      expect(kComparisonWords, containsAll(['slow', 'faster', 'more']));
+    });
+
+    test('"is X faster than Y" is a yes/no about X', () {
+      final c = parse('Is the Arrow faster than the Gladius?', [arrow, gladius]).comparison!;
+      expect(c.yesNo, isTrue);
+      expect(parse('which is faster, the Gladius or the Arrow', [gladius, arrow]).comparison!.yesNo,
+          isFalse);
+    });
+
+    test('an attribute the question names, or none at all', () {
+      expect(parse('which has more shields, the Gladius or the Arrow?', [gladius, arrow]).comparison?.attribute,
+          LoreAttribute.shield);
+      final general = parse('compare the Gladius and the Arrow', [gladius, arrow]).comparison;
+      expect(general, isNotNull);
+      expect(general!.attribute, isNull);
+    });
+
+    test('not a comparison: one thing, things of two kinds, or nothing comparing them', () {
+      expect(parse('is the Gladius fast?', [gladius]).comparison, isNull);
+      expect(parse('compare the Gladius and the Ranger', [gladius, ranger]).comparison, isNull);
+      expect(parse('I flew the Gladius and the Arrow', [gladius, arrow]).comparison, isNull);
+    });
+  });
+
+  group('follow-ups', () {
+    test('elliptical: a name and only glue', () {
+      expect(parse('and the Arrow?', [arrow]).elliptical, isTrue);
+      expect(parse('no, I meant the Arrow', [arrow]).elliptical, isTrue);
+      expect(parse('what about in Nyx?', [nyx]).elliptical, isTrue);
+      expect(parse('tell me about the Arrow', [arrow]).elliptical, isFalse);
+      expect(parse("what's the Arrow's speed?", [arrow]).elliptical, isFalse);
+      expect(parse('and the fastest?', const []).elliptical, isFalse);
+    });
+
+    test('ordinals point at an entry of the last answer', () {
+      expect(ordinalReference('tell me about the second one'), 1);
+      expect(ordinalReference('how fast is the third one?'), 2);
+      expect(ordinalReference('the last one'), -1);
+      expect(ordinalReference('number one'), 0);
+      expect(ordinalReference('what about the Arrow'), isNull);
+      expect(ordinalReference('first person view'), isNull, reason: 'a command');
+    });
+
+    test('a comparison cue with no names of its own', () {
+      expect(comparisonCue('which one is slower'), isTrue);
+      expect(comparisonCue('which has more shields'), isTrue);
+      expect(comparisonCue('where can i mine it'), isFalse);
+    });
+  });
 }

@@ -17,6 +17,36 @@ enum LoreReplyMode {
 
 enum LoreOutcome { answered, asked, taught, notFound, cancelled, expired, noted }
 
+/// A comparison as a grid: one column per thing compared ([columns], in the
+/// order said), one row per stat.
+class LoreTable {
+  LoreTable({required this.columns, required this.rows}) {
+    if (columns.length < 2) throw ArgumentError.value(columns, 'columns', 'compares two or more');
+    for (final r in rows) {
+      if (r.values.length != columns.length) {
+        throw ArgumentError.value(r.label, 'rows', 'one value per column');
+      }
+    }
+  }
+
+  final List<String> columns;
+  final List<LoreTableRow> rows;
+}
+
+class LoreTableRow {
+  const LoreTableRow({required this.label, required this.values, this.best});
+
+  /// The stat ("Speed", "Shield").
+  final String label;
+
+  /// Per column, as printed ("1,193 m/s"); null where the data has none.
+  final List<String?> values;
+
+  /// The column that does best on this stat, for a stat where more is
+  /// better; null when none does (a tie, a missing value, mass, a maker).
+  final int? best;
+}
+
 class LoreReply {
   const LoreReply({
     required this.answer,
@@ -31,6 +61,7 @@ class LoreReply {
     this.draft,
     this.followUp,
     this.stages = const [],
+    this.table,
   });
 
   final String answer;
@@ -63,7 +94,13 @@ class LoreReply {
         draft: draft,
         followUp: followUp,
         stages: stages ?? this.stages,
+        table: table,
       );
+
+  /// Things set side by side ("compare the Gladius and the Hull C"), for
+  /// the chat to draw as a table under [answer]; [answer] stays the spoken
+  /// summary. Null for any other reply.
+  final LoreTable? table;
 
   /// The closing offer ("Tell me where you are and I'll…"), already the
   /// last sentence of [answer] — kept apart so polishing rewords only what

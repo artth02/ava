@@ -29,6 +29,7 @@ import '../../core/queue/serial_action_queue.dart';
 import '../../core/text/normalize.dart';
 import '../../core/trace/command_trace.dart';
 import '../../domain/intent_engine.dart';
+import '../../domain/small_talk.dart';
 import '../../game/data/intent/anchor_vector_cache.dart';
 import '../../game/data/intent/embedding_intent_parser.dart';
 import '../../game/data/intent/fake_intent_parser.dart';
@@ -573,6 +574,10 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       await _answerHelp(text);
       return;
     }
+    if (smallTalkOf(text) != null) {
+      _answerSmallTalk(text);
+      return;
+    }
     if (ref.read(loreEnabledProvider)) {
       await _runLoreDirect(text);
     } else {
@@ -642,8 +647,10 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final hits = loreHits ?? const <EntityHit>[];
     final hasEntityHit = hits.isNotEmpty;
     // What is asked for, not how it is worded: "can you turn on the lights?"
-    // is an action, "can you tell me where …" a question.
-    final questionShaped = asksForInfo(command, hits);
+    // is an action, "can you tell me where …" a question. "The second one"
+    // or "and the Arrow" in a lore conversation is one too, "?" or not.
+    final questionShaped =
+        asksForInfo(command, hits) || (loreHits != null && _pointsBack(command, hits, session));
     final lore = (hits: loreHits, trace: loreTrace);
 
     // The pilot's own progress comes first: "I bought a Gladius" is neither
@@ -667,6 +674,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       hasEntityHit: hasEntityHit,
       isHelpQuestion: isHelpQuestion(command),
       isLocationStatement: isLocationStatement(command, hits),
+      isSmallTalk: smallTalkOf(command) != null,
     );
 
     switch (route) {
@@ -678,6 +686,10 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
 
       case HelpRoute():
         await _answerHelp(command);
+        return false;
+
+      case SmallTalkRoute():
+        _answerSmallTalk(command);
         return false;
 
       case LoreRoute():
@@ -757,12 +769,37 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       sessionTakes: session.claimsUnaddressed(text, hits),
       locationStatement: isLocationStatement(text, hits),
       followsUp: session.lastSubject != null && frame.followsUp,
+      // "And the Arrow", "the second one": no "?" from the speech engine,
+      // but plainly the conversation going on.
+      pointsBack: _pointsBack(text, hits, session, frame: frame),
+      smallTalk: smallTalkOf(text) != null,
     );
     if (route == null) return false;
 
+    final lore = (hits: hits, trace: loreTrace);
+    if (route is SmallTalkRoute) {
+      _chat(PilotMessage(text, via: ChatInput.voice));
+      _answerSmallTalk(text);
+      return true;
+    }
+    if (route case LoreRoute(quiet: true)) {
+      // Maybe not meant for A.V.A: only an answer enters the chat.
+      final ask = await ref.read(askLoreProvider.future);
+      final reply = await ask?.askIfAnswerable(text,
+          languageTag: ref.read(replyLanguageProvider), hits: hits, trace: loreTrace);
+      if (reply == null) return false;
+      console.transcript('No call word, but in a conversation: "$text"');
+      _chat(PilotMessage(text, via: ChatInput.voice));
+      syncLoreUi(ref, session);
+      _lastLoreText = text;
+      _lastLoreFiredAt = DateTime.now();
+      _logLore(console, text, reply);
+      state = AsyncData(LoreReplied(reply));
+      return true;
+    }
+
     console.transcript('No call word, but a game question: "$text"');
     _chat(PilotMessage(text, via: ChatInput.voice));
-    final lore = (hits: hits, trace: loreTrace);
     if (route is SessionRoute) {
       await _continueLoreSession(text, console, lore);
     } else {
@@ -1120,6 +1157,45 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     _logLore(ref.read(consoleLogProvider), question, reply);
     state = AsyncData(LoreReplied(reply));
   }
+
+  /// [text] points back at the lore conversation: an ordinal naming an entry
+  /// of the last answer ("the second one"), or a name and only glue ("and
+  /// the Arrow") with a question to ask again.
+  static bool _pointsBack(String text, List<EntityHit> hits, LoreSession session,
+      {QuestionFrame? frame}) {
+    if (ordinalReference(text) case final ordinal? when session.mentionedAt(ordinal) != null) {
+      return true;
+    }
+    // A bare name ("quantum drive") may be a command: only words that point
+    // back make it the conversation.
+    if (session.lastQuestion == null || hits.isEmpty || !_backOpener.hasMatch(normalizeName(text))) {
+      return false;
+    }
+    return (frame ?? const QuestionParser().parse(text, entityHits: hits)).elliptical;
+  }
+
+  static final _backOpener =
+      RegExp(r'^(?:and|what about|how about|no|nope|not|i meant|i mean|actually|instead|then)\b');
+
+  /// Thanks, a greeting, "that's all": a short line back, through the same
+  /// chat/log plumbing as [_answerHelp]. "That's all" also closes the
+  /// conversation, so speech without the call word stops being taken as
+  /// part of it.
+  void _answerSmallTalk(String text) {
+    final kind = smallTalkOf(text)!;
+    if (kind.endsConversation) ref.read(loreSessionProvider).endConversation();
+    final reply = LoreReply(
+      answer: smallTalkReply(kind, _smallTalkCount++),
+      sources: const ['A.V.A'],
+      languageTag: ref.read(replyLanguageProvider),
+      mode: LoreReplyMode.template,
+      outcome: LoreOutcome.answered,
+    );
+    _logLore(ref.read(consoleLogProvider), text, reply);
+    state = AsyncData(LoreReplied(reply));
+  }
+
+  int _smallTalkCount = 0;
 
   /// Splits [transcript] into `[call] + [rest]`, or [AddressParse.notAddressed]
   /// when there's no recognised call word. Degrades to "no gate" only if the

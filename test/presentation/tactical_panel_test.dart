@@ -140,6 +140,18 @@ void main() {
     expect(chat.width, lessThanOrEqualTo(920), reason: 'a readable width, not the screen');
     expect(chat.center.dx, closeTo(panel.center.dx, 1), reason: 'centred');
     expect(tester.getRect(find.byType(CommandLane)).right, lessThan(chat.left));
+    expect(tester.getRect(find.byType(AskField)).center.dx, closeTo(panel.center.dx, 1));
+
+    // In between, the chat sits beside the lane, but the ask field stays
+    // centred over the dock.
+    tester.view.physicalSize = const Size(1000, 900);
+    await tester.pump();
+    expect(find.byType(CommandLane), findsOneWidget);
+    final beside = tester.getRect(find.byType(ChatView));
+    final mid = tester.getRect(find.byType(TacticalPanel));
+    expect(beside.center.dx, greaterThan(mid.center.dx + 50), reason: 'the chat is off to the right');
+    expect(tester.getRect(find.byType(AskField)).center.dx, closeTo(mid.center.dx, 1),
+        reason: 'the field is not');
 
     tester.view.physicalSize = const Size(700, 900);
     await tester.pump();

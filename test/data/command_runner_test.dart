@@ -347,6 +347,29 @@ void main() {
         expect(followUp.reply.understood, contains('carried: Iron'));
       });
 
+      test('in a conversation: thanks gets a line back, chatter with nothing to say stays out, '
+          '"that\'s all" closes it', () async {
+        final injector = FakeInputInjector();
+        final c = await _boot(injector, ConsoleLog(), loreDb: await _seedLoreDb());
+        addTearDown(c.dispose);
+        await enableAllCommands(c);
+
+        await say(c, 'where is iron located?');
+        await say(c, 'thanks');
+        expect((c.read(chatLogProvider).last as AvaAnswer).reply.answer,
+            anyOf("You're welcome.", 'Anytime.', 'Happy to help.'));
+
+        final before = c.read(chatLogProvider).length;
+        await say(c, 'what are you doing tonight?');
+        expect(c.read(chatLogProvider), hasLength(before), reason: 'a question about nothing: quiet');
+
+        await say(c, "that's all");
+        final closed = c.read(chatLogProvider).length;
+        await say(c, 'where can I find it?');
+        expect(c.read(chatLogProvider), hasLength(closed), reason: 'the conversation is over');
+        expect(injector.events, isEmpty);
+      });
+
       test('a follow-up after the conversation went quiet is ignored', () async {
         var now = DateTime(2026, 9, 26, 12);
         final c = await _boot(FakeInputInjector(), ConsoleLog(),

@@ -137,6 +137,7 @@ void main() {
       _entity(id: 'Shiv', name: 'Shiv', nameNorm: 'shiv', kind: 'ship'),
       _entity(id: 'QDRV_Ranger', name: 'Ranger', nameNorm: 'ranger', kind: 'item'),
       _entity(id: 'STOP', name: 'STOP', nameNorm: 'stop', kind: 'item'),
+      _entity(id: 'Glow', name: 'Glow', nameNorm: 'glow', kind: 'commodity'),
       _entity(id: 'WAR', name: "'WAR' Cannon", nameNorm: 'war cannon', kind: 'item'),
       _entity(
           id: 'Ares_Ion',
@@ -173,6 +174,12 @@ void main() {
       expect(live.resolve('rate of fire'), isEmpty);
     });
 
+
+    test('comparison words never fuzzy-match a name — "slow" is one edit from '
+        'the commodity Glow', () {
+      expect(live.resolve('so which one is slow then'), isEmpty);
+      expect(live.resolve('which is faster'), isEmpty);
+    });
     test('a possessive "s" is filler — "gladius\'s top speed" left "s top", one '
         'edit from an item named STOP', () {
       final hits = live.resolve("What's the Gladius's top speed?");

@@ -76,6 +76,19 @@ void main() {
       expect(r, isA<SessionRoute>());
     });
 
+    test('small talk gets its line back, never a command attempt', () {
+      for (final lore in [false, true]) {
+        final r = routeUtterance(
+          sessionPending: false,
+          loreEnabled: lore,
+          questionShaped: false,
+          commandsEnabled: true,
+          isSmallTalk: true,
+        );
+        expect(r, isA<SmallTalkRoute>());
+      }
+    });
+
     test('a non-question with commands enabled goes to command', () {
       final r = routeUtterance(
         sessionPending: false,
@@ -227,6 +240,23 @@ void main() {
           isA<LoreRoute>());
       expect(route(inConversation: true, followsUp: true), isNull); // not a question
       expect(route(inConversation: true), isNull);
+    });
+
+    test('in a conversation: words pointing back, small talk, then any question, quietly', () {
+      expect(routeUnaddressed(questionShaped: false, namesGameData: true, inConversation: true,
+          sessionTakes: false, locationStatement: false, followsUp: false, pointsBack: true),
+          isA<LoreRoute>().having((r) => r.quiet, 'quiet', isFalse)); // "and the Arrow"
+      expect(routeUnaddressed(questionShaped: false, namesGameData: false, inConversation: true,
+          sessionTakes: false, locationStatement: false, followsUp: false, smallTalk: true),
+          isA<SmallTalkRoute>()); // "thanks"
+      expect(route(inConversation: true, questionShaped: true),
+          isA<LoreRoute>().having((r) => r.quiet, 'quiet', isTrue)); // "and why is that?"
+    });
+
+    test('outside a conversation, pointing back and small talk are chatter', () {
+      expect(routeUnaddressed(questionShaped: false, namesGameData: true, inConversation: false,
+          sessionTakes: false, locationStatement: false, followsUp: false, pointsBack: true, smallTalk: true),
+          isNull);
     });
 
     test('never a command or help, whatever it says', () {

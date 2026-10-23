@@ -468,7 +468,7 @@ abstract class AppL10n {
   /// No description provided for @devQueryHint.
   ///
   /// In en, this message translates to:
-  /// **'Ask anything…'**
+  /// **'Ask about ships, items, places…'**
   String get devQueryHint;
 
   /// No description provided for @devQuerySend.

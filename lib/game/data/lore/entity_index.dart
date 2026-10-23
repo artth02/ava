@@ -9,6 +9,7 @@ import '../../../core/text/edit_distance.dart';
 import '../../../core/text/normalize.dart';
 import '../../../core/text/phonetic.dart';
 import '../../domain/lore/lore_entities.dart';
+import '../../domain/lore/question_parser.dart' show kComparisonWords;
 import '../db/database.dart' show EntityName;
 import 'ingest/corpus_manifest.dart' show kFamilyAliasApiTypes;
 
@@ -91,7 +92,7 @@ const _notAnEdge = {..._stopwords, ..._genericNouns, ..._conversational};
 
 /// Question vocabulary: a fuzzy window made only of these ("range", "top
 /// speed", "rate of fire") is the question talking, not a misheard name.
-final _notAName = {..._notAnEdge, ...kAttributeWords};
+final _notAName = {..._notAnEdge, ...kAttributeWords, ...kComparisonWords};
 
 /// `mk` and roman numerals: a mark-only alias ("mk ii") names no ship.
 const _variantMarks = {'mk', 'i', 'ii', 'iii', 'iv', 'v', 'vi'};

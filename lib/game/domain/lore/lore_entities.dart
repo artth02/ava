@@ -160,6 +160,32 @@ class Ranking {
       }}${level == PlaceLevel.system ? ' by system' : ''}';
 }
 
+/// "Which is faster, the Gladius or the Arrow?", "compare the Gladius and the
+/// Hull C", "is the Arrow faster than the Gladius?": two or more named things
+/// of one kind ([QuestionFrame.entityHits], in the order said) set side by
+/// side. [attribute] is what they're compared on ("faster" -> speed), null
+/// for a general comparison of their key stats.
+class Comparison {
+  const Comparison({this.attribute, this.order = RankOrder.highest, this.word, this.yesNo = false});
+
+  final LoreAttribute? attribute;
+
+  /// Which end wins: "faster" is [RankOrder.highest], "slower" or "lighter"
+  /// [RankOrder.lowest].
+  final RankOrder order;
+
+  /// The comparative as the answer says it ("faster", "lighter"); null when
+  /// the question named only the attribute ("which has more shields").
+  final String? word;
+
+  /// "Is the Arrow faster than the Gladius?": answered "Yes, …" or "No, …",
+  /// about the first one named.
+  final bool yesNo;
+
+  /// "speed, faster" for the trace.
+  String get describe => [attribute?.label ?? 'key stats', ?word, if (yesNo) 'yes/no'].join(', ');
+}
+
 class EntityRef {
   const EntityRef({required this.kind, required this.id, required this.name});
 
@@ -216,9 +242,25 @@ class QuestionFrame {
     this.carried = false,
     this.onlyIn,
     this.listing,
+    this.comparison,
+    this.elliptical = false,
+    this.carriedQuestion = false,
   });
 
   final String rawText;
+
+  /// Set when the question sets two or more named things side by side.
+  final Comparison? comparison;
+
+  /// The utterance names something but asks nothing of its own, every other
+  /// word only glue ("and the Arrow?", "no, I meant the Aurora MR", "what
+  /// about in Nyx?"): in a conversation, it's the last question again about
+  /// what it names.
+  final bool elliptical;
+
+  /// The question wasn't said: it was carried over from the last one, about
+  /// what this utterance named ([elliptical]).
+  final bool carriedQuestion;
 
   /// Set for a list question ("list me some blueprints", "what ships does
   /// Drake make?"): the answer is an overview of a set, not facts about one
@@ -294,15 +336,20 @@ class QuestionFrame {
   QuestionFrame withEntityHits(List<EntityHit> hits) => copyWith(entityHits: hits);
 
   QuestionFrame copyWith({
+    String? rawText,
     List<EntityHit>? entityHits,
     Map<Facet, String>? slots,
     EntityRef? near,
     ListRequest? listing,
+    bool? carriedQuestion,
   }) =>
       QuestionFrame(
         listing: listing ?? this.listing,
-        rawText: rawText,
+        rawText: rawText ?? this.rawText,
         kind: kind,
+        comparison: comparison,
+        elliptical: elliptical,
+        carriedQuestion: carriedQuestion ?? this.carriedQuestion,
         entityHits: entityHits ?? this.entityHits,
         slots: slots ?? this.slots,
         unknownFacets: unknownFacets,

@@ -319,6 +319,8 @@ String understandingOf(LoreDecision decision) {
       : (asked.map((a) => a.label).toSet().toList()..sort()).join(', ');
   final top = frame.entityHits.firstOrNull;
   final entity = switch (candidates.length) {
+    _ when frame.comparison != null && candidates.length > 1 =>
+      candidates.map((c) => c.ref.name).join(' vs '),
     0 => top == null ? 'none found' : '${top.ref.name} (no record)',
     1 => '${candidates.single.ref.name} (${candidates.single.ref.kind.name})',
     // A family or group hit ("laser repeater", "Hornet") names what the
@@ -330,13 +332,17 @@ String understandingOf(LoreDecision decision) {
   // Every other name the question's words matched — a stray one ("range" ->
   // the Ranger) also blanks those words out of attribute matching.
   final others = frame.entityHits.skip(1).map((h) => '${h.ref.name} ("${h.matchedText}")');
-  final also = others.isEmpty ? '' : ' · also matched: ${others.join(', ')}';
+  final also = others.isEmpty || frame.comparison != null ? '' : ' · also matched: ${others.join(', ')}';
   final ranking = frame.ranking;
   final rank = ranking == null ? '' : ' · rank: ${ranking.describe}';
   final scope = ctx?.rankScope == null ? '' : ' · scope: ${ctx!.rankScope}';
   final near = frame.near == null ? '' : ' · near: ${frame.near!.name}';
   final only = frame.onlyIn == null ? '' : ' · only in: ${frame.onlyIn!.name}';
-  final carried = frame.carried && top != null ? ' · carried: ${top.ref.name} (from earlier)' : '';
+  final carried = [
+    if (frame.carried && top != null) ' · carried: ${top.ref.name} (from earlier)',
+    if (frame.carriedQuestion) ' · question: carried from earlier',
+    if (frame.comparison case final c?) ' · compare: ${c.describe}',
+  ].join();
   final follow = switch (decision) {
     Answer(offer: final _?) => ' · follow-up: closest spots',
     AskLocation() => ' · asked: pilot location',
@@ -381,15 +387,44 @@ class LoreSession {
   EntityHit? _lastSubject;
   DateTime? _lastSubjectAt;
 
+  /// What the last answer named, in its order: a comparison's subjects, a
+  /// ranking's entries, a list's page — what "the second one" points at.
+  List<EntityHit> _mentioned = const [];
+  DateTime? _mentionedAt;
+
+  /// The last question answered, for one that only names something new
+  /// ("and the Arrow?").
+  QuestionFrame? _lastQuestion;
+  DateTime? _lastQuestionAt;
+
+  /// When the pilot closed the conversation ("that's all"): speech without
+  /// the call word isn't taken as part of it any more.
+  DateTime? _endedAt;
+
   LoreSessionState get state => _expireIfNeeded();
+
+  bool _fresh(DateTime? at) => at != null && _now().difference(at) <= kSubjectMemory;
 
   /// The last answer's subject while it's fresh ([kSubjectMemory]); null
   /// after that, so a question from much later isn't read against it.
-  EntityHit? get lastSubject {
-    final at = _lastSubjectAt;
-    if (at == null || _now().difference(at) > kSubjectMemory) return null;
-    return _lastSubject;
+  EntityHit? get lastSubject => _fresh(_lastSubjectAt) ? _lastSubject : null;
+
+  /// What the last answer named, in order, while fresh; empty otherwise.
+  List<EntityHit> get mentioned => _fresh(_mentionedAt) ? _mentioned : const [];
+
+  /// The last question answered, while fresh.
+  QuestionFrame? get lastQuestion => _fresh(_lastQuestionAt) ? _lastQuestion : null;
+
+  /// The [ordinal] entry of [mentioned] ("the second one": 1, "the last
+  /// one": -1), or null when the last answer named fewer.
+  EntityHit? mentionedAt(int ordinal) {
+    final named = mentioned;
+    final i = ordinal < 0 ? named.length + ordinal : ordinal;
+    return i >= 0 && i < named.length ? named[i] : null;
   }
+
+  /// "That's all": the conversation is over until the next lore turn.
+  void endConversation() => _endedAt = _now();
   bool get isPending {
     final s = _expireIfNeeded();
     return s is AwaitingSlot || s is AwaitingLocation || s is Browsing;
@@ -407,7 +442,9 @@ class LoreSession {
 
   /// The last turn was at most [window] ago: a conversation is going on.
   bool talkedWithin(Duration window) =>
-      _history.isNotEmpty && _now().difference(_history.last.at) <= window;
+      _history.isNotEmpty &&
+      _now().difference(_history.last.at) <= window &&
+      !(_endedAt != null && !_endedAt!.isBefore(_history.last.at));
 
   void rememberLocation(EntityRef location) {
     if (location.kind != EntityKind.location) {
@@ -473,6 +510,8 @@ class LoreSession {
     // A ranking or a list is its own answer — even an empty one says
     // honestly what it couldn't find, instead of a generic "nothing on that".
     if (frame.ranking != null || ctx.list != null) return Answer(ctx);
+    // Each side of a comparison is one named thing: nothing to ask.
+    if (frame.comparison != null && ctx.candidates.length >= 2) return Answer(ctx);
     if (ctx.isEmpty) return NotFound(frame);
     // "Closest place to mine iron" can't be answered without knowing where
     // the pilot is.
@@ -619,6 +658,7 @@ class LoreSession {
     final now = _now();
     switch (decision) {
       case Answer(:final context, :final offer):
+        _remember(context, now);
         final list = context.list;
         if (list != null) {
           // A list has no one subject; it stays open for "more" or a
@@ -696,6 +736,42 @@ class LoreSession {
     }
   }
 
+  /// What an answer leaves for the next turn to point back at: the things it
+  /// named, in order ([mentioned]), and the question itself ([lastQuestion]).
+  void _remember(LoreContext context, DateTime now) {
+    EntityHit hitOf(EntityRef ref) => EntityHit(ref: ref, score: 1, matchedText: '');
+    final frame = context.frame;
+    final list = context.list;
+    final List<EntityHit> named;
+    if (list != null) {
+      final kind = switch (list.query.kind) {
+        ListKind.item => EntityKind.item,
+        ListKind.ship => EntityKind.ship,
+        ListKind.commodity => EntityKind.commodity,
+        ListKind.blueprint => EntityKind.blueprint,
+        ListKind.location => EntityKind.location,
+        _ => null,
+      };
+      named = kind == null
+          ? const []
+          : [for (final e in list.page) hitOf(EntityRef(kind: kind, id: e.id, name: e.name))];
+    } else if (frame.ranking != null && frame.ranking!.attribute.rankMeasure != null) {
+      named = [for (final c in context.candidates.take(kMaxRanked)) hitOf(c.ref)];
+    } else if (frame.comparison != null) {
+      named = [for (final c in context.candidates) hitOf(c.ref)];
+    } else {
+      named = const [];
+    }
+    if (named.isNotEmpty) {
+      _mentioned = named;
+      _mentionedAt = now;
+    }
+    if (list == null) {
+      _lastQuestion = frame;
+      _lastQuestionAt = now;
+    }
+  }
+
   void cancel() {
     _state = const Idle();
     _asksForCurrentQuestion = 0;
@@ -708,5 +784,10 @@ class LoreSession {
     _pilotLocation = null;
     _lastSubject = null;
     _lastSubjectAt = null;
+    _mentioned = const [];
+    _mentionedAt = null;
+    _lastQuestion = null;
+    _lastQuestionAt = null;
+    _endedAt = null;
   }
 }

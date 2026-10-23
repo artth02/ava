@@ -17,11 +17,11 @@ enum LoreAttribute {
   rateOfFire('rate of fire', 'rate of fire',
       ['rate of fire', 'fire rate', 'rpm', 'rounds per minute'],
       measures: [Measure.rateOfFire]),
-  dps('dps', 'DPS', ['dps', 'damage'], measures: [Measure.dps]),
-  speed('speed', 'speed', ['speed', 'top speed', 'fast', 'scm'],
+  dps('dps', 'DPS', ['dps', 'damage', 'how hard does', 'hits hard', 'hit hard', 'punch', 'firepower'], measures: [Measure.dps]),
+  speed('speed', 'speed', ['speed', 'top speed', 'fast', 'scm', 'how quick', 'top out', 'tops out'],
       measures: [Measure.speedMax, Measure.speedScm]),
   shield('shield', 'shield', ['shield hp', 'shield', 'shields'], measures: [Measure.shieldHp]),
-  hull('hull health', 'hull health', ['hull health', 'hull', 'health', 'hp', 'hit points'],
+  hull('hull health', 'hull health', ['hull health', 'hull', 'health', 'hp', 'hit points', 'tough', 'beating'],
       measures: [Measure.hullHp]),
   quantumSpeed('quantum speed', 'quantum speed', ['quantum speed', 'quantum'],
       measures: [Measure.quantumSpeed]),
@@ -138,9 +138,12 @@ enum LoreAttribute {
   size('size', 'size', ['size', 'how big']),
   grade('grade', 'grade', ['grade']),
   manufacturer('manufacturer', 'manufacturer',
-      ['manufacturer', 'made by', 'who makes', 'who built', 'maker', 'brand']),
-  crew('crew', 'crew', ['crew', 'seats'], measures: [Measure.crewMin, Measure.crewMax]),
-  cargo('cargo', 'cargo', ['cargo', 'scu'], measures: [Measure.cargoScu]),
+      ['manufacturer', 'made by', 'who makes', 'who built', 'maker', 'brand', 'who builds', 'which company', 'what company']),
+
+  /// What it's for: a ship's role ("light fighter"), else an item's class.
+  role('role', 'role', ['role', 'good for', 'used for', 'use it for', 'meant for', 'purpose', 'what is it for', 'made for', 'job']),
+  crew('crew', 'crew', ['crew', 'seats', 'how many people'], measures: [Measure.crewMin, Measure.crewMax]),
+  cargo('cargo', 'cargo', ['cargo', 'scu', 'haul', 'carry'], measures: [Measure.cargoScu]),
   loadout('loadout', 'loadout', [
     'loadout', 'components', 'component', 'parts', 'equipped', 'equipment',
     'weapons', 'hardpoints', 'hardpoint', 'fitted',
@@ -161,7 +164,7 @@ enum LoreAttribute {
   /// Not a candidate fact — answered from [LoreContext.listings].
   price(null, 'price', [
     'price', 'prices', 'cost', 'costs', 'buy', 'sell', 'sold', 'purchase', 'auec',
-    'rent', 'rental', 'renting', 'rented', 'how much is', 'how much for',
+    'rent', 'rental', 'renting', 'rented', 'how much is', 'how much for', 'goes for',
   ]);
 
   const LoreAttribute(this.key, this.label, this.phrases, {this.measures = const []});
@@ -201,6 +204,7 @@ enum LoreAttribute {
   /// hardpoint summary when the per-port loadout wasn't fetched.
   List<String> get factKeys => switch (this) {
         loadout => const ['loadout', 'hardpoints'],
+        role => const ['role', 'class'],
         _ => key == null ? const [] : [key!],
       };
 
