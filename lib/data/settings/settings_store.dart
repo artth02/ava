@@ -40,6 +40,7 @@ class SettingsStore {
   static const _kTtsSpeed = 'tts.speed';
   static const _kTtsPitch = 'tts.pitch';
   static const _kSpokenReplies = 'tts.spokenReplies';
+  static const _kBargeIn = 'tts.bargeIn';
   static const _kConsoleVerbose = 'console.verbose';
   static const _kSidebarCollapsed = 'shell.sidebarCollapsed';
   static const _kKeybindOverridePath = 'keybind.overridePath';
@@ -103,6 +104,13 @@ class SettingsStore {
 
   Future<void> setSpokenReplies(bool on) =>
       _prefs.setBool(_kSpokenReplies, on);
+
+  /// Keep the mic open while A.V.A speaks so the pilot can talk over it
+  /// (barge-in). Default false: capture closes during replies until the gate
+  /// is measured on more set-ups. Only Windows honours it.
+  bool get bargeIn => _prefs.getBool(_kBargeIn) ?? false;
+
+  Future<void> setBargeIn(bool on) => _prefs.setBool(_kBargeIn, on);
 
   String? ttsVoiceId(String sourceId) =>
       _prefs.getString('$_kTtsVoicePrefix$sourceId');
