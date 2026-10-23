@@ -39,7 +39,7 @@ tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only
 powershell -ExecutionPolicy Bypass -File tool/smoke_installer.ps1 -Setup <setup.exe> -Version x.y.z -KeepData   # install/uninstall check; the real uninstaller deletes %APPDATA%\com.ava\ava
 powershell -ExecutionPolicy Bypass -File tool/make_windows_icon.ps1   # app_icon.ico ← assets/branding/ava_logo.png
 # cross-platform bundles: push a vX.Y.Z tag → .github/workflows/release.yml
-# product site: site/ (static HTML, no build; index.html + how-it-works.html, fonts and screenshots in site/assets) → GitHub Pages via .github/workflows/pages.yml on a push to main that touches site/ (repo setting: Pages source = GitHub Actions); preview by opening site/index.html
+# product site: site/ (static HTML, no build; index.html + how-it-works.html, fonts and screenshots in site/assets) → GitHub Pages via .github/workflows/pages.yml on a push to master (the default branch) that touches site/ (repo setting: Pages source = GitHub Actions); preview by opening site/index.html
 ```
 
 Regenerate codegen after touching any `@freezed` / `@JsonSerializable` /
