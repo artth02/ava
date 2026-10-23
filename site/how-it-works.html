@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How AVA works</title>
-  <meta name="description" content="AVA's architecture, its voice pipeline and the engineering problems it solves: noise, latency, misheard words, keybinds, trustworthy answers.">
+  <meta name="description" content="AVA's architecture, its voice pipeline, how it keeps a conversation going, and the engineering problems it solves: noise, latency, misheard words, keybinds, trustworthy answers.">
   <meta name="theme-color" content="#080b0f">
   <link rel="icon" href="assets/ava_logo.png">
   <link rel="stylesheet" href="assets/site.css">
@@ -15,6 +15,7 @@
     <nav aria-label="Sections">
       <a href="#architecture">ARCHITECTURE</a>
       <a href="#pipeline">PIPELINE</a>
+      <a href="#conversation">CONVERSATION</a>
       <a href="#problems">PROBLEMS SOLVED</a>
       <a href="#measured">MEASURED</a>
       <a href="#stack">STACK</a>
@@ -74,8 +75,46 @@
       </ol>
     </section>
 
+    <section id="conversation" class="wrap">
+      <p class="kicker">03 · CONVERSATION</p>
+      <h2 class="section-gap">Ask once, then keep talking.</h2>
+      <div class="convo">
+        <div class="chat" aria-label="An example conversation">
+          <div class="me">AVA, which is faster, the Gladius or the Arrow?</div>
+          <div class="them"><span class="ava">AVA</span><p>The Arrow is faster: 1,215 m/s, against 1,193 m/s for the Gladius.</p></div>
+          <div class="me">so, which one is slow then?</div>
+          <div class="them"><span class="ava">AVA</span><p>The Gladius is slower: 1,193 m/s, against 1,215 m/s for the Arrow.</p></div>
+          <div class="me">tell me about the second one</div>
+          <div class="them"><span class="ava">AVA</span><p>Arrow is a light fighter from Anvil Aerospace with a crew of 1. Hardpoints: 3x S3 weapon. …</p></div>
+          <div class="me">compare the Gladius and the Hull C</div>
+          <div class="them"><span class="ava">AVA</span><p>Gladius vs MISC Hull C: speed 1,193 vs 890 m/s, DPS 1,944.5 vs 3,273.6, shield 6,336 vs 144,000 HP, hull health 6,110 vs 323,500 HP.</p>
+            <div class="table-box">
+              <table class="measure">
+                <thead><tr><th scope="col"></th><th scope="col">GLADIUS</th><th scope="col">MISC HULL C</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Speed</th><td class="lit">1,193 m/s</td><td>890 m/s</td></tr>
+                  <tr><th scope="row">DPS</th><td>1,944.5</td><td class="lit">3,273.6</td></tr>
+                  <tr><th scope="row">Shield</th><td>6,336 HP</td><td class="lit">144,000 HP</td></tr>
+                  <tr><th scope="row">Hull health</th><td>6,110 HP</td><td class="lit">323,500 HP</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="me">thanks, that's all</div>
+          <div class="them"><span class="ava">AVA</span><p>Okay. I'm here if you need me.</p></div>
+        </div>
+        <ul>
+          <li><strong>COMPARISONS</strong><p>Two named things of one kind and a comparative ("faster", "more shields"), a compare word ("vs", "or", "than") or a plain "which one is slow". "Is the Arrow faster than the Gladius?" gets a yes or a no. A general comparison comes with a table, the best value per stat lit.</p></li>
+          <li><strong>FOLLOW-UPS</strong><p>For ten minutes <span class="ava">AVA</span> remembers what its last answer named, in order, and what was asked. "The second one", "which one is slower?", "and the Arrow?", "no, I meant the Gladius", "what about in Nyx?" all point back at it.</p></li>
+          <li><strong>NO CALL WORD NEEDED, FOR A WHILE</strong><p>Within two minutes of an answer, a question goes through without "<span class="ava">AVA</span>", but only gets a reply if there's something to say, so squad chatter stays out. Commands always need the call word.</p></li>
+          <li><strong>SMALL TALK</strong><p>Thanks, a greeting or "got it" get a short line back instead of a failed command. "That's all" ends the conversation.</p></li>
+        </ul>
+      </div>
+      <p style="color: var(--dim); margin: 16px 0 0; max-width: 52em">Real answers from the game corpus. Every fact still comes from the database; the conversation only decides what a question is about.</p>
+    </section>
+
     <section id="problems" class="wrap">
-      <p class="kicker">03 · PROBLEMS SOLVED</p>
+      <p class="kicker">04 · PROBLEMS SOLVED</p>
       <h2 class="section-gap">What made it hard.</h2>
       <div class="problems">
         <article class="problem"><p class="tag p">PROBLEM</p><h3>Whisper hears words in silence</h3><p>On room noise Whisper writes captions: "thank you", "subtitles by…".</p><p class="tag s">SOLUTION</p><p class="fix">A noise-adaptive gate, a clip dropped only when it scores as both no speech and low confidence, and a filter for caption phrases.</p></article>
@@ -84,6 +123,9 @@
         <article class="problem"><p class="tag p">PROBLEM</p><h3>Misheard words</h3><p>"Quantom drive", "landing gears" and odd ship names.</p><p class="tag s">SOLUTION</p><p class="fix">Matching by exact text, then edit distance, then a phonetic key, for commands and ship names alike.</p></article>
         <article class="problem"><p class="tag p">PROBLEM</p><h3>Polite asks look like questions</h3><p>"Can you turn on the lights?" ends with a question mark, but it's a command. "Can you tell me where I can find a multitool?" is a question.</p><p class="tag s">SOLUTION</p><p class="fix">The polite wrapper ("can you", "would you mind", "please") comes off first; what's left decides. A request to be told something is a question, anything else is an action, and the intent parser sees only the action's words.</p></article>
         <article class="problem"><p class="tag p">PROBLEM</p><h3>Choosing the speech engine</h3><p>On clean test recordings whisper looked best. In the game, with engine noise and comms, it heard "ship flare" as "hup player".</p><p class="tag s">SOLUTION</p><p class="fix">A switch that saves real utterances for labelling, and a bench that scores every engine on them. The Zipformer, given the command words, won on accuracy and was ten times faster, so it became the default.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Follow-ups that name nothing</h3><p>"The second one", "and the Arrow?", "which one is slower?" make no sense on their own.</p><p class="tag s">SOLUTION</p><p class="fix">The conversation keeps what the last answer named, in order, and the question it answered. A follow-up fills in what it leaves out, and the trace says it was carried over.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>A word that sounds like a name</h3><p>"Which one is slow?" came back as an answer about Glow, a commodity one letter away.</p><p class="tag s">SOLUTION</p><p class="fix">Question words, stat words and comparison words never fuzzy-match a name. Every misreading found live becomes a test case.</p></article>
+        <article class="problem"><p class="tag p">PROBLEM</p><h3>Would a language model understand better?</h3><p>Rules miss phrasings they've never seen: "how quick is the Arrow", "what can the Hull C haul".</p><p class="tag s">SOLUTION</p><p class="fix">Measured, not assumed: local Qwen3 models read the same questions far worse than the rules (table below), so rules stay, and the phrasings they missed went into their word list.</p></article>
         <article class="problem"><p class="tag p">PROBLEM</p><h3>Every pilot binds differently</h3><p>A fixed key list breaks the moment someone rebinds.</p><p class="tag s">SOLUTION</p><p class="fix">The game defaults merged with the pilot's actionmaps.xml, watched for changes. A key that can't be mapped is never pressed, never guessed.</p></article>
         <article class="problem"><p class="tag p">PROBLEM</p><h3>Never the wrong window</h3><p>A command said while you type in chat or a browser.</p><p class="tag s">SOLUTION</p><p class="fix">Keys go only to the focused game, every command starts off, and spoken commands need the call word.</p></article>
         <article class="problem"><p class="tag p">PROBLEM</p><h3>Answers you can trust</h3><p>Language models invent prices, places and stats.</p><p class="tag s">SOLUTION</p><p class="fix">The database decides every fact; a template writes the answer. A model may only reword it, and the reword is rejected if a number or name changes.</p></article>
@@ -94,7 +136,7 @@
     </section>
 
     <section id="measured" class="wrap">
-      <p class="kicker">04 · MEASURED</p>
+      <p class="kicker">05 · MEASURED</p>
       <h2 class="section-gap">Speech engines on real voice.</h2>
       <div class="table-box">
         <table class="measure">
@@ -110,17 +152,32 @@
         </table>
       </div>
       <p style="color: var(--dim); margin: 16px 0 0; max-width: 52em">21 labelled clips of one pilot in game, with game audio and comms on, on an i9-12900K CPU. A small sample, re-run as more clips are labelled. CPU time counts every thread. The jargon list is the words an English model gets wrong: quantum, chaff, decoy, countermeasures, VTOL, MobiGlas.</p>
+
+      <h2 class="section-gap" style="margin-top: 56px">Reading questions: rules vs a local model.</h2>
+      <div class="table-box">
+        <table class="measure">
+          <thead>
+            <tr><th scope="col">READER</th><th scope="col">TEST QUESTIONS RIGHT</th><th scope="col">NEW PHRASINGS RIGHT</th><th scope="col">TIME PER QUESTION</th></tr>
+          </thead>
+          <tbody>
+            <tr class="best"><th scope="row">Rules: a word list per stat (used)</th><td>52 / 54</td><td>5 / 22</td><td>no model call</td></tr>
+            <tr><th scope="row">Qwen3 1.7B, local</th><td>32 / 54</td><td>10 / 22</td><td>0.37 s</td></tr>
+            <tr><th scope="row">Qwen3 0.6B, local</th><td>16 / 54</td><td>3 / 22</td><td>0.26 s</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color: var(--dim); margin: 16px 0 0; max-width: 52em">Each reader says what a question asks about (speed, cargo, where it's sold…), scored on the 54 test questions and on 22 phrasings the rules had never seen, on the real game corpus. Median time, 4 threads on an i9-12900K. Both models often answered with every stat at once. The missed phrasings were then added to the rules, which now get 17 of 23.</p>
     </section>
 
     <section id="stack" class="wrap">
-      <p class="kicker">05 · STACK</p>
+      <p class="kicker">06 · STACK</p>
       <h2 class="section-gap">What it's built with.</h2>
       <div class="table-box">
         <table>
           <tbody>
             <tr><th scope="row">APP</th><td>Flutter Desktop (Dart), Riverpod</td></tr>
             <tr><th scope="row">SPEECH</th><td>sherpa-onnx Zipformer with command hotwords (default, in-process), Moonshine, or whisper.cpp (resident server, with a game-jargon prompt)</td></tr>
-            <tr><th scope="row">INTENT</th><td>Keyword, edit-distance and phonetic matcher, then all-MiniLM-L6-v2 on ONNX Runtime</td></tr>
+            <tr><th scope="row">INTENT</th><td>Keyword, edit-distance and phonetic matcher, then all-MiniLM-L6-v2 on ONNX Runtime; lore questions read by rules that remember the conversation</td></tr>
             <tr><th scope="row">VOICE</th><td>Microsoft Edge neural voices, Kokoro (offline), system voices</td></tr>
             <tr><th scope="row">INPUT</th><td>Win32 SendInput hardware scancodes via dart:ffi</td></tr>
             <tr><th scope="row">DATA</th><td>Drift (SQLite): the universe corpus with embeddings searched in Dart, and the pilot profile</td></tr>
