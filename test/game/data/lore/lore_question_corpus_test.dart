@@ -30,6 +30,7 @@ import '../../../support/universe_fixtures.dart';
 ///
 /// The file is copied to a temp dir first, so the live corpus is never
 /// touched. No embedder here: structured answers only, no prose passages.
+/// `AVA_LORE_VERBOSE=1` prints the fixture run's report as well.
 ///
 /// `"gap": true` cases are known misses — reported, never failing — so the
 /// corpus only ratchets upward: fix the pipeline, then drop the flag.
@@ -42,7 +43,8 @@ void main() {
     final db = UniverseDatabase(NativeDatabase.memory());
     await _seedFixture(db);
     try {
-      await _runCorpus(db, corpus.cast<Map<String, dynamic>>(), verbose: false);
+      await _runCorpus(db, corpus.cast<Map<String, dynamic>>(),
+          verbose: Platform.environment['AVA_LORE_VERBOSE'] != null);
     } finally {
       await db.close();
     }
@@ -372,7 +374,7 @@ Future<void> _seedFixture(UniverseDatabase db) async {
   await ship('RSI_Aurora_MR', 'Aurora MR', 'Starter / Light Fighter',
       {Measure.speedMax: 1140, Measure.speedScm: 200, Measure.cargoScu: 3});
   await ship('ANVL_Arrow', 'Arrow', 'Light Fighter',
-      {Measure.speedMax: 1236, Measure.speedScm: 250});
+      {Measure.speedMax: 1236, Measure.speedScm: 250, Measure.mass: 35564});
   await ship('MISC_Hull_C', 'Hull C', 'Heavy Freight',
       {Measure.speedMax: 900, Measure.speedScm: 100, Measure.cargoScu: 4608});
 

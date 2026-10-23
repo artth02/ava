@@ -217,7 +217,7 @@ class AppL10nEn extends AppL10n {
   String get searchBindingsHint => 'Filter bindings…';
 
   @override
-  String get devQueryHint => 'Ask anything…';
+  String get devQueryHint => 'Ask about ships, items, places…';
 
   @override
   String get devQuerySend => 'Send';

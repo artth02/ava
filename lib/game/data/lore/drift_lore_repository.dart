@@ -233,6 +233,11 @@ class DriftLoreRepository implements LoreRepository {
       return _timed(trace, 'List', () async => _listed(frame, request, index),
           detail: (ctx) => '${ctx.list?.total ?? 0} found');
     }
+    if (frame.comparison != null) {
+      final compared = await _timed(trace, 'Compare', () => _compared(frame),
+          detail: (cs) => cs == null ? 'not one thing each' : '${cs.length} compared');
+      if (compared != null) return LoreContext(frame: frame, candidates: compared);
+    }
     final ranking = frame.ranking;
     if (ranking != null && ranking.attribute.rankMeasure != null) {
       return _timed(trace, 'Rank', () => _rankedByMeasure(frame, ranking),
@@ -760,6 +765,21 @@ class DriftLoreRepository implements LoreRepository {
   }
 
   // ---- candidates -----------------------------------------------------
+
+  /// One candidate per thing a comparison names, in the order said; null
+  /// when one of them isn't a single thing (a group, a family, no record).
+  Future<List<LoreCandidate>?> _compared(QuestionFrame frame) async {
+    final out = <LoreCandidate>[];
+    final seen = <EntityRef>{};
+    for (final hit in frame.entityHits.where((h) => h.ref.kind != EntityKind.location)) {
+      if (!seen.add(hit.ref)) continue;
+      final one = await _buildCandidates(
+          QuestionFrame(rawText: frame.rawText, kind: frame.kind, entityHits: [hit], attributes: frame.attributes));
+      if (one.length != 1) return null;
+      out.add(one.single);
+    }
+    return out.length >= 2 ? out : null;
+  }
 
   Future<List<LoreCandidate>> _buildCandidates(QuestionFrame frame) async {
     final topHit = frame.entityHits.isNotEmpty ? frame.entityHits.first : null;

@@ -189,6 +189,7 @@ class LlmLorePolisher implements LoreAnswerSynthesizer {
           draft: draft.answer,
           followUp: followUp,
           stages: [...draft.stages, polishStep(TraceStepStatus.ok, llmDetail)],
+          table: draft.table,
         );
       case Failure(:final error, :final detail):
         log?.warning('Lore polish call failed ($error): $detail · replying with the draft');

@@ -283,6 +283,9 @@ const _stopwords = {
   // Proximity words ([_nearestWords]) — they reorder places, they don't
   // describe the thing asked about.
   'closest', 'nearest', 'near', 'nearby', 'around', 'close',
+  // Ordinals point back at what the last answer named ("the second one");
+  // they don't describe it.
+  'first', 'second', 'third', 'fourth', 'fifth', 'last', 'one', 'number',
 };
 
 List<String> _extractDescriptors(String text) {
@@ -352,7 +355,7 @@ final _superlativeIndex = [
 
 /// Words that only frame a ranking question, never name its scope.
 const _rankFillerWords = {
-  ..._stopwords, 'one', 'ones', 'there', 'any', 'all', 'out', 'currently', 'right', 'now',
+  ..._stopwords, 'ones', 'there', 'any', 'all', 'out', 'currently', 'right', 'now',
   'place', 'places', 'spot', 'spots', 'should', 'would', 'could', 'go', 'will',
   // Conversation glue ("what's the best system *then*"), and the "s" of
   // "what's" once normalized ("what s").
@@ -411,6 +414,180 @@ bool _readsAsFollowUp(String normalized, ({Set<LoreAttribute> attributes, String
       words.any(_systemNouns.contains) ||
       _superlativeIndex.any((s) => rest.contains(' ${s.phrase} '));
   return asks || _continuationCue.hasMatch(normalized);
+}
+
+// ---- comparisons: "which is faster, the Gladius or the Arrow?" ---------------
+
+/// Comparatives that name their own attribute, and which end wins.
+const Map<String, (LoreAttribute, RankOrder)> _impliedComparatives = {
+  'faster': (LoreAttribute.speed, RankOrder.highest),
+  'quicker': (LoreAttribute.speed, RankOrder.highest),
+  'slower': (LoreAttribute.speed, RankOrder.lowest),
+  'heavier': (LoreAttribute.mass, RankOrder.highest),
+  'lighter': (LoreAttribute.mass, RankOrder.lowest),
+  'tougher': (LoreAttribute.hull, RankOrder.highest),
+  'tankier': (LoreAttribute.hull, RankOrder.highest),
+  'sturdier': (LoreAttribute.hull, RankOrder.highest),
+  'deadlier': (LoreAttribute.dps, RankOrder.highest),
+  'hits harder': (LoreAttribute.dps, RankOrder.highest),
+  'bigger': (LoreAttribute.size, RankOrder.highest),
+  'smaller': (LoreAttribute.size, RankOrder.lowest),
+};
+
+/// Comparatives that take their attribute from the question ("more
+/// shields", "less cargo", "better DPS").
+const Map<String, RankOrder> _genericComparatives = {
+  'more': RankOrder.highest,
+  'higher': RankOrder.highest,
+  'greater': RankOrder.highest,
+  'better': RankOrder.highest,
+  'larger': RankOrder.highest,
+  'longer': RankOrder.highest,
+  'less': RankOrder.lowest,
+  'fewer': RankOrder.lowest,
+  'lower': RankOrder.lowest,
+  'worse': RankOrder.lowest,
+  'shorter': RankOrder.lowest,
+};
+
+/// Plain adjectives that compare inside a "which" question ("which one is
+/// slow?", "which is heavy, …"). Not "light": "light fighter" is a role.
+const Map<String, (LoreAttribute, RankOrder)> _impliedAdjectives = {
+  'fast': (LoreAttribute.speed, RankOrder.highest),
+  'quick': (LoreAttribute.speed, RankOrder.highest),
+  'slow': (LoreAttribute.speed, RankOrder.lowest),
+  'heavy': (LoreAttribute.mass, RankOrder.highest),
+  'tough': (LoreAttribute.hull, RankOrder.highest),
+  'deadly': (LoreAttribute.dps, RankOrder.highest),
+  'big': (LoreAttribute.size, RankOrder.highest),
+  'small': (LoreAttribute.size, RankOrder.lowest),
+};
+
+/// Every word a comparison is made of: question vocabulary, never a name
+/// (`EntityIndex` won't fuzzy-match them: "slow" once matched Glow).
+final Set<String> kComparisonWords = {
+  for (final w in [..._impliedComparatives.keys, ..._genericComparatives.keys, ..._impliedAdjectives.keys])
+    ...w.split(' '),
+};
+
+/// Words that set things side by side without a comparative of their own.
+final _compareWords =
+    RegExp(r'\b(?:compare|compared|comparison|vs|versus|or|than|difference|between|which one|which is)\b');
+
+final _comparativeWords = RegExp('\\b(?:${[
+  ..._impliedComparatives.keys,
+  ..._genericComparatives.keys,
+].map(RegExp.escape).join('|')})\\b');
+
+/// True when [normalized] (entity names already cut out) sets things side by
+/// side: a comparative ("faster", "more shields") or a compare word
+/// ("compare", "vs", "which one"). With no names of its own, a follow-up
+/// like this compares what the last answer named ("which one is slower?").
+bool comparisonCue(String normalized) =>
+    _compareWords.hasMatch(normalized) || _comparativeWords.hasMatch(normalized);
+
+/// A [Comparison] when [subjects] holds two or more distinct things of one
+/// kind and [normalized] (entity names cut out) compares them; else null.
+/// The attribute comes from a comparative that names it ("faster"), a
+/// superlative ("which is the fastest, …"), else the attribute the question
+/// names ("which has more shields"); none is a general comparison.
+Comparison? _extractComparison(
+  String normalized,
+  ({Set<LoreAttribute> attributes, String rest}) matched,
+  List<EntityHit> subjects,
+) {
+  final refs = {for (final h in subjects) h.ref};
+  if (refs.length < 2 || refs.map((r) => r.kind).toSet().length != 1) return null;
+  if (subjects.any((h) => h.family != null && h.ref.id == h.family)) return null;
+  final text = ' $normalized ';
+  final yesNo = RegExp(r'^\s*(?:is|are|does|do|has|was)\b').hasMatch(normalized) && text.contains(' than ');
+  for (final e in _impliedComparatives.entries) {
+    if (text.contains(' ${e.key} ')) {
+      return Comparison(attribute: e.value.$1, order: e.value.$2, word: e.key, yesNo: yesNo);
+    }
+  }
+  for (final s in _superlativeIndex.where((s) => s.implied != null)) {
+    if (text.contains(' ${s.phrase} ')) {
+      return Comparison(attribute: s.implied!.$1, order: s.order, word: s.phrase);
+    }
+  }
+  if (text.contains(' which ')) {
+    for (final e in _impliedAdjectives.entries) {
+      if (text.contains(' ${e.key} ')) {
+        // Said back as the comparative: "slow" -> "slower".
+        final word = _impliedComparatives.entries
+            .where((c) => c.value == e.value && c.key.startsWith(e.key.substring(0, 3)))
+            .firstOrNull
+            ?.key;
+        return Comparison(attribute: e.value.$1, order: e.value.$2, word: word);
+      }
+    }
+  }
+  if (!comparisonCue(normalized) && !_superlativeIndex.any((s) => text.contains(' ${s.phrase} '))) {
+    return null;
+  }
+  final asked = LoreAttribute.values
+      .where((a) => matched.attributes.contains(a) && a.isFact && a.rankMeasure != null)
+      .firstOrNull;
+  final generic = [
+    for (final e in _genericComparatives.entries)
+      if (text.contains(' ${e.key} ')) e.value,
+    for (final s in _superlativeIndex.where((s) => s.implied == null))
+      if (text.contains(' ${s.phrase} ')) s.order,
+  ].firstOrNull;
+  return Comparison(attribute: asked, order: generic ?? RankOrder.highest, yesNo: yesNo && asked != null);
+}
+
+/// [hits] in the order the question says them ("the Gladius or the Arrow"):
+/// the answer and "the second one" follow that order.
+List<EntityHit> _inSaidOrder(List<EntityHit> hits, String normalized) {
+  int at(EntityHit h) {
+    final words = normalizeName(h.matchedText);
+    final i = words.isEmpty ? -1 : normalized.indexOf(words);
+    return i < 0 ? normalized.length : i;
+  }
+
+  // Ties (a name not in the text, carried over) keep their order.
+  final indexed = [for (final (i, h) in hits.indexed) (i: i, at: at(h), hit: h)]
+    ..sort((a, b) => a.at != b.at ? a.at.compareTo(b.at) : a.i.compareTo(b.i));
+  return [for (final e in indexed) e.hit];
+}
+
+// ---- follow-ups: "and the Arrow?", "the second one" -------------------------
+
+/// Words an elliptical follow-up is made of besides the name it brings:
+/// "and the Arrow?", "no, I meant the Aurora MR", "what about in Nyx?".
+const _glueWords = {
+  'and', 'what', 'about', 'how', 'no', 'nope', 'not', 'i', 'meant', 'mean', 'actually', 'instead',
+  'the', 'a', 'an', 'one', 'then', 'rather', 'sorry', 'wait', 'oh', 'ok', 'okay', 'so', 'of', 'for',
+  'in', 'at', 'on', 'near', 'around', 'that', 'this', 's', 'please', 'also', 'same', 'with', 'like',
+};
+
+/// True when [rest] (entity names cut out) is only glue: the utterance asks
+/// nothing of its own beyond what it names.
+bool _onlyGlue(String rest) =>
+    rest.split(' ').where((w) => w.isNotEmpty).every(_glueWords.contains);
+
+/// "The second one", "the last one", "number three". "One" is required:
+/// "first person view" is a command, not a reference back.
+final _ordinals = RegExp(
+    r'\b(?:the )?(first|second|third|fourth|fifth|last|1st|2nd|3rd|4th|5th) one\b|\bnumber (one|two|three|four|five|[1-5])\b');
+
+const _ordinalIndex = {
+  'first': 0, '1st': 0, 'one': 0, '1': 0,
+  'second': 1, '2nd': 1, 'two': 1, '2': 1,
+  'third': 2, '3rd': 2, 'three': 2, '3': 2,
+  'fourth': 3, '4th': 3, 'four': 3, '4': 3,
+  'fifth': 4, '5th': 4, 'five': 4, '5': 4,
+  'last': -1,
+};
+
+/// The entry "the second one", "the last one", "number three" points at
+/// (0-based, -1 for the last), or null when [text] has no ordinal.
+int? ordinalReference(String text) {
+  final m = _ordinals.firstMatch(normalizeName(text));
+  if (m == null) return null;
+  return _ordinalIndex[m.group(1) ?? m.group(2)];
 }
 
 final _rentWords = RegExp(r'\b(?:rent|rental|renting|rented)\b');
@@ -598,7 +775,9 @@ class QuestionParser {
 
     final withoutEntities = _stripEntities(text, [...hits, ?nearHit]);
     final matched = _matchAttributes(withoutEntities);
-    final ranking = _extractRanking(normalizeName(withoutEntities), matched, hits);
+    final comparison = _extractComparison(normalizeName(withoutEntities), matched, subjects);
+    if (comparison != null) hits = _inSaidOrder(hits, question);
+    final ranking = comparison != null ? null : _extractRanking(normalizeName(withoutEntities), matched, hits);
     var kind = _classify(withoutEntities);
     // "Which ship has the most cargo" ranks ships; it isn't a search for one.
     if (ranking != null && kind == QuestionKind.identifyShip) kind = QuestionKind.describe;
@@ -606,17 +785,24 @@ class QuestionParser {
     // for the ship, not attributes to report on.
     final attributes = kind == QuestionKind.identifyShip
         ? const <LoreAttribute>{}
-        : {...matched.attributes, ?ranking?.attribute};
+        : {...matched.attributes, ?ranking?.attribute, ?comparison?.attribute};
     // A superlative ranks; a where-to question about one thing is about
     // that thing ("find me a place to mine iron"); anything else with a
     // list cue and a set lists.
     final aboutOne = subjects.isNotEmpty &&
         (kind == QuestionKind.whereToMine || kind == QuestionKind.howToGet);
-    final listing = ranking != null || aboutOne
+    final listing = ranking != null || aboutOne || comparison != null
         ? null
         : _extractList(text, [...hits, ?nearHit], matched.attributes);
     return QuestionFrame(
       listing: listing,
+      comparison: comparison,
+      elliptical: hits.isNotEmpty &&
+          matched.attributes.isEmpty &&
+          ranking == null &&
+          comparison == null &&
+          listing == null &&
+          _onlyGlue(matched.rest),
       rawText: text,
       kind: kind,
       entityHits: hits,

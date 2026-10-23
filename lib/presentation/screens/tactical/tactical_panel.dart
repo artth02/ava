@@ -113,34 +113,40 @@ class _AssistantBody extends StatelessWidget {
               ? (beside, math.min(_kChatMaxWidth, w - beside - _kLaneMargin), true)
               : (null, w - 32, false);
 
-      final chat = Column(
+      // The ask field is centred on the panel, over the dock's mic, whatever
+      // the chat does: beside the lane it would otherwise sit off to the
+      // right. As wide as the chat when the chat is centred, else as wide as
+      // the panel allows.
+      final fieldWidth = lane && left == (w - chatWidth) / 2
+          ? chatWidth
+          : math.min(_kChatMaxWidth, w - 2 * (lane ? _kLaneMargin : 16));
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: TopFade(child: ChatView(timeline: true, showCommands: !lane)),
+            child: Stack(
+              children: [
+                if (lane)
+                  const Positioned(
+                    left: _kLaneMargin,
+                    top: 0,
+                    bottom: 0,
+                    width: _kLaneWidth,
+                    child: CommandLane(),
+                  ),
+                Positioned(
+                  left: left ?? 16,
+                  top: 0,
+                  bottom: 0,
+                  width: chatWidth,
+                  child: TopFade(child: ChatView(timeline: true, showCommands: !lane)),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
-          const AskField(),
+          Center(child: SizedBox(width: fieldWidth, child: const AskField())),
           const SizedBox(height: 14),
-        ],
-      );
-      return Stack(
-        children: [
-          if (lane)
-            const Positioned(
-              left: _kLaneMargin,
-              top: 0,
-              bottom: 14,
-              width: _kLaneWidth,
-              child: CommandLane(),
-            ),
-          Positioned(
-            left: left ?? 16,
-            top: 0,
-            bottom: 0,
-            width: chatWidth,
-            child: chat,
-          ),
         ],
       );
     });

@@ -487,4 +487,77 @@ void main() {
       expect(understandingOf(Answer(carried)), contains('· carried: Aluminum (from earlier)'));
     });
   });
+
+  group('conversation memory: what was named, what was asked', () {
+    LoreCandidate ship(String name) => LoreCandidate(ref: EntityRef(kind: EntityKind.ship, id: name, name: name));
+    const speed = Ranking(LoreAttribute.speed, RankOrder.highest, word: 'fastest');
+
+    test("a ranking's entries are what \"the second one\" points at, in order", () {
+      final session = LoreSession();
+      session.commit(
+          Answer(LoreContext(
+              frame: const QuestionFrame(rawText: 'fastest light fighter', kind: QuestionKind.describe, ranking: speed),
+              candidates: [ship('Arrow'), ship('Gladius'), ship('Aurora MR')])),
+          _dummyReply());
+      expect(session.mentionedAt(1)?.ref.name, 'Gladius');
+      expect(session.mentionedAt(-1)?.ref.name, 'Aurora MR');
+      expect(session.mentionedAt(3), isNull);
+      expect(session.lastQuestion?.ranking, isNotNull);
+    });
+
+    test('a comparison names its sides; an answer about one thing keeps them', () {
+      final session = LoreSession();
+      session.commit(
+          Answer(LoreContext(
+              frame: const QuestionFrame(
+                  rawText: 'gladius or arrow', kind: QuestionKind.describe, comparison: Comparison()),
+              candidates: [ship('Gladius'), ship('Arrow')])),
+          _dummyReply());
+      session.commit(
+          Answer(LoreContext(
+              frame: const QuestionFrame(rawText: 'tell me about the arrow', kind: QuestionKind.describe),
+              candidates: [ship('Arrow')])),
+          _dummyReply());
+      expect(session.mentioned.map((h) => h.ref.name), ['Gladius', 'Arrow']);
+      expect(session.lastQuestion?.rawText, 'tell me about the arrow');
+    });
+
+    test('it all expires after kSubjectMemory', () {
+      var now = DateTime(2026, 1, 1, 12);
+      final session = LoreSession(now: () => now);
+      session.commit(
+          Answer(LoreContext(
+              frame: const QuestionFrame(rawText: 'x', kind: QuestionKind.describe, ranking: speed),
+              candidates: [ship('Arrow'), ship('Gladius')])),
+          _dummyReply());
+      now = now.add(kSubjectMemory + const Duration(seconds: 1));
+      expect(session.mentioned, isEmpty);
+      expect(session.lastQuestion, isNull);
+    });
+
+    test('"that\'s all" ends the conversation until the next lore turn', () {
+      var now = DateTime(2026, 1, 1, 12);
+      final session = LoreSession(now: () => now);
+      final answer = Answer(LoreContext(
+          frame: const QuestionFrame(rawText: 'x', kind: QuestionKind.describe), candidates: [ship('Arrow')]));
+      session.commit(answer, _dummyReply());
+      expect(session.talkedWithin(kUnaddressedWindow), isTrue);
+      session.endConversation();
+      expect(session.talkedWithin(kUnaddressedWindow), isFalse);
+      now = now.add(const Duration(seconds: 5));
+      session.commit(answer, _dummyReply());
+      expect(session.talkedWithin(kUnaddressedWindow), isTrue);
+    });
+
+    test('the trace names both sides of a comparison', () {
+      final understood = understandingOf(Answer(LoreContext(
+          frame: const QuestionFrame(
+              rawText: 'x',
+              kind: QuestionKind.describe,
+              comparison: Comparison(attribute: LoreAttribute.speed, word: 'faster')),
+          candidates: [ship('Gladius'), ship('Arrow')])));
+      expect(understood, contains('entity: Gladius vs Arrow'));
+      expect(understood, contains('compare: speed, faster'));
+    });
+  });
 }

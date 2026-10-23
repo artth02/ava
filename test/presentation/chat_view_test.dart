@@ -51,6 +51,17 @@ LoreReply _reply(String answer) => LoreReply(
       outcome: LoreOutcome.answered,
     );
 
+LoreReply _tableReply() => LoreReply(
+      answer: 'Gladius vs Arrow: speed 1,193 vs 1,215 m/s.',
+      languageTag: 'en-US',
+      mode: LoreReplyMode.template,
+      outcome: LoreOutcome.answered,
+      table: LoreTable(columns: const ['Gladius', 'Arrow'], rows: const [
+        LoreTableRow(label: 'Speed', values: ['1,193 m/s', '1,215 m/s'], best: 1),
+        LoreTableRow(label: 'Shield', values: ['6,336 HP', null]),
+      ]),
+    );
+
 CommandFeedback _command({
   CommandFeedbackStatus status = CommandFeedbackStatus.executed,
   String label = 'Flight-ready sequence',
@@ -223,9 +234,22 @@ void main() {
           Keybind(action: 'v_toggle_landing_system', rawInput: 'N', scancodes: [0x31]),
         ]),
         AvaAnswer(question: 'q', reply: _reply('a')),
+        AvaAnswer(question: 'compare', reply: _tableReply()),
         NeedsCallWordNote(),
       ]));
       expect(find.byType(Tooltip), findsNothing);
+    });
+
+    testWidgets('a comparison shows its table under the answer, best value lit', (tester) async {
+      await tester.pumpWidget(_bubble(AvaAnswer(question: 'compare', reply: _tableReply())));
+      expect(find.text('Gladius vs Arrow: speed 1,193 vs 1,215 m/s.'), findsOneWidget);
+      expect(find.byType(LoreTableView), findsOneWidget);
+      for (final t in ['Gladius', 'Arrow', 'Speed', '1,193 m/s', '1,215 m/s', 'Shield', '—']) {
+        expect(find.text(t), findsOneWidget, reason: t);
+      }
+      final best = tester.widget<Text>(find.text('1,215 m/s'));
+      expect(best.style?.color, AvaTheme.accent);
+      expect(tester.widget<Text>(find.text('1,193 m/s')).style?.color, AvaTheme.text);
     });
 
     testWidgets('a withheld injection is a yellow warning, not success',

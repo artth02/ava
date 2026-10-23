@@ -457,6 +457,58 @@
     {
       "ask": "list some",
       "contains": ["What should I list?"]
+    },
+    {
+      "ask": "What's the Gladius's top speed?",
+      "contains": ["The Gladius has a speed of 1,193 m/s"],
+      "then": [
+        { "say": "and the Arrow?", "contains": ["The Arrow has a speed of "], "notContains": ["Gladius"] },
+        { "say": "no, I meant the Gladius", "contains": ["The Gladius has a speed of 1,193 m/s"], "notContains": ["Arrow"] }
+      ]
+    },
+    {
+      "ask": "Which is faster, the Gladius or the Arrow?",
+      "contains": ["The Arrow is faster: ", " m/s for the Gladius."],
+      "notContains": ["I don't have", "Which"],
+      "then": [
+        { "say": "which one is slower?", "contains": ["The Gladius is slower: 1,193 m/s, against ", " m/s for the Arrow."] },
+        { "say": "so, which one is slow then?", "contains": ["The Gladius is slower: "], "notContains": ["Not sure", "I don't have"] },
+        { "say": "tell me about the second one", "contains": ["Arrow"], "notContains": ["Gladius", "I don't have"] }
+      ]
+    },
+    {
+      "ask": "Is the Arrow faster than the Gladius?",
+      "contains": ["Yes, the Arrow is faster: "]
+    },
+    {
+      "ask": "Is the Gladius heavier than the Arrow?",
+      "contains": ["Yes, the Gladius is heavier: 55,646 kg, against 35,564 kg for the Arrow."]
+    },
+    {
+      "ask": "Compare the Gladius and the Hull C",
+      "contains": ["Gladius vs ", "Hull C: ", "speed 1,193 vs "],
+      "notContains": ["I don't have"]
+    },
+    {
+      "ask": "Which light fighter is the fastest?",
+      "contains": ["Fastest light fighters: "],
+      "then": [
+        { "say": "tell me about the second one", "contains": [" is a "], "notContains": ["I don't have", "Not sure"] },
+        { "say": "how fast is the third one?", "contains": [" has a speed of "], "notContains": ["I don't have"] }
+      ]
+    },
+    {
+      "ask": "Tell me about the Gladius",
+      "then": [
+        { "say": "what's it good for?", "contains": ["The Gladius is a light fighter."], "notContains": ["I don't have"] }
+      ]
+    },
+    {
+      "ask": "Where can I mine aluminum?",
+      "contains": ["Aluminum"],
+      "then": [
+        { "say": "what about in Nyx?", "contains": ["Keeger Belt"], "notContains": ["I don't have", "Nyx is"] }
+      ]
     }
   ]
 }

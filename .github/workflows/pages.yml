@@ -1,11 +1,11 @@
 name: pages
 
 # Publishes site/ (the product page and "How it works") to GitHub Pages. Plain
-# static files: no build step, no Jekyll. Runs when main changes the site, or by
+# static files: no build step, no Jekyll. Runs when master changes the site, or by
 # hand. One-time repo setting: Settings > Pages > Source = "GitHub Actions".
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - "site/**"
       - ".github/workflows/pages.yml"

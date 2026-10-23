@@ -45,7 +45,18 @@ class SessionRoute extends Route {
 }
 
 class LoreRoute extends Route {
-  const LoreRoute();
+  const LoreRoute({this.quiet = false});
+
+  /// Speech that may be meant for someone else: answered only when there is
+  /// something to say about it (`AskLore.askIfAnswerable`), never with "I
+  /// don't have anything on that".
+  final bool quiet;
+}
+
+/// Thanks, a greeting, "that's all" (`lib/domain/small_talk.dart`): a short
+/// fixed reply.
+class SmallTalkRoute extends Route {
+  const SmallTalkRoute();
 }
 
 /// A question about A.V.A itself ("what can you help me with?"), not the
@@ -70,7 +81,8 @@ class IgnoredRoute extends Route {
 /// anything, an optional "closest spots" offer only a place or a yes/no)
 /// wins; otherwise a question about A.V.A itself ("what can you help me
 /// with?") always answers, regardless of lore/commands state — it's not a
-/// corpus or command lookup; otherwise, with lore on, a question or the
+/// corpus or command lookup; so does small talk ([isSmallTalk]: "thanks",
+/// "that's all"); otherwise, with lore on, a question or the
 /// pilot saying where they are ("I'm at Lorville") goes to lore; otherwise,
 /// if commands are enabled, it's tried as a command (question-shaped or not
 /// — with lore off there is nothing else to try); otherwise, with lore on
@@ -83,9 +95,11 @@ Route routeUtterance({
   bool hasEntityHit = false,
   bool isHelpQuestion = false,
   bool isLocationStatement = false,
+  bool isSmallTalk = false,
 }) {
   if (sessionPending) return const SessionRoute();
   if (isHelpQuestion) return const HelpRoute();
+  if (isSmallTalk) return const SmallTalkRoute();
   if (loreEnabled && (questionShaped || isLocationStatement)) return const LoreRoute();
   if (commandsEnabled) return const CommandRoute();
   if (loreEnabled && hasEntityHit) return const LoreRoute();
@@ -98,8 +112,13 @@ Route routeUtterance({
 ///  - in a conversation ([inConversation]: a lore turn just happened), what
 ///    answers the pending ask ([sessionTakes], `LoreSession.claimsUnaddressed`);
 ///  - a question naming something in the game data ([namesGameData]);
-///  - in a conversation, where the pilot is ("I'm in Nyx") or a question
-///    that follows up the last answer ("where can I find it?").
+///  - in a conversation, where the pilot is ("I'm in Nyx"), a question
+///    that follows up the last answer ("where can I find it?"), or words
+///    that point back at it, question-shaped or not ([pointsBack]: "and the
+///    Arrow", "the second one");
+///  - in a conversation, small talk ([smallTalk]: "thanks", "that's all");
+///  - in a conversation, any other question, answered only when there's
+///    something to say ([LoreRoute.quiet]).
 /// Null: ignored, as before.
 Route? routeUnaddressed({
   required bool questionShaped,
@@ -108,12 +127,15 @@ Route? routeUnaddressed({
   required bool sessionTakes,
   required bool locationStatement,
   required bool followsUp,
+  bool pointsBack = false,
+  bool smallTalk = false,
 }) {
   if (inConversation && sessionTakes) return const SessionRoute();
   if (questionShaped && namesGameData) return const LoreRoute();
-  if (inConversation && (locationStatement || (questionShaped && followsUp))) {
-    return const LoreRoute();
-  }
+  if (!inConversation) return null;
+  if (locationStatement || (questionShaped && followsUp) || pointsBack) return const LoreRoute();
+  if (smallTalk) return const SmallTalkRoute();
+  if (questionShaped) return const LoreRoute(quiet: true);
   return null;
 }
 

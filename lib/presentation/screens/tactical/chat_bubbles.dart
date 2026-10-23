@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/trace/command_trace.dart';
 import '../../../game/domain/entities/keybind.dart';
+import '../../../game/domain/lore/lore_reply.dart' show LoreTable;
 import '../../../game/domain/utterance_outcome.dart';
 import '../../../game/presentation/widgets/key_labels.dart';
 import '../../../game/presentation/widgets/keybind_chip.dart';
@@ -306,8 +307,71 @@ class AnswerBubble extends StatelessWidget {
       at: message.at,
       onDetails: () => showLoreDetails(context,
           question: message.question, reply: message.reply, at: message.at),
-      child: SelectableText(message.reply.answer,
-          style: const TextStyle(fontSize: 13, height: 1.4)),
+      child: switch (message.reply.table) {
+        null => SelectableText(message.reply.answer, style: const TextStyle(fontSize: 13, height: 1.4)),
+        final table => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SelectableText(message.reply.answer, style: const TextStyle(fontSize: 13, height: 1.4)),
+              const SizedBox(height: 10),
+              LoreTableView(table: table),
+            ],
+          ),
+      },
+    );
+  }
+}
+
+/// A comparison's table ([LoreReply.table]): the things compared across
+/// the top, a stat per row, the best value on a stat lit in the accent. A
+/// missing value is a dash. Scrolls sideways when the balloon is narrower.
+/// No [Tooltip]: it sits in a scrolling list (see the chat's note on the
+/// Windows accessibility bridge).
+class LoreTableView extends StatelessWidget {
+  const LoreTableView({super.key, required this.table});
+
+  final LoreTable table;
+
+  @override
+  Widget build(BuildContext context) {
+    const cellPad = EdgeInsets.symmetric(horizontal: 10, vertical: 5);
+    final dim = TextStyle(fontSize: 11.5, color: AvaTheme.textDim);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Table(
+        defaultColumnWidth: const IntrinsicColumnWidth(),
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        border: TableBorder(horizontalInside: BorderSide(color: AvaTheme.surfaceHi)),
+        children: [
+          TableRow(children: [
+            const SizedBox.shrink(),
+            for (final c in table.columns)
+              Padding(
+                padding: cellPad,
+                child: Text(c,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AvaTheme.accent)),
+              ),
+          ]),
+          for (final r in table.rows)
+            TableRow(children: [
+              Padding(padding: cellPad.copyWith(left: 0), child: Text(r.label, style: dim)),
+              for (final (i, v) in r.values.indexed)
+                Padding(
+                  padding: cellPad,
+                  child: Text(v ?? '—',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        fontWeight: r.best == i ? FontWeight.w700 : FontWeight.w400,
+                        color: v == null ? AvaTheme.textDim : (r.best == i ? AvaTheme.accent : AvaTheme.text),
+                      )),
+                ),
+            ]),
+        ],
+      ),
     );
   }
 }
