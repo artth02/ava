@@ -83,6 +83,12 @@ class FakeTtsSpeaker implements TtsSpeaker {
     finishPlayback();
   }
 
+  /// Every [setVolume] call, in order.
+  final List<double> volumes = [];
+
+  @override
+  Future<void> setVolume(double volume) async => volumes.add(volume);
+
   @override
   Future<void> dispose() async {}
 }

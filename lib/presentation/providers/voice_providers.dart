@@ -278,9 +278,14 @@ class ConfirmationSpeaker {
     // self-hearing path (A.V.A transcribing its own reply into the next
     // command). With barge-in on (Windows only) it stays open behind a gate,
     // so the pilot can talk over the reply.
+    // Talked over, the reply only ducks; it stops for words that matter
+    // ("stop", the call word, a question A.V.A would answer), not for noise
+    // or someone else talking.
+    final runner = _ref.read(commandRunnerProvider.notifier);
     final player = SpokenReplyPlayer(
       listener: _ref.read(voiceListenerProvider),
       log: _ref.read(consoleLogProvider),
+      interrupts: runner.interruptsSpokenReply,
     );
     await player.play(
       speaker,

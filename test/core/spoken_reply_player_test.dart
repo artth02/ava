@@ -117,7 +117,12 @@ void main() {
     },
   );
 
-  test('on: talking over the reply stops it and is heard', () async {
+  test('on: talking over the reply ducks it, and words that matter stop it', () async {
+    player = SpokenReplyPlayer(
+      listener: listener,
+      tail: const Duration(milliseconds: 50),
+      interrupts: (said) => said == 'ava stop',
+    );
     final done = play(bargeIn: true);
     await _settle();
     mic.emit(_tone(600, rms: 0.05)); // A.V.A, calibrating
@@ -125,36 +130,95 @@ void main() {
     expect(speaker.isPlaying, isTrue);
 
     mic.emit(_tone(200, rms: 0.3)); // the pilot, well over A.V.A
-    expect(await done, ReplyPlayback.interrupted);
-    expect(speaker.stopCount, 1);
-    expect(speaker.isPlaying, isFalse);
-    expect(speaking, [true, false]);
+    await _settle();
+    expect(speaker.volumes, [0.2], reason: 'ducked, not stopped');
+    expect(speaker.isPlaying, isTrue);
     expect(events.whereType<VoiceBargeIn>(), hasLength(1));
-    expect(listener.isGuardingPlayback, isFalse);
 
     // The rest of what the pilot says, then silence: one utterance.
     mic
       ..emit(_tone(500, rms: 0.3))
       ..emit(_tone(900));
-    await _settle();
+    expect(await done, ReplyPlayback.interrupted);
+    expect(speaker.stopCount, 1);
+    expect(speaker.isPlaying, isFalse);
+    expect(speaking, [true, false]);
     expect(transcripts(), ['ava stop']);
     expect(stt.calls, hasLength(1));
+    expect(listener.isGuardingPlayback, isFalse);
   });
 
-  test('on: barge-in is detected well inside 300 ms of capture', () async {
+  test('on: chatter over the reply brings it back to full volume, guarded again', () async {
+    stt = FakeSpeechTranscriber(fallback: 'nice weather today');
+    await listener.dispose();
+    listener = VoiceListener(mic: mic, transcriber: stt, log: ConsoleLog());
+    listener.events.listen(events.add);
+    await listener.start();
+    player = SpokenReplyPlayer(
+      listener: listener,
+      tail: const Duration(milliseconds: 50),
+      interrupts: (said) => said == 'ava stop',
+    );
+    final done = play(bargeIn: true);
+    await _settle();
+    mic.emit(_tone(600, rms: 0.05));
+    await _settle();
+    mic
+      ..emit(_tone(700, rms: 0.3))
+      ..emit(_tone(900));
+    await _settle();
+    expect(transcripts(), ['nice weather today']);
+    expect(speaker.volumes, [0.2, 1.0], reason: 'ducked, then back');
+    expect(speaker.isPlaying, isTrue);
+    expect(speaker.stopCount, 0);
+    expect(listener.isGuardingPlayback, isTrue, reason: 'the rest of the reply is guarded');
+
+    speaker.finishPlayback();
+    expect(await done, ReplyPlayback.finished);
+    expect(speaking, [true, false]);
+  });
+
+  test('on: a bang that never becomes words lets the reply carry on', () async {
+    player = SpokenReplyPlayer(
+      listener: listener,
+      tail: const Duration(milliseconds: 50),
+      interrupts: (_) => true,
+      hearWindow: const Duration(milliseconds: 150),
+    );
+    final done = play(bargeIn: true);
+    await _settle();
+    mic.emit(_tone(600, rms: 0.05));
+    await _settle();
+    mic
+      ..emit(_tone(130, rms: 0.4)) // a short knock: over the gate, too short for the VAD
+      ..emit(_tone(1200)); // the mic keeps streaming: the VAD closes and drops it
+    await Future<void>.delayed(const Duration(milliseconds: 1000));
+    expect(stt.calls, isEmpty);
+    expect(speaker.volumes, [0.2, 1.0]);
+    expect(speaker.isPlaying, isTrue);
+    speaker.finishPlayback();
+    expect(await done, ReplyPlayback.finished);
+    expect(speaker.stopCount, 0);
+  });
+
+  test('on: sound over the reply ducks it well inside 300 ms of capture', () async {
     final done = play(bargeIn: true);
     await _settle();
     mic.emit(_tone(600, rms: 0.05));
     await _settle();
     // The pilot's voice in 10 ms capture chunks: count how much it took.
     var fed = 0;
-    while (speaker.isPlaying && fed < 300) {
+    while (speaker.volumes.isEmpty && fed < 300) {
       mic.emit(_tone(10, rms: 0.3));
       fed += 10;
       await Future<void>.delayed(Duration.zero);
     }
-    expect(await done, ReplyPlayback.interrupted);
+    expect(speaker.volumes, [0.2]);
     expect(fed, lessThanOrEqualTo(150));
+    mic
+      ..emit(_tone(400, rms: 0.3))
+      ..emit(_tone(900));
+    expect(await done, ReplyPlayback.interrupted, reason: 'words, and no rule given: any words stop it');
   });
 
   test('on: room talk while the reply is synthesised does not cancel it',

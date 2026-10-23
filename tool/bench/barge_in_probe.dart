@@ -327,4 +327,7 @@ class _OnStart implements TtsSpeaker {
 
   @override
   Future<void> stop() => inner.stop();
+
+  @override
+  Future<void> setVolume(double volume) => inner.setVolume(volume);
 }

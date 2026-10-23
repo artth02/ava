@@ -251,8 +251,22 @@ state machine both modes go through: with barge-in it calls
 speaker's `onStart` (a `TtsSpeaker.speak` param: called when output actually
 starts, after Kokoro's synthesis or Edge's download), calibrates on A.V.A's
 echo for 500 ms, then fires on 120 ms of audio over `max(0.012, room gate,
-2.5 x echo)`. A barge-in emits `VoiceBargeIn`, hands the onset to the VAD (the
-pilot's words are a normal utterance), and the player calls `speaker.stop()`.
+2.5 x echo)`. A barge-in emits `VoiceBargeIn` and hands the onset to the VAD
+(the pilot's words are a normal utterance). **Sound alone never stops a
+reply: it ducks it, the words decide** (1.89.0). The player lowers the reply
+to `duckVolume` (20%, `TtsSpeaker.setVolume`; the system voice can't change a
+line already speaking) and waits for the transcript (`hearWindow` 2.5 s for
+transcription to start, longer while the VAD still hears the pilot, up to
+`kMaxHeard` 8 s; `transcribeWindow` 4 s once it has). It then asks
+`interrupts` (`CommandRunner.interruptsSpokenReply` → `interruptsReply`,
+`utterance_router.dart`): a stop request opening what was said ("stop",
+"quiet", "never mind", "that's all"; "don't stop me now" isn't one), anything
+with the call word, or a question A.V.A would answer without it (not a quiet
+conversation try, not small talk) calls `speaker.stop()`. Anything else
+(noise, a knock the VAD drops, chatter, a squadmate) brings the volume back
+and guards the rest of the reply again (`guardPlayback` + `playbackStarted`).
+The words are dispatched as usual either way, so a real question is also
+answered.
 Kokoro and Edge `stop()` now end a pending `speak` too (audioplayers'
 `onPlayerComplete` never fires on stop) and skip playback when stopped
 mid-synthesis. No real AEC: `record_windows` ignores `echoCancel`, and only

@@ -240,6 +240,29 @@ void main() {
       expect(find.byType(Tooltip), findsNothing);
     });
 
+    testWidgets('a long value wraps: the table never runs past its balloon', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(700, 900);
+      addTearDown(tester.view.reset);
+      final reply = LoreReply(
+        answer: 'Gladius vs MISC Hull C.',
+        languageTag: 'en-US',
+        mode: LoreReplyMode.template,
+        outcome: LoreOutcome.answered,
+        table: LoreTable(columns: const ['Gladius', 'MISC Hull C'], rows: const [
+          LoreTableRow(label: 'Manufacturer', values: ['Aegis Dynamics', 'Musashi Industrial and Starflight Concern']),
+          LoreTableRow(label: 'Speed', values: ['1,193 m/s', '890 m/s'], best: 0),
+        ]),
+      );
+      await tester.pumpWidget(_bubble(AvaAnswer(question: 'compare', reply: reply)));
+      expect(tester.takeException(), isNull, reason: 'no overflow');
+      final table = tester.getRect(find.byType(LoreTableView));
+      expect(table.right, lessThanOrEqualTo(700));
+      final name = tester.getRect(find.text('Musashi Industrial and Starflight Concern'));
+      expect(name.right, lessThanOrEqualTo(table.right + 0.5));
+      expect(name.height, greaterThan(20), reason: 'it wrapped onto a second line');
+    });
+
     testWidgets('a comparison shows its table under the answer, best value lit', (tester) async {
       await tester.pumpWidget(_bubble(AvaAnswer(question: 'compare', reply: _tableReply())));
       expect(find.text('Gladius vs Arrow: speed 1,193 vs 1,215 m/s.'), findsOneWidget);

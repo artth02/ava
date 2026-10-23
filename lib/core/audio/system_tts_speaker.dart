@@ -108,6 +108,11 @@ class SystemTtsSpeaker implements TtsSpeaker {
     } catch (_) {}
   }
 
+  /// The OS voice takes its volume when a line starts; a line already
+  /// speaking keeps it.
+  @override
+  Future<void> setVolume(double volume) async {}
+
   @override
   Future<void> dispose() => stop();
 

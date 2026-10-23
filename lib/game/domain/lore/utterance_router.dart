@@ -5,6 +5,7 @@ library;
 
 import '../../../core/text/normalize.dart';
 import '../../../domain/request_frame.dart';
+import '../../../domain/small_talk.dart';
 import '../intent_catalog.dart';
 import '../usecases/execute_voice_command.dart';
 import '../utterance_outcome.dart';
@@ -138,6 +139,29 @@ Route? routeUnaddressed({
   if (questionShaped) return const LoreRoute(quiet: true);
   return null;
 }
+
+/// "Stop", "quiet", "never mind", "hold on": a request to stop talking, opening
+/// what was said ("don't stop me now" is not one).
+final _hushWords = RegExp(
+    r"^\W*(?:(?:ok|okay|ava|a v a|hey)\W+)?(?:stop|quiet|silence|enough|hush|shut up|hold on|wait|"
+    r"that s enough|that is enough|be quiet|stop talking|never ?mind|cancel|forget it)\b");
+
+/// Whether what the pilot said while A.V.A was speaking should stop the
+/// reply (`SpokenReplyPlayer.interrupts`): a request to stop ("stop", "never
+/// mind", "that's all"), anything said with the call word ([addressed]: a
+/// command or a question for A.V.A), or a question A.V.A would answer
+/// without it ([answeredUnaddressed], from [routeUnaddressed]). Anything
+/// else (chatter, a squadmate on comms, noise the speech engine made words
+/// of) lets the reply carry on.
+bool interruptsReply(
+  String text, {
+  required bool addressed,
+  required bool answeredUnaddressed,
+}) =>
+    _hushWords.hasMatch(normalizeName(text)) ||
+    (smallTalkOf(text)?.endsConversation ?? false) ||
+    addressed ||
+    answeredUnaddressed;
 
 /// Second-chance routing, after a [CommandRoute] attempt came back
 /// unrecognised — a misheard question ("what's my ship's cargo") can look

@@ -36,5 +36,10 @@ abstract interface class TtsSpeaker {
   /// nothing, one playing ends now.
   Future<void> stop();
 
+  /// Change the volume (0..1) of the line playing now, without stopping it
+  /// (lowered while the pilot may be talking over it). Engines that can only
+  /// set a volume before speaking ignore it.
+  Future<void> setVolume(double volume);
+
   Future<void> dispose();
 }
