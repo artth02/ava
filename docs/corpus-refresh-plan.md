@@ -58,6 +58,14 @@ mode and reuses unchanged embeddings. Not done: HTTP revalidation in stage 1
 
 ### Phase 2: an automatic quality gate
 
+**Built (1.91.0)**: `tool/lore/check_corpus.dart`, run by
+`refresh_corpus.ps1` after every build; rules in `corpus_gate.dart`. It
+compares with `build/corpus/last-good/` (the last build that passed), writes
+`report.md`, `questions.txt`, `audit.txt` and `sim.json`, and exits 1 on a
+stop. `-AcceptShrink items` lets a real removal through; `-Install` only
+installs a passing build. Tried on real data: a pass, and a forged
+299 → 41 ships stopped with the baseline untouched.
+
 Every build is checked before it can be used:
 
 - The checks we already run by hand, run by the script: the integrity check

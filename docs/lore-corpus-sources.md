@@ -313,6 +313,25 @@ only what it changed; another model re-embeds everything. Stage 2 runs in
 and never overwrites your Release `ava.exe`. `-ModelRoot` points it at a
 folder holding `embedding/` (default: the app's data folder).
 
+**Every build goes through the quality gate** (`tool/lore/check_corpus.dart`,
+rules in `corpus_gate.dart`; `-SkipChecks` skips it for parser work). It
+compares the build with the last one that passed (`build/corpus/last-good/`)
+and stops (exit 1, nothing installed) when a source looks broken:
+
+| Check | Stops when |
+|---|---|
+| Integrity | stage 1 already refuses a dangling reference |
+| Question corpus against the new DB | any case fails (`questions.txt`) |
+| Shrink limits (`kShrinkLimits`) | ships, items, commodities or places drop more than 5%; blueprints or missions 10%; shop prices 15%; any table empty |
+| Loadout simulator (`sim_check.dart --json`, `sim.json`) | a stat matches a share of ships more than 2 points smaller |
+| Audit (`audit.txt`) | never: coverage and names, for reading |
+
+Growth never stops a build. When a patch really did remove that much, rerun
+with `-AcceptShrink items` (comma-separated tables): the report records it.
+`report.md` says passed or stopped and why, the game version against the
+last good one, the rows per table with the change, and the simulator's
+matches. A passing build becomes the last good one.
+
 Or run the stages separately:
 
 ```bash

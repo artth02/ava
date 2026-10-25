@@ -27,6 +27,15 @@ docs/lore-corpus-sources.md and docs/corpus-refresh-plan.md.
   -SkipFetch        reuse <Out>/normalized.json instead of fetching again
   -Cache <dir>      stage 1 reuses saved responses (parser work only, never a
                     release)
+  -AcceptShrink <t> tables a patch really did shrink past their limit
+                    ("items,ships"): reported, not stopped on
+  -SkipChecks       skip the quality gate (parser work only)
+
+Every build then goes through the quality gate (tool/lore/check_corpus.dart):
+the question corpus against the new database, shrink limits per table and
+the loadout simulator, compared with the last build that passed. It writes
+<Out>/report.md and stops (exit 1) on anything that means a source changed
+shape; -Install only installs a build that passed.
 
 tool/release.sh windows bundles <Out>/universe.sqlite when it's there.
 #>
@@ -35,7 +44,9 @@ param(
   [string]$ModelRoot = (Join-Path $env:APPDATA 'com.ava\ava'),
   [switch]$Install,
   [switch]$SkipFetch,
-  [string]$Cache = ''
+  [string]$Cache = '',
+  [string]$AcceptShrink = '',
+  [switch]$SkipChecks
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..\..')
@@ -73,6 +84,18 @@ if (-not (Test-Path $db) -or -not (Test-Path $manifestPath)) {
 }
 $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
 
+if ($SkipChecks) {
+  Write-Host '==> quality gate skipped (-SkipChecks)' -ForegroundColor Yellow
+} else {
+  Write-Host '==> quality gate...' -ForegroundColor Cyan
+  $checkArgs = @('run', 'tool/lore/check_corpus.dart', '--dir', $Out)
+  if ($AcceptShrink -ne '') { $checkArgs += @('--accept-shrink', $AcceptShrink) }
+  & dart @checkArgs
+  if ($LASTEXITCODE -ne 0) {
+    throw "the quality gate stopped this build: see $(Join-Path $Out 'report.md')"
+  }
+}
+
 if ($Install) {
   $target = Join-Path $env:APPDATA 'com.ava\ava\universe'
   New-Item -ItemType Directory -Force $target | Out-Null
@@ -83,3 +106,4 @@ if ($Install) {
 Write-Host ("==> corpus built: game {0}, {1:N0} bytes, {2} chunks embedded, {3} kept from the last build" -f `
   $manifest.gameVersion, $manifest.bytes, $manifest.chunksEmbedded, $manifest.chunksReused) -ForegroundColor Green
 Write-Host "    $db"
+if (-not $SkipChecks) { Write-Host "    $(Join-Path $Out 'report.md')" }
