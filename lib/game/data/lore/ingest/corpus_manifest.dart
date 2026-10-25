@@ -7,10 +7,8 @@ library;
 /// Bumped on any ingest/schema shape change (not on a routine data refresh).
 const int kCorpusVersion = 10;
 
-/// Star Citizen LIVE version this corpus targets, for display and staleness
-/// checks. Best-effort — set to whatever `version`/`game_version` the API
-/// responses report at fetch time.
-const String kGameVersion = '4.10.0';
+// The game version a corpus holds is read from the API at fetch time
+// (`gameVersionOf`, `corpus_build.dart`), never set by hand.
 
 /// `api.star-citizen.wiki` (`StarCitizenWiki/API`) — build-time only, never
 /// called by the running app. It states no license for the data it serves

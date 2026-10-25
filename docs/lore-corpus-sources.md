@@ -282,11 +282,38 @@ stage 1 always runs again after an ingest change.
 ## Refreshing the corpus
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1            # build into build/corpus
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 -Install   # and use it in the app on this PC
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 -SkipFetch # stage 2 only, on the last fetch
 ```
 
-Runs both stages in order and stops on the first failure. Or run them
-separately:
+Runs both stages in order and stops on the first failure. Everything goes
+into **`build/corpus/`** (gitignored), never the app's data folder unless
+you pass `-Install`:
+
+| File | What |
+|---|---|
+| `normalized.json` | stage 1's output |
+| `universe.sqlite` | the database |
+| `corpus.json` | what the build is (`CorpusBuildManifest`, `corpus_build.dart`): the game version the API reported, corpus and schema versions, rows per table, size and SHA-256, the embedding model's hash, chunks embedded and reused |
+| `universe.previous.sqlite`, `corpus.previous.json` | the build before this one |
+
+**The game version is read from the API**, never set by hand: every vehicle
+and item record carries `"version": "4.10.1-LIVE.…"`, and stage 1 keeps the
+build most of them name (`gameVersionOf`). No version found fails the run:
+the API changed shape.
+
+**Only changed text is embedded again.** Stage 2 keeps the last build as
+`universe.previous.sqlite` and reuses the embedding of every chunk whose
+title and body are unchanged (`embeddingKey`, a SHA-256 of the text),
+provided it was made with the same model (a hash of the model files, stored
+as `embeddingModel` in the file and the manifest). A small patch re-embeds
+only what it changed; another model re-embeds everything. Stage 2 runs in
+**profile** mode, so its build lands in `build/windows/x64/runner/Profile`
+and never overwrites your Release `ava.exe`. `-ModelRoot` points it at a
+folder holding `embedding/` (default: the app's data folder).
+
+Or run the stages separately:
 
 ```bash
 dart run tool/lore/fetch_sources.dart [--out tool/lore/out] [--cache tool/lore/cache]
@@ -299,20 +326,25 @@ keeps every response on disk and reads a request made before back from it
 half-hour download. A release refresh doesn't pass it. Then:
 
 ```bash
-flutter run -d windows --release -t tool/lore/build_universe_db.dart
+flutter run -d windows --profile -t tool/lore/build_universe_db.dart \
+  --dart-define=AVA_LORE_IN=build/corpus/normalized.json \
+  --dart-define=AVA_CORPUS_OUT=build/corpus \
+  --dart-define=AVA_MODEL_ROOT=path/to/folder-holding-embedding
 ```
 
 Stage 2 is a Flutter entrypoint (needs the ONNX platform channel), not `dart
-run`. It embeds every chunk with the same on-device model the app uses for
-intent classification (fails loud if `<app-support>/embedding/` is empty —
-install it from Voice settings first), and writes the whole corpus —
-structured tables and embeddings together — to
-`<app-support>/universe/universe.sqlite`, replacing any file already there.
+run`. It embeds every changed chunk with the same on-device model the app
+uses for intent classification (fails loud if the model folder is empty),
+and writes the whole corpus — structured tables and embeddings together —
+plus `corpus.json`. With no `AVA_CORPUS_OUT` it writes
+`<app-support>/universe/universe.sqlite`, as it always did.
 
-**Ships in the installer.** `tool/release.sh windows` copies whatever sits at
-`<app-support>/universe/universe.sqlite` into the Release folder as a loose
-`universe.sqlite` next to `ava.exe` before zipping/packaging (a warning, not a
-failure, if nothing's there — run this refresh first). `placeCorpus`
+**Ships in the installer.** `tool/release.sh windows` copies
+`build/corpus/universe.sqlite` (when `corpus.json` is next to it, naming the
+game version in the log) into the Release folder as a loose
+`universe.sqlite` next to `ava.exe` before zipping/packaging; with no build
+there it falls back to the app's own copy, with a warning that its version
+isn't recorded (and only warns if there's none at all). `placeCorpus`
 (`universe_db_locator.dart`) copies that bundled copy into
 `<app-support>/universe/universe.sqlite` when nothing is placed **or** the
 placed corpus has an older schema than the bundled one, so an app update that

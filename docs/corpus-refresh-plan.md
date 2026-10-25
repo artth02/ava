@@ -32,6 +32,11 @@ sources, never from guessing, and a bad refresh can never replace a good one.
 
 ### Phase 1: one reproducible build, off the dev's machine
 
+**Built (1.90.0)**: `refresh_corpus.ps1` writes `build/corpus/` with
+`corpus.json`; the game version comes from the API; stage 2 runs in profile
+mode and reuses unchanged embeddings. Not done: HTTP revalidation in stage 1
+(every run still downloads everything, about 1,350 requests).
+
 - **One entry point**: `tool/lore/refresh_corpus.ps1 -Out build/corpus/`. It
   writes to a build folder instead of `%APPDATA%`, and takes the embedding
   model path as an argument instead of reading the app's install.

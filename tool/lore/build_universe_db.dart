@@ -3,13 +3,27 @@
 /// inside a running Flutter engine (stage 1, `fetch_sources.dart`, stays pure
 /// Dart for the same reason it can't load this).
 ///
-///   flutter run -d windows --release -t tool/lore/build_universe_db.dart
-///   flutter run -d windows --release -t tool/lore/build_universe_db.dart --dart-define=AVA_LORE_IN=tool/lore/out/normalized.json
+///   powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1   # the usual way
+///   flutter run -d windows --profile -t tool/lore/build_universe_db.dart \
+///     --dart-define=AVA_LORE_IN=build/corpus/normalized.json \
+///     --dart-define=AVA_CORPUS_OUT=build/corpus \
+///     --dart-define=AVA_MODEL_ROOT=path/to/folder-holding-embedding
 ///
 /// Reads stage 1's `normalized.json`, embeds every chunk's text with the same
 /// on-device model the app uses for intent classification, and writes
-/// `<app-support>/universe/universe.sqlite` — structured tables and
-/// embeddings in the same file, one transaction. See
+/// `universe.sqlite` (structured tables and embeddings in one file, one
+/// transaction) and `corpus.json` (what the build is: `CorpusBuildManifest`).
+///
+/// - `AVA_CORPUS_OUT`: where to write. Unset: the app's own
+///   `<app-support>/universe/` (the old behaviour).
+/// - `AVA_MODEL_ROOT`: a folder holding `embedding/`. Unset: the app's data
+///   folder, where Voice settings installs it.
+/// - The file already there is kept as `universe.previous.sqlite`, and every
+///   chunk whose text is unchanged keeps its embedding from it (same model
+///   only): a patch that changes a few chunks embeds only those.
+///
+/// `--profile` builds into `build/windows/x64/runner/Profile`, so the
+/// builder never overwrites your Release `ava.exe`. See
 /// `docs/lore-corpus-sources.md` for the end-to-end refresh workflow.
 library;
 
@@ -19,7 +33,9 @@ import 'dart:io';
 import 'package:ava/core/ml/text_embedder.dart';
 import 'package:ava/game/data/db/database.dart';
 import 'package:ava/game/data/db/universe_db_locator.dart';
+import 'package:ava/game/data/lore/ingest/corpus_build.dart';
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
+import 'package:crypto/crypto.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart' show ImageDraft;
 import 'package:ava/game/domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 import 'package:ava/game/domain/lore/measure.dart';
@@ -28,6 +44,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 const _defaultIn = 'tool/lore/out/normalized.json';
 const _embedBatchSize = 64;
@@ -133,9 +150,62 @@ EntityAttributesCompanion _attributeRow(Map<String, dynamic> a) {
   );
 }
 
+/// A hash of the embedding model's files: embeddings are only reused from a
+/// build made with the very same model.
+String _modelHash(String modelRoot) {
+  final dir = Directory(OnnxTextEmbedder.modelDir(modelRoot));
+  final files = dir.listSync().whereType<File>().toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+  final perFile = [
+    for (final f in files) '${p.basename(f.path)}:${sha256.convert(f.readAsBytesSync())}',
+  ];
+  return sha256.convert(utf8.encode(perFile.join('|'))).toString();
+}
+
+/// The previous build's embeddings by [embeddingKey], when it was made with
+/// [modelHash] at this many dimensions; empty otherwise (no previous file,
+/// another model, another layout). Read-only, whatever its schema.
+Map<String, Uint8List> _reusable(String path, String modelHash, void Function(String) log) {
+  if (!File(path).existsSync()) return const {};
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    String? meta(String key) {
+      final rows = db.select('SELECT value FROM corpus_meta_table WHERE key = ?', [key]);
+      return rows.isEmpty ? null : rows.first['value'] as String;
+    }
+
+    if (meta('embeddingModel') != modelHash ||
+        meta('embeddingDimensions') != '${TextEmbedder.dimensions}') {
+      log('previous build used another embedding model: embedding everything');
+      return const {};
+    }
+    return {
+      for (final r in db.select('SELECT title, body, embedding FROM lore_chunks'))
+        embeddingKey(r['title'] as String, r['body'] as String): r['embedding'] as Uint8List,
+    };
+  } on SqliteException catch (e) {
+    log('previous build unreadable ($e): embedding everything');
+    return const {};
+  } finally {
+    db.close();
+  }
+}
+
+/// Rows per table of the file just written, for `corpus.json`.
+Future<Map<String, int>> _counts(UniverseDatabase db) async {
+  final out = <String, int>{};
+  for (final t in db.allTables) {
+    final row = await db.customSelect('SELECT COUNT(*) AS n FROM ${t.actualTableName}').getSingle();
+    out[t.actualTableName] = row.read<int>('n');
+  }
+  return out;
+}
+
 Future<void> _build(void Function(String) log) async {
   const inPath =
       String.fromEnvironment('AVA_LORE_IN', defaultValue: _defaultIn);
+  const outArg = String.fromEnvironment('AVA_CORPUS_OUT');
+  const modelArg = String.fromEnvironment('AVA_MODEL_ROOT');
   final inFile = File(inPath);
   if (!inFile.existsSync()) {
     throw StateError(
@@ -143,10 +213,11 @@ Future<void> _build(void Function(String) log) async {
   }
 
   final appSupport = (await getApplicationSupportDirectory()).path;
-  if (!OnnxTextEmbedder.isInstalled(appSupport)) {
+  final modelRoot = modelArg.isEmpty ? appSupport : modelArg;
+  if (!OnnxTextEmbedder.isInstalled(modelRoot)) {
     throw StateError(
-        'No embedding model at ${OnnxTextEmbedder.modelDir(appSupport)} — '
-        'run the app once and download it from Voice settings first.');
+        'No embedding model at ${OnnxTextEmbedder.modelDir(modelRoot)} — '
+        '${modelArg.isEmpty ? 'run the app once and download it from Voice settings first' : 'AVA_MODEL_ROOT must hold an embedding/ folder'}.');
   }
 
   log('reading $inPath...');
@@ -155,37 +226,62 @@ Future<void> _build(void Function(String) log) async {
     throw StateError('$inPath is corpus v${json['corpusVersion']}, this builder writes '
         'v$kCorpusVersion — rerun `dart run tool/lore/fetch_sources.dart` first.');
   }
+  final gameVersion = json['gameVersion'] as String?;
+  if (gameVersion == null || gameVersionOf([{'version': gameVersion}]) == null) {
+    throw StateError('$inPath has no game version ("$gameVersion"): rerun stage 1, which '
+        'reads it from the API.');
+  }
   List<Map<String, dynamic>> listOf(String key) =>
       (json[key] as List).cast<Map<String, dynamic>>();
 
-  log('loading embedding model...');
-  final embedder = await OnnxTextEmbedder.load(appSupport);
-
-  final dbPath = universeDbPath(appSupport);
+  final dbPath = outArg.isEmpty ? universeDbPath(appSupport) : p.join(outArg, 'universe.sqlite');
   Directory(p.dirname(dbPath)).createSync(recursive: true);
   final dbFile = File(dbPath);
-  if (dbFile.existsSync()) dbFile.deleteSync();
+  final previousPath = p.join(p.dirname(dbPath), 'universe.previous.sqlite');
+  if (dbFile.existsSync()) {
+    final previous = File(previousPath);
+    if (previous.existsSync()) previous.deleteSync();
+    dbFile.renameSync(previousPath);
+  }
+
+  log('hashing the embedding model...');
+  final modelHash = _modelHash(modelRoot);
+  final reusable = _reusable(previousPath, modelHash, log);
+
+  log('loading embedding model...');
+  final embedder = await OnnxTextEmbedder.load(modelRoot);
   final db = UniverseDatabase(NativeDatabase(dbFile));
 
   try {
     final chunks = listOf('chunks');
-    log('embedding ${chunks.length} chunks (batches of $_embedBatchSize)...');
-    final embeddings = <Uint8List>[];
-    for (var i = 0; i < chunks.length; i += _embedBatchSize) {
-      final slice = chunks.skip(i).take(_embedBatchSize);
+    final embeddings = List<Uint8List?>.filled(chunks.length, null);
+    final toEmbed = <int>[];
+    for (var i = 0; i < chunks.length; i++) {
+      final kept = reusable[embeddingKey(chunks[i]['title'] as String, chunks[i]['body'] as String)];
+      if (kept != null) {
+        embeddings[i] = kept;
+      } else {
+        toEmbed.add(i);
+      }
+    }
+    log('embedding ${toEmbed.length} of ${chunks.length} chunks '
+        '(${chunks.length - toEmbed.length} unchanged, kept from the last build; '
+        'batches of $_embedBatchSize)...');
+    for (var b = 0; b < toEmbed.length; b += _embedBatchSize) {
+      final slice = toEmbed.skip(b).take(_embedBatchSize).toList();
       final texts = [
-        for (final c in slice) '${c['title']}\n\n${c['body']}',
+        for (final i in slice) '${chunks[i]['title']}\n\n${chunks[i]['body']}',
       ];
       final vectors = await embedder.embedBatch(texts);
-      for (final v in vectors) {
+      for (final (k, v) in vectors.indexed) {
         if (v.length != TextEmbedder.dimensions) {
           throw StateError(
               'Embedder returned ${v.length}-dim vectors, expected '
               '${TextEmbedder.dimensions} — wrong model installed?');
         }
-        embeddings.add(v.buffer.asUint8List());
+        embeddings[slice[k]] = v.buffer.asUint8List();
       }
-      log('  ...${embeddings.length}/${chunks.length}');
+      log('  ...${b + slice.length}/${toEmbed.length}');
     }
 
     log('writing structured tables...');
@@ -407,7 +503,7 @@ Future<void> _build(void Function(String) log) async {
               body: chunks[i]['body'] as String,
               sourceRef: chunks[i]['sourceRef'] as String,
               license: chunks[i]['license'] as String,
-              embedding: embeddings[i],
+              embedding: embeddings[i]!,
             ),
         ],
       );
@@ -417,7 +513,9 @@ Future<void> _build(void Function(String) log) async {
           CorpusMetaTableCompanion.insert(
               key: 'corpusVersion', value: '$kCorpusVersion'),
           CorpusMetaTableCompanion.insert(
-              key: 'gameVersion', value: kGameVersion),
+              key: 'gameVersion', value: gameVersion),
+          CorpusMetaTableCompanion.insert(
+              key: 'embeddingModel', value: modelHash),
           CorpusMetaTableCompanion.insert(
               key: 'sourceBuiltAt', value: json['builtAt'] as String),
           CorpusMetaTableCompanion.insert(
@@ -440,14 +538,41 @@ Future<void> _build(void Function(String) log) async {
 
     log('vacuuming...');
     await db.customStatement('VACUUM');
+    final counts = await _counts(db);
+    await db.close();
 
-    log('wrote $dbPath (${chunks.length} chunks, '
+    final bytes = dbFile.readAsBytesSync();
+    final manifest = CorpusBuildManifest(
+      corpusVersion: kCorpusVersion,
+      schemaVersion: UniverseDatabase.kSchemaVersion,
+      gameVersion: gameVersion,
+      sourceBuiltAt: DateTime.parse(json['builtAt'] as String),
+      dbBuiltAt: DateTime.now().toUtc(),
+      embeddingModel: modelHash,
+      counts: counts,
+      bytes: bytes.length,
+      sha256: sha256.convert(bytes).toString(),
+      chunksEmbedded: toEmbed.length,
+      chunksReused: chunks.length - toEmbed.length,
+    );
+    final manifestFile = File(p.join(p.dirname(dbPath), 'corpus.json'));
+    final previousManifest = File(p.join(p.dirname(dbPath), 'corpus.previous.json'));
+    if (manifestFile.existsSync()) {
+      if (previousManifest.existsSync()) previousManifest.deleteSync();
+      manifestFile.renameSync(previousManifest.path);
+    }
+    manifestFile.writeAsStringSync(manifest.encode());
+
+    log('wrote $dbPath (game ${manifest.gameVersion}, ${chunks.length} chunks, '
         '${listOf('items').length} items, ${listOf('ships').length} ships, '
         '${listOf('ports').length} ports, '
         '${listOf('attributes').length} attributes, '
         '${listOf('images').length} image links, '
         '${listOf('blueprints').length} blueprints, ${listOf('blueprintDrops').length} blueprint drops, '
-        '${listOf('commodities').length} commodities)');
+        '${listOf('commodities').length} commodities) and ${manifestFile.path}');
+    // Writing into the app's own folder (no AVA_CORPUS_OUT): no previous
+    // copy left behind there.
+    if (outArg.isEmpty && File(previousPath).existsSync()) File(previousPath).deleteSync();
   } finally {
     await embedder.dispose();
     await db.close();
