@@ -127,7 +127,9 @@ const Map<DependencyId, ManifestEntry> kManifest = {
     shared: [
       RemoteArtifact(
         url: '$_hfEmbed/onnx/model_quantized.onnx',
-        destName: 'model.onnx',
+        // The name OnnxTextEmbedder looks for first (it reads an older
+        // install's model.onnx too).
+        destName: 'model_quantized.onnx',
         sizeBytes: 23 * 1024 * 1024,
       ),
       RemoteArtifact(url: '$_hfEmbed/vocab.txt', destName: 'vocab.txt'),

@@ -332,6 +332,16 @@ with `-AcceptShrink items` (comma-separated tables): the report records it.
 last good one, the rows per table with the change, and the simulator's
 matches. A passing build becomes the last good one.
 
+**In CI** (`.github/workflows/corpus.yml`): a daily check compares the game
+version the API serves (`vehicles?page[size]=1`, `data[0].version`) with the
+latest `corpus-*` GitHub Release; a new version builds on a Windows runner
+with the last release as the baseline, and publishes a passing build as
+`corpus-<game version>-<date>` (`universe.sqlite`, `corpus.json`,
+`report.md`, `sim.json`) or opens an issue with the report. The schedule is
+off until the repository variable `CORPUS_AUTO` is `true`; a manual run
+(with "force", or `accept_shrink`) works any time. `release.yml` bundles the
+latest corpus release into the Windows installer.
+
 Or run the stages separately:
 
 ```bash

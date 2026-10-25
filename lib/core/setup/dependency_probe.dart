@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import '../audio/kokoro_synth.dart' show KokoroModelFiles;
 import '../audio/stt_model.dart';
 import '../audio/whisper_model.dart';
+import '../ml/text_embedder.dart' show OnnxTextEmbedder;
 import 'artifact_manifest.dart';
 import 'dependency.dart';
 
@@ -109,7 +110,10 @@ class DiskDependencyProbe implements DependencyProbe {
       case DependencyId.kokoroVoices:
         return KokoroModelFiles.locate(p.join(await _appSupport(), 'kokoro')) !=
             null;
+      // Whichever weights file the embedder reads (`model_quantized.onnx`,
+      // or an older install's `model.onnx`).
       case DependencyId.embeddingModel:
+        return OnnxTextEmbedder.isInstalled(await _appSupport());
       case DependencyId.llamaBinary:
       case DependencyId.loreModelFast:
       case DependencyId.loreModelQuality:

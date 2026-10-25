@@ -97,6 +97,19 @@ Every build is checked before it can be used:
 
 ### Phase 3: refresh on a schedule, publish the result
 
+**Built (1.92.0), not yet run**: `.github/workflows/corpus.yml`. A daily
+`check` job asks the API for its game version (one request, the list
+endpoint's first vehicle) and compares it with the latest `corpus-*`
+release; a new version (or a manual run with "force") starts `build` on a
+Windows runner: the app's own embedding model, the last published corpus as
+the baseline, `refresh_corpus.ps1`, then a release (`--latest=false`, so app
+releases stay "latest") or, when the gate stops it, an issue with the
+report. `release.yml` bundles the latest corpus release into the Windows
+installer. **The schedule only runs once the repository variable
+`CORPUS_AUTO` is `true`**: set it after telling the wiki maintainers. A
+manual run works any time, but GitHub only offers it once the workflow file
+is on the default branch.
+
 - **Decided (2026-10-25): refresh when the game version changes**, plus by
   hand. A small daily check (a few seconds on a cheap Linux runner) asks the
   API which game version it reports; only a new version starts the full

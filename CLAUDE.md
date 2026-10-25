@@ -39,7 +39,8 @@ flutter run -d windows --dart-define=AVA_FRAME_STATS=true   # prints frames/seco
 tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only builds); windows = zip + Setup.exe (Inno Setup 6, installer/ava.iss)
 powershell -ExecutionPolicy Bypass -File tool/smoke_installer.ps1 -Setup <setup.exe> -Version x.y.z -KeepData   # install/uninstall check; the real uninstaller deletes %APPDATA%\com.ava\ava
 powershell -ExecutionPolicy Bypass -File tool/make_windows_icon.ps1   # app_icon.ico ← assets/branding/ava_logo.png
-# cross-platform bundles: push a vX.Y.Z tag → .github/workflows/release.yml
+# cross-platform bundles: push a vX.Y.Z tag → .github/workflows/release.yml (the Windows installer bundles the latest corpus-* release)
+# game database in CI: .github/workflows/corpus.yml, daily check of the game version the API serves, a new one builds + gates + publishes a corpus-<version>-<date> release (or opens an issue); scheduled runs need the repo variable CORPUS_AUTO=true, a manual run (force, accept_shrink) always works
 # product site: site/ (static HTML, no build; index.html + how-it-works.html, fonts and screenshots in site/assets) → GitHub Pages via .github/workflows/pages.yml on a push to master (the default branch) that touches site/ (repo setting: Pages source = GitHub Actions); preview by opening site/index.html
 ```
 

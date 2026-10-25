@@ -150,16 +150,14 @@ EntityAttributesCompanion _attributeRow(Map<String, dynamic> a) {
   );
 }
 
-/// A hash of the embedding model's files: embeddings are only reused from a
-/// build made with the very same model.
+/// A hash of the files the embedder reads (weights and vocabulary, by
+/// content, not name): embeddings are only reused from a build made with the
+/// very same model. Nothing else in the folder counts: the app keeps its own
+/// command-anchor cache there.
 String _modelHash(String modelRoot) {
-  final dir = Directory(OnnxTextEmbedder.modelDir(modelRoot));
-  final files = dir.listSync().whereType<File>().toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
-  final perFile = [
-    for (final f in files) '${p.basename(f.path)}:${sha256.convert(f.readAsBytesSync())}',
-  ];
-  return sha256.convert(utf8.encode(perFile.join('|'))).toString();
+  final files = OnnxTextEmbedder.modelFiles(modelRoot)!;
+  final parts = [for (final f in [files.model, files.vocab]) '${sha256.convert(f.readAsBytesSync())}'];
+  return sha256.convert(utf8.encode(parts.join('|'))).toString();
 }
 
 /// The previous build's embeddings by [embeddingKey], when it was made with
