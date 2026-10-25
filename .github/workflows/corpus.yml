@@ -34,6 +34,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: write  # starts pages.yml after publishing
 
 concurrency:
   group: corpus
@@ -138,6 +139,8 @@ jobs:
             build/corpus/universe.sqlite build/corpus/corpus.json build/corpus/report.md build/corpus/sim.json \
             --title "Game data $version" --notes-file build/corpus/report.md --latest=false
           echo "Published **$tag**" >> "$GITHUB_STEP_SUMMARY"
+          # Puts it on the site, where the app's "Check for updates" finds it.
+          gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref master
 
       - name: Keep the report
         if: always()

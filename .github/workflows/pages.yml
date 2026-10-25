@@ -1,8 +1,9 @@
 name: pages
 
 # Publishes site/ (the product page and "How it works") to GitHub Pages. Plain
-# static files: no build step, no Jekyll. Runs when master changes the site, or by
-# hand. One-time repo setting: Settings > Pages > Source = "GitHub Actions".
+# static files: no build step, no Jekyll. Runs when master changes the site, when
+# the corpus workflow publishes new game data (it starts this one), or by hand.
+# One-time repo setting: Settings > Pages > Source = "GitHub Actions".
 on:
   push:
     branches: [master]
@@ -29,6 +30,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # The latest game data the corpus workflow published, at data/ on the
+      # site: what the app's "Check for updates" reads (corpus_update.dart).
+      # The repository is private; the site isn't. No release yet: no data/.
+      - name: Latest published game data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+            --jq '[.[].tagName | select(startswith("corpus-"))][0] // ""')
+          if [ -z "$tag" ]; then echo "No corpus release yet"; exit 0; fi
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p universe.sqlite -p corpus.json -D site/data
+          echo "Game data: **$tag**" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

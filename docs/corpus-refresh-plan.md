@@ -137,6 +137,21 @@ is on the default branch.
   downloads, it's pilot-initiated. Automatic checks were considered (opt-in or
   on by default) and not chosen.
 
+**Built (1.93.0), not yet run against the live site**:
+`lib/game/data/lore/corpus_update.dart` (`CorpusUpdater`, `judgeUpdate`) and
+`CorpusUpdateController` (`lore_providers.dart`), a row in the Lore card.
+The repository is private, so the data is served from the product site
+(GitHub Pages, public): `pages.yml` copies the latest `corpus-*` release's
+`universe.sqlite` and `corpus.json` to `site/data/`, and `corpus.yml` starts
+`pages.yml` after each publish. The app reads `data/corpus.json`; a build of
+another schema is "update A.V.A first" (newer) or nothing (older); another
+game version or a later build of the same one is offered with its size. The
+download streams to `universe.download.part` with its own SHA-256 and size
+check (not `HttpDependencyInstaller`: one known file, no archive, and the
+check is against the manifest, not `kManifest`), the open database is closed,
+the old file becomes `universe.previous.sqlite` and every lore provider
+reloads. "Restore previous" swaps the two, so it can be undone too.
+
 ## Order, and what each phase buys
 
 | Phase | Effort (rough) | Buys |

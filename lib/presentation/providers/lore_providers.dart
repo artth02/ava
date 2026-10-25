@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/llm/chat_completion_client.dart';
@@ -17,6 +18,7 @@ import '../../core/setup/dependency_probe.dart';
 import '../../domain/reply_language.dart';
 import '../../game/data/db/database.dart';
 import '../../game/data/db/universe_db_locator.dart';
+import '../../game/data/lore/corpus_update.dart';
 import '../../game/data/lore/drift_lore_repository.dart';
 import '../../game/data/lore/lazy_llm_synthesizer.dart';
 import '../../game/data/lore/llm_lore_polisher.dart';
@@ -187,6 +189,112 @@ final corpusMetaProvider = FutureProvider<Map<String, String>?>((ref) async {
   final repo = await ref.watch(loreRepositoryProvider.future);
   return repo?.corpusMeta();
 });
+
+/// Fetches newer game data from the site, only when asked
+/// ([CorpusUpdateController]); never checks on its own.
+final corpusUpdaterProvider = FutureProvider<CorpusUpdater>((ref) async {
+  final dir = (await getApplicationSupportDirectory()).path;
+  final updater = CorpusUpdater(
+    universeDir: p.dirname(universeDbPath(dir)),
+    appSchemaVersion: UniverseDatabase.kSchemaVersion,
+  );
+  ref.onDispose(updater.close);
+  return updater;
+});
+
+/// Where "Check for updates" stands.
+sealed class CorpusUpdateStatus {
+  const CorpusUpdateStatus();
+}
+
+class CorpusUpdateIdle extends CorpusUpdateStatus {
+  const CorpusUpdateIdle();
+}
+
+class CorpusUpdateChecking extends CorpusUpdateStatus {
+  const CorpusUpdateChecking();
+}
+
+/// The check's answer ([CorpusUpdateCheck]).
+class CorpusUpdateChecked extends CorpusUpdateStatus {
+  const CorpusUpdateChecked(this.result);
+  final CorpusUpdateCheck result;
+}
+
+class CorpusUpdateDownloading extends CorpusUpdateStatus {
+  const CorpusUpdateDownloading(this.received, this.total);
+  final int received;
+  final int total;
+}
+
+/// Swapped in: [restored] when it was "Restore previous".
+class CorpusUpdateInstalled extends CorpusUpdateStatus {
+  const CorpusUpdateInstalled({this.version, this.restored = false});
+  final String? version;
+  final bool restored;
+}
+
+class CorpusUpdateFailed extends CorpusUpdateStatus {
+  const CorpusUpdateFailed(this.reason);
+  final String reason;
+}
+
+final corpusUpdateProvider =
+    NotifierProvider<CorpusUpdateController, CorpusUpdateStatus>(CorpusUpdateController.new);
+
+/// "Check for updates" in the Lore card: check, then on the pilot's word
+/// download, verify and swap in the new database (the old one kept for
+/// "Restore previous"). The open database is closed before its file moves
+/// (Windows won't move an open file) and every lore provider reloads after.
+class CorpusUpdateController extends Notifier<CorpusUpdateStatus> {
+  @override
+  CorpusUpdateStatus build() => const CorpusUpdateIdle();
+
+  Future<void> check() async {
+    state = const CorpusUpdateChecking();
+    final updater = await ref.read(corpusUpdaterProvider.future);
+    final db = await ref.read(universeDbProvider.future);
+    state = CorpusUpdateChecked(await updater.check(installed: await db?.corpusMeta()));
+  }
+
+  /// Installs what the last check found; does nothing otherwise.
+  Future<void> install() async {
+    final s = state;
+    if (s is! CorpusUpdateChecked || s.result is! CorpusUpdateAvailable) return;
+    final latest = (s.result as CorpusUpdateAvailable).latest;
+    final updater = await ref.read(corpusUpdaterProvider.future);
+    try {
+      state = CorpusUpdateDownloading(0, latest.bytes);
+      var shown = 0;
+      final file = await updater.download(latest, onProgress: (got, total) {
+        // A redraw per percent, not per chunk.
+        if (got - shown >= total ~/ 100 || got == total) {
+          shown = got;
+          state = CorpusUpdateDownloading(got, total);
+        }
+      });
+      await _closeDatabase();
+      updater.swapIn(file);
+      ref.invalidate(corpusStateProvider);
+      state = CorpusUpdateInstalled(version: latest.gameVersion);
+    } on Exception catch (e) {
+      state = CorpusUpdateFailed('$e');
+    } on StateError catch (e) {
+      state = CorpusUpdateFailed(e.message);
+    }
+  }
+
+  Future<void> restorePrevious() async {
+    final updater = await ref.read(corpusUpdaterProvider.future);
+    if (!updater.canRestore) return;
+    await _closeDatabase();
+    updater.restorePrevious();
+    ref.invalidate(corpusStateProvider);
+    state = const CorpusUpdateInstalled(restored: true);
+  }
+
+  Future<void> _closeDatabase() async => (await ref.read(universeDbProvider.future))?.close();
+}
 
 /// Call after every [AskLore.ask] / [AskLore.continueSession] — pushes the
 /// session's new state so the pending-clarification chip reacts. Both the

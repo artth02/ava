@@ -17,7 +17,7 @@ flutter run -d macos                 # or -d windows
 dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # try a model standalone
 dart run tool/kokoro_probe.dart      # one WAV per Kokoro voice + real-time factor (check voice ids by ear)
 
-powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 [-Install] [-SkipFetch] [-AcceptShrink items]   # the game database in one command, then the quality gate (tool/lore/check_corpus.dart: question corpus, shrink limits, loadout simulator vs the last good build -> build/corpus/report.md, exit 1 on a stop; -Install only installs a passing build): both stages into build/corpus/ (universe.sqlite + corpus.json: the game version the API reported, row counts, SHA-256; the last build kept as *.previous.*), only changed text re-embedded, stage 2 in profile mode (never overwrites the Release ava.exe); -Install also puts it in this PC's app data; tool/release.sh windows bundles build/corpus. Plan for the rest (quality gate, CI on each game version, "Check for updates"): docs/corpus-refresh-plan.md
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 [-Install] [-SkipFetch] [-AcceptShrink items]   # the game database in one command, then the quality gate (tool/lore/check_corpus.dart: question corpus, shrink limits, loadout simulator vs the last good build -> build/corpus/report.md, exit 1 on a stop; -Install only installs a passing build): both stages into build/corpus/ (universe.sqlite + corpus.json: the game version the API reported, row counts, SHA-256; the last build kept as *.previous.*), only changed text re-embedded, stage 2 in profile mode (never overwrites the Release ava.exe); -Install also puts it in this PC's app data; tool/release.sh windows bundles build/corpus. Plan and status (quality gate, CI on each game version, the Lore card's "Check for updates"): docs/corpus-refresh-plan.md
 dart run tool/lore/fetch_sources.dart [--out tool/lore/out] [--cache tool/lore/cache]   # lore corpus stage 1 alone: pulls api.star-citizen.wiki -> normalized.json (build-time only, see docs/lore-corpus-sources.md); --cache reuses saved responses while working on the parsers, never for a release
 flutter run -d windows --profile -t tool/lore/build_universe_db.dart --dart-define=AVA_CORPUS_OUT=build/corpus --dart-define=AVA_LORE_IN=build/corpus/normalized.json   # lore corpus stage 2 alone (refresh_corpus.ps1 passes these); no AVA_CORPUS_OUT: writes <app-support>/universe/universe.sqlite as before; AVA_MODEL_ROOT: a folder holding embedding/ (default the app's data folder)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`; `AVA_LORE_VERBOSE=1` prints the fixture run too)
@@ -585,8 +585,10 @@ by star system, each by its best site ("Best systems to mine Aluminum:
 Stanton (up to ~44% at Hurston, 11 sites), Nyx (~21% at Keeger Belt) and
 Pyro (~15% at Terminus Belt)").
 
-**UI lives in two places, not one dedicated screen.** The on/off toggle +
-corpus status live in the per-game Configuration dialog
+**UI lives in two places, not one dedicated screen.** The on/off toggle,
+corpus status and **Check for updates** (`CorpusUpdateController`,
+`lore_providers.dart`; download, progress, "Restore previous") live in the
+per-game Configuration dialog
 (`lib/game/presentation/screens/lore_config_view.dart` — it's Star-Citizen-
 specific, not app-level); the ask field and every reply live on the main
 page's chat (below).
@@ -882,7 +884,16 @@ corpus-*builder* dependency (`tool/lore/fetch_sources.dart`), never touched by
 the shipped app — see `docs/lore-corpus-sources.md`. The placed
 `universe.sqlite` at `<app-support>/universe/` (`universe_db_locator.dart`) is
 the only thing the running app reads; missing is not an error, just "corpus
-not installed." Pictures are the same: `EntityImages` stores each ship's,
+not installed." **The one exception is pilot-initiated:** the Lore card's
+**Check for updates** (`CorpusUpdater`, `lib/game/data/lore/corpus_update.dart`,
+1.93.0) reads `corpus.json` from the product site's `data/`
+(`kCorpusUpdateBase`, GitHub Pages: `pages.yml` copies the latest `corpus-*`
+release there, `corpus.yml` starts it after publishing) and, on the pilot's
+word, downloads `universe.sqlite` beside the installed one, checks its size
+and SHA-256 against the manifest, closes the open database, keeps the old
+file as `universe.previous.sqlite` ("Restore previous" swaps them back) and
+reloads the lore providers. It never checks on its own (decided
+2026-10-25). Pictures are the same: `EntityImages` stores each ship's,
 item's and commodity's image **link** (starcitizen.tools, credit
 `kImageAttribution`), never the bytes (see "Images" in
 `docs/lore-corpus-sources.md`). **Pictures are off for good** (decided
