@@ -1424,11 +1424,77 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   /// Falls back to the top retrieved passage's own prose when there's no
   /// candidate — a broad question can resolve to [Answer] on passage matches
   /// alone ([LoreContext.isEmpty] counts [LoreContext.passages] too).
+  /// "Where can I buy a size 3 laser repeater?" over several variants: each
+  /// one a terminal sells, cheapest first, at its cheapest place, then how
+  /// many no terminal sells. Null when the question isn't about where to get
+  /// or what it costs, or no listing says which variant it sells.
+  _Body? _variantsWhereToBuy(LoreContext ctx) {
+    final asked = ctx.frame.askedAbout;
+    if (ctx.candidates.length < 2 ||
+        !(asked.contains(LoreAttribute.location) || asked.contains(LoreAttribute.price)) ||
+        asked.any((a) => a.isFact)) {
+      return null;
+    }
+    final side = ctx.frame.priceSide ?? PriceSide.buy;
+    final cheapest = <String, ShopListing>{};
+    final placesOf = <String, Set<String>>{};
+    for (final l in ctx.listings) {
+      final id = l.itemId;
+      final price = l.priceOn(side);
+      if (id == null || price == null) continue;
+      placesOf.putIfAbsent(id, () => {}).add(l.path.place?.id ?? l.shopName);
+      final best = cheapest[id];
+      final better = side == PriceSide.sell ? price > (best?.priceOn(side) ?? -1) : price < (best?.priceOn(side) ?? double.infinity);
+      if (better) cheapest[id] = l;
+    }
+    final sold = [
+      for (final c in ctx.candidates)
+        if (cheapest[c.ref.id] != null) c,
+    ]..sort((a, b) {
+        final pa = cheapest[a.ref.id]!.priceOn(side)!, pb = cheapest[b.ref.id]!.priceOn(side)!;
+        return side == PriceSide.sell ? pb.compareTo(pa) : pa.compareTo(pb);
+      });
+    if (sold.isEmpty) return null;
+
+    final used = <String>[];
+    final shown = [
+      for (final c in sold.take(_kMaxPlaces))
+        () {
+          final l = cheapest[c.ref.id]!;
+          final more = placesOf[c.ref.id]!.length - 1;
+          used.addAll([c.ref.name, _aUec(l.priceOn(side)!)]);
+          return '${c.ref.name} at ${_shopPlace(l, used)} (${_aUec(l.priceOn(side)!)}'
+              '${more > 0 ? ', ${more == 1 ? '1 more place' : '$more more places'}' : ''})';
+        }(),
+    ];
+    final verb = side.name;
+    final unsold = ctx.candidates.length - sold.length;
+    final lead = sold.length == ctx.candidates.length
+        ? 'You can $verb ${ctx.candidates.length == 2 ? 'both' : 'all ${ctx.candidates.length}'}, '
+            '${side == PriceSide.sell ? 'best price' : 'cheapest'} first: '
+        : 'You can $verb ${sold.length} of the ${ctx.candidates.length}, '
+            '${side == PriceSide.sell ? 'best price' : 'cheapest'} first: ';
+    return (
+      text: '$lead${_withMore(shown, sold.length)}.'
+          '${unsold > 0 && sold.length < ctx.candidates.length ? ' No terminal I know of trades the other ${unsold == 1 ? 'one' : unsold}.' : ''}'
+          ' Name one for every place.',
+      hedged: false,
+      used: used,
+    );
+  }
+
   _Body _general(LoreContext ctx) {
+    if (_variantsWhereToBuy(ctx) case final body?) return body;
     // "Tell me about the Hornet": sixteen descriptions is not an answer —
-    // name the variants and let the pilot pick one.
+    // name the variants and let the pilot pick one. A type family too
+    // with more variants than an answer names ("where can I buy a sniper
+    // rifle": 38 rifles, all size 3, once read out every one); a few are
+    // each answered.
     final hit = ctx.frame.entityHits.firstOrNull;
-    if (hit != null && isGroupId(hit.ref.id) && ctx.candidates.length > 1) {
+    if (hit != null &&
+        (isGroupId(hit.ref.id)
+            ? ctx.candidates.length > 1
+            : hit.ref.id == hit.family && ctx.candidates.length > _kMaxPlaces)) {
       // Plainest models first (shortest name), the order _example picks by.
       final names = [for (final c in ctx.candidates) c.ref.name]
         ..sort((a, b) => a.length != b.length ? a.length.compareTo(b.length) : a.compareTo(b));

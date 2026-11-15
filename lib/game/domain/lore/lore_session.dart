@@ -259,6 +259,11 @@ bool answersAcrossVariants(QuestionFrame frame, LoreContext ctx) {
   if (factAttrs.isEmpty || ctx.candidates.length <= 1) return false;
   for (final attr in factAttrs) {
     final values = {for (final c in ctx.candidates) attr.valueIn(c.facts)};
+    // Not a fact the candidates carry (where it's sold, its price: those
+    // are listings): nothing to compare, and every variant's identity line
+    // isn't an answer. Found live: "where can I buy a sniper rifle" read
+    // out all 38 rifles.
+    if (values.every((v) => v == null)) return false;
     if (values.length > kMaxComparisonGroups) return false;
   }
   return true;
@@ -521,7 +526,13 @@ class LoreSession {
       return AskLocation(ctx);
     }
     if (ctx.candidates.length <= 1) return Answer(ctx, offer: offerFor(frame, ctx));
-    if (ctx.missingFacets.isEmpty) return Answer(ctx, offer: offerFor(frame, ctx));
+    if (ctx.missingFacets.isEmpty) {
+      // Several variants of a family or group: the answer goes variant by
+      // variant and asks for one, no "closest terminal" offer on top.
+      final hit = frame.entityHits.firstOrNull;
+      final variants = hit != null && hit.family != null && hit.ref.id == hit.family;
+      return Answer(ctx, offer: variants ? null : offerFor(frame, ctx));
+    }
     if (answersAcrossVariants(frame, ctx)) return Answer(ctx);
 
     final facet = ctx.missingFacets.first;
@@ -533,6 +544,10 @@ class LoreSession {
           .whereType<String>()
           .toSet()
           .toList(growable: false);
+      // Sizes in order ("1, 2, 3, 10", not the order the variants came in).
+      if (options.every((o) => int.tryParse(o) != null)) {
+        options.sort((a, b) => int.parse(a).compareTo(int.parse(b)));
+      }
       return Ask(facet, options, ctx);
     }
 

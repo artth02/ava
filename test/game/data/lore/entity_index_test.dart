@@ -78,6 +78,54 @@ void main() {
     expect(hit.score, 0.7);
   });
 
+  test('a mark inside a ship name is optional, and what follows it names the ship '
+      '(4.10.2 renamed the Constellations to "Mk IV", and "Centaurus" matched the Centauri system)', () {
+    final index = EntityIndex.build([
+      ...entities,
+      _entity(id: 'RSI_Constellation_Andromeda', name: 'Constellation Mk IV Andromeda',
+          nameNorm: 'constellation mk iv andromeda', kind: 'ship'),
+      _entity(id: 'RSI_Constellation_Mk5_Centaurus', name: 'Constellation Mk V Centaurus',
+          nameNorm: 'constellation mk v centaurus', kind: 'ship'),
+      _entity(id: 'centauri', name: 'Centauri', nameNorm: 'centauri', kind: 'location'),
+    ]);
+    for (final (q, id) in [
+      ('tell me about the constellation andromeda', 'RSI_Constellation_Andromeda'),
+      ('tell me about the andromeda', 'RSI_Constellation_Andromeda'),
+      ('tell me about the constellation centaurus', 'RSI_Constellation_Mk5_Centaurus'),
+      ('where can i buy the centaurus', 'RSI_Constellation_Mk5_Centaurus'),
+    ]) {
+      expect(index.resolve(q).first.ref.id, id, reason: q);
+    }
+    expect(index.resolve('how far is centauri').first.ref.id, 'centauri');
+  });
+
+  test('a type said in the plural is the type ("laser repeaters")', () {
+    final hit = index.resolve('where can i buy some laser repeaters').single;
+    expect(hit.ref.id, 'WeaponGun:LaserRepeater');
+  });
+
+  test('a head word several types share is a group of all of them ("repeaters": '
+      'found live, "where can I buy some repeaters" found nothing)', () {
+    final index = EntityIndex.build([
+      ...entities,
+      _entity(
+        id: 'BEHR_BallisticRepeater_S1',
+        name: 'Revenant Repeater',
+        nameNorm: 'revenant repeater',
+        kind: 'item',
+        family: 'BEHR:WeaponGun:BallisticRepeater',
+      ),
+    ]);
+    for (final q in ['where can i buy some repeaters', 'where can i buy a repeater']) {
+      final hit = index.resolve(q).single;
+      expect(isGroupId(hit.ref.id), isTrue, reason: q);
+      expect(index.groupMembers(hit.ref.id).toSet(),
+          {'klwe_laserrepeater_s3', 'klwe_laserrepeater_s1', 'BEHR_BallisticRepeater_S1'});
+    }
+    // One type alone keeps its own name: no "repeater" group of just one.
+    expect(EntityIndex.build(entities).resolve('where can i buy a repeater'), isEmpty);
+  });
+
   test('a type alias spans every maker — "laser repeater" is not whichever '
       "maker's family happened to be indexed last (found live: Aopoa's lone "
       "Yeng'tu Repeater shadowed Klaus & Werner's eleven)", () {
