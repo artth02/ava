@@ -4,7 +4,7 @@
 /// compares power, cooling, EM, IR and pilot DPS with the ship's stored
 /// measures (vehicle `power`, `cooling`, `signature`, `weaponry`).
 ///
-///   dart run tool/lore/sim_check.dart [path/to/normalized.json] [--ship AEGS_Gladius] [--misses "pilot DPS"]
+///   dart run tool/lore/sim_check.dart [path/to/normalized.json] [--ship AEGS_Gladius] [--misses "pilot DPS"] [--json sim.json]
 ///
 /// Prints, per stat, how many ships match within 1% and 5%, the worst
 /// misses, and the named ships in full. A miss is reported, never tuned
@@ -52,6 +52,12 @@ Future<void> main(List<String> args) async {
     for (var i = 0; i < args.length - 1; i++)
       if (args[i] == '--misses') args[i + 1],
   ];
+  // --json <file>: per stat, ships compared and matched, for the corpus
+  // quality gate (tool/lore/check_corpus.dart) to compare between builds.
+  final jsonOut = [
+    for (var i = 0; i < args.length - 1; i++)
+      if (args[i] == '--json') args[i + 1],
+  ].firstOrNull;
   final file = File(path);
   if (!file.existsSync()) {
     stderr.writeln('No $path: run tool/lore/fetch_sources.dart first.');
@@ -157,6 +163,16 @@ Future<void> main(List<String> args) async {
         '${'$ok1'.padLeft(6)}${'$ok5'.padLeft(6)}   '
         '${worst.take(3).where((r) => !within(r.sim, r.api, 0.01)).map((r) => '${r.ship} ${_f(r.sim)} vs ${_f(r.api)}').join('; ')}');
   }
+  if (jsonOut != null) {
+    File(jsonOut).writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
+      for (final e in byStat.entries)
+        e.key: {
+          'ships': e.value.length,
+          'within1': e.value.where((r) => within(r.sim, r.api, 0.01)).length,
+          'within5': e.value.where((r) => within(r.sim, r.api, 0.05)).length,
+        },
+    }));
+  }
   for (final stat in missesOf) {
     final misses = [for (final r in byStat[stat] ?? const []) if (!within(r.sim, r.api, 0.01)) r];
     stdout.writeln('\n$stat: ${misses.length} misses');
@@ -176,7 +192,7 @@ Future<void> main(List<String> args) async {
 
 bool _isShipArg(List<String> args, String a) {
   final i = args.indexOf(a);
-  return i > 0 && (args[i - 1] == '--ship' || args[i - 1] == '--misses');
+  return i > 0 && (args[i - 1] == '--ship' || args[i - 1] == '--misses' || args[i - 1] == '--json');
 }
 
 double _miss(({String ship, double sim, double api}) r) =>

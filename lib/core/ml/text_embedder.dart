@@ -31,41 +31,52 @@ class OnnxTextEmbedder implements TextEmbedder {
   final OrtSession _session;
   final WordPieceTokenizer _tokenizer;
 
-  static const _modelFile = 'model_quantized.onnx';
+  /// The weights, under the name the download gives them (`kManifest`) or
+  /// the name of the file on Hugging Face, which earlier installs and
+  /// hand-placed copies have. The first one present is used.
+  static const _modelFiles = ['model_quantized.onnx', 'model.onnx'];
   static const _vocabFile = 'vocab.txt';
 
-  /// Directory expected to hold `model_quantized.onnx` + `vocab.txt`.
+  /// Directory expected to hold the weights + `vocab.txt`.
   static String modelDir(String appSupportPath) =>
       p.join(appSupportPath, 'embedding');
+
+  /// The files [load] reads, weights first; null when the model isn't
+  /// installed. Anything derived from the model's output (cached
+  /// embeddings, a corpus's vectors) is only valid for these.
+  static ({File model, File vocab})? modelFiles(String appSupportPath) {
+    final dir = modelDir(appSupportPath);
+    final vocab = File(p.join(dir, _vocabFile));
+    if (!vocab.existsSync()) return null;
+    for (final name in _modelFiles) {
+      final model = File(p.join(dir, name));
+      if (model.existsSync()) return (model: model, vocab: vocab);
+    }
+    return null;
+  }
 
   /// Identity of the installed model files (size + modification time of the
   /// weights and vocabulary) — anything derived from the model's output, such as
   /// cached embeddings, is only valid while this is unchanged. Empty when the
   /// model is not installed.
   static String fingerprint(String appSupportPath) {
-    final dir = modelDir(appSupportPath);
-    final parts = <String>[];
-    for (final name in const [_modelFile, _vocabFile]) {
-      final f = File(p.join(dir, name));
-      if (!f.existsSync()) return '';
-      final stat = f.statSync();
-      parts.add('$name:${stat.size}:${stat.modified.millisecondsSinceEpoch}');
-    }
-    return parts.join('|');
+    final files = modelFiles(appSupportPath);
+    if (files == null) return '';
+    return [
+      for (final f in [files.model, files.vocab])
+        '${p.basename(f.path)}:${f.statSync().size}:${f.statSync().modified.millisecondsSinceEpoch}',
+    ].join('|');
   }
 
-  static bool isInstalled(String appSupportPath) {
-    final dir = modelDir(appSupportPath);
-    return File(p.join(dir, _modelFile)).existsSync() &&
-        File(p.join(dir, _vocabFile)).existsSync();
-  }
+  static bool isInstalled(String appSupportPath) => modelFiles(appSupportPath) != null;
 
   static Future<OnnxTextEmbedder> load(String appSupportPath) async {
-    final dir = modelDir(appSupportPath);
-    final tokenizer =
-        await WordPieceTokenizer.loadFromFile(p.join(dir, _vocabFile));
-    final session =
-        await OnnxRuntime().createSession(p.join(dir, _modelFile));
+    final files = modelFiles(appSupportPath);
+    if (files == null) {
+      throw StateError('No embedding model in ${modelDir(appSupportPath)}');
+    }
+    final tokenizer = await WordPieceTokenizer.loadFromFile(files.vocab.path);
+    final session = await OnnxRuntime().createSession(files.model.path);
     _requireIo(session, 'input_ids');
     _requireIo(session, 'attention_mask');
     _requireIo(session, 'token_type_ids');

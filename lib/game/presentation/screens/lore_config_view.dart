@@ -6,6 +6,7 @@ import '../../../presentation/providers/lore_providers.dart';
 import '../../../presentation/theme/ava_theme.dart';
 import '../../../presentation/widgets/settings_card.dart';
 import '../../data/db/universe_db_locator.dart' show CorpusState;
+import '../../data/lore/corpus_update.dart';
 
 /// Game-configuration Lore section: on/off toggle + corpus status. This is
 /// Star-Citizen-specific (the placed universe corpus), so it lives in the
@@ -48,8 +49,66 @@ class LoreConfigView extends ConsumerWidget {
             ),
             style: TextStyle(color: AvaTheme.textDim, fontSize: 12),
           ),
+          const _CorpusUpdateRow(),
         ],
       ),
+    );
+  }
+}
+
+/// "Check for updates": only runs when pressed (the app never checks on its
+/// own), then offers the download, its progress and "Restore previous".
+class _CorpusUpdateRow extends ConsumerWidget {
+  const _CorpusUpdateRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final status = ref.watch(corpusUpdateProvider);
+    final controller = ref.read(corpusUpdateProvider.notifier);
+    final canRestore = ref.watch(corpusUpdaterProvider).value?.canRestore ?? false;
+    final busy = status is CorpusUpdateChecking || status is CorpusUpdateDownloading;
+
+    final message = switch (status) {
+      CorpusUpdateIdle() => null,
+      CorpusUpdateChecking() => l10n.loreUpdateChecking,
+      CorpusUpdateChecked(:final result) => switch (result) {
+          CorpusUpToDate(:final latest) => l10n.loreUpdateUpToDate(latest.gameVersion),
+          CorpusUpdateAvailable(:final latest) =>
+            l10n.loreUpdateAvailable(latest.gameVersion, (latest.bytes / 1e6).toStringAsFixed(0)),
+          CorpusNeedsNewerApp(:final latest) => l10n.loreUpdateNeedsApp(latest.gameVersion),
+          CorpusCheckFailed(:final reason) => l10n.loreUpdateFailed(reason),
+        },
+      CorpusUpdateDownloading(:final received, :final total) =>
+        l10n.loreUpdateDownloading(total == 0 ? '0' : (received * 100 ~/ total).toString()),
+      CorpusUpdateInstalled(:final restored, :final version) =>
+        restored ? l10n.loreUpdateRestored : l10n.loreUpdateInstalled(version ?? '?'),
+      CorpusUpdateFailed(:final reason) => l10n.loreUpdateFailed(reason),
+    };
+    final available = status is CorpusUpdateChecked && status.result is CorpusUpdateAvailable;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (status case CorpusUpdateDownloading(:final received, :final total))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: LinearProgressIndicator(value: total == 0 ? null : received / total),
+          ),
+        if (message != null)
+          Text(message, style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
+        Wrap(
+          spacing: 8,
+          children: [
+            if (available)
+              TextButton(onPressed: controller.install, child: Text(l10n.loreUpdateInstall))
+            else
+              TextButton(onPressed: busy ? null : controller.check, child: Text(l10n.loreUpdateCheck)),
+            if (canRestore && !busy)
+              TextButton(onPressed: controller.restorePrevious, child: Text(l10n.loreUpdateRestore)),
+          ],
+        ),
+      ],
     );
   }
 }

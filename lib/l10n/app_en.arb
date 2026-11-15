@@ -349,6 +349,43 @@
       "chunkCount": { "type": "String" }
     }
   },
+  "loreUpdateCheck": "Check for updates",
+  "@loreUpdateCheck": {},
+  "loreUpdateChecking": "Checking…",
+  "@loreUpdateChecking": {},
+  "loreUpdateUpToDate": "The game data is up to date (SC {gameVersion}).",
+  "@loreUpdateUpToDate": {
+    "placeholders": { "gameVersion": { "type": "String" } }
+  },
+  "loreUpdateAvailable": "New game data: SC {gameVersion} ({size} MB).",
+  "@loreUpdateAvailable": {
+    "placeholders": {
+      "gameVersion": { "type": "String" },
+      "size": { "type": "String" }
+    }
+  },
+  "loreUpdateInstall": "Download and install",
+  "@loreUpdateInstall": {},
+  "loreUpdateNeedsApp": "Newer game data (SC {gameVersion}) needs a newer A.V.A. Update A.V.A first.",
+  "@loreUpdateNeedsApp": {
+    "placeholders": { "gameVersion": { "type": "String" } }
+  },
+  "loreUpdateDownloading": "Downloading… {percent}%",
+  "@loreUpdateDownloading": {
+    "placeholders": { "percent": { "type": "String" } }
+  },
+  "loreUpdateInstalled": "Installed SC {gameVersion}.",
+  "@loreUpdateInstalled": {
+    "placeholders": { "gameVersion": { "type": "String" } }
+  },
+  "loreUpdateRestored": "The previous game data is back.",
+  "@loreUpdateRestored": {},
+  "loreUpdateFailed": "Couldn't update: {reason}",
+  "@loreUpdateFailed": {
+    "placeholders": { "reason": { "type": "String" } }
+  },
+  "loreUpdateRestore": "Restore previous",
+  "@loreUpdateRestore": {},
   "loreWaitingFor": "Waiting for: {facet} ({options})",
   "@loreWaitingFor": {
     "placeholders": {

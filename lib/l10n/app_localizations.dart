@@ -1051,6 +1051,72 @@ abstract class AppL10n {
     String chunkCount,
   );
 
+  /// No description provided for @loreUpdateCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get loreUpdateCheck;
+
+  /// No description provided for @loreUpdateChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get loreUpdateChecking;
+
+  /// No description provided for @loreUpdateUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'The game data is up to date (SC {gameVersion}).'**
+  String loreUpdateUpToDate(String gameVersion);
+
+  /// No description provided for @loreUpdateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'New game data: SC {gameVersion} ({size} MB).'**
+  String loreUpdateAvailable(String gameVersion, String size);
+
+  /// No description provided for @loreUpdateInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Download and install'**
+  String get loreUpdateInstall;
+
+  /// No description provided for @loreUpdateNeedsApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Newer game data (SC {gameVersion}) needs a newer A.V.A. Update A.V.A first.'**
+  String loreUpdateNeedsApp(String gameVersion);
+
+  /// No description provided for @loreUpdateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading… {percent}%'**
+  String loreUpdateDownloading(String percent);
+
+  /// No description provided for @loreUpdateInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed SC {gameVersion}.'**
+  String loreUpdateInstalled(String gameVersion);
+
+  /// No description provided for @loreUpdateRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'The previous game data is back.'**
+  String get loreUpdateRestored;
+
+  /// No description provided for @loreUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update: {reason}'**
+  String loreUpdateFailed(String reason);
+
+  /// No description provided for @loreUpdateRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore previous'**
+  String get loreUpdateRestore;
+
   /// No description provided for @loreWaitingFor.
   ///
   /// In en, this message translates to:

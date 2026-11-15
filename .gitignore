@@ -55,3 +55,6 @@ app.*.map.json
 # Lore corpus builder — fetched/generated locally, not committed
 /tool/lore/cache/
 /tool/lore/out/
+
+# Game data the pages workflow copies in from the latest corpus release.
+site/data/

@@ -80,15 +80,22 @@ build_windows() {
   powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/tool/bundle_vc_runtime.ps1")" \
     -Target "$(cygpath -w "$src")"
 
-  # The lore corpus, if this machine has built one (tool/lore/refresh_corpus.ps1) — a loose file
-  # next to ava.exe, seeded into app-support on first run (universe_db_locator.dart). Missing is a
-  # warning, not a failure: the shipped app just reports "no corpus installed", same as today.
-  local corpus_src="$(cygpath -u "$APPDATA")/com.ava/ava/universe/universe.sqlite"
-  if [[ -f "$corpus_src" ]]; then
-    log "bundling the lore corpus ($(du -h "$corpus_src" | cut -f1))"
+  # The game database — a loose file next to ava.exe, seeded into app-support on first run
+  # (universe_db_locator.dart). The build tool/lore/refresh_corpus.ps1 made (build/corpus, with
+  # its corpus.json saying which game version it holds) wins; else whatever this machine's app
+  # data holds. Missing is a warning, not a failure: the app then reports "no corpus installed".
+  local corpus_src="$ROOT/build/corpus/universe.sqlite"
+  if [[ -f "$corpus_src" && -f "$ROOT/build/corpus/corpus.json" ]]; then
+    log "bundling the corpus build ($(du -h "$corpus_src" | cut -f1), $(grep -o '"gameVersion": *"[^"]*"' "$ROOT/build/corpus/corpus.json"))"
     cp "$corpus_src" "$src/universe.sqlite"
   else
-    warn "no lore corpus at $corpus_src — run tool/lore/refresh_corpus.ps1 first to bundle one"
+    corpus_src="$(cygpath -u "$APPDATA")/com.ava/ava/universe/universe.sqlite"
+    if [[ -f "$corpus_src" ]]; then
+      warn "no corpus build in build/corpus: bundling this machine's app copy ($corpus_src), version unrecorded"
+      cp "$corpus_src" "$src/universe.sqlite"
+    else
+      warn "no lore corpus — run tool/lore/refresh_corpus.ps1 first to bundle one"
+    fi
   fi
 
   zip="$dir/ava-$NAME-windows-x64.zip"; rm -f "$zip"

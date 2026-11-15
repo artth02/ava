@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ava/game/data/lore/ingest/chunk_builder.dart';
+import 'package:ava/game/data/lore/ingest/corpus_build.dart';
 import 'package:ava/game/data/lore/ingest/corpus_integrity.dart';
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart';
@@ -47,6 +48,8 @@ Future<void> main(List<String> args) async {
   final foundAt = <FoundAtDraft>[];
   final unknownGroups = <String, int>{};
   final manufacturers = <String, String>{}; // id -> name
+  // Every vehicle and item record names the game build its data came from.
+  final versioned = <Map<String, dynamic>>[];
 
   // A row whose images list had entries but no usable (https) link.
   var imagesSkipped = 0;
@@ -73,6 +76,7 @@ Future<void> main(List<String> args) async {
       final v = slug == null
           ? vehicleSummaries[i]
           : await client.fetchVehicleDetail(slug);
+      versioned.add(v);
       final parsed = parseVehicle(v);
       draft.ships.add(parsed.ship);
       draft.shipLoadouts.addAll(parsed.loadout);
@@ -91,6 +95,7 @@ Future<void> main(List<String> args) async {
 
     _log('items (every type)...');
     final itemRows = await client.fetchAllItems();
+    versioned.addAll(itemRows);
     var skippedStubs = 0;
     var skippedTypes = 0;
     final unmappedTypes = <String, int>{};
@@ -326,11 +331,20 @@ Future<void> main(List<String> args) async {
       '${integrity.droppedRepeatPorts} repeated and ${integrity.idlePorts} idle ports '
       '(fixed, empty) dropped, ${draft.ports.length} ports kept');
 
+  // The build the data came from, as the API reports it: what "is the
+  // corpus current?" compares (docs/corpus-refresh-plan.md).
+  final gameVersion = gameVersionOf(versioned);
+  if (gameVersion == null) {
+    throw StateError('No vehicle or item record named its game version ("version": '
+        '"4.10.1-LIVE.…"): the API changed shape. Find the field before refreshing.');
+  }
+  _log('game version: $gameVersion');
+
   final dir = Directory(outDir)..createSync(recursive: true);
   final out = File('${dir.path}/normalized.json');
   out.writeAsStringSync(jsonEncode({
     'corpusVersion': kCorpusVersion,
-    'gameVersion': kGameVersion,
+    'gameVersion': gameVersion,
     'attribution': kScWikiAttribution,
     'builtAt': DateTime.now().toUtc().toIso8601String(),
     'manufacturers': [for (final m in draft.manufacturers) {'id': m.id, 'name': m.name}],

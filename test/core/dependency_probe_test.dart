@@ -76,12 +76,24 @@ void main() {
     expect(await probe.isInstalled(DependencyId.kokoroVoices), isTrue);
   });
 
-  test('the embedding model needs every file the manifest lists', () async {
+  test('the embedding model counts the way the embedder looks for it', () async {
     expect(await probe.isInstalled(DependencyId.embeddingModel), isFalse);
-    touch('embedding/model.onnx');
-    expect(await probe.isInstalled(DependencyId.embeddingModel), isFalse);
+    touch('embedding/model_quantized.onnx');
+    expect(await probe.isInstalled(DependencyId.embeddingModel), isFalse, reason: 'no vocabulary yet');
     touch('embedding/vocab.txt');
     expect(await probe.isInstalled(DependencyId.embeddingModel), isTrue);
+  });
+
+  test('an older install\'s model.onnx still counts', () async {
+    touch('embedding/model.onnx');
+    touch('embedding/vocab.txt');
+    expect(await probe.isInstalled(DependencyId.embeddingModel), isTrue);
+  });
+
+  test('what the download writes is what the embedder reads (they once disagreed)', () {
+    final names = [for (final a in kManifest[DependencyId.embeddingModel]!.artifactsFor(TargetOs.windows)) a.destName];
+    expect(names, contains('model_quantized.onnx'));
+    expect(names, contains('vocab.txt'));
   });
 
   group('missingFor', () {

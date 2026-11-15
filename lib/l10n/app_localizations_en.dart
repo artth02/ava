@@ -543,6 +543,51 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
+  String get loreUpdateCheck => 'Check for updates';
+
+  @override
+  String get loreUpdateChecking => 'Checking…';
+
+  @override
+  String loreUpdateUpToDate(String gameVersion) {
+    return 'The game data is up to date (SC $gameVersion).';
+  }
+
+  @override
+  String loreUpdateAvailable(String gameVersion, String size) {
+    return 'New game data: SC $gameVersion ($size MB).';
+  }
+
+  @override
+  String get loreUpdateInstall => 'Download and install';
+
+  @override
+  String loreUpdateNeedsApp(String gameVersion) {
+    return 'Newer game data (SC $gameVersion) needs a newer A.V.A. Update A.V.A first.';
+  }
+
+  @override
+  String loreUpdateDownloading(String percent) {
+    return 'Downloading… $percent%';
+  }
+
+  @override
+  String loreUpdateInstalled(String gameVersion) {
+    return 'Installed SC $gameVersion.';
+  }
+
+  @override
+  String get loreUpdateRestored => 'The previous game data is back.';
+
+  @override
+  String loreUpdateFailed(String reason) {
+    return 'Couldn\'t update: $reason';
+  }
+
+  @override
+  String get loreUpdateRestore => 'Restore previous';
+
+  @override
   String loreWaitingFor(String facet, String options) {
     return 'Waiting for: $facet ($options)';
   }
