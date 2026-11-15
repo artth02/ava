@@ -431,9 +431,13 @@ class ShopListing {
     this.priceBuy,
     this.priceSell,
     this.priceRent,
+    this.itemId,
   });
 
   final String shopName;
+
+  /// What it sells: an answer over several variants says which is where.
+  final String? itemId;
 
   /// Where the terminal is ("Lorville", "Hurston", "Stanton").
   final PlacePath path;

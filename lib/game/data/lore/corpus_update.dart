@@ -99,6 +99,8 @@ class CorpusUpdater {
   Future<CorpusUpdateCheck> check({required Map<String, String>? installed}) async {
     try {
       final res = await _client.get(_base.resolve('corpus.json')).timeout(_timeout);
+      // Nothing published yet (or the site is between deploys).
+      if (res.statusCode == 404) return const CorpusCheckFailed('no game data is published yet');
       if (res.statusCode != 200) {
         return CorpusCheckFailed('the update site answered HTTP ${res.statusCode}');
       }

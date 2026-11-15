@@ -84,6 +84,11 @@ void main() {
         universeDir: dir.path, appSchemaVersion: 9, client: MockClient((_) async => http.Response('', 503)));
     expect(await down.check(installed: null), isA<CorpusCheckFailed>());
 
+    final unpublished = CorpusUpdater(
+        universeDir: dir.path, appSchemaVersion: 9, client: MockClient((_) async => http.Response('', 404)));
+    expect(await unpublished.check(installed: null),
+        isA<CorpusCheckFailed>().having((f) => f.reason, 'reason', 'no game data is published yet'));
+
     final garbled = CorpusUpdater(
         universeDir: dir.path,
         appSchemaVersion: 9,

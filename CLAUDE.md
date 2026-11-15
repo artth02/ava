@@ -465,10 +465,19 @@ drop from" and show the pool's chance, never a derived per-blueprint odds.
 **Spoken names and groups.** Full names are exact keys; aliases are kept
 apart: an item's trailing word pair and code-free name, a ship's code-free
 name (`spokenCore`: maker code and part code dropped, "F7C-S Hornet Ghost Mk
-II" → "hornet ghost mk ii") and every prefix of it. An alias one entity
+II" → "hornet ghost mk ii") and every prefix of it; a mark inside the name is
+optional and what follows it names the ship too (`_withoutMark`:
+"Constellation Mk IV Andromeda" is also "constellation andromeda" and
+"andromeda", 4.10.2's rename). An alias one entity
 answers to is a nickname; one several entities of one kind answer to is a
 **group** hit (`isGroupId`, `EntityIndex.groupMembers`: "hornet" ×16,
-"gimbal mount" ×47) — never an arbitrary pick. A group question gets a
+"gimbal mount" ×47) — never an arbitrary pick. A head word several type
+aliases share ("repeater": laser, ballistic, distortion) is a group of all of
+them, and a type or group said in the plural ("laser cannons", "repeaters")
+is that type or group. "Where can I buy …" over several variants names each
+one a terminal trades, cheapest first, at its cheapest place
+(`_variantsWhereToBuy`, from `ShopListing.itemId`), never every variant's
+stats. A group question gets a
 comparison when short, else the spread ("Across 16 Hornet variants, radar
 signature runs …") and an invite to name one; "Tell me about the Hornet"
 lists the variants. A real name always beats a group ("gladius" is the

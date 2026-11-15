@@ -47,6 +47,18 @@ List<String> spokenCore(EntityName e) {
   return words.sublist(start);
 }
 
+/// [core] and, when a mark ("mk iv") sits inside it with words after,
+/// the core without the mark and the words after it alone:
+/// "constellation mk iv andromeda" -> also "constellation andromeda",
+/// "andromeda". A trailing mark ("hornet mk ii") adds nothing: the prefix
+/// aliases already cover "hornet".
+List<List<String>> _withoutMark(List<String> core) {
+  final mk = core.indexOf('mk');
+  if (mk < 1 || mk + 2 >= core.length || !_variantMarks.contains(core[mk + 1])) return [core];
+  final tail = core.sublist(mk + 2);
+  return [core, [...core.sublist(0, mk), ...tail], tail];
+}
+
 const _kindPriority = {
   EntityKind.item: 0,
   EntityKind.ship: 1,
@@ -278,9 +290,15 @@ class EntityIndex {
     // Ships go by their spoken core and its leading words: "hornet ghost mk
     // ii", "super hornet", "hornet". A prefix stands for every ship whose
     // core contains it, so "hornet" covers the Super Hornets too.
+    // A mark in the middle of a name is said or not: "Constellation Mk IV
+    // Andromeda" is "constellation andromeda" too, and what follows the mark
+    // ("andromeda", "centaurus") names it as well. Found 2026-10-25: 4.10.2
+    // renamed the Constellations, and "Centaurus" fuzzy-matched the Centauri
+    // system.
     final ships = [
       for (final e in entities)
-        if (e.kind == 'ship') (entity: e, core: spokenCore(e)),
+        if (e.kind == 'ship')
+          for (final core in _withoutMark(spokenCore(e))) (entity: e, core: core),
     ];
     final prefixes = {
       for (final s in ships)
@@ -370,6 +388,33 @@ class EntityIndex {
       displayName[typeKey] = typePhrase;
       aliasToId[typePhrase] = typeKey;
     }
+
+    // A type's head word ("repeater" for laser, ballistic and distortion
+    // repeaters) is a group of every item of those types, when several
+    // types share it and nothing else answers to it. Found live: "where can
+    // I buy some repeaters" found nothing, only "laser repeater" did.
+    final typesByHead = <String, Set<String>>{};
+    displayName.forEach((typeKey, phrase) {
+      final words = phrase.split(' ');
+      if (words.length > 1) typesByHead.putIfAbsent(words.last, () => {}).add(typeKey);
+    });
+    typesByHead.forEach((head, typeKeys) {
+      if (typeKeys.length < 2 ||
+          _notAName.contains(head) ||
+          exact.containsKey(head) ||
+          nicknames.containsKey(head) ||
+          groups.containsKey(head) ||
+          aliasToId.containsKey(head)) {
+        return;
+      }
+      final members = [
+        for (final e in entities)
+          if (e.kind == 'item' && e.family != null && typeKeys.contains(familyTypeKey(e.family!))) e.id,
+      ];
+      if (members.length < 2) return;
+      groups[head] = _Group('${_groupPrefix}item:$head', EntityKind.item, head, members);
+    });
+
     return EntityIndex._(
       exactByNorm: exact,
       nicknames: nicknames,
@@ -505,6 +550,17 @@ class EntityIndex {
         score: fuzzy ? 0.6 : 0.7,
         matchedText: matchedText,
       );
+    }
+
+    // A type or group said in the plural ("laser cannons", "repeaters",
+    // "hornets"); never a full name, so "Shields" can't stand for a ship.
+    if (!fuzzy && key.endsWith('s') && !key.endsWith('ss') && key.length > 4) {
+      final singular = key.substring(0, key.length - 1);
+      if ((_familyAliasToId.containsKey(singular) || _groups.containsKey(singular)) &&
+          _exactByNorm[singular] == null &&
+          _nicknames[singular] == null) {
+        return _lookup(singular, matchedText, fuzzy: false);
+      }
     }
     return null;
   }

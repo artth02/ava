@@ -99,6 +99,11 @@ Future<void> main(List<String> args) async {
     var skippedStubs = 0;
     var skippedTypes = 0;
     final unmappedTypes = <String, int>{};
+    // The API can list an item twice in one walk of its pages (found
+    // 2026-10-25: five pilot seats, which tripped the integrity check's
+    // duplicate ids); the first row stands, the repeats are named in the log.
+    final seenItemIds = <String>{};
+    final repeatedItemIds = <String>[];
     for (final json in itemRows) {
       final type = json['type'] as String? ?? '';
       if (kSkippedItemTypes.contains(type)) {
@@ -112,6 +117,10 @@ Future<void> main(List<String> args) async {
         skippedStubs++;
         continue;
       }
+      if (!seenItemIds.add(parsed.item.id)) {
+        repeatedItemIds.add(parsed.item.id);
+        continue;
+      }
       draft.items.add(parsed.item);
       noteImage(parsed.image, json['images']);
       draft.attributes.addAll(parsed.attributes);
@@ -119,6 +128,10 @@ Future<void> main(List<String> args) async {
       draft.shopInventory.addAll(parsed.inventory);
       draft.ports.addAll(parsed.ports);
       noteManufacturer(json);
+    }
+    if (repeatedItemIds.isNotEmpty) {
+      _log('  ${repeatedItemIds.length} item row(s) listed twice by the API, first kept: '
+          '${repeatedItemIds.join(', ')}');
     }
     final unknownStock = resolvePortStock(draft);
     final pruned = pruneUnheldUnlistedItems(draft);

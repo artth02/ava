@@ -1086,6 +1086,7 @@ class DriftLoreRepository implements LoreRepository {
           priceBuy: r.priceBuy,
           priceSell: r.priceSell,
           priceRent: r.priceRent,
+          itemId: r.itemId,
         ),
     ];
   }

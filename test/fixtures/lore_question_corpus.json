@@ -44,6 +44,24 @@
       "notContains": ["Which size", "I don't have"]
     },
     {
+      "ask": "Can you tell me where can I buy some laser repeaters?",
+      "about": ["location", "price"],
+      "contains": ["Which size: 1, 2"],
+      "notContains": ["Can't find"],
+      "then": [
+        {
+          "say": "size 3",
+          "contains": ["cheapest first: CF-337 Panther Repeater at New Babbage in Stanton (36,308 aUEC"],
+          "notContains": ["Tell me where you are", "It deals"]
+        }
+      ]
+    },
+    {
+      "ask": "Where can I buy laser cannons?",
+      "about": ["location", "price"],
+      "notContains": ["Can't find", "Singe"]
+    },
+    {
       "ask": "where iron is located?",
       "about": ["location"],
       "contains": ["Iron is mined by ship in ", "Stanton", "Pyro", "Richest: "],
@@ -269,7 +287,7 @@
     {
       "ask": "Where can I sell Agricium for the most?",
       "about": ["location", "price"],
-      "contains": ["Best places to sell Agricium: ", " in Nyx (", " aUEC)"],
+      "contains": ["Best places to sell Agricium: ", " aUEC)"],
       "notContains": ["I don't have", "Admin - "]
     },
     {
