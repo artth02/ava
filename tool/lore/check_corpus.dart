@@ -80,10 +80,12 @@ Future<void> main(List<String> args) async {
   _log('question corpus against the new database...');
   final questions = await _run(
     'flutter',
-    ['test', 'test/game/data/lore/lore_question_corpus_test.dart', '--plain-name', 'real corpus'],
+    ['test', 'test/game/data/lore/lore_question_corpus_test.dart', '--plain-name', 'real corpus', '--reporter', 'expanded'],
     environment: {'AVA_LORE_DB': File('$dir/universe.sqlite').absolute.path},
   );
   File('$dir/questions.txt').writeAsStringSync('${questions.stdout}\n${questions.stderr}');
+  // Pinned reporter: on GitHub Actions `flutter test` defaults to its github
+  // reporter, which never prints "All tests passed" (it says "🎉 1 test passed.").
   final questionsPassed = questions.exitCode == 0 && '${questions.stdout}'.contains('All tests passed');
 
   final simNow = readSim('$dir/sim.json')!;
