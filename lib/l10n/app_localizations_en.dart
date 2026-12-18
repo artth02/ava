@@ -336,11 +336,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get settingsSpokenRepliesHint =>
-      'A.V.A speaks a short confirmation after each command';
-
-  @override
-  String get settingsSpokenRepliesOff =>
-      'Commands run silently · no voice output.';
+      'A.V.A says its confirmations and answers aloud';
 
   @override
   String get settingsBargeIn => 'Talk over replies';
@@ -412,10 +408,13 @@ class AppL10nEn extends AppL10n {
   String get installRetry => 'Retry';
 
   @override
-  String get voiceTest => 'Test';
+  String get voiceHear => 'Hear';
 
   @override
-  String get settingsVoiceRefresh => 'Re-check voice availability';
+  String get voiceChange => 'Change';
+
+  @override
+  String get voiceFineTune => 'Fine-tune volume, speed and pitch';
 
   @override
   String get voiceReady => 'ready';
@@ -486,7 +485,12 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get settingsSttMissing =>
-      'Speech engine not installed · drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.';
+      'The speech engine could not start (see Logs). Voice commands stay off; the command field still works.';
+
+  @override
+  String settingsSttModelMissing(String model, String size) {
+    return '$model is not downloaded yet ($size). Voice commands stay off until it is; the command field still works.';
+  }
 
   @override
   String get settingsIntentModel => 'Command understanding';

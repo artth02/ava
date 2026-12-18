@@ -19,9 +19,8 @@ import '../../widgets/ava_slider.dart';
 import '../../widgets/install_widgets.dart';
 import '../../widgets/settings_card.dart';
 import 'mic_level_meter.dart';
-
 /// Voice configuration (spec §5), one card per concern. A.V.A is English-only;
-/// voice selection shows live availability (Edge needs network, Kokoro needs
+/// the reply voice sits under "Spoken replies", shown only while it is on.
 /// local weights).
 class VoiceSettingsView extends ConsumerWidget {
   const VoiceSettingsView({super.key});
@@ -46,8 +45,6 @@ class VoiceSettingsView extends ConsumerWidget {
           SizedBox(height: 14),
           _IntentCard(),
         ],
-        const SizedBox(height: 14),
-        const _ReplyVoiceCard(),
       ],
     );
   }
@@ -165,6 +162,11 @@ class _ProcessingCard extends ConsumerWidget {
     final model = ref.watch(sttModelProvider);
     final hangover = ref.watch(sttHangoverProvider);
     final pipeline = ref.watch(voicePipelineProvider);
+    final selectedMissing = (ref
+                .watch(missingDependenciesProvider(sttDependency(model)))
+                .value ??
+            const [])
+        .isNotEmpty;
 
     String modelLabel(SttModel m) => switch (m) {
       SttModel.whisperFast => l10n.sttModelFast,
@@ -204,6 +206,7 @@ class _ProcessingCard extends ConsumerWidget {
                 }
               },
             ),
+            _SttMissingNotice(model: model, label: modelLabel(model)),
             InstallProgressRow(ids: [
               for (final m in SttModel.values) sttDependency(m),
             ]),
@@ -240,7 +243,8 @@ class _ProcessingCard extends ConsumerWidget {
             ),
           ],
         ),
-        if (pipeline.blockedBy == VoiceBlock.engine)
+        // A missing model has its own notice (with the download) above.
+        if (pipeline.blockedBy == VoiceBlock.engine && !selectedMissing)
           _ErrorText(l10n.settingsSttMissing, dim: true),
       ],
     );
@@ -273,6 +277,8 @@ class _InteractionCard extends ConsumerWidget {
           value: spoken,
           onChanged: (v) => ref.read(spokenRepliesProvider.notifier).set(v),
         ),
+        // The voice belongs to spoken replies: it is only there while they are on.
+        if (spoken) const _ReplyVoicePanel(),
         // Only where capture survives playback (Windows), and only matters
         // with both the mic and the voice on.
         if (ref.watch(bargeInSupportedProvider) && listening && spoken)
@@ -305,58 +311,56 @@ String _semitones(double v) {
   return '${v < 0 ? '−' : '+'}$abs st';
 }
 
-class _ReplyVoiceCard extends ConsumerWidget {
-  const _ReplyVoiceCard();
+/// The reply voice under "Spoken replies": a card naming the voice and how it
+/// is set (accent, style, speed, pitch) with Hear and Change, and a Fine-tune
+/// drawer, closed by default, holding the style and the sliders. Most pilots
+/// pick a voice once; the sliders stay out of the way until asked for.
+class _ReplyVoicePanel extends ConsumerStatefulWidget {
+  const _ReplyVoicePanel();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ReplyVoicePanel> createState() => _ReplyVoicePanelState();
+}
+
+class _ReplyVoicePanelState extends ConsumerState<_ReplyVoicePanel> {
+  bool _fineTune = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    final spoken = ref.watch(spokenRepliesProvider);
-    final options = ref.watch(voiceOptionsProvider);
     final selectedId = ref.watch(selectedVoiceProvider).id;
     final volume = ref.watch(ttsVolumeProvider);
     final speed = ref.watch(ttsSpeedProvider);
     final pitch = ref.watch(ttsPitchProvider);
+    final styleId = presetFor(selectedId, speed, pitch)?.id ?? _customStyle;
+    final style = styleId == _customStyle
+        ? l10n.voiceStyleCustom
+        : _styleLabel(l10n, styleId);
 
-    return SettingsCard(
-      label: l10n.settingsVoice,
-      action: _RefreshButton(
-        tooltip: l10n.settingsVoiceRefresh,
-        onPressed: () {
-          ref.invalidate(ttsCapabilitiesProvider);
-          ref.invalidate(voiceOptionsProvider);
-        },
-      ),
-      children: [
-        if (!spoken)
-          Text(
-            l10n.settingsSpokenRepliesOff,
-            style: TextStyle(color: AvaTheme.textDim, fontSize: 12),
-          )
-        else ...[
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              options.when(
-                loading: _Spinner.new,
-                error: (e, _) => _ErrorText('$e'),
-                data: (list) => _VoiceDropdown(
-                  options: list,
-                  selectedId: selectedId,
-                  onChanged: (voice) =>
-                      ref.read(selectedVoiceProvider.notifier).select(voice),
-                ),
-              ),
-              const InstallProgressRow(ids: [DependencyId.kokoroVoices]),
-            ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _VoiceCard(
+            summary:
+                '$style · ${speed.toStringAsFixed(2)}× · ${_semitones(pitch)}',
           ),
-          // A preset sets voice, pace and pitch at once.
+          const InstallProgressRow(ids: [DependencyId.kokoroVoices]),
+          const SizedBox(height: 4),
+          _FineTuneHeader(
+            open: _fineTune,
+            onTap: () => setState(() => _fineTune = !_fineTune),
+          ),
+          if (_fineTune) ...[
+            const SizedBox(height: 6),
+            // A preset sets voice, pace and pitch at once.
             SettingsDropdown<String>(
               // The field keeps its own value once built, so it is rebuilt
-              // whenever the voice / pace / pitch move it to another style (or to
-              // "Custom") from outside — e.g. the Speed slider.
-              key: ValueKey(presetFor(selectedId, speed, pitch)?.id ?? _customStyle),
-              value: presetFor(selectedId, speed, pitch)?.id ?? _customStyle,
+              // whenever the voice / pace / pitch move it to another style (or
+              // to "Custom") from outside — e.g. the Speed slider.
+              key: ValueKey(styleId),
+              value: styleId,
               label: l10n.settingsVoiceStyle,
               items: [
                 for (final p in kVoicePresets)
@@ -372,7 +376,8 @@ class _ReplyVoiceCard extends ConsumerWidget {
               onChanged: (id) async {
                 // "Custom" is a description of the current settings, not a
                 // choice: there is nothing to apply.
-                final preset = kVoicePresets.where((p) => p.id == id).firstOrNull;
+                final preset =
+                    kVoicePresets.where((p) => p.id == id).firstOrNull;
                 final voice = preset == null ? null : voiceById(preset.voiceId);
                 if (preset == null || voice == null) return;
                 await ref.read(selectedVoiceProvider.notifier).select(voice);
@@ -380,14 +385,15 @@ class _ReplyVoiceCard extends ConsumerWidget {
                 await ref.read(ttsPitchProvider.notifier).set(preset.pitch);
               },
             ),
-          _SliderRow(
-            label: l10n.settingsVoiceVolume,
-            slider: AvaSlider(
-              value: volume.clamp(0.0, 1.0),
-              onChanged: (v) => ref.read(ttsVolumeProvider.notifier).set(v),
+            const SizedBox(height: 6),
+            _SliderRow(
+              label: l10n.settingsVoiceVolume,
+              slider: AvaSlider(
+                value: volume.clamp(0.0, 1.0),
+                onChanged: (v) => ref.read(ttsVolumeProvider.notifier).set(v),
+              ),
+              readout: '${(volume * 100).round()}',
             ),
-            readout: '${(volume * 100).round()}',
-          ),
             _SliderRow(
               label: l10n.settingsVoiceSpeed,
               slider: AvaSlider(
@@ -412,9 +418,220 @@ class _ReplyVoiceCard extends ConsumerWidget {
               ),
               readout: _semitones(pitch),
             ),
-          const _VoiceTestRow(),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// `⚙ Fine-tune volume, speed and pitch ˅`: opens and closes the drawer.
+class _FineTuneHeader extends StatelessWidget {
+  const _FineTuneHeader({required this.open, required this.onTap});
+
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Row(
+            children: [
+              Icon(Icons.tune, size: 15, color: AvaTheme.textDim),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  AppL10n.of(context).voiceFineTune,
+                  style: TextStyle(color: AvaTheme.textDim, fontSize: 12),
+                ),
+              ),
+              AnimatedRotation(
+                turns: open ? 0.5 : 0,
+                duration: const Duration(milliseconds: 150),
+                child: Icon(Icons.expand_more,
+                    size: 18, color: AvaTheme.textDim),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// The chosen voice: a mark, its name over its accent and [summary], then
+/// Hear (or Download, while its model is not here) and Change (the voice
+/// list). While Hear plays, the line under the name is what is being said.
+class _VoiceCard extends ConsumerStatefulWidget {
+  const _VoiceCard({required this.summary});
+
+  final String summary;
+
+  @override
+  ConsumerState<_VoiceCard> createState() => _VoiceCardState();
+}
+
+class _VoiceCardState extends ConsumerState<_VoiceCard> {
+  bool _busy = false;
+
+  Future<void> _play(String phrase) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(confirmationSpeakerProvider).speak(phrase);
+    } finally {
+      if (mounted) {
+        // Advance only after playback ends, so the next Hear says a new line.
+        ref.read(ttsTestPhraseProvider.notifier).roll();
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final voice = ref.watch(selectedVoiceProvider);
+    final options = ref.watch(voiceOptionsProvider).value ?? const [];
+    final phrase = ref.watch(ttsTestPhraseProvider);
+    final ready = options
+        .where((o) => o.voice.id == voice.id)
+        .every((o) => o.availability == VoiceAvailability.ready);
+    final installing = ref.watch(installsProvider
+            .select((m) => m[DependencyId.kokoroVoices]?.isRunning)) ??
+        false;
+    final parts = voice.label.split(' · ');
+    final name = parts.first;
+    final accent = parts.skip(1).join(' · ');
+
+    final dim = TextStyle(color: AvaTheme.textDim, fontSize: 12);
+    final small = const TextStyle(fontSize: 11);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: AvaTheme.fieldOnCard,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AvaTheme.accent.withValues(alpha: 0.14),
+            ),
+            child: Icon(Icons.graphic_eq, size: 20, color: AvaTheme.accent),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(fontSize: 14)),
+                const SizedBox(height: 2),
+                Text(
+                  _busy
+                      ? '“$phrase”'
+                      : [
+                          if (accent.isNotEmpty) accent,
+                          if (ready) widget.summary else l10n.voiceNeedsModel,
+                        ].join(' · '),
+                  style: _busy ? dim.copyWith(fontStyle: FontStyle.italic) : dim,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (ready)
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _play(phrase),
+              icon: _busy
+                  ? const SizedBox(
+                      width: 15,
+                      height: 15,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.play_arrow_rounded, size: 16),
+              label: Text(l10n.voiceHear.toUpperCase(), style: small),
+            )
+          else if (!installing)
+            OutlinedButton.icon(
+              onPressed: () => ref
+                  .read(installsProvider.notifier)
+                  .start(DependencyId.kokoroVoices),
+              icon: const Icon(Icons.download_rounded, size: 15),
+              label: Text(l10n.installDownloadAction.toUpperCase(),
+                  style: small),
+            ),
+          const SizedBox(width: 6),
+          _ChangeVoiceButton(selectedId: voice.id),
+        ],
+      ),
+    );
+  }
+}
+
+/// CHANGE: the voice list, each with its availability (and a download button
+/// in front while the model is missing). Opening it re-checks what's installed.
+class _ChangeVoiceButton extends ConsumerWidget {
+  const _ChangeVoiceButton({required this.selectedId});
+
+  final String selectedId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    final options = ref.watch(voiceOptionsProvider).value ?? const [];
+
+    String status(VoiceAvailability a) => switch (a) {
+          VoiceAvailability.ready => l10n.voiceReady,
+          VoiceAvailability.needsModel => l10n.voiceNeedsModel,
+        };
+    Color statusColor(VoiceAvailability a) => switch (a) {
+          VoiceAvailability.ready => AvaTheme.ok,
+          VoiceAvailability.needsModel => AvaTheme.textDim,
+        };
+
+    return PopupMenuButton<String>(
+      tooltip: l10n.settingsVoice,
+      initialValue: selectedId,
+      position: PopupMenuPosition.under,
+      onOpened: () {
+        ref.invalidate(ttsCapabilitiesProvider);
+        ref.invalidate(voiceOptionsProvider);
+      },
+      itemBuilder: (_) => [
+        for (final o in options)
+          PopupMenuItem(
+            value: o.voice.id,
+            child: SizedBox(
+              width: 260,
+              child: _VoiceMenuRow(
+                option: o,
+                status: status(o.availability),
+                statusColor: statusColor(o.availability),
+              ),
+            ),
+          ),
       ],
+      onSelected: (id) => ref
+          .read(selectedVoiceProvider.notifier)
+          .select(options.firstWhere((o) => o.voice.id == id).voice),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          border: Border.all(color: AvaTheme.fieldBorder),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          l10n.voiceChange.toUpperCase(),
+          style: TextStyle(fontSize: 11, color: AvaTheme.accent),
+        ),
+      ),
     );
   }
 }
@@ -458,70 +675,6 @@ class _SliderRow extends StatelessWidget {
       );
 }
 
-class _VoiceTestRow extends ConsumerStatefulWidget {
-  const _VoiceTestRow();
-
-  @override
-  ConsumerState<_VoiceTestRow> createState() => _VoiceTestRowState();
-}
-
-class _VoiceTestRowState extends ConsumerState<_VoiceTestRow> {
-  bool _busy = false;
-
-  Future<void> _play(String phrase) async {
-    setState(() => _busy = true);
-    try {
-      await ref.read(confirmationSpeakerProvider).speak(phrase);
-    } finally {
-      if (mounted) {
-        // Advance only after playback ends, so the visible line is always the
-        // one that was just read.
-        ref.read(ttsTestPhraseProvider.notifier).roll();
-        setState(() => _busy = false);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppL10n.of(context);
-    final phrase = ref.watch(ttsTestPhraseProvider);
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      decoration: BoxDecoration(
-        color: AvaTheme.fieldOnCard,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              phrase,
-              style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
-            ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () => _play(phrase),
-            icon: _busy
-                ? const SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.volume_up, size: 15),
-            label: Text(
-              l10n.voiceTest.toUpperCase(),
-              style: const TextStyle(fontSize: 11),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // ---------------------------------------------------------------------------
 
 class _MicDropdown extends StatelessWidget {
@@ -563,65 +716,7 @@ class _MicDropdown extends StatelessWidget {
   }
 }
 
-class _VoiceDropdown extends StatelessWidget {
-  const _VoiceDropdown({
-    required this.options,
-    required this.selectedId,
-    required this.onChanged,
-  });
-
-  final List<VoiceOption> options;
-  final String? selectedId;
-  final ValueChanged<TtsVoice> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppL10n.of(context);
-
-    String statusText(VoiceAvailability a) => switch (a) {
-      VoiceAvailability.ready => l10n.voiceReady,
-      VoiceAvailability.needsModel => l10n.voiceNeedsModel,
-    };
-    Color statusColor(VoiceAvailability a) => switch (a) {
-      VoiceAvailability.ready => AvaTheme.ok,
-      VoiceAvailability.needsModel => AvaTheme.textDim,
-    };
-
-    if (options.isEmpty) {
-      return _ErrorText(l10n.settingsMicNone, dim: true);
-    }
-
-    return SettingsDropdown<String>(
-      value: options.any((o) => o.voice.id == selectedId)
-          ? selectedId
-          : options.first.voice.id,
-      selectedItemBuilder: (_) => [
-        for (final o in options)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(o.voice.label, overflow: TextOverflow.ellipsis),
-          ),
-      ],
-      items: [
-        for (final o in options)
-          DropdownMenuItem(
-            value: o.voice.id,
-            child: _VoiceMenuRow(
-              option: o,
-              status: statusText(o.availability),
-              statusColor: statusColor(o.availability),
-            ),
-          ),
-      ],
-      onChanged: (id) {
-        if (id == null) return;
-        onChanged(options.firstWhere((o) => o.voice.id == id).voice);
-      },
-    );
-  }
-}
-
-/// One voice in the open dropdown: its name and availability. A Kokoro voice
+/// One voice in the Change list: its name and availability. A Kokoro voice
 /// whose model is not on disk gets a download button in front.
 class _VoiceMenuRow extends StatelessWidget {
   const _VoiceMenuRow({
@@ -742,6 +837,60 @@ class _Spinner extends StatelessWidget {
       child: CircularProgressIndicator(strokeWidth: 2, color: AvaTheme.accent),
     ),
   );
+}
+
+/// Under the speech-model dropdown, while the chosen model (or the program it
+/// runs on) is not on this machine: says so, with the download size and a
+/// DOWNLOAD button, so the closed dropdown doesn't hide why voice is off.
+/// Nothing while it downloads (the progress row takes over) or once installed.
+class _SttMissingNotice extends ConsumerWidget {
+  const _SttMissingNotice({required this.model, required this.label});
+
+  final SttModel model;
+  final String label;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = sttDependency(model);
+    final missing =
+        ref.watch(missingDependenciesProvider(id)).value ?? const [];
+    final status = ref.watch(installsProvider.select((m) => m[id]?.status));
+    final running = status != null && status != InstallStatus.idle;
+    if (missing.isEmpty || running) return const SizedBox.shrink();
+
+    final l10n = AppL10n.of(context);
+    final bytes = missing.fold<int>(
+        0, (sum, d) => sum + kManifest[d]!.spec.downloadBytes);
+    return Container(
+      key: const ValueKey('stt-missing-notice'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: AvaTheme.warn.withValues(alpha: 0.10),
+        border: Border.all(color: AvaTheme.warn.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.warning_amber_rounded, size: 18, color: AvaTheme.warn),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              l10n.settingsSttModelMissing(label, formatMegabytes(bytes)),
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            onPressed: () => ref.read(installsProvider.notifier).start(id),
+            icon: const Icon(Icons.download_rounded, size: 16),
+            label: Text(l10n.installDownloadAction.toUpperCase(),
+                style: const TextStyle(fontSize: 11)),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ErrorText extends StatelessWidget {

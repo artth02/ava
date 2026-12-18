@@ -360,6 +360,14 @@ pack's sorted-name order, not read from a file**: the worker refuses a pack that
 not hold `kKokoroSpeakerCount` voices, and `tool/kokoro_probe.dart` renders every voice
 so a wrong id is audible (`bf_*`/`bm_*` must sound British). The speed slider
 (`ttsSpeedProvider`, 0.5–2.0) and pitch (`ttsPitchProvider`) apply to every reply.
+**In Voice settings the voice belongs to "Spoken replies"** (1.96.0,
+`_ReplyVoicePanel` in `voice_settings_view.dart`): under that switch, only
+while it is on, a card names the voice and how it is set (accent, style,
+speed, pitch) with HEAR (a test phrase, shown while said) and CHANGE (the
+voice list, download buttons in front; opening it re-checks what's
+installed), DOWNLOAD in place of HEAR while the model is missing; a
+Fine-tune drawer, closed by default, holds the style and the sliders.
+"Talk over replies" follows it.
 
 ## Downloads (models and engines)
 

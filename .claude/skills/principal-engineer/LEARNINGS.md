@@ -8,6 +8,7 @@ entry: `- YYYY-MM-DD — <rule>. Why: <trigger>.`
 - 2026-12-17 — Keep Kokoro's pauses between sentences at 480 ms after a statement and 650 ms after a question (`kSentencePause`/`kQuestionPause`); don't retune them without asking. Why: the user set these by ear with the Emma (British) voice; 380 was too short and 650 too long.
 
 ## Corrections (misses not to repeat)
+- 2026-12-18 — Never set up A.V.A (downloads, settings) through a copy launched from Claude's own shell, and never trust `%APPDATA%` as Claude's shell shows it: the desktop app virtualizes AppData for programs it starts, so those writes land in a private copy the user's own `flutter run` never sees. Check what the user's app sees from inside it (its VM service: `vm_service` `getInstances` + `evaluate`, e.g. on `ConsoleLog.history` or `SettingsStore`). Why: the Zipformer download and `stt.model` lived only in Claude's copy, so the user's A.V.A fell back to an uninstalled whisper and showed "not ready".
 - 2026-12-17 — Edit project files with the Edit tool, never PowerShell `Set-Content`: on Windows PowerShell 5.1 `-Encoding utf8` writes a BOM. Why: a version bump that way put a BOM in `pubspec.yaml`.
 - 2026-12-17 — Before recommending a change to a pipeline, confirm from the code which path actually runs; don't infer behaviour from CLAUDE.md prose. Why: a TTS plan assumed lore answers were spoken; they aren't.
 

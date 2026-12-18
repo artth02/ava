@@ -30,15 +30,20 @@ void main() {
     FakeTtsCapabilityService? tts,
     FakeDependencyInstaller? installer,
     FakeDependencyProbe? probe,
-  }) =>
-      AppHarness.pump(
+    bool fineTune = true,
+  }) async {
+    final app = await AppHarness.pump(
         tester,
         const VoiceSettingsView(),
         // These tests start on whisper (an install from before the Zipformer
         // default); a test that needs another model says so.
         prefs: {'stt.model': 'whisperStandard', ...prefs},
         overrides: [
-          ...voiceEdges(mic: mic, stt: stt, tts: tts),
+          // The Kokoro voices count as installed too, unless a test says not.
+          ...voiceEdges(
+              mic: mic,
+              stt: stt,
+              tts: tts ?? FakeTtsCapabilityService(kokoroModel: true)),
           // Nothing touches the real disk or network: by default every download
           // counts as installed (no buttons), unless a test says otherwise.
           dependencyProbeProvider.overrideWithValue(
@@ -50,6 +55,16 @@ void main() {
           dependencyTargetOsProvider.overrideWithValue(TargetOs.windows),
         ],
       );
+    // Most tests tune the voice: open the drawer that holds the style and
+    // the sliders (closed by default).
+    final drawer = find.text('Fine-tune volume, speed and pitch');
+    if (fineTune && drawer.evaluate().isNotEmpty) {
+      await tester.tap(drawer);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    return app;
+  }
 
   Future<void> choose<T>(WidgetTester tester, String current, String next) async {
     await tester.tap(find.text(current).first);
@@ -145,11 +160,44 @@ void main() {
       prefs: {'audio.input.continuousListening': true},
       stt: FakeSpeechTranscriber(ready: false),
     );
-    expect(find.textContaining('Speech engine not installed'), findsOneWidget);
+    expect(find.textContaining('speech engine could not start'), findsOneWidget);
   });
 
-  testWidgets('with spoken replies off the voice controls give way to a note',
-      (tester) async {
+  testWidgets('the reply voice is a card under spoken replies, its sliders '
+      'in a closed Fine-tune drawer', (tester) async {
+    await open(tester, fineTune: false);
+    expect(find.text('Emma'), findsOneWidget);
+    expect(find.text('British · Default · 1.00× · 0.0 st'), findsOneWidget);
+    expect(find.text('HEAR'), findsOneWidget);
+    expect(find.text('SPEED'), findsNothing);
+    expect(find.text('Style'), findsNothing);
+    // Under the Spoken replies switch, not in a card of its own.
+    expect(find.text('Reply voice'), findsNothing);
+    expect(tester.getTopLeft(find.text('Emma')).dy,
+        greaterThan(tester.getTopLeft(find.text('Spoken replies')).dy));
+
+    await tester.tap(find.text('Fine-tune volume, speed and pitch'));
+    await tester.pumpAndSettle();
+    expect(find.text('SPEED'), findsOneWidget);
+    expect(find.text('Style'), findsOneWidget);
+
+    await tester.tap(find.text('Fine-tune volume, speed and pitch'));
+    await tester.pumpAndSettle();
+    expect(find.text('SPEED'), findsNothing);
+  });
+
+  testWidgets('Change lists the voices and picks one', (tester) async {
+    final app = await open(tester, fineTune: false);
+    await tester.tap(find.text('CHANGE'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nova · bright').last);
+    await tester.pumpAndSettle();
+
+    expect(app.container.read(selectedVoiceProvider).label, 'Nova · bright');
+    expect(find.text('Nova'), findsOneWidget);
+  });
+
+  testWidgets('with spoken replies off the voice is gone', (tester) async {
     final app = await open(tester);
     expect(find.text('Style'), findsOneWidget);
 
@@ -158,7 +206,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.container.read(spokenRepliesProvider), isFalse);
-    expect(find.text('Commands run silently · no voice output.'), findsOneWidget);
+    expect(find.text('Emma'), findsNothing);
+    expect(find.text('HEAR'), findsNothing);
     expect(find.text('Style'), findsNothing);
   });
 
@@ -207,21 +256,25 @@ void main() {
     }
 
     Future<void> openVoiceMenu(WidgetTester tester) =>
-        openMenu(tester, 'Emma · British');
+        openMenu(tester, 'CHANGE');
 
-    /// Nothing downloaded, a fake installer to drive. The
-    /// embedding model counts as installed: these tests are about Kokoro, not
-    /// the intent card.
+    /// Nothing downloaded, a fake installer to drive. The embedding model and
+    /// the chosen speech model count as installed: these tests are about
+    /// Kokoro, not the intent card or the speech-model notice.
     Future<({AppHarness app, FakeDependencyInstaller installer})> kokoro(
       WidgetTester tester, {
       FakeTtsCapabilityService? tts,
     }) async {
-      final probe = FakeDependencyProbe({DependencyId.embeddingModel});
+      final probe = FakeDependencyProbe({
+        DependencyId.embeddingModel,
+        DependencyId.whisperBinary,
+        DependencyId.whisperModelStandard,
+      });
       final installer = FakeDependencyInstaller(probe: probe);
       final app = await open(tester,
           installer: installer,
           probe: probe,
-          tts: tts);
+          tts: tts ?? FakeTtsCapabilityService());
       return (app: app, installer: installer);
     }
 
@@ -234,7 +287,7 @@ void main() {
         expect(download, findsWidgets);
         expect(find.text('not downloaded'), findsWidgets);
         // In front of the name, not behind it.
-        final button = tester.getTopLeft(download.first).dx;
+        final button = tester.getTopLeft(download.last).dx;
         final name = tester.getTopLeft(find.text('Emma · British').last).dx;
         expect(button, lessThan(name));
       });
@@ -253,7 +306,7 @@ void main() {
         final (:installer, :app) = await kokoro(tester);
         await openVoiceMenu(tester);
 
-        await tester.tap(download.first);
+        await tester.tap(download.last);
         await let(tester);
 
         expect(installer.installs, [DependencyId.kokoroVoices]);
@@ -282,7 +335,7 @@ void main() {
       testWidgets('the bar fills as the download advances', (tester) async {
         final (:installer, :app) = await kokoro(tester);
         await openVoiceMenu(tester);
-        await tester.tap(download.first);
+        await tester.tap(download.last);
         await let(tester);
 
         double value() => tester
@@ -306,7 +359,7 @@ void main() {
           (tester) async {
         await kokoro(tester);
         await openVoiceMenu(tester);
-        await tester.tap(download.first);
+        await tester.tap(download.last);
         await let(tester);
 
         await openVoiceMenu(tester);
@@ -318,7 +371,7 @@ void main() {
           (tester) async {
         final (:installer, :app) = await kokoro(tester);
         await openVoiceMenu(tester);
-        await tester.tap(download.first);
+        await tester.tap(download.last);
         await let(tester);
         installer.tick(DownloadPhase.downloading,
             received: 10 * 1048576, total: 334 * 1048576);
@@ -335,7 +388,7 @@ void main() {
       testWidgets('a failure says why and Retry tries again', (tester) async {
         final (:installer, :app) = await kokoro(tester);
         await openVoiceMenu(tester);
-        await tester.tap(download.first);
+        await tester.tap(download.last);
         await let(tester);
 
         await installer.fail(StateError('the download was cut short'));
@@ -355,7 +408,7 @@ void main() {
         final caps = FakeTtsCapabilityService();
         final (:installer, :app) = await kokoro(tester, tts: caps);
         await openVoiceMenu(tester);
-        await tester.tap(download.first);
+        await tester.tap(download.last);
         await let(tester);
 
         caps.kokoroModel = true; // the files are on disk
@@ -393,6 +446,62 @@ void main() {
                 of: rowOf('Whisper Standard · best on clean speech').first,
                 matching: download),
             findsNothing);
+      });
+
+      testWidgets(
+          'the chosen model missing: a notice under the closed dropdown says '
+          'so, with its size and a download', (tester) async {
+        final probe = FakeDependencyProbe(
+            {DependencyId.whisperBinary, DependencyId.embeddingModel});
+        final installer = FakeDependencyInstaller(probe: probe);
+        await open(tester,
+            prefs: {'stt.model': 'sherpaTransducer'},
+            installer: installer,
+            probe: probe);
+        await let(tester);
+
+        final notice = find.byKey(const ValueKey('stt-missing-notice'));
+        expect(notice, findsOneWidget);
+        expect(
+            find.descendant(
+                of: notice,
+                matching: find.textContaining(
+                    'Sherpa Zipformer · recommended for commands is not '
+                    'downloaded yet (180 MB)')),
+            findsOneWidget);
+        expect(find.textContaining('could not start'), findsNothing,
+            reason: 'the notice says why; no second, vaguer line');
+
+        await tester.tap(find.descendant(of: notice, matching: download));
+        await let(tester);
+        expect(installer.installs, [DependencyId.sherpaTransducer]);
+        expect(notice, findsNothing,
+            reason: 'the progress row takes over while it downloads');
+
+        await installer.finish();
+        await let(tester);
+        expect(notice, findsNothing, reason: 'installed: nothing to say');
+      });
+
+      testWidgets('a whisper model\'s notice counts the program it needs too',
+          (tester) async {
+        await open(tester,
+            prefs: {'stt.model': 'whisperFast'},
+            probe: FakeDependencyProbe({DependencyId.embeddingModel}));
+        await let(tester);
+        // tiny.en 74 MB + whisper.cpp 20 MB.
+        expect(find.textContaining('(94 MB)'), findsOneWidget);
+      });
+
+      testWidgets('the chosen model installed: no notice', (tester) async {
+        await open(tester,
+            probe: FakeDependencyProbe({
+              DependencyId.whisperBinary,
+              DependencyId.whisperModelStandard,
+              DependencyId.embeddingModel,
+            }));
+        await let(tester);
+        expect(find.byKey(const ValueKey('stt-missing-notice')), findsNothing);
       });
 
       testWidgets('everything installed: no buttons', (tester) async {
@@ -493,7 +602,8 @@ void main() {
       testWidgets(
           'missing: shows the card with a download button, no card once '
           'downloaded', (tester) async {
-        final probe = FakeDependencyProbe();
+        final probe = FakeDependencyProbe(
+            {DependencyId.whisperBinary, DependencyId.whisperModelStandard});
         final installer = FakeDependencyInstaller(probe: probe);
         await open(tester, installer: installer, probe: probe);
 
@@ -534,7 +644,7 @@ void main() {
       expect(app.container.read(ttsPitchProvider), closeTo(-1.0, 1e-9));
       expect(find.text('−1.0 st'), findsOneWidget);
       expect(find.text('0.88×'), findsOneWidget);
-      expect(find.text('Nicole · soft'), findsWidgets);
+      expect(find.text('Nicole'), findsOneWidget); // the voice card
       // …and it is remembered by the next run.
       final saved = (await tester.runAsync(app.reopenSettings))!;
       expect(saved.ttsPitch, closeTo(-1.0, 1e-9));
@@ -591,13 +701,12 @@ void main() {
     });
   });
 
-  testWidgets('the test button speaks the shown phrase and moves to the next',
+  testWidgets('Hear speaks a test phrase and moves to the next',
       (tester) async {
     final app = await open(tester);
     final first = app.container.read(ttsTestPhraseProvider);
-    expect(find.text(first), findsOneWidget);
 
-    await tester.tap(find.text('TEST'));
+    await tester.tap(find.text('HEAR'));
     await tester.pumpAndSettle();
 
     expect(app.container.read(ttsTestPhraseProvider), isNot(first));

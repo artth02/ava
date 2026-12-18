@@ -696,14 +696,8 @@ abstract class AppL10n {
   /// No description provided for @settingsSpokenRepliesHint.
   ///
   /// In en, this message translates to:
-  /// **'A.V.A speaks a short confirmation after each command'**
+  /// **'A.V.A says its confirmations and answers aloud'**
   String get settingsSpokenRepliesHint;
-
-  /// No description provided for @settingsSpokenRepliesOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Commands run silently · no voice output.'**
-  String get settingsSpokenRepliesOff;
 
   /// No description provided for @settingsBargeIn.
   ///
@@ -813,17 +807,23 @@ abstract class AppL10n {
   /// **'Retry'**
   String get installRetry;
 
-  /// No description provided for @voiceTest.
+  /// No description provided for @voiceHear.
   ///
   /// In en, this message translates to:
-  /// **'Test'**
-  String get voiceTest;
+  /// **'Hear'**
+  String get voiceHear;
 
-  /// No description provided for @settingsVoiceRefresh.
+  /// No description provided for @voiceChange.
   ///
   /// In en, this message translates to:
-  /// **'Re-check voice availability'**
-  String get settingsVoiceRefresh;
+  /// **'Change'**
+  String get voiceChange;
+
+  /// No description provided for @voiceFineTune.
+  ///
+  /// In en, this message translates to:
+  /// **'Fine-tune volume, speed and pitch'**
+  String get voiceFineTune;
 
   /// No description provided for @voiceReady.
   ///
@@ -954,8 +954,14 @@ abstract class AppL10n {
   /// No description provided for @settingsSttMissing.
   ///
   /// In en, this message translates to:
-  /// **'Speech engine not installed · drop whisper-cli + a ggml model in the app folder (see README). Voice trigger stays off; the command field still works.'**
+  /// **'The speech engine could not start (see Logs). Voice commands stay off; the command field still works.'**
   String get settingsSttMissing;
+
+  /// No description provided for @settingsSttModelMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} is not downloaded yet ({size}). Voice commands stay off until it is; the command field still works.'**
+  String settingsSttModelMissing(String model, String size);
 
   /// No description provided for @settingsIntentModel.
   ///
