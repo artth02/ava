@@ -16,7 +16,7 @@ void main() {
     for (final p in kVoicePresets) {
       final voice = voiceById(p.voiceId);
       expect(voice, isNotNull, reason: '${p.id}: ${p.voiceId} not in the catalogue');
-      expect(voice!.engine, TtsEngine.kokoro, reason: p.id);
+      expect(voice, isNotNull, reason: p.id);
       expect(kKokoroSpeakerIds, contains(p.voiceId), reason: p.id);
     }
   });

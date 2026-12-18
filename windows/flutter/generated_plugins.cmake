@@ -5,7 +5,6 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_windows
   flutter_onnxruntime
-  flutter_tts
   record_windows
   screen_retriever_windows
   window_manager

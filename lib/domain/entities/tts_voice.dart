@@ -1,17 +1,3 @@
-/// Which synthesiser produces a voice (ADR-04). Also the user-facing "voice
-/// source" choice.
-enum TtsEngine {
-  /// Microsoft Edge online neural TTS (WebSocket). Needs a network connection.
-  edge,
-
-  /// Kokoro-TTS ONNX, fully offline. Needs the model weights on disk.
-  kokoro,
-
-  /// The operating system's built-in TTS (`flutter_tts`). Always offline; the
-  /// voice list comes from the OS, not the static catalogue.
-  system,
-}
-
 enum VoiceGender { female, male, neutral }
 
 /// Runtime usability of a voice on this machine right now.
@@ -19,15 +5,8 @@ enum VoiceAvailability {
   /// Ready to use.
   ready,
 
-  /// Edge voice, but no network connection detected.
-  needsNetwork,
-
-  /// Kokoro voice, but the ONNX weights are not installed.
+  /// The Kokoro model is not installed yet (download it from Voice settings).
   needsModel,
-
-  /// The engine is listed but cannot synthesise here (e.g. the OS voice service
-  /// is missing).
-  unsupported,
 }
 
 /// Range of the reply-speed multiplier (1 = the voice's natural pace).
@@ -49,34 +28,30 @@ bool sameLanguage(String a, String b) =>
 String _primary(String tag) =>
     tag.toLowerCase().replaceAll('_', '-').split('-').first;
 
-/// One selectable A.V.A voice for a given [languageTag].
+/// One selectable A.V.A voice: a Kokoro speaker. Kokoro is the only reply
+/// voice (offline, in-process); it needs its model on disk.
 class TtsVoice {
   const TtsVoice({
     required this.id,
     required this.label,
     required this.languageTag,
-    required this.engine,
     required this.gender,
     this.isDefault = false,
   });
 
-  /// Engine-native id: edge -> `pt-BR-FranciscaNeural`; kokoro -> `pf_dora`.
+  /// The Kokoro speaker name, e.g. `bf_emma`.
   final String id;
 
-  /// Short human label, e.g. `Francisca — warm`.
+  /// Short human label, e.g. `Emma`.
   final String label;
 
-  /// BCP-47 tag this voice speaks, e.g. `pt-BR`.
+  /// BCP-47 tag this voice speaks, e.g. `en-GB`.
   final String languageTag;
 
-  final TtsEngine engine;
   final VoiceGender gender;
 
-  /// The recommended default for [languageTag] (ADR-04 immersive female).
+  /// The voice A.V.A uses until the pilot picks one.
   final bool isDefault;
-
-  bool get requiresNetwork => engine == TtsEngine.edge;
-  bool get requiresModel => engine == TtsEngine.kokoro;
 
   @override
   bool operator ==(Object other) => other is TtsVoice && other.id == id;

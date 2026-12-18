@@ -3,17 +3,15 @@ import 'package:ava/domain/tts_voice_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('the catalogue has voices and one default overall', () {
+  test('the catalogue has voices and exactly one default, the British Emma', () {
     expect(kTtsVoiceCatalog, isNotEmpty);
-    expect(defaultVoice().isDefault, isTrue);
-    expect(defaultVoice().id, 'en-US-AvaNeural'); // the first flagged default
+    expect(kTtsVoiceCatalog.where((v) => v.isDefault), hasLength(1));
+    expect(defaultVoice().id, 'bf_emma');
   });
 
-  test('every engine with catalogue voices has exactly one default', () {
-    for (final engine in [TtsEngine.edge, TtsEngine.kokoro]) {
-      final voices = kTtsVoiceCatalog.where((v) => v.engine == engine);
-      expect(voices.where((v) => v.isDefault), hasLength(1),
-          reason: engine.name);
+  test('every voice is a Kokoro voicepack (no online or OS voices)', () {
+    for (final v in kTtsVoiceCatalog) {
+      expect(v.id, matches(RegExp(r'^[ab][fm]_[a-z]+$')), reason: v.id);
     }
   });
 
@@ -24,11 +22,6 @@ void main() {
     }
   });
 
-  test('ships both an online (Edge) and an offline (Kokoro) voice', () {
-    final engines = kTtsVoiceCatalog.map((v) => v.engine).toSet();
-    expect(engines, containsAll([TtsEngine.edge, TtsEngine.kokoro]));
-  });
-
   test('every voice speaks English, American or British', () {
     expect(
       kTtsVoiceCatalog.every((v) => v.languageTag == 'en-US' || v.languageTag == 'en-GB'),
@@ -36,28 +29,16 @@ void main() {
     );
   });
 
-  test('both engines offer British voices', () {
-    for (final engine in [TtsEngine.edge, TtsEngine.kokoro]) {
-      final british = kTtsVoiceCatalog
-          .where((v) => v.engine == engine && v.languageTag == 'en-GB');
-      expect(british.length, greaterThanOrEqualTo(4), reason: engine.name);
-      expect(british.any((v) => v.gender == VoiceGender.female), isTrue);
-      expect(british.any((v) => v.gender == VoiceGender.male), isTrue);
-    }
-  });
-
-  test('catalogueVoicesFor filters by engine, default first', () {
-    for (final engine in [TtsEngine.edge, TtsEngine.kokoro]) {
-      final voices = catalogueVoicesFor(engine);
-      expect(voices, isNotEmpty);
-      expect(voices.every((v) => v.engine == engine), isTrue);
-      expect(voices.first.isDefault, isTrue, reason: engine.name);
-    }
+  test('British voices of both genders', () {
+    final british = kTtsVoiceCatalog.where((v) => v.languageTag == 'en-GB');
+    expect(british.length, greaterThanOrEqualTo(4));
+    expect(british.any((v) => v.gender == VoiceGender.female), isTrue);
+    expect(british.any((v) => v.gender == VoiceGender.male), isTrue);
   });
 
   test('voiceById round-trips and rejects unknowns', () {
-    expect(voiceById('en-US-AvaNeural')?.engine, TtsEngine.edge);
     expect(voiceById('bf_emma')?.languageTag, 'en-GB');
+    expect(voiceById('en-US-AvaNeural'), isNull, reason: 'Edge is gone');
     expect(voiceById('nope'), isNull);
     expect(voiceById(null), isNull);
   });

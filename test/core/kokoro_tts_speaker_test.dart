@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -6,6 +7,7 @@ import 'package:ava/core/audio/kokoro_speakers.dart';
 import 'package:ava/core/audio/kokoro_synth.dart';
 import 'package:ava/core/audio/kokoro_tts_speaker.dart';
 import 'package:ava/core/audio/pitch_shift.dart';
+import 'package:ava/core/audio/speech_segments.dart';
 import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/domain/entities/tts_voice.dart';
 import 'package:ava/domain/tts_voice_catalog.dart';
@@ -36,6 +38,20 @@ class _FakeSynth implements KokoroSynth {
 
   @override
   Future<void> dispose() async => disposed = true;
+}
+
+/// Calls [onSynth] after each synthesis, before handing the audio back.
+class _StopAfterFirst extends _FakeSynth {
+  _StopAfterFirst(this.onSynth);
+  final void Function() onSynth;
+
+  @override
+  Future<SynthAudio> synthesize(String text,
+      {required int sid, required double speed}) async {
+    final audio = await super.synthesize(text, sid: sid, speed: speed);
+    onSynth();
+    return audio;
+  }
 }
 
 void main() {
@@ -154,6 +170,60 @@ void main() {
       expect(String.fromCharCodes(wav.sublist(0, 4)), 'RIFF');
       expect(ByteData.sublistView(wav).getUint32(24, Endian.little), 24000);
       expect(wav.length, 44 + 4 * 2);
+    });
+
+    test('speaks one sentence at a time, with a real pause between them',
+        () async {
+      installModel();
+      await speaker().speak('Gear down. Want me to pop flares? Copy.',
+          voiceId: 'bf_emma', languageTag: 'en-GB', volume: 1, speed: 1.0);
+
+      expect(synth.calls.map((c) => c.text),
+          ['Gear down.', 'Want me to pop flares?', 'Copy.']);
+      expect(played, hasLength(3), reason: 'each sentence plays once it is ready');
+      // 4 samples each, then the statement's and the question's silences at
+      // 24 kHz; nothing after the last sentence.
+      int samples(int i) => (played[i].wav.length - 44) ~/ 2;
+      expect(samples(0), 4 + (kSentencePause.inMicroseconds * 24000 / 1e6).round());
+      expect(samples(1), 4 + (kQuestionPause.inMicroseconds * 24000 / 1e6).round());
+      expect(samples(2), 4);
+    });
+
+    test('a ducked reply stays ducked for the sentences after it', () async {
+      installModel();
+      final s = speaker();
+      var first = true;
+      synth = _StopAfterFirst(() {
+        if (first) unawaited(s.setVolume(0.2));
+        first = false;
+      });
+      await s.speak('Gear down. Gear up.',
+          voiceId: 'bf_emma', languageTag: 'en-GB', volume: 0.8);
+      expect(played.map((p) => p.volume), [0.2, 0.2]);
+    });
+
+    test('onStart fires once, when the first sentence starts', () async {
+      installModel();
+      var starts = 0;
+      await speaker().speak('One. Two. Three.',
+          voiceId: 'bf_emma', languageTag: 'en-GB', volume: 1,
+          onStart: () => starts++);
+      expect(starts, 1);
+      expect(played, hasLength(3));
+    });
+
+    test('stopped between sentences, it plays nothing', () async {
+      installModel();
+      final s = speaker();
+      var first = true;
+      synth = _StopAfterFirst(() {
+        if (first) unawaited(s.stop());
+        first = false;
+      });
+      await s.speak('Gear down. Gear up.',
+          voiceId: 'bf_emma', languageTag: 'en-GB', volume: 1);
+      expect(played, isEmpty);
+      expect(synth.calls, hasLength(1), reason: 'no work after the stop');
     });
 
     group('pitch', () {
@@ -413,7 +483,7 @@ void main() {
 
   group('the speaker-id table', () {
     test('every Kokoro voice in the catalogue has an id', () {
-      for (final v in kTtsVoiceCatalog.where((v) => v.engine == TtsEngine.kokoro)) {
+      for (final v in kTtsVoiceCatalog) {
         expect(kKokoroSpeakerIds, contains(v.id), reason: v.id);
       }
     });
@@ -425,7 +495,7 @@ void main() {
     });
 
     test('British voices are the b* names, American the a* ones', () {
-      for (final v in kTtsVoiceCatalog.where((v) => v.engine == TtsEngine.kokoro)) {
+      for (final v in kTtsVoiceCatalog) {
         final accent = v.id[0]; // a = American, b = British
         expect(v.languageTag, accent == 'b' ? 'en-GB' : 'en-US', reason: v.id);
       }

@@ -1,10 +1,12 @@
-/// Sample lines for the "test voice" button — real, meaningful sentences chosen
-/// to exercise a wide spread of phonemes, digits and stress patterns so the
-/// user can judge a voice quickly.
+/// Sample lines for the "test voice" button, said the way A.V.A talks: a
+/// read-back, a confirmation, a warning with a question, a spoken number and
+/// a longer, relaxed sentence. Between them they cover a wide spread of
+/// phonemes, numbers, questions and pauses, so the user can judge a voice
+/// quickly.
 const List<String> kTtsTestPhrases = <String>[
-  'Landing gear retracted, quantum drive spooling to eighty-seven percent.',
-  'Six enemy fighters just jumped in — angle the shields forward and divert power to weapons.',
-  'The quick brown fox jumps over the lazy dog while the hangar doors close.',
-  'Confirm your heading: are we burning for Yela or holding position near the station?',
-  'Whisper-quiet thrusters, a bright flare on the horizon, and thirty klicks to the wreck.',
+  'Gear down. Bringing us in nice and slow.',
+  'Copy that, shields to the front and more power to the guns.',
+  "Heads up, three contacts closing fast at two o'clock. Want me to pop flares?",
+  'Quantum drive spooled. Eighty-seven seconds to Yela, sit back and enjoy the view.',
+  'Mining Quantainium? Keep an eye on the charge, it turns unstable fast.',
 ];

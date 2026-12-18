@@ -44,7 +44,7 @@ flowchart TB
     end
 
     subgraph CORE["core · lib/core (pure Dart and FFI, no game concepts)"]
-        AUDIO["audio: VoiceListener, VAD, microphone,<br/>transcribers (whisper, sherpa),<br/>TTS speakers (Edge, Kokoro, system), workers"]
+        AUDIO["audio: VoiceListener, VAD, microphone,<br/>transcribers (whisper, sherpa),<br/>TTS speaker (Kokoro), workers"]
         PLAT["platform: InputInjector, FocusGuard,<br/>game process detector<br/>interface, Windows impl, fake"]
         MISC["queue, scancodes, ONNX embedder,<br/>setup downloader, trace, logging"]
     end
@@ -56,12 +56,10 @@ flowchart TB
     DOM --> CORE
 
     SC["Star Citizen<br/>keys via SendInput, never memory"]
-    EDGE["Microsoft Edge TTS<br/>online, optional"]
     NET["Model and engine downloads<br/>GitHub releases, Hugging Face"]
     AMAP["Player's actionmaps.xml"]
 
     PLAT -.-> SC
-    AUDIO -.-> EDGE
     MISC -.-> NET
     KEYS -.-> AMAP
 ```
@@ -97,8 +95,6 @@ flowchart LR
     WS["whisper-server subprocess<br/>127.0.0.1:8177"]
     CLI["whisper-cli<br/>per call, until the server is ready"]
     GAMEW["Star Citizen window<br/>foreground checked by FocusGuard"]
-    EDGE["Edge TTS<br/>wss speech.platform.bing.com"]
-    SYS["OS speech engine<br/>flutter_tts"]
 
     MIC -->|"PCM16, 16 kHz"| LST
     LST -->|"speech segment"| SHERPA
@@ -111,10 +107,6 @@ flowchart LR
     Q -->|"SendInput scancodes"| GAMEW
     PIPE -->|"reply text"| KOKORO
     KOKORO -->|"WAV"| SPK
-    PIPE -.->|"reply text"| EDGE
-    EDGE -.->|"audio"| SPK
-    PIPE -.->|"reply text"| SYS
-    SYS -.-> SPK
 ```
 
 Two things to keep in mind when reading it:

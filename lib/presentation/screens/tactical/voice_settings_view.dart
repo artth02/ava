@@ -312,21 +312,11 @@ class _ReplyVoiceCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
     final spoken = ref.watch(spokenRepliesProvider);
-    final source = ref.watch(speechSourceProvider);
     final options = ref.watch(voiceOptionsProvider);
     final selectedId = ref.watch(selectedVoiceProvider).id;
     final volume = ref.watch(ttsVolumeProvider);
     final speed = ref.watch(ttsSpeedProvider);
     final pitch = ref.watch(ttsPitchProvider);
-    // Unknown (still probing) counts as installed: no button flashes in.
-    final kokoroInstalled =
-        ref.watch(ttsCapabilitiesProvider).value?.kokoroModel ?? true;
-
-    String sourceLabel(TtsEngine e) => switch (e) {
-      TtsEngine.edge => l10n.voiceSourceEdge,
-      TtsEngine.kokoro => l10n.voiceSourceKokoro,
-      TtsEngine.system => l10n.voiceSourceSystem,
-    };
 
     return SettingsCard(
       label: l10n.settingsVoice,
@@ -344,41 +334,6 @@ class _ReplyVoiceCard extends ConsumerWidget {
             style: TextStyle(color: AvaTheme.textDim, fontSize: 12),
           )
         else ...[
-          SettingsDropdown<TtsEngine>(
-            value: source,
-            label: l10n.settingsVoiceSource,
-            selectedItemBuilder: (_) => [
-              for (final e in TtsEngine.values)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(sourceLabel(e), overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            items: [
-              for (final e in TtsEngine.values)
-                DropdownMenuItem(
-                  value: e,
-                  child: Row(
-                    children: [
-                      // Kokoro needs its voices downloaded before it can speak.
-                      InstallLeading(
-                        id: DependencyId.kokoroVoices,
-                        show: e == TtsEngine.kokoro && !kokoroInstalled,
-                      ),
-                      Expanded(
-                        child: Text(sourceLabel(e),
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-            onChanged: (e) {
-              if (e != null) {
-                ref.read(speechSourceProvider.notifier).select(e);
-              }
-            },
-          ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -395,8 +350,7 @@ class _ReplyVoiceCard extends ConsumerWidget {
               const InstallProgressRow(ids: [DependencyId.kokoroVoices]),
             ],
           ),
-          // Only Kokoro can be tuned: a preset sets voice, pace and pitch at once.
-          if (source == TtsEngine.kokoro)
+          // A preset sets voice, pace and pitch at once.
             SettingsDropdown<String>(
               // The field keeps its own value once built, so it is rebuilt
               // whenever the voice / pace / pitch move it to another style (or to
@@ -434,8 +388,6 @@ class _ReplyVoiceCard extends ConsumerWidget {
             ),
             readout: '${(volume * 100).round()}',
           ),
-          // Only Kokoro can change its pace; the other engines would ignore it.
-          if (source == TtsEngine.kokoro)
             _SliderRow(
               label: l10n.settingsVoiceSpeed,
               slider: AvaSlider(
@@ -448,7 +400,6 @@ class _ReplyVoiceCard extends ConsumerWidget {
               ),
               readout: '${speed.toStringAsFixed(2)}×',
             ),
-          if (source == TtsEngine.kokoro)
             _SliderRow(
               label: l10n.settingsVoicePitch,
               slider: AvaSlider(
@@ -629,15 +580,11 @@ class _VoiceDropdown extends StatelessWidget {
 
     String statusText(VoiceAvailability a) => switch (a) {
       VoiceAvailability.ready => l10n.voiceReady,
-      VoiceAvailability.needsNetwork => l10n.voiceNeedsNetwork,
       VoiceAvailability.needsModel => l10n.voiceNeedsModel,
-      VoiceAvailability.unsupported => l10n.voiceUnsupported,
     };
     Color statusColor(VoiceAvailability a) => switch (a) {
       VoiceAvailability.ready => AvaTheme.ok,
-      VoiceAvailability.needsNetwork => AvaTheme.warn,
       VoiceAvailability.needsModel => AvaTheme.textDim,
-      VoiceAvailability.unsupported => AvaTheme.textDim,
     };
 
     if (options.isEmpty) {
@@ -693,7 +640,7 @@ class _VoiceMenuRow extends StatelessWidget {
       children: [
         InstallLeading(
           id: DependencyId.kokoroVoices,
-          show: option.voice.engine == TtsEngine.kokoro &&
+          show:
               option.availability == VoiceAvailability.needsModel,
         ),
         Expanded(

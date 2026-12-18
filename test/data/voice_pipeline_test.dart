@@ -119,7 +119,7 @@ void main() {
         ...extra,
         inputInjectorProvider.overrideWithValue(injector),
         ttsSpeakerProvider
-            .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
+            .overrideWith((ref) => FakeTtsSpeaker()),
         testShipLexiconOverride,
         testFocusGuardOverride,
         runtimeProvider.overrideWith((ref) async => keybinds),

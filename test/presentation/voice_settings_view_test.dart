@@ -151,7 +151,7 @@ void main() {
   testWidgets('with spoken replies off the voice controls give way to a note',
       (tester) async {
     final app = await open(tester);
-    expect(find.text('Voice source'), findsOneWidget);
+    expect(find.text('Style'), findsOneWidget);
 
     await tester.tap(find.ancestor(
         of: find.text('Spoken replies'), matching: find.byType(SwitchListTile)));
@@ -159,46 +159,29 @@ void main() {
 
     expect(app.container.read(spokenRepliesProvider), isFalse);
     expect(find.text('Commands run silently · no voice output.'), findsOneWidget);
-    expect(find.text('Voice source'), findsNothing);
-  });
-
-  testWidgets('the reply voice source can be switched, and is remembered',
-      (tester) async {
-    final app = await open(tester);
-
-    await choose<TtsEngine>(
-        tester, 'Edge · online neural', 'System · OS built-in');
-
-    expect(app.container.read(speechSourceProvider), TtsEngine.system);
-    expect((await tester.runAsync(app.reopenSettings))!.ttsSource, 'system');
+    expect(find.text('Style'), findsNothing);
   });
 
   testWidgets('the reply volume slider changes the volume', (tester) async {
     final app = await open(tester);
     final before = app.container.read(ttsVolumeProvider);
 
-    await tester.drag(find.byType(AvaSlider).last, const Offset(-150, 0));
+    await tester.drag(find.byType(AvaSlider).at(1), const Offset(-150, 0));
     await tester.pumpAndSettle();
 
     expect(app.container.read(ttsVolumeProvider), lessThan(before));
   });
 
-  testWidgets('there is no speed slider for Edge, which cannot change its pace',
+  testWidgets('there is a speed slider, showing the current speed',
       (tester) async {
-    await open(tester); // Edge by default
-    expect(find.text('SPEED'), findsNothing);
-  });
-
-  testWidgets('Kokoro gets a speed slider, showing the current speed',
-      (tester) async {
-    await open(tester, prefs: {'tts.source': 'kokoro'});
+    await open(tester);
     expect(find.text('SPEED'), findsOneWidget);
     expect(find.text('1.00×'), findsOneWidget);
   });
 
   testWidgets('dragging the speed slider changes the speed and remembers it',
       (tester) async {
-    final app = await open(tester, prefs: {'tts.source': 'kokoro'});
+    final app = await open(tester);
     expect(app.container.read(ttsSpeedProvider), 1.0);
 
     await tester.drag(find.byType(AvaSlider).at(2), const Offset(120, 0));
@@ -226,7 +209,7 @@ void main() {
     Future<void> openVoiceMenu(WidgetTester tester) =>
         openMenu(tester, 'Emma · British');
 
-    /// Kokoro selected, nothing downloaded, a fake installer to drive. The
+    /// Nothing downloaded, a fake installer to drive. The
     /// embedding model counts as installed: these tests are about Kokoro, not
     /// the intent card.
     Future<({AppHarness app, FakeDependencyInstaller installer})> kokoro(
@@ -236,7 +219,6 @@ void main() {
       final probe = FakeDependencyProbe({DependencyId.embeddingModel});
       final installer = FakeDependencyInstaller(probe: probe);
       final app = await open(tester,
-          prefs: {'tts.source': 'kokoro'},
           installer: installer,
           probe: probe,
           tts: tts);
@@ -255,12 +237,6 @@ void main() {
         final button = tester.getTopLeft(download.first).dx;
         final name = tester.getTopLeft(find.text('Emma · British').last).dx;
         expect(button, lessThan(name));
-      });
-
-      testWidgets('Edge voices have no download button', (tester) async {
-        await open(tester); // Edge by default
-        await openMenu(tester, 'Ava · crisp (default)');
-        expect(download, findsNothing);
       });
 
       testWidgets('once the model is installed the button is gone',
@@ -391,54 +367,6 @@ void main() {
         await openVoiceMenu(tester);
         expect(download, findsNothing);
         expect(find.text('ready'), findsWidgets);
-      });
-    });
-
-    group('voice source', () {
-      testWidgets(
-          'Kokoro has a download button in the source menu while its voices '
-          'are missing', (tester) async {
-        await open(tester,
-            probe: FakeDependencyProbe({DependencyId.embeddingModel}));
-        await openMenu(tester, 'Edge · online neural');
-
-        expect(download, findsOneWidget); // only the Kokoro row
-        final kokoroRow = find.ancestor(
-            of: find.text('Kokoro · offline neural'),
-            matching: find.byType(Row));
-        expect(find.descendant(of: kokoroRow.first, matching: download),
-            findsOneWidget);
-      });
-
-      testWidgets('no button once Kokoro is installed', (tester) async {
-        await open(tester, tts: FakeTtsCapabilityService(kokoroModel: true));
-        await openMenu(tester, 'Edge · online neural');
-        expect(download, findsNothing);
-      });
-
-      testWidgets('pressing it downloads Kokoro without switching to it',
-          (tester) async {
-        final probe = FakeDependencyProbe({DependencyId.embeddingModel});
-        final installer = FakeDependencyInstaller(probe: probe);
-        final app = await open(tester, installer: installer, probe: probe);
-        await openMenu(tester, 'Edge · online neural');
-
-        await tester.tap(download);
-        await let(tester);
-
-        expect(installer.installs, [DependencyId.kokoroVoices]);
-        expect(app.container.read(speechSourceProvider), TtsEngine.edge,
-            reason: 'the menu closed without choosing Kokoro');
-        expect(find.textContaining('Downloading'), findsOneWidget);
-      });
-
-      testWidgets('the closed field shows the plain name, no button',
-          (tester) async {
-        await open(tester,
-            prefs: {'tts.source': 'kokoro'},
-            probe: FakeDependencyProbe({DependencyId.embeddingModel}));
-        expect(find.text('Kokoro · offline neural'), findsOneWidget);
-        expect(download, findsNothing);
       });
     });
 
@@ -587,16 +515,9 @@ void main() {
   });
 
   group('tuning the Kokoro voice', () {
-    testWidgets('Edge has neither a Style dropdown nor a Pitch slider',
+    testWidgets('the style dropdown and a pitch slider at 0 semitones',
         (tester) async {
       await open(tester);
-      expect(find.text('PITCH'), findsNothing);
-      expect(find.text('Style'), findsNothing);
-    });
-
-    testWidgets('Kokoro shows its style and a pitch slider at 0 semitones',
-        (tester) async {
-      await open(tester, prefs: {'tts.source': 'kokoro'});
       expect(find.text('PITCH'), findsOneWidget);
       expect(find.text('0.0 st'), findsOneWidget);
       expect(find.text('Default'), findsOneWidget); // the untouched settings
@@ -604,7 +525,7 @@ void main() {
 
     testWidgets('picking a preset sets the voice, the pace and the pitch at once',
         (tester) async {
-      final app = await open(tester, prefs: {'tts.source': 'kokoro'});
+      final app = await open(tester);
 
       await choose<String>(tester, 'Default', 'Velvet');
 
@@ -622,7 +543,7 @@ void main() {
 
     testWidgets('tuning away from a preset turns the style to Custom',
         (tester) async {
-      final app = await open(tester, prefs: {'tts.source': 'kokoro'});
+      final app = await open(tester);
       await choose<String>(tester, 'Default', 'Velvet');
       expect(find.text('Velvet'), findsOneWidget);
 
@@ -637,7 +558,7 @@ void main() {
 
     testWidgets('the pitch slider moves the pitch, inside its range, and '
         'remembers it', (tester) async {
-      final app = await open(tester, prefs: {'tts.source': 'kokoro'});
+      final app = await open(tester);
 
       await tester.drag(find.byType(AvaSlider).last, const Offset(-300, 0));
       await tester.pumpAndSettle();
@@ -650,7 +571,7 @@ void main() {
     });
 
     testWidgets('choosing Custom itself changes nothing', (tester) async {
-      final app = await open(tester, prefs: {'tts.source': 'kokoro'});
+      final app = await open(tester);
       await choose<String>(tester, 'Default', 'Velvet');
       await tester.drag(find.byType(AvaSlider).at(2), const Offset(60, 0));
       await tester.pumpAndSettle();

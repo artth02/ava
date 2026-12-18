@@ -17,9 +17,7 @@ lib/l10n/**                          # gen-l10n output
 # --- OS / plugin / network adapters that cannot run in CI ------------------------
 lib/core/platform/*_windows.dart     # Win32 FFI (focus guard, input injector, process probe)
 lib/core/audio/record_microphone_service.dart   # `record` plugin (real mic)
-lib/core/audio/system_tts_speaker.dart          # flutter_tts plugin
 lib/core/audio/kokoro_worker.dart               # Kokoro model in a worker isolate (native sherpa-onnx; needs the ~310 MB model)
-lib/core/audio/edge_tts_speaker.dart            # Edge TTS websocket (network)
 lib/core/audio/whisper_cli_transcriber.dart     # spawns whisper-cli per call (Process.run)
 
 # --- not wired into the app yet ---------------------------------------------------

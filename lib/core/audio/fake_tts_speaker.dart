@@ -19,7 +19,6 @@ typedef SpokenLine = ({
 /// so a test can act while A.V.A is talking.
 class FakeTtsSpeaker implements TtsSpeaker {
   FakeTtsSpeaker({
-    this.engine = TtsEngine.system,
     this.available = true,
     this.holdPlayback = false,
     List<TtsVoice>? voices,
@@ -37,8 +36,6 @@ class FakeTtsSpeaker implements TtsSpeaker {
     _playing = null;
   }
 
-  @override
-  final TtsEngine engine;
   bool available;
   final List<TtsVoice> _voices;
 

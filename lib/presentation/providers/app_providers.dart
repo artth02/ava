@@ -43,6 +43,8 @@ import '../../game/domain/assistant_help.dart';
 import '../../game/domain/command_address.dart';
 import '../../game/domain/entities/game_profile.dart';
 import '../../game/domain/entities/keybind.dart';
+import '../../game/domain/command_reply.dart';
+import '../../game/domain/spoken_form.dart';
 import '../../game/domain/intent_catalog.dart';
 import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/lore/lore_reply.dart';
@@ -348,6 +350,10 @@ final runtimeProvider = FutureProvider<KeybindRepository>((ref) async {
   return keybinds;
 });
 
+/// Picks each spoken confirmation. Watches nothing, so it outlives
+/// [executeVoiceCommandProvider]'s rebuilds and keeps what it said last.
+final replyPickerProvider = Provider<ReplyPicker>((ref) => ReplyPicker());
+
 final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
   final keybinds = ref.watch(runtimeProvider).requireValue;
   final parser = ref.watch(intentParserProvider).requireValue;
@@ -368,6 +374,7 @@ final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
     confidenceThreshold: profile.confidenceThreshold,
     log: ref.watch(consoleLogProvider),
     allowedActions: enabled,
+    replies: ref.watch(replyPickerProvider),
   );
 });
 
@@ -1027,6 +1034,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
           utterance: text);
       ref.read(consoleLogProvider).info('Profile: ${outcome.reply}');
       _chat(LearnedFact(outcome.reply, changeId: outcome.change?.id));
+      _sayAnswer(outcome.reply);
       state = AsyncData(ProfileReplied(outcome.reply));
       return true;
     }
@@ -1039,6 +1047,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     if (answer == null) return false;
     ref.read(consoleLogProvider).info('Profile: $answer');
     _chat(ProfileAnswer(answer));
+    _sayAnswer(answer);
     state = AsyncData(ProfileReplied(answer));
     return true;
   }
@@ -1090,6 +1099,15 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     console.loreReply(question, data: reply);
     if (reply.stages.isNotEmpty) console.info('Lore turn ${stageSummary(reply)}');
     _chat(AvaAnswer(question: question, reply: reply));
+    _sayAnswer(reply.answer);
+  }
+
+  /// An answer in the chat is also said aloud while spoken replies are on,
+  /// in its spoken form (units as words, layout marks as pauses). A table
+  /// under it stays on screen: [LoreReply.answer] is its spoken summary.
+  void _sayAnswer(String text) {
+    if (!ref.read(spokenRepliesProvider)) return;
+    unawaited(ref.read(confirmationSpeakerProvider).speak(spokenForm(text)));
   }
 
   /// A message that didn't answer the pending ask gets no reply of its own

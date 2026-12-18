@@ -18,16 +18,9 @@ void main() {
       overrides: [
         settingsStoreProvider.overrideWithValue(store),
         if (caps != null) ttsCapabilityServiceProvider.overrideWithValue(caps),
-        // Real speakers hit flutter_tts / the network; use catalogue-backed fakes.
-        ttsSpeakerProvider.overrideWith(
-          (ref, engine) => FakeTtsSpeaker(
-            engine: engine,
-            voices: [
-              for (final v in kTtsVoiceCatalog)
-                if (v.engine == engine) v,
-            ],
-          ),
-        ),
+        // The real speaker loads Kokoro; use a catalogue-backed fake.
+        ttsSpeakerProvider
+            .overrideWith((ref) => FakeTtsSpeaker(voices: kTtsVoiceCatalog)),
       ],
     );
     addTearDown(c.dispose);
@@ -36,76 +29,49 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('default voice: catalogue default for the source (Edge)', () async {
+  test('the default voice is the British one', () async {
     final c = await make();
-    expect(c.read(selectedVoiceProvider).id, 'en-US-AvaNeural');
+    expect(c.read(selectedVoiceProvider).id, 'bf_emma');
   });
 
-  test('voice choice is remembered per source', () async {
-    final c = await make();
-    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
-    await c.read(selectedVoiceProvider.notifier).select(
-          const TtsVoice(
-            id: 'am_michael',
-            label: 'Michael',
-            languageTag: 'en-US',
-            engine: TtsEngine.kokoro,
-            gender: VoiceGender.male,
-          ),
-        );
-
-    // Back to Edge → its own default, not the kokoro pick.
-    await c.read(speechSourceProvider.notifier).select(TtsEngine.edge);
-    expect(c.read(selectedVoiceProvider).id, 'en-US-AvaNeural');
-
-    // Kokoro again → restores the remembered pick.
-    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
-    expect(c.read(selectedVoiceProvider).id, 'am_michael');
-  });
-
-  test('source + volume persist across containers', () async {
+  test('voice and volume persist across containers', () async {
     final c1 = await make();
-    await c1.read(speechSourceProvider.notifier).select(TtsEngine.system);
+    await c1.read(selectedVoiceProvider.notifier).select(voiceById('am_michael')!);
     await c1.read(ttsVolumeProvider.notifier).set(0.35);
 
     final c2 = await make();
-    expect(c2.read(speechSourceProvider), TtsEngine.system);
+    expect(c2.read(selectedVoiceProvider).id, 'am_michael');
     expect(c2.read(ttsVolumeProvider), closeTo(0.35, 1e-9));
   });
 
-  test('edge voice availability follows the network probe', () async {
-    final ready = await make(
-      caps: FakeTtsCapabilityService(network: true, kokoroModel: false),
-    );
-    expect(
-      (await ready.read(voiceOptionsProvider.future)).first.availability,
-      VoiceAvailability.ready,
-    );
-
-    final offline = await make(
-      caps: FakeTtsCapabilityService(network: false, kokoroModel: true),
-    );
-    expect(
-      (await offline.read(voiceOptionsProvider.future)).first.availability,
-      VoiceAvailability.needsNetwork,
-    );
+  test('a voice picked before Edge and system were removed is kept', () async {
+    // Kokoro's pick lived under `tts.voice.kokoro` when there were three
+    // sources; the update must not reset it.
+    SharedPreferences.setMockInitialValues({
+      'tts.source': 'kokoro',
+      'tts.voice.kokoro': 'bm_george',
+      'tts.voice.edge': 'en-US-AvaNeural',
+    });
+    final c = await make();
+    expect(c.read(selectedVoiceProvider).id, 'bm_george');
   });
 
-  test('kokoro voices are ready once the model is installed', () async {
-    final c = await make(
-      caps: FakeTtsCapabilityService(network: false, kokoroModel: true),
-    );
-    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
+  test('a saved voice that is no longer in the catalogue falls back to the default',
+      () async {
+    SharedPreferences.setMockInitialValues({'tts.voice.kokoro': 'en-US-AvaNeural'});
+    final c = await make();
+    expect(c.read(selectedVoiceProvider).id, 'bf_emma');
+  });
+
+  test('voices are ready once the model is installed', () async {
+    final c = await make(caps: FakeTtsCapabilityService(kokoroModel: true));
     final opts = await c.read(voiceOptionsProvider.future);
     expect(opts.map((o) => o.voice.id), containsAll(['bf_emma', 'am_michael']));
     expect(opts.every((o) => o.availability == VoiceAvailability.ready), isTrue);
   });
 
-  test('kokoro voices ask for the model until it is downloaded', () async {
-    final c = await make(
-      caps: FakeTtsCapabilityService(network: true, kokoroModel: false),
-    );
-    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
+  test('voices ask for the model until it is downloaded', () async {
+    final c = await make(caps: FakeTtsCapabilityService(kokoroModel: false));
     final opts = await c.read(voiceOptionsProvider.future);
     expect(opts, isNotEmpty);
     expect(
@@ -114,19 +80,12 @@ void main() {
     );
   });
 
-  test('Kokoro\'s default voice is the British one', () async {
-    final c = await make();
-    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
-    expect(c.read(selectedVoiceProvider).id, 'bf_emma');
-  });
-
-  test('a British Edge voice is offered where English is asked for', () async {
-    final c = await make(caps: FakeTtsCapabilityService(network: true));
-    final opts = await c.read(voiceOptionsProvider.future);
-    expect(
-      opts.map((o) => o.voice.id),
-      containsAll(['en-US-AvaNeural', 'en-GB-SoniaNeural', 'en-GB-RyanNeural']),
-    );
+  test('both English accents are offered', () async {
+    final c = await make(caps: FakeTtsCapabilityService(kokoroModel: true));
+    final tags = (await c.read(voiceOptionsProvider.future))
+        .map((o) => o.voice.languageTag)
+        .toSet();
+    expect(tags, containsAll(['en-US', 'en-GB']));
   });
 
   group('pitch', () {

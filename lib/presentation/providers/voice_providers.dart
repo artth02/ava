@@ -1,14 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/audio/edge_tts_speaker.dart';
 import '../../core/audio/fake_tts_capability_service.dart';
 import '../../core/audio/fake_tts_speaker.dart';
 import '../../core/audio/kokoro_tts_speaker.dart';
 import '../../core/audio/spoken_reply_player.dart';
-import '../../core/audio/system_tts_speaker.dart';
 import '../../core/audio/tts_capability_service.dart';
 import '../../core/audio/tts_speaker.dart';
 import '../../domain/entities/tts_voice.dart';
@@ -22,7 +21,7 @@ import 'listening_providers.dart';
 const String kSpeechLanguageTag = 'en-US';
 
 // ---------------------------------------------------------------------------
-// TTS: source (engine) · voice · volume · speakers.
+// TTS: voice · volume · speaker. Kokoro is the only reply voice.
 // ---------------------------------------------------------------------------
 
 final ttsCapabilityServiceProvider = Provider<TtsCapabilityService>((ref) {
@@ -33,55 +32,25 @@ final ttsCapabilityServiceProvider = Provider<TtsCapabilityService>((ref) {
       : FakeTtsCapabilityService();
 });
 
-/// Live network + Kokoro-model facts. Invalidate to re-probe.
+/// Whether the Kokoro model is installed. Invalidate to re-probe.
 final ttsCapabilitiesProvider = FutureProvider<TtsCapabilities>(
   (ref) => ref.watch(ttsCapabilityServiceProvider).probe(),
 );
 
-/// One [TtsSpeaker] per engine. Off-desktop every engine is a [FakeTtsSpeaker].
-final ttsSpeakerProvider =
-    Provider.family<TtsSpeaker, TtsEngine>((ref, engine) {
+/// The reply voice: Kokoro (offline, in-process). Off-desktop, a
+/// [FakeTtsSpeaker].
+final ttsSpeakerProvider = Provider<TtsSpeaker>((ref) {
   final isDesktop =
       Platform.isWindows || Platform.isMacOS || Platform.isLinux;
-  if (!isDesktop) return FakeTtsSpeaker(engine: engine);
+  if (!isDesktop) return FakeTtsSpeaker();
 
-  final log = ref.watch(consoleLogProvider);
-  final TtsSpeaker speaker = switch (engine) {
-    TtsEngine.edge => EdgeTtsSpeaker(log: log),
-    TtsEngine.kokoro => KokoroTtsSpeaker(
-        log: log,
-        modelDir: ref.read(ttsCapabilityServiceProvider).kokoroModelDir,
-      ),
-    TtsEngine.system => SystemTtsSpeaker(log: log),
-  };
+  final speaker = KokoroTtsSpeaker(
+    log: ref.watch(consoleLogProvider),
+    modelDir: ref.read(ttsCapabilityServiceProvider).kokoroModelDir,
+  );
   ref.onDispose(speaker.dispose);
   return speaker;
 });
-
-/// Chosen voice source. Persisted; defaults to Edge (catalogue default).
-final speechSourceProvider =
-    NotifierProvider<SpeechSource, TtsEngine>(SpeechSource.new);
-
-class SpeechSource extends Notifier<TtsEngine> {
-  @override
-  TtsEngine build() {
-    final saved = ref.watch(settingsStoreProvider).ttsSource;
-    return TtsEngine.values.firstWhere(
-      (e) => e.name == saved,
-      orElse: () => TtsEngine.edge,
-    );
-  }
-
-  Future<void> select(TtsEngine engine) async {
-    await ref.read(settingsStoreProvider).setTtsSource(engine.name);
-    state = engine;
-    ref.read(consoleLogProvider).info('Voice source: ${engine.name}');
-  }
-}
-
-final activeTtsSpeakerProvider = Provider<TtsSpeaker>(
-  (ref) => ref.watch(ttsSpeakerProvider(ref.watch(speechSourceProvider))),
-);
 
 /// Reply volume, 0..1. Persisted.
 final ttsVolumeProvider =
@@ -99,7 +68,7 @@ class TtsVolume extends Notifier<double> {
 }
 
 /// Reply speech speed, a multiplier on the voice's natural pace (1 = as trained).
-/// Persisted; only Kokoro can change its pace, the other engines ignore it.
+/// Persisted.
 final ttsSpeedProvider = NotifierProvider<TtsSpeed, double>(TtsSpeed.new);
 
 class TtsSpeed extends Notifier<double> {
@@ -114,7 +83,7 @@ class TtsSpeed extends Notifier<double> {
 }
 
 /// Reply pitch shift in semitones (0 = the voice as trained; negative is deeper).
-/// Persisted; only Kokoro applies it, the other engines ignore it.
+/// Persisted.
 final ttsPitchProvider = NotifierProvider<TtsPitch, double>(TtsPitch.new);
 
 class TtsPitch extends Notifier<double> {
@@ -168,54 +137,25 @@ class BargeIn extends Notifier<bool> {
 
 typedef VoiceOption =({TtsVoice voice, VoiceAvailability availability});
 
-/// Voices for the active source, each with live availability.
+/// The reply voices, each with live availability.
 final voiceOptionsProvider = FutureProvider<List<VoiceOption>>((ref) async {
-  final source = ref.watch(speechSourceProvider);
-  final speaker = ref.watch(ttsSpeakerProvider(source));
+  final speaker = ref.watch(ttsSpeakerProvider);
   final caps = await ref.watch(ttsCapabilitiesProvider.future);
-  final speakerOk = await speaker.isAvailable();
   final voices = await speaker.voicesFor(kSpeechLanguageTag);
-
-  VoiceAvailability avail(TtsVoice v) => switch (source) {
-        TtsEngine.kokoro => caps.availabilityOf(v),
-        TtsEngine.system =>
-          speakerOk ? VoiceAvailability.ready : VoiceAvailability.unsupported,
-        TtsEngine.edge => caps.availabilityOf(v),
-      };
-
-  return [for (final v in voices) (voice: v, availability: avail(v))];
+  return [for (final v in voices) (voice: v, availability: caps.availabilityOf(v))];
 });
 
-/// Chosen reply voice for the active source. Remembered per source.
+/// The chosen reply voice. Persisted; the catalogue default until picked.
 final selectedVoiceProvider =
     NotifierProvider<SelectedVoice, TtsVoice>(SelectedVoice.new);
 
 class SelectedVoice extends Notifier<TtsVoice> {
   @override
-  TtsVoice build() {
-    final source = ref.watch(speechSourceProvider);
-    final savedId = ref.watch(settingsStoreProvider).ttsVoiceId(source.name);
-
-    final hit = voiceById(savedId);
-    if (hit != null && hit.engine == source) return hit;
-
-    if (source == TtsEngine.system) {
-      return TtsVoice(
-        id: savedId ?? '',
-        label: savedId ?? 'System default',
-        languageTag: kSpeechLanguageTag,
-        engine: TtsEngine.system,
-        gender: VoiceGender.neutral,
-        isDefault: savedId == null,
-      );
-    }
-    final catalogue = catalogueVoicesFor(source);
-    return catalogue.isNotEmpty ? catalogue.first : defaultVoice();
-  }
+  TtsVoice build() =>
+      voiceById(ref.watch(settingsStoreProvider).ttsVoiceId) ?? defaultVoice();
 
   Future<void> select(TtsVoice voice) async {
-    final source = ref.read(speechSourceProvider);
-    await ref.read(settingsStoreProvider).setTtsVoiceId(source.name, voice.id);
+    await ref.read(settingsStoreProvider).setTtsVoiceId(voice.id);
     state = voice;
     ref.read(consoleLogProvider).info('Voice: ${voice.id}');
   }
@@ -252,19 +192,46 @@ class TtsTestPhrase extends Notifier<String> {
 final confirmationSpeakerProvider =
     Provider<ConfirmationSpeaker>((ref) => ConfirmationSpeaker(ref));
 
-/// Speaks a phrase through the active speaker with the current voice + volume.
-/// Fire-and-forget: failures are logged by the speaker, never thrown.
+/// Speaks A.V.A's replies (command confirmations and answers) through the
+/// speaker with the current voice + volume. Fire-and-forget: failures are
+/// logged by the speaker, never thrown.
+///
+/// One reply at a time: a new one stops the one still speaking and waits for
+/// it to wind down (its capture pause undone) before starting, so two never
+/// talk over each other and the listener's pause/resume stay in order.
 class ConfirmationSpeaker {
   ConfirmationSpeaker(this._ref);
 
   final Ref _ref;
+  Future<void>? _speaking;
 
   Future<void> speak(String phrase) async {
     if (phrase.trim().isEmpty) return;
-    final speaker = _ref.read(activeTtsSpeakerProvider);
-    if (!await speaker.isAvailable()) {
+    final previous = _speaking;
+    final done = Completer<void>();
+    _speaking = done.future;
+    try {
+      if (previous != null) {
+        await _ref.read(ttsSpeakerProvider).stop();
+        await previous;
+      }
+      // Torn down meanwhile, or a newer reply arrived while this one waited
+      // (it wins): nothing to say.
+      if (!_ref.mounted || _speaking != done.future) return;
+      await _speak(phrase);
+    } finally {
+      done.complete();
+      if (_speaking == done.future) _speaking = null;
+    }
+  }
+
+  Future<void> _speak(String phrase) async {
+    final speaker = _ref.read(ttsSpeakerProvider);
+    final available = await speaker.isAvailable();
+    if (!_ref.mounted) return; // torn down while checking
+    if (!available) {
       _ref.read(consoleLogProvider).warning(
-            'Reply voice (${speaker.engine.name}) unavailable — not spoken',
+            'Reply voice (Kokoro) unavailable — not spoken',
           );
       return;
     }
@@ -292,8 +259,8 @@ class ConfirmationSpeaker {
       (
         text: phrase,
         voiceId: voice.id,
-        // The voice's own tag (en-GB for a British voice), so Edge is asked in
-        // the accent it is about to speak.
+        // The voice's own tag (en-GB for a British voice): the accent it
+        // speaks in.
         languageTag: voice.languageTag,
         volume: volume,
         speed: speed,

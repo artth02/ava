@@ -32,13 +32,7 @@ List<Override> voiceEdges({
       ttsCapabilityServiceProvider
           .overrideWithValue(tts ?? FakeTtsCapabilityService()),
       ttsSpeakerProvider.overrideWith(
-        (ref, engine) => FakeTtsSpeaker(
-          engine: engine,
-          voices: [
-            for (final v in kTtsVoiceCatalog)
-              if (v.engine == engine) v,
-          ],
-        ),
+        (ref) => FakeTtsSpeaker(voices: kTtsVoiceCatalog),
       ),
       inputInjectorProvider.overrideWithValue(FakeInputInjector()),
       testShipLexiconOverride,

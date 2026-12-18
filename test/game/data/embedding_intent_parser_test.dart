@@ -17,7 +17,7 @@ const _catalog = [
     bindingIds: ['v_toggle_landing_system'],
     label: 'landing gear',
     keywords: ['gear'],
-    reply: 'Gear cycled.',
+    replies: ['Cycling the landing gear.'],
   ),
   IntentSpec(
     action: 'toggle_shields',
@@ -25,7 +25,7 @@ const _catalog = [
     bindingIds: ['v_toggle_shields'],
     label: 'shields',
     keywords: ['shields'],
-    reply: 'Shields toggled.',
+    replies: ['Switching shield power.'],
   ),
 ];
 

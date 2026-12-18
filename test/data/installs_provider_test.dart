@@ -16,7 +16,7 @@ import '../support/fake_dependencies.dart';
 
 /// Counts how often the voice facts were probed.
 class _CountingCaps extends FakeTtsCapabilityService {
-  _CountingCaps() : super(network: true);
+  _CountingCaps();
   int probes = 0;
 
   @override

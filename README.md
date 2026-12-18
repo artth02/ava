@@ -30,7 +30,7 @@ flowchart LR
     STT --> Intent["Intent Engine\nkeyword fast-path\nthen embedding classifier"]
     Intent --> Keymap["Keybind Resolver\nactionmaps.xml + defaults"]
     Keymap --> Inject["Win32 Key Injection\nSendInput scancodes"]
-    Intent --> TTS["🔊 Spoken reply\nSystem / Edge / Kokoro"]
+    Intent --> TTS["🔊 Spoken reply\nKokoro (offline)"]
 ```
 
 The layers, runtime topology, the full command sequence and the state machines are
@@ -45,14 +45,14 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 | Noise handling | Energy-based VAD (adapts to room noise floor), Whisper no-speech scoring, caption-hallucination filter. Not classic AEC/denoising |
 | Intent | Keyword/edit-distance/phonetic matcher first, then a 384-dim ONNX sentence-embedding classifier (`all-MiniLM-L6-v2`, in-process, no subprocess) |
 | Input injection | Win32 `SendInput` (hardware scancodes) via `dart:ffi` |
-| TTS | System (`flutter_tts`), Microsoft Edge neural voices, Kokoro-ONNX (offline, in-process) |
+| TTS | Kokoro-ONNX (offline, in-process) |
 | Storage | Drift (SQLite) — universe DB, including lore RAG chunk embeddings stored as blobs, brute-force cosine search in Dart (no vector-DB dependency) |
 
 ## Status
 
 - ✅ `text/voice → intent → keymap → FIFO queue → inject`, full vertical slice
 - ✅ Continuous listening (VAD, whisper.cpp/sherpa-onnx, command)
-- ✅ Spoken confirmations (System/Edge/Kokoro), Kokoro voice speed, pitch and style presets
+- ✅ Spoken confirmations and answers (Kokoro), voice speed, pitch and style presets
 - ✅ Custom keybinds: auto-scans and watches your `actionmaps.xml`, merges over CIG defaults
 - ✅ On-device embedding classifier as the default intent engine, no cloud, no local LLM daemon
 - ✅ Linked voice commands: "request take off, turn on lights and turn on quantum", plus

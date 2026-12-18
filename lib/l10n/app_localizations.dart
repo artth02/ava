@@ -717,30 +717,6 @@ abstract class AppL10n {
   /// **'Speak while A.V.A is talking to cut it off · best with a headset; on speakers, speak up'**
   String get settingsBargeInHint;
 
-  /// No description provided for @settingsVoiceSource.
-  ///
-  /// In en, this message translates to:
-  /// **'Voice source'**
-  String get settingsVoiceSource;
-
-  /// No description provided for @voiceSourceEdge.
-  ///
-  /// In en, this message translates to:
-  /// **'Edge · online neural'**
-  String get voiceSourceEdge;
-
-  /// No description provided for @voiceSourceKokoro.
-  ///
-  /// In en, this message translates to:
-  /// **'Kokoro · offline neural'**
-  String get voiceSourceKokoro;
-
-  /// No description provided for @voiceSourceSystem.
-  ///
-  /// In en, this message translates to:
-  /// **'System · OS built-in'**
-  String get voiceSourceSystem;
-
   /// No description provided for @settingsVoiceVolume.
   ///
   /// In en, this message translates to:
@@ -843,12 +819,6 @@ abstract class AppL10n {
   /// **'Test'**
   String get voiceTest;
 
-  /// No description provided for @voiceUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'not in this build'**
-  String get voiceUnsupported;
-
   /// No description provided for @settingsVoiceRefresh.
   ///
   /// In en, this message translates to:
@@ -860,12 +830,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'ready'**
   String get voiceReady;
-
-  /// No description provided for @voiceNeedsNetwork.
-  ///
-  /// In en, this message translates to:
-  /// **'needs internet'**
-  String get voiceNeedsNetwork;
 
   /// No description provided for @voiceNeedsModel.
   ///

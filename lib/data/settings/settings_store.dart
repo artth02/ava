@@ -34,8 +34,7 @@ class SettingsStore {
 
   static const _kMicDeviceId = 'audio.input.deviceId';
   static const _kContinuousListening = 'audio.input.continuousListening';
-  static const _kTtsVoicePrefix = 'tts.voice.';
-  static const _kTtsSource = 'tts.source';
+  static const _kTtsVoice = 'tts.voice.kokoro';
   static const _kTtsVolume = 'tts.volume';
   static const _kTtsSpeed = 'tts.speed';
   static const _kTtsPitch = 'tts.pitch';
@@ -69,12 +68,7 @@ class SettingsStore {
   Future<void> setContinuousListening(bool on) =>
       _prefs.setBool(_kContinuousListening, on);
 
-  // ---- TTS voice (remembered per source) --------------------------------
-
-  /// Voice source id (`edge` / `kokoro` / `system`), or null (not chosen).
-  String? get ttsSource => _prefs.getString(_kTtsSource);
-
-  Future<void> setTtsSource(String? id) => _write(_kTtsSource, id);
+  // ---- TTS voice --------------------------------------------------------
 
   /// Reply volume, 0..1. Defaults to 0.8.
   double get ttsVolume => _prefs.getDouble(_kTtsVolume) ?? 0.8;
@@ -112,11 +106,12 @@ class SettingsStore {
 
   Future<void> setBargeIn(bool on) => _prefs.setBool(_kBargeIn, on);
 
-  String? ttsVoiceId(String sourceId) =>
-      _prefs.getString('$_kTtsVoicePrefix$sourceId');
+  /// The chosen Kokoro voice id, or null (not chosen). Kept under the key it
+  /// had when Kokoro was one of three voice sources, so the pilot's pick
+  /// survives the update.
+  String? get ttsVoiceId => _prefs.getString(_kTtsVoice);
 
-  Future<void> setTtsVoiceId(String sourceId, String? voiceId) =>
-      _write('$_kTtsVoicePrefix$sourceId', voiceId);
+  Future<void> setTtsVoiceId(String? voiceId) => _write(_kTtsVoice, voiceId);
 
   // ---- console ------------------------------------------------------------
 

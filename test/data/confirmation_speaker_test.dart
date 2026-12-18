@@ -5,7 +5,6 @@ import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/game/data/intent/fake_intent_parser.dart';
 import 'package:ava/game/data/keybind/default_keymap_repository.dart';
 import 'package:ava/data/settings/settings_store.dart';
-import 'package:ava/domain/entities/tts_voice.dart';
 import 'package:ava/game/domain/utterance_outcome.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
@@ -21,7 +20,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<ProviderContainer> boot(Map<TtsEngine, FakeTtsSpeaker> speakers) async {
+  Future<ProviderContainer> boot(FakeTtsSpeaker speaker) async {
     final store = await SettingsStore.open();
     final keybinds = DefaultKeymapRepository(
       assetKey: 'assets/game/defaults/star_citizen_keybinds.json',
@@ -35,7 +34,7 @@ void main() {
         inputInjectorProvider.overrideWithValue(FakeInputInjector()),
         microphoneServiceProvider.overrideWithValue(FakeMicrophoneService()),
         ttsSpeakerProvider.overrideWith(
-          (ref, engine) => speakers[engine] ??= FakeTtsSpeaker(engine: engine),
+          (ref) => speaker,
         ),
         testShipLexiconOverride,
         testFocusGuardOverride,
@@ -55,54 +54,44 @@ void main() {
   }
 
   test('an executed command is spoken through the active speaker', () async {
-    final speakers = <TtsEngine, FakeTtsSpeaker>{};
-    final c = await boot(speakers);
+    final speaker = FakeTtsSpeaker();
+    final c = await boot(speaker);
     await c.read(ttsVolumeProvider.notifier).set(0.5);
 
     await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    final edge = speakers[TtsEngine.edge]!;
-    expect(edge.spoken.single.text, 'Gear cycled.'); // reply, not label
-    expect(edge.spoken.single.volume, 0.5);
+
+    // A reply line, not the label.
+    expect(speaker.spoken.single.text,
+        isIn(['Gear up.', 'Raising the gear.', 'Bringing the gear up.']));
+    expect(speaker.spoken.single.volume, 0.5);
   });
 
   test('the confirmation text is the catalogue reply', () async {
-    final speakers = <TtsEngine, FakeTtsSpeaker>{};
-    final c = await boot(speakers);
+    final speaker = FakeTtsSpeaker();
+    final c = await boot(speaker);
 
     await c
         .read(commandRunnerProvider.notifier)
         .run('ship, lower the landing gear');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(speakers[TtsEngine.edge]!.spoken.single.text, 'Gear cycled.');
-  });
-
-  test('switching source routes speech to the other engine', () async {
-    final speakers = <TtsEngine, FakeTtsSpeaker>{};
-    final c = await boot(speakers);
-    await c.read(speechSourceProvider.notifier).select(TtsEngine.system);
-
-    await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-
-    expect(speakers[TtsEngine.system]!.spoken, hasLength(1));
-    expect(speakers[TtsEngine.edge]?.spoken ?? const [], isEmpty);
+    expect(speaker.spoken.single.text,
+        isIn(['Gear down.', 'Lowering the gear.', 'Bringing the gear down.']));
   });
 
   test('the speed setting and the voice\'s own language reach the speaker',
       () async {
-    final speakers = <TtsEngine, FakeTtsSpeaker>{};
-    final c = await boot(speakers);
-    await c.read(speechSourceProvider.notifier).select(TtsEngine.kokoro);
+    final speaker = FakeTtsSpeaker();
+    final c = await boot(speaker);
     await c.read(ttsSpeedProvider.notifier).set(1.4);
     await c.read(ttsPitchProvider.notifier).set(-1.5);
 
     await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    final said = speakers[TtsEngine.kokoro]!.spoken.single;
+    final said = speaker.spoken.single;
     expect(said.voiceId, 'bf_emma'); // Kokoro's default is British
     expect(said.languageTag, 'en-GB'); // asked in the accent it speaks
     expect(said.speed, 1.4);
@@ -110,28 +99,96 @@ void main() {
   });
 
   test('nothing is spoken when spoken replies are off', () async {
-    final speakers = <TtsEngine, FakeTtsSpeaker>{};
-    final c = await boot(speakers);
+    final speaker = FakeTtsSpeaker();
+    final c = await boot(speaker);
     await c.read(spokenRepliesProvider.notifier).set(false);
 
     await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(speakers[TtsEngine.edge]?.spoken ?? const [], isEmpty);
+    expect(speaker.spoken, isEmpty);
     // command still executed
     final outcome = c.read(commandRunnerProvider).value as CommandRan?;
     expect(outcome?.result.didExecute, isTrue);
   });
 
   test('nothing is spoken when the speaker is unavailable', () async {
-    final speakers = {
-      TtsEngine.edge: FakeTtsSpeaker(engine: TtsEngine.edge, available: false),
-    };
-    final c = await boot(speakers);
+    final speaker = FakeTtsSpeaker(available: false);
+    final c = await boot(speaker);
 
     await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(speakers[TtsEngine.edge]!.spoken, isEmpty);
+    expect(speaker.spoken, isEmpty);
+  });
+
+  group('answers are spoken too', () {
+    test('a chat answer (small talk) is said aloud', () async {
+      final speaker = FakeTtsSpeaker();
+      final c = await boot(speaker);
+
+      await c.read(commandRunnerProvider.notifier).run('ship, thank you');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final outcome = c.read(commandRunnerProvider).value;
+      expect(outcome, isA<LoreReplied>());
+      expect(speaker.spoken.single.text, (outcome as LoreReplied).reply.answer);
+    });
+
+    test('not when spoken replies are off', () async {
+      final speaker = FakeTtsSpeaker();
+      final c = await boot(speaker);
+      await c.read(spokenRepliesProvider.notifier).set(false);
+
+      await c.read(commandRunnerProvider.notifier).run('ship, thank you');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(c.read(commandRunnerProvider).value, isA<LoreReplied>());
+      expect(speaker.spoken, isEmpty);
+    });
+  });
+
+  group('one reply at a time', () {
+    /// Waits (up to 2 s) for [done]: the player resumes capture between
+    /// replies, which takes a few event-loop turns.
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 200 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(done(), isTrue);
+    }
+
+    test('a new reply stops the one still speaking, then speaks', () async {
+      final speaker = FakeTtsSpeaker(holdPlayback: true);
+      final c = await boot(speaker);
+      final voice = c.read(confirmationSpeakerProvider);
+
+      final first = voice.speak('A long answer.');
+      await until(() => speaker.isPlaying);
+
+      final second = voice.speak('Lights off.');
+      await until(() => speaker.spoken.length == 2);
+      expect(speaker.stopCount, greaterThanOrEqualTo(1), reason: 'the first was cut off');
+      expect(speaker.spoken.map((s) => s.text).toList(), ['A long answer.', 'Lights off.']);
+
+      speaker.finishPlayback();
+      await Future.wait([first, second]);
+    });
+
+    test('of several queued while one speaks, only the newest is said', () async {
+      final speaker = FakeTtsSpeaker(holdPlayback: true);
+      final c = await boot(speaker);
+      final voice = c.read(confirmationSpeakerProvider);
+
+      final a = voice.speak('One.');
+      await until(() => speaker.isPlaying);
+      final b = voice.speak('Two.');
+      final d = voice.speak('Three.');
+      await until(() => speaker.spoken.length == 2);
+      speaker.finishPlayback();
+      await Future.wait([a, b, d]);
+
+      expect(speaker.spoken.map((s) => s.text).toList(), ['One.', 'Three.']);
+    });
   });
 }

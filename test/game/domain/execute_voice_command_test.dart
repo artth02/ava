@@ -6,7 +6,9 @@ import 'package:ava/core/scancode/scancode_map.dart';
 import 'package:ava/core/trace/command_trace.dart';
 import 'package:ava/game/data/intent/fake_intent_parser.dart';
 import 'package:ava/game/data/keybind/default_keymap_repository.dart';
+import 'package:ava/game/domain/command_reply.dart';
 import 'package:ava/game/domain/entities/keybind.dart';
+import 'package:ava/game/domain/intent_catalog.dart';
 import 'package:ava/domain/entities/voice_intent.dart';
 import 'package:ava/domain/repositories/intent_parser.dart';
 import 'package:ava/game/domain/repositories/keybind_repository.dart';
@@ -103,10 +105,13 @@ void main() {
     expect(r.outcome, CommandOutcome.executed);
     expect(r.intent!.action, 'toggle_landing_gear');
     expect(injector.events, ['+31', '-31']); // N
-    expect(r.spokenReply, 'Gear cycled.');
+    // "raise": the gear-up read-back, not a neutral line.
+    expect(r.spokenReply,
+        isIn(['Gear up.', 'Raising the gear.', 'Bringing the gear up.']));
   });
 
-  test('spoken reply comes from the catalogue', () async {
+  test('spoken reply comes from the catalogue, read back from what was said',
+      () async {
     final usecase = _build(
       parser: _FixedParser(
         const VoiceIntent(action: 'request_atc', confidence: 0.9),
@@ -114,7 +119,25 @@ void main() {
       keybinds: await _defaultKeybinds(),
     );
     final r = await usecase.call('request landing');
-    expect(r.spokenReply, 'Clearance requested.');
+    expect(r.spokenReply,
+        isIn(replyLinesFor(kIntentByAction['request_atc']!, 'request landing')));
+    expect(r.spokenReply, contains('land'));
+  });
+
+  test('the same command twice never says the same line twice running',
+      () async {
+    final usecase = _build(
+      parser: _FixedParser(
+        const VoiceIntent(action: 'space_brake', confidence: 0.9),
+      ),
+      keybinds: await _defaultKeybinds(),
+    );
+    final said = [
+      for (var i = 0; i < 12; i++) (await usecase.call('brake')).spokenReply,
+    ];
+    for (var i = 1; i < said.length; i++) {
+      expect(said[i], isNot(said[i - 1]));
+    }
   });
 
   test('modifier chord: Left Alt + N for ATC', () async {
@@ -416,7 +439,7 @@ void main() {
 
       final r = await usecase.call('get ready to take off');
       expect(r.outcome, CommandOutcome.executed);
-      expect(r.spokenReply, 'Prepping for departure.');
+      expect(r.spokenReply, isIn(kIntentByAction['prep_for_takeoff']!.replies));
 
       final flightReady = keybinds.byAction('v_flight_ready')!;
       final atc = keybinds.byAction('v_atc_request')!;

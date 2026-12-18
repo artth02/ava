@@ -49,7 +49,7 @@ Future<ProviderContainer> _boot(
       microphoneServiceProvider.overrideWithValue(FakeMicrophoneService()),
       inputInjectorProvider.overrideWithValue(injector),
       ttsSpeakerProvider
-          .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
+          .overrideWith((ref) => FakeTtsSpeaker()),
       testShipLexiconOverride,
       gameFocused
           ? testFocusGuardOverride

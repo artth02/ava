@@ -48,7 +48,7 @@ void main() {
         speechEngineBootProvider.overrideWith((ref) async {}),
         inputInjectorProvider.overrideWithValue(FakeInputInjector()),
         ttsSpeakerProvider
-            .overrideWith((ref, engine) => FakeTtsSpeaker(engine: engine)),
+            .overrideWith((ref) => FakeTtsSpeaker()),
         testShipLexiconOverride,
         testFocusGuardOverride,
         runtimeProvider.overrideWith((ref) async => keybinds),

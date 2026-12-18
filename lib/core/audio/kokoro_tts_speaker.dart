@@ -10,6 +10,7 @@ import 'kokoro_speakers.dart';
 import 'kokoro_synth.dart';
 import 'kokoro_worker.dart';
 import 'pitch_shift.dart';
+import 'speech_segments.dart';
 import 'tts_speaker.dart';
 import 'wav_encoder.dart';
 
@@ -82,9 +83,6 @@ class KokoroTtsSpeaker implements TtsSpeaker {
   bool _disposed = false;
 
   @override
-  TtsEngine get engine => TtsEngine.kokoro;
-
-  @override
   Future<bool> isAvailable() async => (await _files()) != null;
 
   Future<KokoroModelFiles?> _files() async {
@@ -99,8 +97,7 @@ class KokoroTtsSpeaker implements TtsSpeaker {
   @override
   Future<List<TtsVoice>> voicesFor(String languageTag) async => [
         for (final v in kTtsVoiceCatalog)
-          if (v.engine == TtsEngine.kokoro &&
-              sameLanguage(v.languageTag, languageTag))
+          if (sameLanguage(v.languageTag, languageTag))
             v,
       ];
 
@@ -131,27 +128,57 @@ class KokoroTtsSpeaker implements TtsSpeaker {
     final shift = pitch.clamp(kTtsPitchMin, kTtsPitchMax);
     final generateAt = (wantedSpeed / pitchRatio(shift)).clamp(0.25, 3.0);
 
-    SynthAudio audio;
-    try {
-      audio = await synth
-          .synthesize(text, sid: sid, speed: generateAt)
-          .timeout(_synthTimeout);
-    } catch (e) {
-      log?.warning('Kokoro synth failed: $e');
-      return;
+    // One sentence at a time: given several at once Kokoro runs them together
+    // with almost no gap at a full stop. Alone, each also ends on its own
+    // intonation, and the pause after it is ours ([splitForSpeech]). Each
+    // sentence plays as soon as it is ready while the next one is
+    // synthesised, so a long answer starts after its first sentence, not
+    // after all of them.
+    final segments = splitForSpeech(text);
+    _volume = volume.clamp(0.0, 1.0);
+    Future<Uint8List?> render(SpeechSegment segment) async {
+      final SynthAudio audio;
+      try {
+        audio = await synth
+            .synthesize(segment.text, sid: sid, speed: generateAt)
+            .timeout(_synthTimeout);
+      } catch (e) {
+        log?.warning('Kokoro synth failed: $e');
+        return null;
+      }
+      if (audio.isEmpty) return Uint8List(0);
+      final samples = joinWithPauses(
+        [(shiftPitch(audio.samples, shift), segment.pauseAfter)],
+        sampleRate: audio.sampleRate,
+        speed: wantedSpeed,
+      );
+      return encodeWav16(samples, audio.sampleRate);
     }
-    if (audio.isEmpty) {
-      log?.warning('Kokoro returned no audio');
-      return;
+
+    var started = false;
+    Future<Uint8List?>? next = segments.isEmpty ? null : render(segments.first);
+    for (var i = 0; i < segments.length; i++) {
+      final wav = await next!;
+      if (gen != _stopGen) return; // stopped while synthesising
+      if (wav == null) return; // synth failed: logged
+      next = i + 1 < segments.length ? render(segments[i + 1]) : null;
+      if (wav.isEmpty) continue;
+      try {
+        await _play(wav, _volume, started ? null : onStart);
+      } catch (e) {
+        log?.warning('Kokoro playback failed: $e');
+        return;
+      }
+      started = true;
+      if (gen != _stopGen) return; // stopped while playing
     }
-    if (gen != _stopGen) return; // stopped while synthesising
-    try {
-      await _play(encodeWav16(shiftPitch(audio.samples, shift), audio.sampleRate),
-          volume.clamp(0.0, 1.0), onStart);
-    } catch (e) {
-      log?.warning('Kokoro playback failed: $e');
-    }
+    if (!started) log?.warning('Kokoro returned no audio');
   }
+
+  /// The volume of the reply being spoken, kept across its sentences: a
+  /// [setVolume] (ducked under the pilot's voice) must not be undone by the
+  /// next sentence starting.
+  double _volume = 1;
 
   /// The loaded model for [accent]: reused while the accent stays the same, and
   /// swapped (the old one released first) when the player picks a voice of the
@@ -203,6 +230,7 @@ class KokoroTtsSpeaker implements TtsSpeaker {
 
   @override
   Future<void> setVolume(double volume) async {
+    _volume = volume.clamp(0.0, 1.0);
     try {
       await _lazyPlayer?.setVolume(volume.clamp(0.0, 1.0));
     } catch (_) {}

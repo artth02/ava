@@ -7,6 +7,7 @@ import '../../../core/queue/serial_action_queue.dart';
 import '../../../core/trace/command_trace.dart';
 import '../entities/keybind.dart';
 import '../../../domain/entities/voice_intent.dart';
+import '../command_reply.dart';
 import '../intent_catalog.dart';
 import '../../../domain/repositories/intent_parser.dart';
 import '../repositories/keybind_repository.dart';
@@ -80,7 +81,12 @@ class ExecuteVoiceCommand {
     this.allowedActions,
     this.minMacroGap = const Duration(milliseconds: 350),
     this.maxMacroGap = const Duration(milliseconds: 700),
-  });
+    ReplyPicker? replies,
+  }) : replies = replies ?? ReplyPicker();
+
+  /// Chooses the spoken confirmation. Shared across rebuilds by its provider,
+  /// so "never the line said last" holds when the keymap reloads.
+  final ReplyPicker replies;
 
   /// Semantic action ids the user has enabled as voice commands. `null` = no
   /// filter (tests); a set (even empty) means a resolved action outside it is
@@ -290,7 +296,7 @@ class ExecuteVoiceCommand {
     return CommandResult(
       CommandOutcome.executed,
       spec.label,
-      spokenReply: spec.reply,
+      spokenReply: replies.pick(spec, transcript),
       intent: intent,
       keybind: resolved.last,
       chords: resolved,

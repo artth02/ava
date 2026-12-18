@@ -350,18 +350,6 @@ class AppL10nEn extends AppL10n {
       'Speak while A.V.A is talking to cut it off · best with a headset; on speakers, speak up';
 
   @override
-  String get settingsVoiceSource => 'Voice source';
-
-  @override
-  String get voiceSourceEdge => 'Edge · online neural';
-
-  @override
-  String get voiceSourceKokoro => 'Kokoro · offline neural';
-
-  @override
-  String get voiceSourceSystem => 'System · OS built-in';
-
-  @override
   String get settingsVoiceVolume => 'Volume';
 
   @override
@@ -427,16 +415,10 @@ class AppL10nEn extends AppL10n {
   String get voiceTest => 'Test';
 
   @override
-  String get voiceUnsupported => 'not in this build';
-
-  @override
   String get settingsVoiceRefresh => 'Re-check voice availability';
 
   @override
   String get voiceReady => 'ready';
-
-  @override
-  String get voiceNeedsNetwork => 'needs internet';
 
   @override
   String get voiceNeedsModel => 'not downloaded';

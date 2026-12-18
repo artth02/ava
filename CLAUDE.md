@@ -150,7 +150,10 @@ decisions end to end. Each `IntentCatalog` action also has an on/off switch
 
 `IntentCatalog` (`lib/game/domain/intent_catalog.dart`) is the single source of truth:
 semantic action id ↔ **CIG-canonical** binding id (`v_toggle_landing_system`) ↔
-English `keywords` ↔ a terse English `reply`. Each spec's `[label, ...keywords]`
+English `keywords` ↔ short spoken `replies` (plus `readBacks`: words heard →
+lines, "lights off" → "Lights off."; `replyLinesFor`/`ReplyPicker`,
+`lib/game/domain/command_reply.dart`, one line per run, never the one said
+last; a toggle's plain lines never claim a state A.V.A can't see). Each spec's `[label, ...keywords]`
 are embedded as classifier anchors by `EmbeddingIntentParser`, matched directly
 by the offline `FakeIntentParser`, and the whole catalogue feeds the Tactical
 Core resolver in `ExecuteVoiceCommand`.
@@ -250,13 +253,13 @@ state machine both modes go through: with barge-in it calls
 `listener.guardPlayback()`, and audio feeds a `BargeInGate`
 (`barge_in_gate.dart`) instead of the VAD. The gate does nothing until the
 speaker's `onStart` (a `TtsSpeaker.speak` param: called when output actually
-starts, after Kokoro's synthesis or Edge's download), calibrates on A.V.A's
+starts, after the first sentence is synthesised), calibrates on A.V.A's
 echo for 500 ms, then fires on 120 ms of audio over `max(0.012, room gate,
 2.5 x echo)`. A barge-in emits `VoiceBargeIn` and hands the onset to the VAD
 (the pilot's words are a normal utterance). **Sound alone never stops a
 reply: it ducks it, the words decide** (1.89.0). The player lowers the reply
-to `duckVolume` (20%, `TtsSpeaker.setVolume`; the system voice can't change a
-line already speaking) and waits for the transcript (`hearWindow` 2.5 s for
+to `duckVolume` (20%, `TtsSpeaker.setVolume`, kept for the reply's later
+sentences) and waits for the transcript (`hearWindow` 2.5 s for
 transcription to start, longer while the VAD still hears the pilot, up to
 `kMaxHeard` 8 s; `transcribeWindow` 4 s once it has). It then asks
 `interrupts` (`CommandRunner.interruptsSpokenReply` → `interruptsReply`,
@@ -268,10 +271,10 @@ conversation try, not small talk) calls `speaker.stop()`. Anything else
 and guards the rest of the reply again (`guardPlayback` + `playbackStarted`).
 The words are dispatched as usual either way, so a real question is also
 answered.
-Kokoro and Edge `stop()` now end a pending `speak` too (audioplayers'
-`onPlayerComplete` never fires on stop) and skip playback when stopped
-mid-synthesis. No real AEC: `record_windows` ignores `echoCancel`, and only
-Kokoro exposes its samples. Measured with `tool/bench/barge_in_probe.dart`
+Kokoro's `stop()` ends a pending `speak` too (audioplayers'
+`onPlayerComplete` never fires on stop) and skips playback when stopped
+mid-synthesis. No real AEC: `record_windows` ignores `echoCancel`, and
+Kokoro's samples are not fed to one. Measured with `tool/bench/barge_in_probe.dart`
 (2026-10-21, JBL Quantum headset through NVIDIA Broadcast): A.V.A peaked at
 0.0005-0.0056 RMS at the mic against a 0.012-0.014 gate, so it never fired;
 every trigger was the room (a voice 16x A.V.A, or, before the gate waited for
@@ -308,12 +311,32 @@ the LLM. `ShipLexicon.isCall` does the same for ship names.
 
 ## Reply voices (TTS)
 
-Three engines behind `TtsSpeaker` (`lib/core/audio/`), chosen in Voice settings:
-**Edge** (online neural, `en-US` + `en-GB` voices), **Kokoro** (offline) and the
-**system** voices. The catalogue (`lib/domain/tts_voice_catalog.dart`) lists the
-Edge and Kokoro voices; `sameLanguage` matches on the primary subtag, so both
-English accents show wherever English is asked for, and speaking passes the voice's
-own tag.
+**Kokoro is the only reply voice** (offline, in-process; the Edge and system
+voices were removed in 1.95.0). `TtsSpeaker` (`lib/core/audio/`) stays the
+seam: `KokoroTtsSpeaker` in the app, `FakeTtsSpeaker` in tests. The catalogue
+(`lib/domain/tts_voice_catalog.dart`) lists the Kokoro voices, `bf_emma` the
+default; `sameLanguage` matches on the primary subtag, so both English accents
+show wherever English is asked for, and speaking passes the voice's own tag.
+The pick is saved under `tts.voice.kokoro`, the key it had when there were
+three sources, so an update keeps it.
+
+**What is spoken:** every command confirmation, and every answer in the chat
+(lore, help, small talk, the pilot profile's "Noted: …" and its answers):
+`CommandRunner._sayAnswer` speaks `spokenForm(answer)`
+(`lib/game/domain/spoken_form.dart`: "~44%" → "about 44 percent", "1,215
+m/s" → "1215 meters per second", SCU/DPS/HP letter by letter, "S3" → "size
+3", "·", "—" and brackets → pauses); a comparison's table stays on screen.
+Typed or spoken alike, while "Spoken replies" is on. `ConfirmationSpeaker`
+(`voice_providers.dart`) says one reply at a time: a new one stops the one
+still speaking and waits for it to wind down; of several queued, only the
+newest is said.
+
+**Sentences and pauses** (`speech_segments.dart`): Kokoro run on several
+sentences at once barely pauses at a full stop, so `splitForSpeech` cuts the
+text (not at "1.5", "Mk. II", "Dr." or initials), each sentence is
+synthesised alone and plays as soon as it is ready while the next is
+synthesised, with silence after it: `kSentencePause` 480 ms, `kQuestionPause`
+650 ms (set by ear with Emma; scaled by the speed setting).
 
 Kokoro runs through `sherpa_onnx` (`OfflineTts`) on its own **worker isolate**
 (`SherpaKokoroSynth`, `kokoro_worker.dart` — model load and every synthesis are
@@ -325,11 +348,11 @@ speaker id is `kKokoroSpeakerIds` (`kokoro_speakers.dart`) — **reconstructed f
 pack's sorted-name order, not read from a file**: the worker refuses a pack that does
 not hold `kKokoroSpeakerCount` voices, and `tool/kokoro_probe.dart` renders every voice
 so a wrong id is audible (`bf_*`/`bm_*` must sound British). The speed slider
-(`ttsSpeedProvider`, 0.5–2.0) is Kokoro-only; Edge and system ignore `speed`.
+(`ttsSpeedProvider`, 0.5–2.0) and pitch (`ttsPitchProvider`) apply to every reply.
 
 ## Downloads (models and engines)
 
-The Voice settings dropdowns — **voice source** (Kokoro), **reply voice** (Kokoro
+The Voice settings dropdowns — **reply voice** (Kokoro
 voices) and **speech processing** (whisper.cpp tiers, Moonshine, Zipformer) — put a
 download button in front of any option whose files are not on this machine.
 `kManifest` (`lib/core/setup/artifact_manifest.dart`) pins every URL and size;
