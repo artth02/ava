@@ -338,6 +338,17 @@ synthesised alone and plays as soon as it is ready while the next is
 synthesised, with silence after it: `kSentencePause` 480 ms, `kQuestionPause`
 650 ms (set by ear with Emma; scaled by the speed setting).
 
+**Questions rise** (`intonation.dart`, `riseAtEnd`): Kokoro gets the "?"
+(token 6) but ends every sentence falling, a yes/no question included
+(measured 2026-12-18, `bf_emma`: "Want me to pop flares?" ends 28-31% under
+the sentence's pitch, its full-stop twin 23%; no wording or voice changed
+that). A yes/no question (`asksYesNo`: not opening on what/where/which/who/
+why/when/how, no "or" choice; those fall in English too) gets a TD-PSOLA
+pitch glide over its last 420 ms of steady voice, ending 12% over the
+sentence's median pitch, 4-8 semitones, length and timbre kept; a final "s"
+or silence is left as it was. It runs on the UI isolate after synthesis,
+3-14 ms per question (decimated, lazily tracked pitch).
+
 Kokoro runs through `sherpa_onnx` (`OfflineTts`) on its own **worker isolate**
 (`SherpaKokoroSynth`, `kokoro_worker.dart` — model load and every synthesis are
 blocking FFI calls). `KokoroTtsSpeaker` turns the samples into a WAV

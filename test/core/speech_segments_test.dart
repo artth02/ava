@@ -89,4 +89,37 @@ void main() {
       expect(() => joinWithPauses(const [], sampleRate: 1000, speed: 0), throwsArgumentError);
     });
   });
+
+  group('asksYesNo', () {
+    test('yes/no questions rise', () {
+      for (final q in [
+        'Want me to pop flares?',
+        'Is the Arrow faster than the Gladius?',
+        'Shall I pop flares?',
+        'So, do you want the closest spots?',
+        'Ready?',
+      ]) {
+        expect(asksYesNo(q), isTrue, reason: q);
+      }
+    });
+
+    test('question-word and choice questions fall, as English says them', () {
+      for (final q in [
+        'Where can I mine iron?',
+        'Which size?',
+        "What's the fastest ship?",
+        'And how about Nyx?',
+        'Want a type, a mission giver or the 8 you start with?',
+      ]) {
+        expect(asksYesNo(q), isFalse, reason: q);
+      }
+    });
+
+    test('splitForSpeech marks only the yes/no questions to rise', () {
+      final s = splitForSpeech(
+          'Three contacts. Want me to pop flares? Which size? Copy.');
+      expect(s.map((e) => e.rises), [false, true, false, false]);
+      expect(splitForSpeech('Want me to pop flares?').single.rises, isTrue);
+    });
+  });
 }

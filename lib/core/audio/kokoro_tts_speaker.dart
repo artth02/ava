@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 import '../../domain/entities/tts_voice.dart';
 import '../../domain/tts_voice_catalog.dart';
 import '../logging/console_log.dart';
+import 'intonation.dart';
 import 'kokoro_speakers.dart';
 import 'kokoro_synth.dart';
 import 'kokoro_worker.dart';
@@ -148,7 +149,18 @@ class KokoroTtsSpeaker implements TtsSpeaker {
       }
       if (audio.isEmpty) return Uint8List(0);
       final samples = joinWithPauses(
-        [(shiftPitch(audio.samples, shift), segment.pauseAfter)],
+        [
+          (
+            shiftPitch(
+              // Kokoro ends a question falling; a yes/no one should rise.
+              segment.rises
+                  ? riseAtEnd(audio.samples, audio.sampleRate)
+                  : audio.samples,
+              shift,
+            ),
+            segment.pauseAfter,
+          ),
+        ],
         sampleRate: audio.sampleRate,
         speed: wantedSpeed,
       );

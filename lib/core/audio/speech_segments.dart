@@ -2,15 +2,21 @@ import 'dart:typed_data';
 
 /// One sentence to synthesise on its own, and the silence to leave after it.
 class SpeechSegment {
-  const SpeechSegment(this.text, this.pauseAfter);
+  const SpeechSegment(this.text, this.pauseAfter, {this.rises = false});
 
   final String text;
 
   /// Zero after the last sentence.
   final Duration pauseAfter;
 
+  /// A yes/no question, said with English's rise at the end ([asksYesNo]).
+  final bool rises;
+
+  SpeechSegment withoutPause() => SpeechSegment(text, Duration.zero, rises: rises);
+
   @override
-  String toString() => 'SpeechSegment("$text", ${pauseAfter.inMilliseconds} ms)';
+  String toString() =>
+      'SpeechSegment("$text", ${pauseAfter.inMilliseconds} ms${rises ? ', rises' : ''})';
 }
 
 /// The pause a person leaves after a statement ("Gear down.") …
@@ -37,17 +43,45 @@ List<SpeechSegment> splitForSpeech(String text) {
     final sentence = text.substring(start, m.end).trim();
     if (sentence.isNotEmpty) {
       final question = m[1]!.contains('?');
-      out.add(SpeechSegment(sentence, question ? kQuestionPause : kSentencePause));
+      out.add(SpeechSegment(sentence, question ? kQuestionPause : kSentencePause,
+          rises: question && asksYesNo(sentence)));
     }
     start = m.end;
   }
   final rest = text.substring(start).trim();
-  if (rest.isNotEmpty) out.add(SpeechSegment(rest, Duration.zero));
+  if (rest.isNotEmpty) {
+    out.add(SpeechSegment(rest, Duration.zero,
+        rises: rest.endsWith('?') && asksYesNo(rest)));
+  }
   if (out.isNotEmpty && out.last.pauseAfter != Duration.zero) {
-    out[out.length - 1] = SpeechSegment(out.last.text, Duration.zero);
+    out[out.length - 1] = out.last.withoutPause();
   }
   return out;
 }
+
+/// Whether [question] asks for a yes or a no ("Want me to pop flares?",
+/// "Is the Arrow faster?"), the kind English ends rising. A question opening
+/// on a question word ("Where can I mine iron?") or offering a choice ("A
+/// type or a mission giver?") ends falling, as a statement does.
+bool asksYesNo(String question) {
+  final words = RegExp(r"[a-z']+")
+      .allMatches(question.toLowerCase())
+      .map((m) => m[0]!)
+      .skipWhile(_leadIns.contains)
+      .toList();
+  if (words.isEmpty) return false;
+  if (_questionWords.contains(words.first.replaceAll(RegExp(r"'.*$"), ''))) {
+    return false;
+  }
+  return !words.contains('or');
+}
+
+const _questionWords = {
+  'what', 'where', 'which', 'who', 'whom', 'whose', 'why', 'when', 'how',
+};
+
+/// Words that open a question without changing its kind ("So, where …?").
+const _leadIns = {'and', 'so', 'then', 'ok', 'okay', 'well', 'but', 'now', 'right'};
 
 /// A dot after these is not the end of a sentence ("Mk. II", "Dr. Ellis").
 const _abbreviations = {'mk', 'mr', 'mrs', 'ms', 'dr', 'st', 'vs', 'no', 'approx', 'etc'};
