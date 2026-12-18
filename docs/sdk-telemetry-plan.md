@@ -1,0 +1,390 @@
+# Plan: A.V.A on the official Star Citizen SDK
+
+Status: **proposal, nothing built** (2026-12-18). The game database has its own
+plan, `docs/corpus-auto-update-plan.md`. This one is about what is happening in
+the pilot's game **right now**: reading it, answering about it, and running
+commands through CIG's own service instead of key presses.
+
+Goal: **A.V.A knows the ship, and the game confirms what A.V.A does.** "Gear is
+down", not "Gear cycled". "The closest iron is on Wala", without the pilot
+saying where they are.
+
+**The design in short**
+
+- Star Citizen 5.0 has an official local service. Apps on the same PC can read
+  the game's state and trigger a list of actions.
+- A.V.A uses it when the game offers it, and works as today when it doesn't.
+- An action on CIG's list goes through the service. Anything else stays a key
+  press, until CIG says whether that is allowed.
+- Live data stays on the pilot's PC. It is never saved, logged or sent.
+- Telemetry never starts an action. Only the pilot's words do.
+
+Contents:
+1. What the SDK offers
+2. What CIG's terms require
+3. Which commands it covers
+4. Design
+5. Stages, with tests and acceptance
+6. How it meets the database plan
+7. Risks
+8. Decisions and questions for CIG
+
+---
+
+## 1. What the SDK offers
+
+Sources, read 2026-12-18: every page under
+`developers.robertsspaceindustries.com` (74), and the public repositories
+`cig-oss/starcitizen-sdk` and `cig-oss/sc-stardeck-plugin`.
+
+| | |
+|---|---|
+| What | a gRPC server inside the game client |
+| Where | `127.0.0.1:2942`, this PC only by default |
+| Version | Star Citizen 5.0.0, schema `sc.game.telemetry.v1`, SDK release 5.0.4 (the only one) |
+| Turned on by | the pilot, in Options › Comms, FOIP, VR & Head Tracking. **Off by default**, and actions have their own switch |
+| Security | every call sends a passphrase shown in the same options. Not encrypted |
+| Stability | "subject to change", with no compatibility promise between patches |
+
+Three calls:
+
+- **`TelemetryStream`**: a frame of game state, 20 times a second by default.
+- **`ListTriggerableActions`**: the actions this game accepts, by name.
+- **`TriggerGameAction`**: runs one, whatever the pilot's keybindings are, and
+  says what happened: accepted, unknown, not available now, blocked by the
+  game, or too soon.
+
+What a frame carries that A.V.A can use:
+
+| Part | Useful fields |
+|---|---|
+| Game | menus, loading or in game; pause menu; game mode |
+| Pilot | on foot, EVA or seated; crew role; credits; health, oxygen, hunger, thirst; CrimeStat |
+| Place | system, planet, moon, local place (a stable id and a display name); jurisdiction; armistice zone |
+| Contract | title, giver, current objective, objectives done, time limit |
+| Ship | class name ("RSI_Aurora_MR"), hull, shields per face, doors, lights, power per system, master mode, warning lights |
+| Flight | landed, gear, VTOL, speed, altitude, hydrogen and quantum fuel, flight assists on or off |
+| Quantum | state, spool, destination, seconds to arrival, distance left |
+| Weapons | each weapon's name and readiness, decoys and noise left, gimbal lock |
+
+**Not in it:** ship stats, items, blueprints, prices, the ship's fitted parts
+(weapon names only), cargo, owned ships, the game's version or channel.
+
+**On this PC:** the PTU build is change 13441759. CIG copied its schemas from
+changes 13267051 and 13359035, so this PTU should have the service; not tried.
+LIVE is 4.10 and doesn't.
+
+---
+
+## 2. What CIG's terms require
+
+From the "Star Citizen Developer Terms and Licence" in both repositories. This
+is a summary, not legal advice. Accepting the terms is the author's to do.
+
+| Requirement | What it means for A.V.A |
+|---|---|
+| Free and non-commercial. Donations allowed, with nothing given in return | no paid features, no supporter perks |
+| The developer is 18 or over, with an RSI account in good standing where one is needed | the author confirms |
+| **"The player controls each action."** Only documented commands the player deliberately starts | only a recognised command runs. Whether voice counts is question 1 (section 8) |
+| Telemetry **must never trigger a gameplay action** | no "deploy the gear when landing" feature, ever. One rule in code, with a test (4.5) |
+| No automated gameplay, bots or prohibited macros | question 2 covers several actions from one command |
+| **Don't change game files** | A.V.A never writes `user.cfg`. It shows the pilot where the option is |
+| Keep telemetry on the player's device | never saved, logged or sent (4.6) |
+| Say what the tool does, its limits and how it uses data, before installing; give a support and privacy contact | a page on the site, and the installer's first screen |
+| Say it's independent, not endorsed by RSI or CIG | app, installer, site |
+| Include the licence and notices with every copy of SDK material | the `.proto` files and the code generated from them |
+| **No game artwork** is licensed by these terms | A.V.A bundles some of Star Citizen's own icons and a `star_citizen.png` (`assets/game/icons/`). Check them separately, against RSI's fan content rules |
+
+---
+
+## 3. Which commands it covers
+
+Compared with the list in CIG's Stream Deck plugin (193 actions, 34 of them
+emotes). The game's own `ListTriggerableActions` is the authority; stage 1
+replaces this table with what it returns. A.V.A has 64 commands.
+
+**Covered, 30** (names differ from today's binding ids in bold):
+
+| A.V.A command | SDK action | On / off versions |
+|---|---|---|
+| flight_ready | **`v_flightready`** | |
+| toggle_power | `v_power_toggle` | `v_power_set_on` / `_off` |
+| request_atc | `v_atc_request` | |
+| toggle_landing_gear | `v_toggle_landing_system` | `v_deploy_landing_system` / `v_retract_landing_system` |
+| toggle_vtol | **`v_vtol_toggle`** | `v_vtol_on` / `_off` |
+| toggle_wings | **`v_transform_cycle`** | `v_transform_deploy` / `_retract` |
+| toggle_decoupled | **`v_ifcs_vector_decoupling_toggle`** | `_on` / `_off` |
+| toggle_engines, toggle_weapons_power, toggle_shields | `v_power_toggle_thrusters`, `_weapons`, `_shields` | `v_power_set_…_on` / `_off` |
+| gimbal_lock | **`v_weapon_gimbals_state_toggle`** | `…_set_locked` / `_unlocked` |
+| scanning_mode | **`v_set_scan_mode`** | |
+| scan_ping | **`v_invoke_ping`** | can be held for a charged ping |
+| mining_mode, salvage_mode | **`v_set_mining_mode`**, **`v_set_salvage_mode`** | |
+| salvage_gimbal | `v_salvage_toggle_gimbal_mode` | |
+| toggle_lights | `v_lights` | `v_lights_on` / `_off` |
+| toggle_night_vision | **`v_light_amplification_toggle`** | `_on` / `_off` |
+| lock_doors, open_doors, close_doors | `v_lock_all_doors`, `v_open_all_doors`, `v_close_all_doors` | `v_unlock_all_doors` |
+| open_mobiglas | **`mobiglas`** | |
+| toggle_flashlight | **`toggle_flashlight`** | |
+| open_inventory | **`pc_pit_inventory`** | |
+| self_destruct, eject, emergency_exit | `v_self_destruct`, `v_eject`, `v_emergency_exit` | |
+| prep_for_takeoff | `v_flightready` + `v_atc_request` | two actions: question 2 |
+| quantum_mode, quantum_jump | probably `v_set_quantum_mode` and `v_toggle_qdrive_engagement` | **to verify**: today they map to the engagement and spooling bindings |
+
+**Not covered, 34:** power balancing (10), shield facing (5), targeting (4),
+decoys and noise (2), fire mode, autoland, space brake, afterburner, cruise
+control, radar zoom, comms app, chat, exit seat, interaction mode, reload,
+holster, grenade. CIG says the list is "limited to actions that are not used
+for combat", so most of these were left out on purpose.
+
+**Worth adding later,** since CIG offers them: helmet, visor wipe, docking
+request, speed limiter, G-safe, master mode.
+
+---
+
+## 4. Design
+
+### 4.1 Where it lives
+
+```
+lib/game/data/telemetry/proto/…        generated from CIG's .proto files, never hand-edited
+lib/game/data/telemetry/grpc_game_telemetry.dart   the client
+lib/game/domain/telemetry/
+    game_telemetry.dart                interface: connection state, live state, actions
+    live_state.dart                    our own small types; protobuf never leaves data/
+    live_questions.dart                "how much fuel do I have?" → a field
+lib/game/domain/usecases/execute_voice_command.dart   picks the route per action
+lib/presentation/providers/telemetry_providers.dart
+tool/telemetry/probe.dart              the read-only test (stage 1)
+test/support/fake_telemetry_server.dart
+```
+
+It's all in `lib/game/`: nothing here makes sense for another game. New
+packages: `grpc`, `protobuf`, and `protoc_plugin` for development. The `.proto`
+files are copied in with CIG's licence and the SDK version they came from.
+
+### 4.2 Connecting
+
+- Only while the game runs (`GameProcessDetector`, already there) and the
+  pilot has turned **Live game data** on in A.V.A (off by default).
+- 5 seconds to connect. Retries after 1, 2, 4… up to 30 seconds, as CIG's own
+  client does.
+- **States:** off · game not running · not offered (4.x, or switched off in the
+  game) · passphrase needed · passphrase refused · connected · frozen (the frame
+  number stopped for 5 seconds).
+- A refused passphrase is never retried. A.V.A asks for the new one.
+- Only `127.0.0.1`. No remote option.
+- **LIVE and PTU run the same code.** A build without the service just shows
+  "not offered".
+
+**Setup**, in the Configuration dialog: a short guide to the game's option, a
+passphrase field and a **Test** button. The passphrase is encrypted with
+Windows' own data protection (`CryptProtectData`, through the `win32` package
+already used) and never logged. CIG's plugin can read it from the game's
+profile by itself; that's a later convenience.
+
+### 4.3 Live state without cost
+
+Twenty frames a second must not become twenty rebuilds a second: an idle A.V.A
+window draws 0 frames, and that stays.
+
+- The client maps each frame to `LiveState` and publishes only when a value we
+  use changed, rounded to what is shown (fuel to 1%, credits exact).
+- Nothing on screen listens to fast values such as speed. They are read when a
+  question needs them.
+- A contract's details come once per revision, so the last ones are kept.
+- A value is *known*, *not applicable* ("no quantum drive") or *unknown*
+  (not connected, frozen). Never a default zero.
+
+### 4.4 Answers from live data
+
+| Question | Answer |
+|---|---|
+| "How much fuel do I have?" | "Hydrogen is at 62 percent, quantum at 40." |
+| "What ship am I in?" | "You're flying the Gladius." |
+| "Where am I?" | "At Lorville, on Hurston." |
+| "How are my shields?" | "Shields are at 80 percent. The back is down to 35." |
+| "How long until we arrive?" | "About two minutes, to Crusader." |
+| "What's my objective?" | the contract's current objective |
+| "How many credits do I have?" | "1,240,000." |
+| "Is the gear down?" | "Yes, it's down." |
+
+`LiveQuestions` runs before lore, as `ProfileQuestions` does, and only when
+there is live data for it. Otherwise A.V.A says why: "I can't see your ship
+yet. Turn on Game Telemetry in the game's options."
+
+**Place.** A live location sets `LoreSession.pilotLocation`, so "closest"
+answers need no "I'm at Lorville". What the pilot says wins until the live
+place changes. Matching is by the place's id, then its name; the innermost
+place we know is used.
+
+**Ship.** The class name finds the ship in the database. "Is mine faster than
+an Arrow?" then compares the ship being flown.
+
+### 4.5 Commands
+
+`ExecuteVoiceCommand` keeps every check it has: confidence, enabled commands,
+duplicates. Only the last step changes. Per action:
+
+1. Connected, actions allowed, and the action is in the game's own list →
+   **the service**.
+2. Otherwise → **the key press**, as today, with `FocusGuard`. What happens for
+   actions CIG left out depends on question 3: one setting in code,
+   `kKeysForUnlistedActions`.
+
+`IntentSpec` gains its SDK names: one for the plain command, and one each for
+on and off where they exist. **"Gear down" then means down.** Today it presses a
+toggle, which raises the gear if it was already down.
+
+What the game answers:
+
+| Status | A.V.A says | Key press instead? |
+|---|---|---|
+| accepted | the confirmation (below) | |
+| not available now | "I can't do that right now." | **never** |
+| blocked by the game | "The game is blocking that right now." | **never** |
+| too soon | nothing; it was a repeat | never |
+| unknown action | | yes, if allowed, and it's logged |
+| connection lost mid-call | "I lost the game. Try again." | never: it may have run |
+
+Falling back to a key after the game said no would be going around it, so a
+test forbids it.
+
+**Confirmations tell the truth.** After an accepted action with a visible state
+(gear, lights, doors, VTOL, power, gimbal), A.V.A waits up to 1.5 seconds for
+the change. Seen: "Gear is coming down." Not seen: today's neutral line. Already
+there: "The gear is already down", and nothing is sent.
+
+**Nothing but a command may start an action.** The trigger call takes a
+`PilotCommand`, which only the command path can create. No telemetry code can
+call it, and a test checks that no frame, however odd, causes a trigger.
+
+The details view gets a "Game service" step in place of "Win32 Injection", and
+the command card shows the action where it shows keycaps today.
+
+### 4.6 Privacy
+
+- Live data is in memory only. Not in `pilot.sqlite`, the logs or the saved
+  voice clips. Logs say "answered from live data: fuel", without the value.
+- Nothing is sent anywhere. The local model (dormant today) runs on this PC.
+- The player's name is never read into `LiveState`.
+- Turning the switch off closes the connection and forgets everything.
+
+---
+
+## 5. Stages
+
+Each one ships on its own, bumps the version, keeps `flutter analyze` clean and
+the suite green.
+
+### Stage 1. Read-only test against your PTU
+
+- `tool/telemetry/probe.dart`: connects, prints the ship, place, gear, fuel and
+  session state as they change, and lists the actions the game accepts. **It
+  never triggers one.** It leaves out the player's name and saves only
+  structure and ids: place ids, ship class names, action names →
+  `reports/telemetry_probe.json`.
+- You: accept CIG's terms, turn on **Game Telemetry** in the PTU's options, and
+  run the probe from your own terminal with the passphrase in an environment
+  variable (not in the chat). Sit in a ship, visit two or three places, lower
+  the gear.
+- **It answers:** does the PTU have it; do ship class names match ours; do place
+  ids or names match; does the action list match section 3; what does decoding
+  cost.
+- **Done when** those five answers are written into this document.
+
+### Stage 2. A.V.A connects
+
+- The client, `LiveState`, settings, passphrase storage, connection states.
+- Tests, against a fake server in Dart: wrong, changed and missing passphrase;
+  game closed mid-stream; frozen stream; no service; an unknown new field; a
+  thousand frames with no change publish nothing.
+- **Done when** the dialog says "Connected · Gladius · Lorville", and an idle
+  window still draws 0 frames.
+
+### Stage 3. Live answers
+
+- `LiveQuestions`, live place and ship, spoken forms.
+- Tests: new cases in the routing and lore question corpora, with and without
+  live data; every "not applicable" and "unknown".
+- **Done when** "where's the closest iron?" works on PTU without saying where
+  you are. Needs the database plan's phase 1, or there are no facts to join.
+
+### Stage 4. Commands through the service
+
+- **Waits for CIG's answers to questions 1 and 2.**
+- Routes, on/off actions, statuses, confirmations, the details view.
+- Tests: every covered command's route; each status; no key press after a
+  refusal; no trigger from telemetry; today's behaviour unchanged when not
+  connected.
+- **Done when** "gear down" twice lowers it once, and says so the second time.
+
+### Stage 5. Ready for everyone
+
+- The terms' list (section 2): licence and notices, independence line, data
+  explanation, contact, icon check.
+- Guide and site text, with a yes for the site.
+- **Done when** 5.0 is on LIVE and it has run there for a week.
+
+### Every new game patch
+
+Compare the new SDK's `.proto` files and action list with ours, regenerate, run
+the probe. An unknown schema version turns live data off with "A.V.A needs an
+update for this patch". Commands fall back to keys.
+
+---
+
+## 6. How it meets the database plan
+
+| | Database | SDK |
+|---|---|---|
+| Tells A.V.A | facts about the game | what is happening now |
+| Works offline, or with the game closed | yes | no |
+| LIVE today | yes | no, from 5.0 |
+
+- **Shared ids.** The database stores the game's own names for ships and
+  places (its phase 2), so a live id finds its facts. Stage 1 runs first, to
+  show which place id is needed.
+- **Channel.** The SDK doesn't say LIVE or PTU. The database's
+  `GameBuildProbe` (its phase 5) does.
+- **Order of work:** database phase 1 → **stage 1** → database phases 2 to 4 →
+  stages 2 and 3 → stage 4 once CIG answers → the rest of both.
+
+---
+
+## 7. Risks
+
+| Risk | Answer |
+|---|---|
+| The API changes with a patch, as CIG warns | off with a clear message; keys keep working |
+| CIG says voice or chained commands aren't allowed | stage 4 stops. Reading and answering need neither |
+| CIG says no to key presses for unlisted actions | one setting turns those 34 commands off. That reaches **today's A.V.A**, so it's a decision of its own |
+| Place ids don't match ours | match by name; failing that, the pilot says where they are, as today |
+| Pilots don't find the game's option | the guide, and A.V.A says so when a question needs it |
+| Passphrase leaks | encrypted, never logged, local only |
+| Another program on port 2942 | the passphrase would reach it. A.V.A connects only while the game runs, and only on this PC |
+
+---
+
+## 8. Decisions and questions for CIG
+
+**Recommended, and assumed here:**
+
+- **S1.** Live game data is off until the pilot turns it on in both places.
+- **S2.** A refused action is never retried with a key.
+- **S3.** The game doesn't have to be the focused window for service actions.
+  Key presses still need it: they would land in another program.
+- **S4.** A.V.A's own warnings ("shields are low") are left out for now. The
+  terms seem to allow them, since they aren't actions, but they need their own
+  design.
+
+**Questions for CIG** (yours to send; get the answers in writing):
+
+1. Does a spoken command count as one the player "deliberately initiates"
+   under section 4 of the Developer Terms?
+2. Can a single command from the player trigger several listed actions in a
+   row, such as raising the landing gear and turning off the lights?
+3. For actions that aren't on your list, may an app press the player's own
+   assigned key when the player gives a command? Examples are launching
+   countermeasures or changing targets.
+
+Send these with the game-file questions in the database plan (its D8).
