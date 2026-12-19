@@ -8,6 +8,7 @@ import '../../../core/text/natural_join.dart';
 import '../../../core/text/normalize.dart';
 import '../../../core/trace/command_trace.dart';
 import '../../domain/lore/passage_relevance.dart';
+import '../../domain/lore/place_guide.dart';
 import '../../domain/lore/exploration.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../../domain/lore/question_parser.dart' show listHits;
@@ -53,6 +54,7 @@ const _itemMeasureFacts = [
 ];
 const _shipCrewFacts = [LoreAttribute.crew, LoreAttribute.cargo];
 const _shipMeasureFacts = [
+  LoreAttribute.length,
   LoreAttribute.speed,
   LoreAttribute.dps,
   LoreAttribute.alphaDamage,
@@ -83,12 +85,6 @@ const _commodityMeasureFacts = [
 /// other stat, 0 means "doesn't apply" (a parked ground vehicle's speed).
 const _signedMeasures = {Measure.miningResistance, Measure.miningInstability};
 
-const _kindPlural = {
-  EntityKind.item: 'items',
-  EntityKind.ship: 'ships',
-  EntityKind.commodity: 'commodities',
-  EntityKind.location: 'locations',
-};
 
 /// Role heads that read as a plural noun ("light fighters"); any other role
 /// reads as `<role> ships` ("medium freight ships", "racing ships").
@@ -116,20 +112,6 @@ const _kImplicitKinds = [
   ListKind.mission, ListKind.terminal, ListKind.blueprint,
 ];
 
-/// Scope words naming a whole kind (resolved in `_scopeFor`'s last step).
-const _kindNouns = {
-  'ship', 'vehicle', 'craft', 'spaceship', 'weapon', 'gun', 'missile', 'ore', 'mineral',
-  'rock', 'commodity',
-};
-
-/// Everyday words for a role head ("freighter" means the "freight" roles).
-const _roleHeadSynonyms = {
-  'freighter': 'freight',
-  'hauler': 'freight',
-  'miner': 'mining',
-  'racer': 'racing',
-  'salvager': 'salvage',
-};
 
 /// What a loadout component is, after its name ("a Regulus power plant").
 const _kLoadoutNouns = {
@@ -150,8 +132,6 @@ String _pluralName(String name) {
   return isWord && !last.endsWith('s') ? '${name}s' : name;
 }
 
-String _singular(String w) =>
-    w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.substring(0, w.length - 1) : w;
 
 String _plural(String phrase) => phrase.endsWith('s') ? phrase : '${phrase}s';
 
@@ -159,10 +139,23 @@ String _rolePlural(String role) =>
     _countableRoleHeads.contains(role.split(' ').last) ? _plural(role) : '$role ships';
 
 class DriftLoreRepository implements LoreRepository {
-  DriftLoreRepository(this._db, {TextEmbedder? embedder}) : _embedder = embedder;
+  DriftLoreRepository(this._db,
+      {TextEmbedder? embedder, PlaceGuide places = const PlaceGuide.none()})
+      : _embedder = embedder,
+        _bundledGuide = places,
+        _guide = places;
 
   final UniverseDatabase _db;
   final TextEmbedder? _embedder;
+
+  /// The app's own copy of the place lines, for data that carries none.
+  final PlaceGuide _bundledGuide;
+  PlaceGuide _guide;
+
+  /// The guide's line by location id, and the locations another one stands
+  /// for ("Pyro II" is Monox).
+  final Map<String, String> _placeLines = {};
+  final Set<String> _replacedPlaces = {};
 
   EntityIndex? _entityIndex;
   ChunkVectors? _vectors;
@@ -171,30 +164,68 @@ class DriftLoreRepository implements LoreRepository {
   ExplorationIndex? _exploration;
   Map<String, Location> _locationsById = const {};
 
-  /// Normalized role part -> ship ids: "Starter / Light Fighter" counts under
-  /// both "starter" and "light fighter". Longest role first, for scope
-  /// matching.
-  Map<String, Set<String>> _shipsByRole = const {};
-  List<String> _rolesLongestFirst = const [];
 
   @override
   Future<void> warmUp() async {
     if (_entityIndex != null) return;
     final names = await _db.allEntityNames();
-    _entityIndex = EntityIndex.build(names);
-    _vectors = await ChunkVectors.load(_db.streamChunkVectors());
     final locations = await _db.allLocations();
     _locationsById = {for (final l in locations) l.id: l};
-    final byRole = <String, Set<String>>{};
-    for (final s in await _db.shipRoles()) {
-      for (final part in s.role.split('/')) {
-        final role = normalizeName(part);
-        if (role.isNotEmpty) (byRole[role] ??= {}).add(s.id);
+    // The lines the data carries are newer than the ones this app came with.
+    final stored = (await _db.corpusMeta())[PlaceGuide.metaKey];
+    _guide = stored == null ? _bundledGuide : PlaceGuide.fromJson(stored);
+    _entityIndex = EntityIndex.build(_withPlaceNames(names));
+    _vectors = await ChunkVectors.load(_db.streamChunkVectors());
+
+  }
+
+  /// [names] with what the place guide adds: the places the data doesn't
+  /// list, their other names, and numbered places said with a digit or a
+  /// word ("Nyx 1", "Nyx one").
+  List<EntityName> _withPlaceNames(List<EntityName> names) {
+    final byName = {for (final l in _locationsById.values) l.nameNorm: l};
+    final extra = <EntityName>[];
+    EntityName said(Location l, String nameNorm) => EntityName(
+        id: l.id, name: l.name, nameNorm: nameNorm, kind: EntityKind.location.name, fuzzy: false);
+
+    for (final note in _guide.notes) {
+      final norm = normalizeName(note.name);
+      var place = byName[norm];
+      if (place == null) {
+        // A place of the guide's own; one the data merely lacks today
+        // (a partial database) is left alone.
+        final parent = note.parent == null ? null : byName[normalizeName(note.parent!)];
+        if (parent == null) continue;
+        place = Location(
+            id: 'guide:$norm',
+            name: note.name,
+            nameNorm: norm,
+            kind: note.kind!,
+            parentId: parent.id);
+        _locationsById[place.id] = place;
+        byName[norm] = place;
+        extra.add(EntityName(
+            id: place.id, name: place.name, nameNorm: norm, kind: EntityKind.location.name));
+      }
+      _placeLines[place.id] = note.line;
+      for (final alias in note.aliases.map(normalizeName)) {
+        final other = byName[alias];
+        if (other != null) _replacedPlaces.add(other.id);
+        extra.add(said(place, alias));
+        extra.addAll([for (final form in numberedForms(alias)) said(place, form)]);
       }
     }
-    _shipsByRole = byRole;
-    _rolesLongestFirst = byRole.keys.toList()
-      ..sort((a, b) => b.split(' ').length.compareTo(a.split(' ').length));
+    final aliased = {for (final e in extra) e.nameNorm};
+    for (final l in _locationsById.values) {
+      for (final form in numberedForms(l.nameNorm)) {
+        if (!aliased.contains(form)) extra.add(said(l, form));
+      }
+    }
+    return [
+      for (final n in names)
+        if (n.kind != EntityKind.location.name || !_replacedPlaces.contains(n.id)) n,
+      ...extra,
+    ];
   }
 
   @override
@@ -239,9 +270,21 @@ class DriftLoreRepository implements LoreRepository {
       if (compared != null) return LoreContext(frame: frame, candidates: compared, onlineData: _db.hasOnlineData);
     }
     final ranking = frame.ranking;
-    if (ranking != null && ranking.attribute.rankMeasure != null) {
-      return _timed(trace, 'Rank', () => _rankedByMeasure(frame, ranking),
-          detail: (ctx) => '${ctx.candidates.length} ranked');
+    if (ranking != null && !ranking.byPlace) {
+      final index = _exploration ??= await _timed<ExplorationIndex>(
+          trace, 'Index', () => loadExplorationIndex(_db),
+          detail: (i) => '${ListKind.values.fold<int>(0, (n, k) => n + i.all(k).length)} things');
+      final ranked = await _timed(trace, 'Rank', () => _rankThings(frame, ranking, index),
+          detail: (ctx) => '${ctx?.candidates.length ?? 0} ranked');
+      if (ranked != null) return ranked;
+      // Nothing to rank it by: it's answered as a plain question, without
+      // the stat the ranking read into it.
+      return retrieve(
+          frame.copyWith(dropRanking: true, attributes: {
+            for (final a in frame.attributes)
+              if (a != ranking.attribute) a,
+          }),
+          trace: trace);
     }
     final candidates = await _timed(trace, 'Candidates', () => _buildCandidates(frame),
         detail: (cs) => '${cs.length} found');
@@ -299,8 +342,8 @@ class DriftLoreRepository implements LoreRepository {
 
     // A place ranking reorders what was fetched: mine sites already come
     // richest first, listings are sorted on the asked price side.
-    if (ranking?.attribute == LoreAttribute.price) {
-      listings = _rankListings(listings, ranking!);
+    if (ranking != null && ranking.attribute == LoreAttribute.price) {
+      listings = _rankListings(listings, ranking);
     } else if (ranking?.attribute == LoreAttribute.location &&
         ranking!.order == RankOrder.lowest) {
       mineSites = mineSites.reversed.toList();
@@ -526,7 +569,8 @@ class DriftLoreRepository implements LoreRepository {
     // bomber roles) is a filter nothing passes, not a word to drop.
     for (final w in found.rest) {
       if (kListKindNouns.containsKey(w) || firstListNoun(w) == null) continue;
-      if (index.names(kind, w)) continue;
+      // A stat word ("ships with shields") is not a category of ship.
+      if (index.names(kind, w) || (kind == ListKind.ship && kAttributeWords.contains(w))) continue;
       query = kind == ListKind.ship
           ? query.narrowed(FacetValue(ListFacet.role, const {}, w))
           : query.narrowed(FacetValue(ListFacet.type, const {}, w.endsWith('s') ? w : '${w}s'));
@@ -626,131 +670,201 @@ class DriftLoreRepository implements LoreRepository {
 
   // ---- rankings ---------------------------------------------------------
 
-  /// "Fastest light fighter": the top [kMaxRanked] of the scope by the
-  /// attribute's [LoreAttribute.rankMeasure], in order, each carrying the
-  /// value it was ranked on. Never asks "which size?" — the list is the
-  /// answer.
-  Future<LoreContext> _rankedByMeasure(QuestionFrame frame, Ranking ranking) async {
-    final measure = ranking.attribute.rankMeasure!;
-    final scope = await _scopeFor(frame, ranking);
-    final descending = ranking.order == RankOrder.highest;
-    final rows = scope.ids?.isEmpty ?? false
-        ? const <({EntityKind kind, String id, double value})>[]
-        : await _db.rankByMeasure(
-            measure,
-            descending: descending,
-            limit: kMaxRanked,
-            kind: scope.kind,
-            within: scope.ids,
-            positiveOnly: !descending && !_signedMeasures.contains(measure),
+  /// "Fastest Drake ship": the top [kMaxRanked] of the set the question's
+  /// words name — filtered exactly as a list question's — by one stat, in
+  /// order, each carrying the value it was ranked on. Never asks "which
+  /// size?" — the ranking is the answer. A superlative with no stat named
+  /// ("biggest ship") gets the set's main one, filled into the frame so the
+  /// answer can name it. Null when there's nothing to rank it by.
+  Future<LoreContext?> _rankThings(
+      QuestionFrame frame, Ranking ranking, ExplorationIndex index) async {
+    final words = ranking.scopeWords.replaceAll(RegExp(r'\bcraft\b'), 'ship');
+    // A place narrows a ranking when the question says it, never when it's
+    // only where the pilot is; and only where it means something: what an
+    // ore is found in, or where a price applies.
+    final said = ' ${normalizeName(frame.rawText)} ';
+    final near = frame.near;
+    final scoped = frame.copyWith(entityHits: [
+      for (final h in frame.entityHits)
+        if (h.ref.kind != EntityKind.location) h,
+    ]);
+    var resolved = _listQuery(scoped, ListRequest(words: words, kind: firstListNoun(words)?.kind), index);
+    final place = frame.entityHits.where((h) => h.ref.kind == EntityKind.location).firstOrNull?.ref ??
+        (near != null && said.contains(' ${normalizeName(near.name)} ') ? near : null);
+    if (resolved != null && place != null) {
+      final kind = resolved.query.kind;
+      if (kind == ListKind.commodity || ranking.attribute == LoreAttribute.price) {
+        if (placeFacetFor(kind, null) case final facet?) {
+          resolved = (
+            query: resolved.query.narrowed(FacetValue(facet, {place.id}, place.name)),
+            unmatched: resolved.unmatched,
           );
+        }
+      }
+    }
+    final query = resolved?.query;
+    var pool = query != null
+        ? index.run(query)
+        : [
+            for (final k in const [ListKind.ship, ListKind.item, ListKind.commodity]) ...index.all(k),
+          ];
+    final unmatched = resolved?.unmatched ??
+        [
+          for (final w in singularWords(words).split(' '))
+            if (w.isNotEmpty && !kListFillerWords.contains(w) && !kAttributeWords.contains(w)) w,
+        ];
 
-    List<String> idsOf(EntityKind k) => [for (final r in rows) if (r.kind == k) r.id];
+    // "The fastest way to earn credits" names no set: nothing to rank.
+    if (query == null && unmatched.isNotEmpty) return null;
+    final by = _rankStat(ranking, query, pool);
+    if (by == null) return null;
+    final (:key, :stat) = by;
+    // The game gives a rarity to the refined commodity, not the raw ore, so
+    // "rarest ore" ranks every commodity that has one.
+    if (stat == LoreAttribute.rarity && query?.kind == ListKind.commodity) {
+      pool = index.run(query!.without(ListFacet.type));
+    }
+    final descending = ranking.order == RankOrder.highest;
+    final measure = Measure.values.where((m) => m.name == key).firstOrNull;
+    // A stat of zero ranks nothing ("0 SCU" among the best haulers), and a
+    // lowest-first ranking starts above it.
+    final signed = _signedMeasures.contains(measure);
+    final ranked = [
+      for (final e in pool)
+        if (e.sort[key] case final v? when signed || (descending ? v != 0 : v > 0))
+          (thing: e, value: v),
+    ]..sort((a, b) {
+        final byValue = descending ? b.value.compareTo(a.value) : a.value.compareTo(b.value);
+        return byValue != 0 ? byValue : a.thing.name.compareTo(b.thing.name);
+      });
+    // Things of one name ranked once, as a list names them once.
+    final seen = <String>{};
+    final rows = [
+      for (final r in ranked)
+        if (seen.add(r.thing.name)) r,
+    ].take(kMaxRanked).toList();
+
+    List<String> idsOf(ListKind k) => [for (final r in rows) if (r.thing.kind == k) r.thing.id];
     final built = [
-      ...await _itemCandidates(await _db.itemsByIds(idsOf(EntityKind.item))),
-      ...await _shipCandidates(await _db.shipsByIds(idsOf(EntityKind.ship)),
-          includeLoadout: false),
-      ...await _commodityCandidates(await _db.commoditiesByIds(idsOf(EntityKind.commodity))),
+      ...await _itemCandidates(await _db.itemsByIds(idsOf(ListKind.item))),
+      ...await _shipCandidates(await _db.shipsByIds(idsOf(ListKind.ship)), includeLoadout: false),
+      ...await _commodityCandidates(await _db.commoditiesByIds(idsOf(ListKind.commodity))),
     ];
-    final byRef = {for (final c in built) (c.ref.kind, c.ref.id): c};
-    final unit = measure.unit;
+    final byId = {for (final c in built) c.ref.id: c};
+    String printed(double value) {
+      if (key == kSortBuyPrice || key == kSortRentPrice || key == kSortSellPrice) {
+        return '${formatMeasureNumber(value)} aUEC';
+      }
+      if (key == kSortRarity) return kRarityOrder[value.toInt() - 1];
+      // Printed the way answers print it ("98.7 Gm"); a composite like
+      // speed has no one-measure format, so the bare value.
+      final number = MeasureValue.number(value);
+      return stat.format({measure!: number}) ??
+          '$number${measure.unit == null ? '' : ' ${measure.unit}'}';
+    }
+
     final candidates = [
       for (final r in rows)
-        if (byRef[(r.kind, r.id)] case final c?)
+        if (byId[r.thing.id] case final c?)
           LoreCandidate(
             ref: c.ref,
             facts: c.facts,
             facetValues: c.facetValues,
             measures: c.measures,
-            // Printed the way answers print it ("98.7 Gm"); a composite
-            // like speed has no one-measure format, so the bare value.
-            rankValue: ranking.attribute.format({measure: MeasureValue.number(r.value)}) ??
-                '${MeasureValue.number(r.value)}${unit == null ? '' : ' $unit'}',
+            rankValue: printed(r.value),
           ),
     ];
-    final kinds = rows.map((r) => r.kind).toSet();
+    final kinds = rows.map((r) => r.thing.kind).toSet();
+    final filled = ranking.attribute == stat
+        ? null
+        : ranking.filled(stat, side: key == kSortSellPrice ? PriceSide.sell : null);
     return LoreContext(
       onlineData: _db.hasOnlineData,
-      frame: frame,
+      frame: filled == null
+          ? frame
+          : frame.copyWith(ranking: filled, attributes: {...frame.attributes, stat}),
       candidates: candidates,
-      rankScope: scope.label ?? (kinds.length == 1 ? _kindPlural[kinds.single] : null),
+      unmatched: unmatched,
+      rankScope: query != null
+          ? _listLabel(query, null)
+          : switch (kinds.length == 1 ? kinds.single : null) {
+              ListKind.ship => 'ships',
+              ListKind.item => 'items',
+              ListKind.commodity => 'commodities',
+              _ => null,
+            },
     );
   }
 
-  /// What a measure ranking ranks across, from the question: a family hit
-  /// narrowed by its slots ("size 3 laser repeater"), else a ship role named
-  /// in [Ranking.scopeWords] ("light fighter"; a bare head noun such as
-  /// "fighter" covers every fighter role), else a kind noun ("ship",
-  /// "weapon", "ore"), else everything that has the measure.
-  Future<({String? label, EntityKind? kind, List<String>? ids})> _scopeFor(
-      QuestionFrame frame, Ranking ranking) async {
-    final hit = frame.entityHits.firstOrNull;
-    if (hit != null && isGroupId(hit.ref.id)) {
-      // "Which Hornet is the fastest" ranks the series' own members.
-      var ids = _members(hit);
-      if (hit.ref.kind == EntityKind.item) {
-        ids = [
-          for (final c in _applySlotFilter(
-              await _itemCandidates(await _db.itemsByIds(ids)), frame.slots))
-            c.ref.id,
-        ];
-      }
-      return (label: _plural(hit.ref.name), kind: hit.ref.kind, ids: ids);
+  /// The sort key [ranking] ranks [pool] on, and the attribute that names
+  /// it: the one asked, the one [pool] has that means the same ("HP" of a
+  /// shield generator), else the set's main stat.
+  ({String key, LoreAttribute stat})? _rankStat(
+      Ranking ranking, ListQuery? query, List<Explorable> pool) {
+    final kind = query?.kind;
+    bool has(String key) => pool.any((e) => e.sort.containsKey(key));
+    ({String key, LoreAttribute stat}) of(LoreAttribute a) => (key: a.rankMeasure!.name, stat: a);
+    final asked = ranking.attribute;
+    switch (asked) {
+      case LoreAttribute.price:
+        final key = switch (ranking.side!) {
+          PriceSide.buy => kSortBuyPrice,
+          PriceSide.sell => kSortSellPrice,
+          PriceSide.rent => kSortRentPrice,
+        };
+        return (key: key, stat: LoreAttribute.price);
+      case LoreAttribute.rarity:
+        return (key: kSortRarity, stat: LoreAttribute.rarity);
+      case final a?:
+        if (has(a.rankMeasure!.name)) return of(a);
+        final same = switch (a) {
+          LoreAttribute.hull => LoreAttribute.shield,
+          LoreAttribute.dps => LoreAttribute.missileDamage,
+          LoreAttribute.speed => LoreAttribute.missileSpeed,
+          LoreAttribute.length => LoreAttribute.mass,
+          _ => null,
+        };
+        if (same != null && has(same.rankMeasure!.name)) return of(same);
+        // "Best armor" names what's ranked, not the ship stat of that name.
+        final isCategory = kListCategories.any((c) => c.nouns.any(a.phrases.contains));
+        if (!isCategory) return of(a);
+      case null:
+        break;
     }
-    if (hit != null && hit.family != null && hit.ref.id == hit.family) {
-      final items = _applySlotFilter(
-          await _itemCandidates(await _db.itemsOfFamilyType(hit.family!)), frame.slots);
-      final size = frame.slots[Facet.size];
-      return (
-        label: _plural('${size == null ? '' : 'size $size '}${hit.ref.name}'),
-        kind: EntityKind.item,
-        ids: [for (final c in items) c.ref.id],
-      );
+    switch (kind) {
+      case ListKind.ship:
+        // How big: its length, or its mass in game data that has no lengths.
+        if (kSizeSuperlatives.contains(ranking.word)) {
+          return of(has(Measure.length.name) ? LoreAttribute.length : LoreAttribute.mass);
+        }
+        // The roles asked for; a mining ship's other roles don't count.
+        final roles = query?.filters[ListFacet.role] ??
+            {for (final e in pool) ...?e.facets[ListFacet.role]};
+        bool all(RegExp r) => roles.isNotEmpty && roles.every(r.hasMatch);
+        if (all(RegExp(r'freight|cargo|hauling|transport|mining|salvage'))) {
+          return of(LoreAttribute.cargo);
+        }
+        return of(all(RegExp(r'racing')) ? LoreAttribute.speed : LoreAttribute.dps);
+      case ListKind.item:
+        final types = {for (final e in pool) ...?e.facets[ListFacet.type]};
+        if (types.isNotEmpty && types.every((t) => t.startsWith('Char_Armor_'))) {
+          return of(LoreAttribute.damageReduction);
+        }
+        final keys = {for (final t in types) kItemKeyMeasure[t]};
+        if (keys.length != 1 || keys.single == null) return null;
+        final stat =
+            LoreAttribute.values.where((a) => a.rankMeasure?.name == keys.single).firstOrNull;
+        return stat == null ? null : of(stat);
+      case ListKind.commodity:
+        return (key: kSortSellPrice, stat: LoreAttribute.price);
+      case ListKind.blueprint ||
+            ListKind.location ||
+            ListKind.mission ||
+            ListKind.terminal ||
+            ListKind.manufacturer ||
+            null:
+        return null;
     }
-
-    final words = [
-      for (final w in ranking.scopeWords.split(' '))
-        if (w.isNotEmpty) _singular(w),
-    ];
-    final text = ' ${words.join(' ')} ';
-    for (final role in _rolesLongestFirst) {
-      final singularRole = role.split(' ').map(_singular).join(' ');
-      if (text.contains(' $singularRole ')) {
-        return (label: _rolePlural(role), kind: EntityKind.ship, ids: _shipsByRole[role]!.toList());
-      }
-    }
-    for (final w in words) {
-      // A kind noun is never a role head — "Medium Freight / Gun Ship" has a
-      // "gun ship" part, and "fastest ship" must still mean every ship.
-      if (_kindNouns.contains(w)) continue;
-      final head = _roleHeadSynonyms[w] ?? w;
-      final ids = {
-        for (final e in _shipsByRole.entries)
-          if (e.key.split(' ').last == head) ...e.value,
-      };
-      if (ids.isNotEmpty) return (label: _rolePlural(head), kind: EntityKind.ship, ids: ids.toList());
-    }
-    for (final w in words) {
-      switch (w) {
-        case 'ship' || 'vehicle' || 'craft' || 'spaceship':
-          return (label: 'ships', kind: EntityKind.ship, ids: null);
-        case 'weapon' || 'gun':
-          return (
-            label: 'weapons',
-            kind: EntityKind.item,
-            ids: await _db.itemIdsOfKind(ItemKind.weaponGun.name),
-          );
-        case 'missile':
-          return (
-            label: 'missiles',
-            kind: EntityKind.item,
-            ids: await _db.itemIdsOfKind(ItemKind.missile.name),
-          );
-        case 'ore' || 'mineral' || 'rock' || 'commodity':
-          return (label: 'ores', kind: EntityKind.commodity, ids: null);
-      }
-    }
-    return (label: null, kind: null, ids: null);
   }
 
   /// Best first on the asked side ([Ranking.side]); listings without a price
@@ -816,8 +930,7 @@ class DriftLoreRepository implements LoreRepository {
         final commodities = await _db.commoditiesByIds([topHit.ref.id]);
         return _commodityCandidates(commodities);
       case EntityKind.location:
-        final locations = await _db.locationsByIds([topHit.ref.id]);
-        return _locationCandidates(locations);
+        return _locationCandidates([?_locationsById[topHit.ref.id]]);
       case EntityKind.blueprint:
         return _blueprintCandidates(await _db.blueprintsByIds([topHit.ref.id]));
     }
@@ -866,6 +979,7 @@ class DriftLoreRepository implements LoreRepository {
           LoreAttribute.manufacturer.factKey: mfrNames[s.manufacturerId] ?? s.manufacturerId!,
         'role': s.role,
         if (s.sizeClass != null) 'size class': s.sizeClass!,
+        LoreAttribute.size.factKey: ?_dimensions(stats),
         ...measureFacts(stats, _shipCrewFacts),
         if (s.hardpointSummary.isNotEmpty) 'hardpoints': s.hardpointSummary,
         ...measureFacts(stats, _shipMeasureFacts),
@@ -881,6 +995,14 @@ class DriftLoreRepository implements LoreRepository {
       ));
     }
     return out;
+  }
+
+  /// "21 m long, 17.5 m wide and 5.5 m high": how big a ship is.
+  static String? _dimensions(Map<Measure, MeasureValue> stats) {
+    final long = stats[Measure.length], wide = stats[Measure.width], high = stats[Measure.height];
+    return long == null || wide == null || high == null
+        ? null
+        : '$long m long, $wide m wide and $high m high';
   }
 
   /// "laser repeater" for a `KLWE:WeaponGun:LaserRepeater` gun — the weapon
@@ -977,13 +1099,57 @@ class DriftLoreRepository implements LoreRepository {
     ];
   }
 
-  List<LoreCandidate> _locationCandidates(List<Location> rows) => [
+  Future<List<LoreCandidate>> _locationCandidates(List<Location> rows) async => [
         for (final l in rows)
           LoreCandidate(
             ref: EntityRef(kind: EntityKind.location, id: l.id, name: l.name),
-            facts: {'name': l.name, 'kind': l.kind},
+            facts: {
+              'name': l.name,
+              'kind': l.kind,
+              'about': ?_placeLines[l.id],
+              'there': ?await _whatIsThere(l),
+            },
           ),
       ];
+
+  /// What a pilot finds at [place], from the game data: "It has Lorville and
+  /// 4 moons. You can mine Aphorite, Tin and Aluminum there." Null when the
+  /// data lists nothing.
+  Future<String?> _whatIsThere(Location place) async {
+    final inside = [
+      for (final l in _locationsById.values)
+        if (l.parentId == place.id &&
+            !_replacedPlaces.contains(l.id) &&
+            !_guide.uncounted.contains(l.nameNorm))
+          l,
+    ];
+    int count(String kind) => inside.where((l) => l.kind == kind).length;
+    String? counted(int n, String noun) => n == 0 ? null : '$n $noun${n == 1 ? '' : 's'}';
+
+    final has = <String>[
+      ...switch (place.kind) {
+        'system' => [
+            ?counted(count('planet'), 'planet'),
+            ?counted(count('asteroid_belt'), 'asteroid belt'),
+          ],
+        'planet' => [
+            for (final l in inside)
+              if (l.kind == 'landingzone') l.name,
+            ?counted(count('moon'), 'moon'),
+          ],
+        'moon' => [?counted(count('outpost'), 'outpost')],
+        _ => const <String>[],
+      },
+    ];
+    final ores = await _db.oresAt(place.id, limit: 3);
+    final sold = await _db.soldAt(place.id);
+    final sentences = [
+      if (has.isNotEmpty) 'It has ${naturalJoin(has)}.',
+      if (ores.isNotEmpty) 'You can mine ${naturalJoin(ores)} there.',
+      if (sold.isNotEmpty) 'Shops there sell ${naturalJoin(sold)}.',
+    ];
+    return sentences.isEmpty ? null : sentences.join(' ');
+  }
 
   Future<Map<String, String>> _manufacturerNames(Set<String> ids) async {
     if (ids.isEmpty) return const {};

@@ -472,6 +472,29 @@ trace dialog. **To extend it**: add the failing real question to
 `test/fixtures/lore_question_corpus.json`, run it against the real corpus
 (command above), then fix the lexicon/pipeline — not a one-off alias.
 
+**"Tell me about X" is one short line** (`_lineFor` in the template): what it
+is, maker, its standout stat, then one "where" for a single thing
+(`_shortWhere`: cheapest terminal, a commodity's best sale and mine site,
+else blueprint or the ship it comes on). Every other stat is a follow-up;
+"stats"/"specs" questions (`QuestionKind.stats`) get the full lines
+(`_specsFor`). **Places** have a hand-written guide,
+`assets/game/data/sc_places.json` (`PlaceGuide`,
+`lib/game/domain/lore/place_guide.dart`): a ~10-word line for the planets,
+moons, cities and belts of Stanton, Pyro and Nyx, other names ("Stanton I" is
+Hurston; "Pyro II" is Monox), places the data lacks (Delamar) and entries not
+counted as planets ("Green"). The repository adds what the data lists there
+(cities, moons, outposts, the three richest ores, what shops sell), and every
+numbered place is heard with a digit or a word ("Nyx 1", "Nyx one"). A new
+place in the game needs a new line; the real-corpus test fails when the guide
+names one the data dropped. **The lines travel with the prices**:
+`fetch_sources.dart --part online` checks the file and puts it in the online
+half's meta table (`PlaceGuide.metaKey`), so an edit merged to master reaches
+installed apps with the next daily price build, no release. The app reads the
+data's copy and uses its bundled one only when the data has none. No schema
+bump on purpose: an app only downloads its own format number, and an extra
+meta key is one older apps ignore. Unknown keys in the file must stay
+harmless to older parsers for the same reason.
+
 **Exploration: list questions** ("list me some blueprints", "what ships does
 Drake make?", "what can I mine in Pyro?", "blueprints that need Hadanite",
 "what moons does Hurston have?"). `QuestionParser` sets
@@ -507,19 +530,26 @@ the same list (`ListNarrowed`), anything else drops it. A spoken list
 question counts as naming game data, so it's answered without the call word
 (`isListRequest`), and "more" within the conversation window too.
 
-**Rankings** ("fastest light fighter", "heaviest size 3 laser repeater",
-"best place to mine iron", "where to sell Agricium for the most"):
-`QuestionParser` turns a superlative into `QuestionFrame.ranking` — one that
-names its attribute ("fastest" → speed) or a generic one that takes it from
-the question ("most cargo"); none for a specific named item/ship (that asks
-for its value). `Ranking.scopeWords` is what's left once entity names,
-attribute phrases and filler are gone; `DriftLoreRepository` resolves it
-against the corpus (family hit + size slot, then a ship role from
-`Ships.role`, split on "/", then a head noun like "fighter", then a kind
-noun like "ship") and sorts `EntityAttributes` on the attribute's
-`rankMeasure`; place rankings reorder mine sites (yield) or listings (buy or
-sell price, one entry per place). `LoreSession` always answers a ranking,
-never asks "which size?". `EntityIndex` matches exact names in a first pass
+**Rankings** ("fastest Drake ship", "biggest ship", "cheapest light fighter",
+"best place to mine iron"): `QuestionParser` turns a superlative into
+`QuestionFrame.ranking`. It ranks either **places** (`Ranking.byPlace`: mine
+sites by yield, or the listings of one named thing by price) or a **set of
+things** by one stat. The stat is named by the superlative ("fastest" →
+speed) or the question ("most cargo"); "best", "strongest", "most powerful",
+"biggest" and their like may name none (`attribute` null), and the repository
+takes the set's main one and names it ("Best fighters by DPS"): a ship's DPS,
+a hauler's or miner's cargo, a racer's speed, its length for "biggest" (mass
+in game data without lengths), a part's `kItemKeyMeasure`, armor's damage
+reduction, a commodity's sell price. "Cheapest"/"most valuable" over a set
+rank terminal prices (`kSortBuyPrice`…), "rarest" rarity. A superlative with
+no stat and no kind ("the best way to…"), one that needs a stat ("most
+popular ship"), or one naming a single thing ("is the Gladius the fastest")
+ranks nothing. **The set is filtered exactly as a list question's**
+(`Ranking.scopeWords` → `_listQuery` over the `ExplorationIndex`: maker,
+role, category, family, size, grade), and words that named nothing are said
+("I don't know "zorg"."), never dropped silently. `LoreSession` always
+answers a ranking, never asks "which size?". "Which is bigger, A or B" sets
+two ships side by side by length. `EntityIndex` matches exact names in a first pass
 and fuzzy ones only over leftover words whose window doesn't start or end
 on filler or a generic noun ("ship" once fuzzy-matched the Shiv) or is only
 stat vocabulary ("range" once matched the Ranger); its widest window is the
@@ -562,7 +592,13 @@ signature runs …") and an invite to name one; "Tell me about the Hornet"
 lists the variants. A real name always beats a group ("gladius" is the
 Gladius). A name a ship and a part share ("Eclipse", "Guardian", "Nova") is the ship, unless the part's type follows it ("Eclipse power plant") or it goes "on my …" (`_shipOrPart`). A stat that is also an entity's name ("armor", "hydrogen fuel" are
 commodities) is the stat when the question names something else
-(`QuestionParser`). `tool/lore/audit_corpus.dart` checks every entity's
+(`QuestionParser`). **Ordinary English is never a misspelt name**
+(`everyday_words.dart`): the fuzzy pass skips a single everyday word, and a
+longer window opening on a talk verb ("get rich"), since "make money" once
+answered about Maze; a name said right still matches. A word that means a
+whole sort of thing ("armor", "rifle", `_categoryWords`) means an item
+literally named that only with its type after it ("the ARMOR shield").
+`tool/lore/audit_corpus.dart` checks every entity's
 spoken forms against the real index.
 
 **Routing lives in `CommandRunner` (`app_providers.dart`), not a separate

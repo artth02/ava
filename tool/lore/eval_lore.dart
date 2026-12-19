@@ -53,7 +53,9 @@ import 'package:ava/game/data/lore/llm_lore_polisher.dart';
 import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
 import 'package:ava/game/domain/lore/lore_reply.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
+import 'package:ava/game/domain/lore/place_guide.dart';
 import 'package:ava/game/domain/usecases/ask_lore.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -112,7 +114,9 @@ Future<void> _eval() async {
   final embedder = OnnxTextEmbedder.isInstalled(appSupport)
       ? await OnnxTextEmbedder.load(appSupport)
       : null;
-  final repo = DriftLoreRepository(db, embedder: embedder);
+  final repo = DriftLoreRepository(db,
+      embedder: embedder,
+      places: PlaceGuide.fromJson(await rootBundle.loadString('assets/game/data/sc_places.json')));
   await repo.warmUp();
 
   final tier = LoreModel.fromId(

@@ -9,6 +9,7 @@ import 'package:ava/game/data/lore/drift_lore_repository.dart';
 import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
+import 'package:ava/game/domain/lore/place_guide.dart';
 import 'package:ava/game/domain/lore/question_parser.dart';
 import 'package:ava/game/domain/usecases/ask_lore.dart';
 import 'package:crypto/crypto.dart';
@@ -82,6 +83,40 @@ void main() {
       final db = await openUniverse(copyUniverse(real!, tmp));
       try {
         await _runCorpus(db, corpus.cast<Map<String, dynamic>>(), verbose: true);
+      } finally {
+        await db.close();
+      }
+    } finally {
+      tmp.deleteSync(recursive: true);
+    }
+  }, skip: skipReal, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('real corpus (AVA_LORE_DB): every place note is about a listed place', () async {
+    final tmp = Directory.systemTemp.createTempSync('ava_lore_places');
+    try {
+      final db = await openUniverse(copyUniverse(real!, tmp));
+      try {
+        final listed = {for (final l in await db.allLocations()) l.nameNorm};
+        final lost = [
+          for (final note in _places().notes)
+            if (!listed.contains(normalizeName(note.parent ?? note.name))) note.name,
+        ];
+        expect(lost, isEmpty, reason: 'sc_places.json names places the data no longer has');
+
+        // The fixture has no numbered planets: how they're said is checked here.
+        final repo = DriftLoreRepository(db, places: _places());
+        await repo.warmUp();
+        for (final (said, meant) in [
+          ('Nyx 1', 'Nyx I'),
+          ('Nyx one', 'Nyx I'),
+          ('Nyx', 'Nyx'),
+          ('Stanton 1', 'Hurston'),
+          ('Pyro 2', 'Monox'),
+          ('Delamar', 'Delamar'),
+        ]) {
+          expect(repo.resolveEntities('tell me about $said').firstOrNull?.ref.name, meant,
+              reason: said);
+        }
       } finally {
         await db.close();
       }
@@ -164,10 +199,14 @@ Future<void> _expectSameFromHalves(File whole, Directory dir, List<Map<String, d
   expect(hashes(), before, reason: 'reading must not change either file');
 }
 
+/// The place guide the app answers with.
+PlaceGuide _places() =>
+    PlaceGuide.fromJson(File('assets/game/data/sc_places.json').readAsStringSync());
+
 /// Returns the report: every question, what was understood and the answer.
 Future<String> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
     {required bool verbose}) async {
-  final repo = DriftLoreRepository(db);
+  final repo = DriftLoreRepository(db, places: _places());
   await repo.warmUp();
   final failures = <String>[];
   final report = StringBuffer();
@@ -397,6 +436,7 @@ Future<void> _seedFixture(UniverseDatabase db) async {
     Measure.miningInstability: 50.0,
     Measure.miningResistance: -0.4,
     Measure.scannerSignal: 4270.0,
+    Measure.rarity: 'Common',
   });
   Future<void> ship(String id, String name, String role, Map<Measure, Object> stats) async {
     await db.into(db.ships).insert(ShipsCompanion.insert(
@@ -412,6 +452,9 @@ Future<void> _seedFixture(UniverseDatabase db) async {
   }
 
   await putMeasures(db, EntityKind.ship, 'AEGS_Gladius', {
+    Measure.length: 21,
+    Measure.width: 17.5,
+    Measure.height: 5.5,
     Measure.mass: 55646,
     // Stock totals the API computes for the pilot (live 4.10).
     Measure.dps: 1944.5,
@@ -469,7 +512,7 @@ Future<void> _seedFixture(UniverseDatabase db) async {
   await ship('RSI_Aurora_MR', 'Aurora MR', 'Starter / Light Fighter',
       {Measure.speedMax: 1140, Measure.speedScm: 200, Measure.cargoScu: 3});
   await ship('ANVL_Arrow', 'Arrow', 'Light Fighter',
-      {Measure.speedMax: 1236, Measure.speedScm: 250, Measure.mass: 35564});
+      {Measure.speedMax: 1236, Measure.speedScm: 250, Measure.mass: 35564, Measure.length: 16});
   await ship('MISC_Hull_C', 'Hull C', 'Heavy Freight',
       {Measure.speedMax: 900, Measure.speedScm: 100, Measure.cargoScu: 4608});
 
@@ -499,6 +542,10 @@ Future<void> _seedFixture(UniverseDatabase db) async {
           priceSell: Value(sell),
         ));
   }
+
+  // A ship for sale, for price rankings.
+  await db.into(db.shopInventory).insert(ShopInventoryCompanion.insert(
+        shopId: 'terminal-778', itemId: 'ANVL_Arrow', priceBuy: const Value(1500000)));
 
   // A shield and a missile with their component stats (live 4.10 values).
   for (final (code, name) in [('BEHR', 'Behring'), ('TALN', 'Talon')]) {

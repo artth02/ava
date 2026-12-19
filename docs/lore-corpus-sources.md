@@ -14,6 +14,12 @@ ones itself from the product site, where the online half is served as two
 files, prices and articles (`splitOnlineHalf`). The site also serves both
 halves joined into the single `universe.sqlite`, for A.V.A before 1.105.
 
+One thing in the online half comes from this repo: the hand-written place
+lines (`assets/game/data/sc_places.json`). Stage 1 checks the file and stores
+it in the half's meta table as `placeGuide`, so an edit reaches installed apps
+with the next daily build. It needs no schema bump: apps that don't know the
+key ignore it, and an app given data without it uses its bundled copy.
+
 This doc It exists because the corpus goes stale every time
 CIG patches the game — read this before re-running the builder, not the
 design doc (which describes the target architecture, not the day-to-day
@@ -274,7 +280,7 @@ stat = a new `Measure` value, the parser line that fills it, and the
 | power plant / cooler | `powerOutput`, `coolingRate` (the game's segment counts, no unit) | `power_plant.power_segment_generation`, `cooler.coolant_segment_generation` |
 | quantum drive | `quantumSpeed` m/s, `quantumSpool` s | `quantum_drive.standard_jump.drive_speed/spool_up_time` |
 | missile | `missileDamage`, `lockTime` s, `lockRange` m, `missileSpeed` m/s, `range` m (flight), `missileTracking` (text: infrared / electromagnetic / cross-section) | `missile.*` |
-| ship | `speedScm`/`speedMax`/`speedBoost` m/s, `shieldHp` HP, `shieldRegen` HP/s, `hullHp`/`armorHp` HP, `quantumSpeed` m/s, `quantumSpool` s, `quantumRange` m (printed in Gm), `quantumFuel`, `hydrogenFuel`, `emission*`, `crossSection*`, `cargoScu` SCU, `crewMin`/`crewMax`, `mass` kg (`mass_total`: as flown with its stock loadout), `agilityPitch/Yaw/Roll` °/s, `insuranceClaim` min | vehicle detail |
+| ship | `speedScm`/`speedMax`/`speedBoost` m/s, `shieldHp` HP, `shieldRegen` HP/s, `hullHp`/`armorHp` HP, `quantumSpeed` m/s, `quantumSpool` s, `quantumRange` m (printed in Gm), `quantumFuel`, `hydrogenFuel`, `emission*`, `crossSection*`, `cargoScu` SCU, `crewMin`/`crewMax`, `mass` kg (`mass_total`: as flown with its stock loadout), `length`/`width`/`height` m (`dimension`; a zero is none), `agilityPitch/Yaw/Roll` °/s, `insuranceClaim` min | vehicle detail |
 | ship, stock totals | `dps` (pilot) with `dpsSustained`, `alphaDamage`, `powerSegments`, `powerUsedShields`/`Quantum`, `coolingSegments`, `coolingUsedShields`/`Quantum`, `emShields`/`emQuantum`, `irShields`/`irQuantum` | vehicle detail `weaponry`, `power`, `cooling`, `signature`: the API's own totals for the stock loadout, what the loadout simulator is checked against |
 | personal weapon | `dps`, `rateOfFire`, `range`, `alphaDamage`, `ammoCapacity`; `spreadMin`/`spreadMax`/`spreadPerShot` °, `spreadRecovery` °/s (hip fire), `projectileSpeed` m/s, `falloffStart` m (only a shot that loses damage with distance) | `personal_weapon.*`, `.spread`, `.ammunition.speed`, `.ammunition.damage_drop_min_distance.total` (when `damage_drop_per_meter.total` > 0). The description's "Effective Range" is hand-written and often stale: not used |
 | armor | `temperatureMin`/`temperatureMax` °C, `damageReduction`/`stunReduction` % (1 − the damage multiplier: physical, energy, thermal, distortion and biochemical are equal on all 2,393 armor rows checked 2026-09-28), `gforceResistance` % (the pieces add up: light, medium and heavy sets come to −25/−50/−100, a flight suit +90), `radiationCapacity` REM, `radiationScrub` REM/s, `carryCapacity` µSCU (armor and clothing) | `temperature_resistance`, `clothing.damage_resistance_map` (else `suit_armor.`), `gforce_resistance`, `radiation_resistance.*`, `inventory.scu` (the description's "Carrying Capacity" disagreed on 598 of 1,073 rows: hand-written, not used) |

@@ -514,7 +514,9 @@ class LoreSession {
   LoreDecision decide(QuestionFrame frame, LoreContext ctx) {
     // A ranking or a list is its own answer — even an empty one says
     // honestly what it couldn't find, instead of a generic "nothing on that".
-    if (frame.ranking != null || ctx.list != null) return Answer(ctx);
+    // A ranking retrieval gave up on is gone from [ctx]'s frame: with nothing
+    // else found, that's an honest "not found", not an empty answer.
+    if (ctx.frame.ranking != null || ctx.list != null) return Answer(ctx);
     // Each side of a comparison is one named thing: nothing to ask.
     if (frame.comparison != null && ctx.candidates.length >= 2) return Answer(ctx);
     if (ctx.isEmpty) return NotFound(frame);
@@ -770,7 +772,7 @@ class LoreSession {
       named = kind == null
           ? const []
           : [for (final e in list.page) hitOf(EntityRef(kind: kind, id: e.id, name: e.name))];
-    } else if (frame.ranking != null && frame.ranking!.attribute.rankMeasure != null) {
+    } else if (frame.ranking != null && !frame.ranking!.byPlace) {
       named = [for (final c in context.candidates.take(kMaxRanked)) hitOf(c.ref)];
     } else if (frame.comparison != null) {
       named = [for (final c in context.candidates) hitOf(c.ref)];

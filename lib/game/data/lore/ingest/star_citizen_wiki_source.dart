@@ -745,6 +745,7 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
   final quantum = json['quantum'];
   final emission = json['emission'];
   final crossSection = json['cross_section'];
+  final dimension = json['dimension'];
 
   final ports = (json['ports'] as List? ?? const [])
       .whereType<Map>()
@@ -826,6 +827,13 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
     ?number(Measure.cargoScu, json['cargo_capacity']),
     // As flown with its stock loadout (`mass_hull` + `mass_loadout`).
     ?number(Measure.mass, json['mass_total']),
+    // Outer size; a zero is the API having none.
+    for (final (m, side) in const [
+      (Measure.length, 'length'),
+      (Measure.width, 'width'),
+      (Measure.height, 'height'),
+    ])
+      if ((_num(field(dimension, side)) ?? 0) > 0) ?number(m, field(dimension, side)),
     // Stock totals, as the API computes them for the pilot's seat.
     ?number(Measure.dps, _at(json, 'weaponry.pilot_dps')),
     ?number(Measure.dpsSustained, _at(json, 'weaponry.pilot_sustained_dps')),

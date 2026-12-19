@@ -8,9 +8,11 @@ library;
 import '../../../core/text/edit_distance.dart';
 import '../../../core/text/normalize.dart';
 import '../../../core/text/phonetic.dart';
+import '../../domain/lore/exploration.dart' show kListCategories, kListKindNouns;
 import '../../domain/lore/lore_entities.dart';
 import '../../domain/lore/question_parser.dart' show kComparisonWords;
 import '../db/database.dart' show EntityName;
+import 'everyday_words.dart';
 import 'ingest/corpus_manifest.dart' show kFamilyAliasApiTypes;
 
 /// `"KLWE:WeaponGun:LaserRepeater"` -> `"WeaponGun:LaserRepeater"`: an item
@@ -105,6 +107,26 @@ const _notAnEdge = {..._stopwords, ..._genericNouns, ..._conversational};
 /// Question vocabulary: a fuzzy window made only of these ("range", "top
 /// speed", "rate of fire") is the question talking, not a misheard name.
 final _notAName = {..._notAnEdge, ...kAttributeWords, ...kComparisonWords};
+
+/// Words that mean a whole sort of thing, though an item is literally named
+/// one (the "ARMOR" shield generator, a "rifle"): that item is meant only
+/// with its type after it ("the ARMOR shield").
+final _categoryWords = {
+  ...kListKindNouns.keys,
+  for (final c in kListCategories)
+    for (final n in c.nouns)
+      if (!n.contains(' ')) n,
+  'rifle', 'pistol', 'shotgun', 'sniper', 'knife', 'stop', 'safe', 'power', 'guard',
+};
+
+/// A misheard name never opens on one: "get rich" is not the "tea rich"
+/// drink.
+const _talkVerbs = {
+  'get', 'got', 'make', 'earn', 'buy', 'sell', 'find', 'need', 'want', 'take', 'give', 'become',
+};
+
+/// Sub types that are only a size: no family is called by one.
+const _sizeWords = {'small', 'medium', 'large', 'light', 'heavy'};
 
 /// `mk` and roman numerals: a mark-only alias ("mk ii") names no ship.
 const _variantMarks = {'mk', 'i', 'ii', 'iii', 'iv', 'v', 'vi'};
@@ -384,7 +406,8 @@ class EntityIndex {
       if (typeKey == null || displayName.containsKey(typeKey)) continue;
       if (!kFamilyAliasApiTypes.contains(typeKey.split(':').first)) continue;
       final typePhrase = _humanizeTypeWord(typeKey.split(':').last);
-      if (typePhrase.isEmpty) continue;
+      // "Medium" is how big, never a line of items: "medium fighter".
+      if (typePhrase.isEmpty || _sizeWords.contains(typePhrase)) continue;
       displayName[typeKey] = typePhrase;
       aliasToId[typePhrase] = typeKey;
     }
@@ -467,7 +490,10 @@ class EntityIndex {
           if (edgesMatter &&
               (_notAnEdge.contains(span.first) ||
                   _notAnEdge.contains(span.last) ||
-                  span.every(_notAName.contains))) {
+                  span.every(_notAName.contains) ||
+                  (windowLen == 1
+                      ? isEverydayWord(span.first)
+                      : _talkVerbs.contains(span.first)))) {
             continue;
           }
 
@@ -511,7 +537,7 @@ class EntityIndex {
   }
 
   /// A full name or nickname (1.0), else a type family (0.7), else a group
-  /// (0.7).
+  /// (0.7). [windowText] and what follows it.
   EntityHit? _exact(String windowText, String after) =>
       _lookup(windowText, windowText, after: after, fuzzy: false);
 
@@ -522,7 +548,15 @@ class EntityIndex {
 
   /// [after]: what the text says right after the name.
   EntityHit? _lookup(String key, String matchedText, {required String after, required bool fuzzy}) {
-    final named = _exactByNorm[key] ?? _nicknames[key];
+    var named = _exactByNorm[key] ?? _nicknames[key];
+    if (named != null && _categoryWords.contains(key)) {
+      // The word means the category; an item of that name needs its type said.
+      named = [
+        for (final e in named)
+          if (e.kind != 'item' || _typeWords(e.family).any((t) => '$after '.startsWith('$t '))) e,
+      ];
+      if (named.isEmpty) named = null;
+    }
     if (named != null) {
       final e = _bestOfTies(_shipOrPart(named, after));
       return EntityHit(

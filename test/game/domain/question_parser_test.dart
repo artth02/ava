@@ -331,6 +331,36 @@ void main() {
       expect(r.scopeWords, 'light fighter');
     });
 
+    test('a superlative with no stat ranks a kind of thing on its main one', () {
+      final r = rank("What's the biggest ship?")!;
+      expect(r.attribute, isNull);
+      expect(r.byPlace, isFalse);
+      expect(r.scopeWords, 'ship');
+      expect(rank('What is the best light fighter?')!.scopeWords, 'light fighter');
+      // "Mining" describes the ship; nothing names a place.
+      expect(rank("What's the best mining ship?")!.scopeWords, 'mining ship');
+    });
+
+    test('no stat to take: nothing is ranked', () {
+      expect(rank('What is the most popular ship?'), isNull);
+      expect(rank("Which ship has the biggest radar signature?"), isNull);
+      expect(rank("What's the best way to do this?"), isNull);
+    });
+
+    test('a price superlative over a set ranks things, over places places', () {
+      final cheapest = rank("What's the cheapest light fighter?")!;
+      expect(cheapest.byPlace, isFalse);
+      expect(cheapest.side, PriceSide.buy);
+      expect(rank("What's the cheapest place to buy iron?", hits: [iron])!.byPlace, isTrue);
+      expect(rank("What's the most valuable ore?")!.side, PriceSide.sell);
+    });
+
+    test('words that describe what is ranked stay in its scope', () {
+      expect(rank("What's the fastest heavy fighter?")!.scopeWords, 'heavy fighter');
+      expect(rank("What's the fastest cargo ship?")!.scopeWords, 'cargo ship');
+      expect(rank('What is the strongest shield generator?')!.scopeWords, 'shield generator');
+    });
+
     test('a generic superlative takes its attribute from the question', () {
       final frame = const QuestionParser().parse('Which ship has the most cargo?');
       expect(frame.ranking!.attribute, LoreAttribute.cargo);
