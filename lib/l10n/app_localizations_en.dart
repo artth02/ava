@@ -602,68 +602,110 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loreEnabledSubtitle =>
-      'Ships, weapons, where to buy · grounded in the placed corpus, never invented.';
+      'Ships, weapons, where to buy. Answers come only from the game data.';
 
   @override
-  String get loreCorpusNotInstalled => 'No corpus installed.';
+  String get loreTryAsking => 'Try asking';
 
   @override
-  String get loreCorpusOutdated =>
-      'The installed corpus is from a different A.V.A version and can\'t be used. Reinstall A.V.A to get a matching one.';
+  String get loreExampleMine => 'Where can I mine iron?';
 
   @override
-  String loreCorpusStatus(
-    String corpusVersion,
-    String gameVersion,
-    String chunkCount,
-  ) {
-    return 'Corpus v$corpusVersion · SC $gameVersion · $chunkCount entries';
+  String get loreExampleFighter => 'What\'s the fastest light fighter?';
+
+  @override
+  String get loreExampleSpeed => 'What\'s the Gladius\'s top speed?';
+
+  @override
+  String get loreDataName => 'Game data';
+
+  @override
+  String loreDataTitle(String version) {
+    return 'Game data for Star Citizen $version';
   }
+
+  @override
+  String loreDataEntries(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString entries';
+  }
+
+  @override
+  String get loreDataUpToDate => 'Up to date';
+
+  @override
+  String get loreDataUpdated => 'Updated';
+
+  @override
+  String get loreDataRestored => 'Previous version restored';
+
+  @override
+  String get loreDataMissing => 'No game data yet';
+
+  @override
+  String get loreDataMissingHint => 'Check for updates to download it.';
+
+  @override
+  String get loreDataOutdated =>
+      'The game data is from a different A.V.A version';
+
+  @override
+  String get loreDataOutdatedHint =>
+      'It can\'t be used. Reinstall A.V.A to get a matching one.';
 
   @override
   String get loreUpdateCheck => 'Check for updates';
 
   @override
-  String get loreUpdateChecking => 'Checking…';
+  String get loreUpdateChecking => 'Checking for updates…';
 
   @override
-  String loreUpdateUpToDate(String gameVersion) {
-    return 'The game data is up to date (SC $gameVersion).';
+  String loreUpdateAvailable(String version) {
+    return 'Star Citizen $version data is available';
   }
 
   @override
-  String loreUpdateAvailable(String gameVersion, String size) {
-    return 'New game data: SC $gameVersion ($size MB).';
+  String loreUpdateCorrected(String version) {
+    return 'Newer data for Star Citizen $version is available';
   }
 
   @override
-  String get loreUpdateInstall => 'Download and install';
-
-  @override
-  String loreUpdateNeedsApp(String gameVersion) {
-    return 'Newer game data (SC $gameVersion) needs a newer A.V.A. Update A.V.A first.';
+  String loreUpdateYouHave(String version) {
+    return 'You have $version';
   }
 
   @override
-  String loreUpdateDownloading(String percent) {
-    return 'Downloading… $percent%';
+  String loreUpdateSize(String size) {
+    return '$size MB download';
   }
 
   @override
-  String loreUpdateInstalled(String gameVersion) {
-    return 'Installed SC $gameVersion.';
+  String get loreUpdateInstall => 'Download';
+
+  @override
+  String get loreUpdateNeedsApp => 'Newer game data needs a newer A.V.A';
+
+  @override
+  String loreUpdateNeedsAppHint(String version) {
+    return 'It is for Star Citizen $version. Update A.V.A first.';
   }
 
   @override
-  String get loreUpdateRestored => 'The previous game data is back.';
-
-  @override
-  String loreUpdateFailed(String reason) {
-    return 'Couldn\'t update: $reason';
+  String loreUpdateDownloading(String version) {
+    return 'Downloading Star Citizen $version data';
   }
 
   @override
-  String get loreUpdateRestore => 'Restore previous';
+  String get loreUpdateFailed => 'Couldn\'t update';
+
+  @override
+  String get loreUpdateRestore => 'Restore previous version';
+
+  @override
+  String get loreUpdateMore => 'More';
 
   @override
   String loreWaitingFor(String facet, String options) {

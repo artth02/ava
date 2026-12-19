@@ -191,9 +191,11 @@ final askLoreProvider = FutureProvider<AskLore?>((ref) async {
   );
 });
 
+/// What the installed game data says about itself; read from the database, so
+/// it shows with lore switched off too.
 final corpusMetaProvider = FutureProvider<Map<String, String>?>((ref) async {
-  final repo = await ref.watch(loreRepositoryProvider.future);
-  return repo?.corpusMeta();
+  final db = await ref.watch(universeDbProvider.future);
+  return db?.corpusMeta();
 });
 
 /// Fetches newer game data from the site, only when asked
@@ -228,9 +230,10 @@ class CorpusUpdateChecked extends CorpusUpdateStatus {
 }
 
 class CorpusUpdateDownloading extends CorpusUpdateStatus {
-  const CorpusUpdateDownloading(this.received, this.total);
+  const CorpusUpdateDownloading(this.received, this.total, this.gameVersion);
   final int received;
   final int total;
+  final String gameVersion;
 }
 
 /// Swapped in: [restored] when it was "Restore previous".
@@ -281,13 +284,13 @@ class CorpusUpdateController extends Notifier<CorpusUpdateStatus> {
     final latest = (s.result as CorpusUpdateAvailable).latest;
     final updater = await ref.read(corpusUpdaterProvider.future);
     try {
-      state = CorpusUpdateDownloading(0, latest.bytes);
+      state = CorpusUpdateDownloading(0, latest.bytes, latest.gameVersion);
       var shown = 0;
       final file = await updater.download(latest, onProgress: (got, total) {
         // A redraw per percent, not per chunk.
         if (got - shown >= total ~/ 100 || got == total) {
           shown = got;
-          state = CorpusUpdateDownloading(got, total);
+          state = CorpusUpdateDownloading(got, total, latest.gameVersion);
         }
       });
       await _closeDatabase();

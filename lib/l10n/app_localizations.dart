@@ -1146,30 +1146,92 @@ abstract class AppL10n {
   /// No description provided for @loreEnabledSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Ships, weapons, where to buy · grounded in the placed corpus, never invented.'**
+  /// **'Ships, weapons, where to buy. Answers come only from the game data.'**
   String get loreEnabledSubtitle;
 
-  /// No description provided for @loreCorpusNotInstalled.
+  /// No description provided for @loreTryAsking.
   ///
   /// In en, this message translates to:
-  /// **'No corpus installed.'**
-  String get loreCorpusNotInstalled;
+  /// **'Try asking'**
+  String get loreTryAsking;
 
-  /// No description provided for @loreCorpusOutdated.
+  /// No description provided for @loreExampleMine.
   ///
   /// In en, this message translates to:
-  /// **'The installed corpus is from a different A.V.A version and can\'t be used. Reinstall A.V.A to get a matching one.'**
-  String get loreCorpusOutdated;
+  /// **'Where can I mine iron?'**
+  String get loreExampleMine;
 
-  /// No description provided for @loreCorpusStatus.
+  /// No description provided for @loreExampleFighter.
   ///
   /// In en, this message translates to:
-  /// **'Corpus v{corpusVersion} · SC {gameVersion} · {chunkCount} entries'**
-  String loreCorpusStatus(
-    String corpusVersion,
-    String gameVersion,
-    String chunkCount,
-  );
+  /// **'What\'s the fastest light fighter?'**
+  String get loreExampleFighter;
+
+  /// No description provided for @loreExampleSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s the Gladius\'s top speed?'**
+  String get loreExampleSpeed;
+
+  /// No description provided for @loreDataName.
+  ///
+  /// In en, this message translates to:
+  /// **'Game data'**
+  String get loreDataName;
+
+  /// No description provided for @loreDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Game data for Star Citizen {version}'**
+  String loreDataTitle(String version);
+
+  /// No description provided for @loreDataEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} entries'**
+  String loreDataEntries(int count);
+
+  /// No description provided for @loreDataUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get loreDataUpToDate;
+
+  /// No description provided for @loreDataUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated'**
+  String get loreDataUpdated;
+
+  /// No description provided for @loreDataRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous version restored'**
+  String get loreDataRestored;
+
+  /// No description provided for @loreDataMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No game data yet'**
+  String get loreDataMissing;
+
+  /// No description provided for @loreDataMissingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates to download it.'**
+  String get loreDataMissingHint;
+
+  /// No description provided for @loreDataOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'The game data is from a different A.V.A version'**
+  String get loreDataOutdated;
+
+  /// No description provided for @loreDataOutdatedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t be used. Reinstall A.V.A to get a matching one.'**
+  String get loreDataOutdatedHint;
 
   /// No description provided for @loreUpdateCheck.
   ///
@@ -1180,62 +1242,74 @@ abstract class AppL10n {
   /// No description provided for @loreUpdateChecking.
   ///
   /// In en, this message translates to:
-  /// **'Checking…'**
+  /// **'Checking for updates…'**
   String get loreUpdateChecking;
-
-  /// No description provided for @loreUpdateUpToDate.
-  ///
-  /// In en, this message translates to:
-  /// **'The game data is up to date (SC {gameVersion}).'**
-  String loreUpdateUpToDate(String gameVersion);
 
   /// No description provided for @loreUpdateAvailable.
   ///
   /// In en, this message translates to:
-  /// **'New game data: SC {gameVersion} ({size} MB).'**
-  String loreUpdateAvailable(String gameVersion, String size);
+  /// **'Star Citizen {version} data is available'**
+  String loreUpdateAvailable(String version);
+
+  /// No description provided for @loreUpdateCorrected.
+  ///
+  /// In en, this message translates to:
+  /// **'Newer data for Star Citizen {version} is available'**
+  String loreUpdateCorrected(String version);
+
+  /// No description provided for @loreUpdateYouHave.
+  ///
+  /// In en, this message translates to:
+  /// **'You have {version}'**
+  String loreUpdateYouHave(String version);
+
+  /// No description provided for @loreUpdateSize.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB download'**
+  String loreUpdateSize(String size);
 
   /// No description provided for @loreUpdateInstall.
   ///
   /// In en, this message translates to:
-  /// **'Download and install'**
+  /// **'Download'**
   String get loreUpdateInstall;
 
   /// No description provided for @loreUpdateNeedsApp.
   ///
   /// In en, this message translates to:
-  /// **'Newer game data (SC {gameVersion}) needs a newer A.V.A. Update A.V.A first.'**
-  String loreUpdateNeedsApp(String gameVersion);
+  /// **'Newer game data needs a newer A.V.A'**
+  String get loreUpdateNeedsApp;
+
+  /// No description provided for @loreUpdateNeedsAppHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It is for Star Citizen {version}. Update A.V.A first.'**
+  String loreUpdateNeedsAppHint(String version);
 
   /// No description provided for @loreUpdateDownloading.
   ///
   /// In en, this message translates to:
-  /// **'Downloading… {percent}%'**
-  String loreUpdateDownloading(String percent);
-
-  /// No description provided for @loreUpdateInstalled.
-  ///
-  /// In en, this message translates to:
-  /// **'Installed SC {gameVersion}.'**
-  String loreUpdateInstalled(String gameVersion);
-
-  /// No description provided for @loreUpdateRestored.
-  ///
-  /// In en, this message translates to:
-  /// **'The previous game data is back.'**
-  String get loreUpdateRestored;
+  /// **'Downloading Star Citizen {version} data'**
+  String loreUpdateDownloading(String version);
 
   /// No description provided for @loreUpdateFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t update: {reason}'**
-  String loreUpdateFailed(String reason);
+  /// **'Couldn\'t update'**
+  String get loreUpdateFailed;
 
   /// No description provided for @loreUpdateRestore.
   ///
   /// In en, this message translates to:
-  /// **'Restore previous'**
+  /// **'Restore previous version'**
   String get loreUpdateRestore;
+
+  /// No description provided for @loreUpdateMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get loreUpdateMore;
 
   /// No description provided for @loreWaitingFor.
   ///

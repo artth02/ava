@@ -383,57 +383,78 @@
   "@loreSectionLabel": {},
   "loreEnabledTitle": "Ask about the universe",
   "@loreEnabledTitle": {},
-  "loreEnabledSubtitle": "Ships, weapons, where to buy · grounded in the placed corpus, never invented.",
+  "loreEnabledSubtitle": "Ships, weapons, where to buy. Answers come only from the game data.",
   "@loreEnabledSubtitle": {},
-  "loreCorpusNotInstalled": "No corpus installed.",
-  "@loreCorpusNotInstalled": {},
-  "loreCorpusOutdated": "The installed corpus is from a different A.V.A version and can't be used. Reinstall A.V.A to get a matching one.",
-  "@loreCorpusOutdated": {},
-  "loreCorpusStatus": "Corpus v{corpusVersion} · SC {gameVersion} · {chunkCount} entries",
-  "@loreCorpusStatus": {
-    "placeholders": {
-      "corpusVersion": { "type": "String" },
-      "gameVersion": { "type": "String" },
-      "chunkCount": { "type": "String" }
-    }
+  "loreTryAsking": "Try asking",
+  "@loreTryAsking": {},
+  "loreExampleMine": "Where can I mine iron?",
+  "@loreExampleMine": {},
+  "loreExampleFighter": "What's the fastest light fighter?",
+  "@loreExampleFighter": {},
+  "loreExampleSpeed": "What's the Gladius's top speed?",
+  "@loreExampleSpeed": {},
+  "loreDataName": "Game data",
+  "@loreDataName": {},
+  "loreDataTitle": "Game data for Star Citizen {version}",
+  "@loreDataTitle": {
+    "placeholders": { "version": { "type": "String" } }
   },
+  "loreDataEntries": "{count} entries",
+  "@loreDataEntries": {
+    "placeholders": { "count": { "type": "int", "format": "decimalPattern" } }
+  },
+  "loreDataUpToDate": "Up to date",
+  "@loreDataUpToDate": {},
+  "loreDataUpdated": "Updated",
+  "@loreDataUpdated": {},
+  "loreDataRestored": "Previous version restored",
+  "@loreDataRestored": {},
+  "loreDataMissing": "No game data yet",
+  "@loreDataMissing": {},
+  "loreDataMissingHint": "Check for updates to download it.",
+  "@loreDataMissingHint": {},
+  "loreDataOutdated": "The game data is from a different A.V.A version",
+  "@loreDataOutdated": {},
+  "loreDataOutdatedHint": "It can't be used. Reinstall A.V.A to get a matching one.",
+  "@loreDataOutdatedHint": {},
   "loreUpdateCheck": "Check for updates",
   "@loreUpdateCheck": {},
-  "loreUpdateChecking": "Checking…",
+  "loreUpdateChecking": "Checking for updates…",
   "@loreUpdateChecking": {},
-  "loreUpdateUpToDate": "The game data is up to date (SC {gameVersion}).",
-  "@loreUpdateUpToDate": {
-    "placeholders": { "gameVersion": { "type": "String" } }
-  },
-  "loreUpdateAvailable": "New game data: SC {gameVersion} ({size} MB).",
+  "loreUpdateAvailable": "Star Citizen {version} data is available",
   "@loreUpdateAvailable": {
-    "placeholders": {
-      "gameVersion": { "type": "String" },
-      "size": { "type": "String" }
-    }
+    "placeholders": { "version": { "type": "String" } }
   },
-  "loreUpdateInstall": "Download and install",
+  "loreUpdateCorrected": "Newer data for Star Citizen {version} is available",
+  "@loreUpdateCorrected": {
+    "placeholders": { "version": { "type": "String" } }
+  },
+  "loreUpdateYouHave": "You have {version}",
+  "@loreUpdateYouHave": {
+    "placeholders": { "version": { "type": "String" } }
+  },
+  "loreUpdateSize": "{size} MB download",
+  "@loreUpdateSize": {
+    "placeholders": { "size": { "type": "String" } }
+  },
+  "loreUpdateInstall": "Download",
   "@loreUpdateInstall": {},
-  "loreUpdateNeedsApp": "Newer game data (SC {gameVersion}) needs a newer A.V.A. Update A.V.A first.",
-  "@loreUpdateNeedsApp": {
-    "placeholders": { "gameVersion": { "type": "String" } }
+  "loreUpdateNeedsApp": "Newer game data needs a newer A.V.A",
+  "@loreUpdateNeedsApp": {},
+  "loreUpdateNeedsAppHint": "It is for Star Citizen {version}. Update A.V.A first.",
+  "@loreUpdateNeedsAppHint": {
+    "placeholders": { "version": { "type": "String" } }
   },
-  "loreUpdateDownloading": "Downloading… {percent}%",
+  "loreUpdateDownloading": "Downloading Star Citizen {version} data",
   "@loreUpdateDownloading": {
-    "placeholders": { "percent": { "type": "String" } }
+    "placeholders": { "version": { "type": "String" } }
   },
-  "loreUpdateInstalled": "Installed SC {gameVersion}.",
-  "@loreUpdateInstalled": {
-    "placeholders": { "gameVersion": { "type": "String" } }
-  },
-  "loreUpdateRestored": "The previous game data is back.",
-  "@loreUpdateRestored": {},
-  "loreUpdateFailed": "Couldn't update: {reason}",
-  "@loreUpdateFailed": {
-    "placeholders": { "reason": { "type": "String" } }
-  },
-  "loreUpdateRestore": "Restore previous",
+  "loreUpdateFailed": "Couldn't update",
+  "@loreUpdateFailed": {},
+  "loreUpdateRestore": "Restore previous version",
   "@loreUpdateRestore": {},
+  "loreUpdateMore": "More",
+  "@loreUpdateMore": {},
   "loreWaitingFor": "Waiting for: {facet} ({options})",
   "@loreWaitingFor": {
     "placeholders": {

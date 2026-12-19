@@ -659,13 +659,18 @@ by star system, each by its best site ("Best systems to mine Aluminum:
 Stanton (up to ~44% at Hurston, 11 sites), Nyx (~21% at Keeger Belt) and
 Pyro (~15% at Terminus Belt)").
 
-**UI lives in two places, not one dedicated screen.** The on/off toggle,
-corpus status and **Check for updates** (`CorpusUpdateController`,
-`lore_providers.dart`; download, progress, "Restore previous") live in the
+**UI lives in two places, not one dedicated screen.** The Lore card is in the
 per-game Configuration dialog
-(`lib/game/presentation/screens/lore_config_view.dart` — it's Star-Citizen-
-specific, not app-level); the ask field and every reply live on the main
-page's chat (below).
+(`lib/game/presentation/screens/lore_config_view.dart`, it's
+Star-Citizen-specific, not app-level): the on/off toggle, three questions to
+try (plain text, not buttons; `loreExample*` strings, each a question the
+corpus test asks) and one **game data box** that says what is installed or
+what is new, with one button: "Check for updates" (`CorpusUpdateController`,
+`lore_providers.dart`), "Download" when there is something newer, a progress
+bar while it downloads; "Restore previous version" is in its menu, shown only
+when there is one. The version shows short (`shortGameVersion`: "4.10.3");
+`corpusMetaProvider` reads the database, so it shows with lore off too. The
+ask field and every reply live on the main page's chat (below).
 
 **Pilot profile: A.V.A learns the pilot's progress.** "I bought a Gladius",
 "I mined 32 SCU of Quantainium", "I put two Panther Repeaters on my Arrow",
