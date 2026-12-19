@@ -73,11 +73,11 @@
   "@appTagline": {},
   "configurationTitle": "Configuration",
   "@configurationTitle": {},
-  "gameDetected": "{game} detected",
+  "gameDetected": "{game} is running",
   "@gameDetected": {
     "placeholders": { "game": { "type": "String" } }
   },
-  "gameNotDetected": "{game} not detected",
+  "gameNotDetected": "{game} is not running",
   "@gameNotDetected": {
     "placeholders": { "game": { "type": "String" } }
   },

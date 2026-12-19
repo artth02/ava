@@ -118,12 +118,12 @@ class AppL10nEn extends AppL10n {
 
   @override
   String gameDetected(String game) {
-    return '$game detected';
+    return '$game is running';
   }
 
   @override
   String gameNotDetected(String game) {
-    return '$game not detected';
+    return '$game is not running';
   }
 
   @override

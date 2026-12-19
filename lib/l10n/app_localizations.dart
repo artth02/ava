@@ -288,13 +288,13 @@ abstract class AppL10n {
   /// No description provided for @gameDetected.
   ///
   /// In en, this message translates to:
-  /// **'{game} detected'**
+  /// **'{game} is running'**
   String gameDetected(String game);
 
   /// No description provided for @gameNotDetected.
   ///
   /// In en, this message translates to:
-  /// **'{game} not detected'**
+  /// **'{game} is not running'**
   String gameNotDetected(String game);
 
   /// No description provided for @logsDetails.
