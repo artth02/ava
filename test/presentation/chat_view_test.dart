@@ -41,11 +41,13 @@ Widget _host(List<ChatMessage> chat) => ProviderScope(
       ),
     );
 
-Widget _bubble(ChatMessage m) => MaterialApp(
-      theme: AvaTheme.build(),
-      localizationsDelegates: AppL10n.localizationsDelegates,
-      supportedLocales: AppL10n.supportedLocales,
-      home: Scaffold(body: ChatBubble(message: m)),
+Widget _bubble(ChatMessage m) => ProviderScope(
+      child: MaterialApp(
+        theme: AvaTheme.build(),
+        localizationsDelegates: AppL10n.localizationsDelegates,
+        supportedLocales: AppL10n.supportedLocales,
+        home: Scaffold(body: ChatBubble(message: m)),
+      ),
     );
 
 LoreReply _reply(String answer) => LoreReply(

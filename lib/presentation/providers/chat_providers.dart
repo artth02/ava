@@ -5,6 +5,7 @@ import '../../core/trace/command_trace.dart';
 import '../../game/domain/entities/keybind.dart';
 import '../../game/domain/lore/lore_reply.dart';
 import '../../game/domain/lore/lore_session.dart';
+import '../../game/domain/spoken_form.dart';
 import '../../game/domain/utterance_outcome.dart';
 import 'game_data_providers.dart';
 
@@ -69,6 +70,7 @@ class CommandFeedback extends ChatMessage {
     this.keys = const [],
     this.notPressed = const [],
     this.ignored,
+    this.reply,
     super.at,
   }) : assert((status == CommandFeedbackStatus.ignored) == (ignored != null),
             'an ignored attempt, and only one, carries its reason');
@@ -87,6 +89,9 @@ class CommandFeedback extends ChatMessage {
   final List<Keybind> notPressed;
 
   final IgnoreReason? ignored;
+
+  /// The confirmation line for a command that ran, said aloud or not.
+  final String? reply;
 }
 
 /// What A.V.A learned (or couldn't) about the pilot's own things, said back
@@ -107,6 +112,16 @@ class ProfileAnswer extends ChatMessage {
 
   final String text;
 }
+
+/// What A.V.A says aloud for [message]; null when it has nothing to say (the
+/// pilot's own words, a note, a command that didn't run).
+String? spokenLineOf(ChatMessage message) => switch (message) {
+      AvaAnswer(:final reply) => spokenForm(reply.answer),
+      ProfileAnswer(:final text) => spokenForm(text),
+      LearnedFact(:final text) => spokenForm(text),
+      CommandFeedback(:final reply) => reply,
+      PilotMessage() || AvaNote() => null,
+    };
 
 /// A.V.A explaining a silence: why nothing ran, or that a pending question is
 /// still waiting for its answer.

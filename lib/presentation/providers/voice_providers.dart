@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 
 import '../../core/audio/fake_tts_capability_service.dart';
 import '../../core/audio/fake_tts_speaker.dart';
@@ -15,6 +16,7 @@ import '../../domain/tts_test_phrases.dart';
 import '../../domain/tts_voice_catalog.dart';
 import 'app_providers.dart';
 import 'ava_state_provider.dart';
+import 'chat_providers.dart';
 import 'listening_providers.dart';
 
 /// A.V.A speaks English only.
@@ -192,6 +194,13 @@ class TtsTestPhrase extends Notifier<String> {
 final confirmationSpeakerProvider =
     Provider<ConfirmationSpeaker>((ref) => ConfirmationSpeaker(ref));
 
+/// The reply being said, or being got ready: [message] is its chat balloon or
+/// command card (null for a test phrase), [sounding] once sound comes out.
+typedef SpokenReply = ({ChatMessage? message, bool sounding});
+
+/// What [ConfirmationSpeaker] is saying; null while it says nothing.
+final spokenReplyProvider = StateProvider<SpokenReply?>((ref) => null);
+
 /// Speaks A.V.A's replies (command confirmations and answers) through the
 /// speaker with the current voice + volume. Fire-and-forget: failures are
 /// logged by the speaker, never thrown.
@@ -205,30 +214,51 @@ class ConfirmationSpeaker {
   final Ref _ref;
   Future<void>? _speaking;
 
-  Future<void> speak(String phrase) async {
+  /// The newest thing asked of this: an older reply is no longer wanted.
+  int _newest = 0;
+
+  /// Says [phrase]; [of] is the message it belongs to, so that message can
+  /// show it playing.
+  Future<void> speak(String phrase, {ChatMessage? of}) async {
     if (phrase.trim().isEmpty) return;
+    final turn = ++_newest;
+    bool wanted() => _ref.mounted && turn == _newest;
     final previous = _speaking;
     final done = Completer<void>();
     _speaking = done.future;
+    _show((message: of, sounding: false));
     try {
       if (previous != null) {
         await _ref.read(ttsSpeakerProvider).stop();
         await previous;
       }
-      // Torn down meanwhile, or a newer reply arrived while this one waited
-      // (it wins): nothing to say.
-      if (!_ref.mounted || _speaking != done.future) return;
-      await _speak(phrase);
+      // Torn down meanwhile, stopped, or a newer reply arrived while this one
+      // waited (it wins): nothing to say.
+      if (!wanted()) return;
+      await _speak(phrase, of, wanted);
     } finally {
       done.complete();
       if (_speaking == done.future) _speaking = null;
+      if (wanted()) _show(null);
     }
   }
 
-  Future<void> _speak(String phrase) async {
+  /// The pilot's Stop: cuts off what is being said and drops what waits.
+  Future<void> stop() async {
+    _newest++;
+    _show(null);
+    _ref.read(isSpeakingProvider.notifier).state = false;
+    await _ref.read(ttsSpeakerProvider).stop();
+  }
+
+  void _show(SpokenReply? reply) {
+    if (_ref.mounted) _ref.read(spokenReplyProvider.notifier).state = reply;
+  }
+
+  Future<void> _speak(String phrase, ChatMessage? of, bool Function() wanted) async {
     final speaker = _ref.read(ttsSpeakerProvider);
     final available = await speaker.isAvailable();
-    if (!_ref.mounted) return; // torn down while checking
+    if (!wanted()) return; // replaced, stopped or torn down while checking
     if (!available) {
       _ref.read(consoleLogProvider).warning(
             'Reply voice (Kokoro) unavailable — not spoken',
@@ -253,6 +283,10 @@ class ConfirmationSpeaker {
       listener: _ref.read(voiceListenerProvider),
       log: _ref.read(consoleLogProvider),
       interrupts: runner.interruptsSpokenReply,
+      cancelled: () => !wanted(),
+      onSound: () {
+        if (wanted()) _show((message: of, sounding: true));
+      },
     );
     await player.play(
       speaker,
@@ -271,7 +305,7 @@ class ConfirmationSpeaker {
       // teardown, pipeline rebuild) — reading it after that async gap would
       // throw rather than just being a no-op.
       onSpeaking: (on) {
-        if (_ref.mounted) _ref.read(isSpeakingProvider.notifier).state = on;
+        if (_ref.mounted) _ref.read(isSpeakingProvider.notifier).state = on && wanted();
       },
     );
   }

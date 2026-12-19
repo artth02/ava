@@ -13,6 +13,7 @@ import 'ask_field.dart';
 import 'chat_view.dart';
 import 'command_lane.dart';
 import 'console_log_view.dart';
+import 'reply_control.dart';
 import 'reply_toast.dart';
 import 'section_dock.dart';
 
@@ -29,7 +30,7 @@ class TacticalPanel extends ConsumerWidget {
     final section = ref.watch(homeSectionProvider);
     // The section runs on under the dock, which shows it through, blurred;
     // the Assistant's ask field stays clear of it.
-    return Stack(
+    return EscapeStopsReply(child: Stack(
       children: [
         Positioned.fill(
           child: switch (section) {
@@ -53,7 +54,7 @@ class TacticalPanel extends ConsumerWidget {
             child: Center(child: ReplyToast()),
           ),
       ],
-    );
+    ));
   }
 }
 

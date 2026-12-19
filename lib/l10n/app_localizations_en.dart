@@ -145,6 +145,12 @@ class AppL10nEn extends AppL10n {
   String get chatUndone => 'Undone';
 
   @override
+  String get replyStop => 'Stop reading';
+
+  @override
+  String get replyPlay => 'Play reply';
+
+  @override
   String chatStillWaiting(String prompt) {
     return 'I still need an answer to my question. $prompt';
   }

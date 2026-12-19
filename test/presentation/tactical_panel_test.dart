@@ -8,6 +8,7 @@ import 'package:ava/presentation/providers/chat_providers.dart';
 import 'package:ava/presentation/providers/game_data_providers.dart';
 import 'package:ava/presentation/providers/hangar_providers.dart';
 import 'package:ava/presentation/providers/listening_providers.dart';
+import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:ava/presentation/screens/tactical/ask_field.dart';
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
 import 'package:ava/presentation/screens/tactical/chat_view.dart';
@@ -263,6 +264,37 @@ void main() {
     expect(find.text('Iron is mined by ship in Stanton.'), findsOneWidget, reason: 'the first sentence only');
     await tester.pump(kReplyToastTime);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('the reply over the dock stays, with Stop, while it is being said',
+      (tester) async {
+    await _pump(tester);
+    await _open(tester, 'HANGAR');
+    final container = ProviderScope.containerOf(tester.element(find.byType(TacticalPanel)));
+    final answer = AvaAnswer(
+        question: 'where is iron?',
+        reply: const LoreReply(
+            answer: 'Iron is mined by ship in Stanton.',
+            languageTag: 'en-US',
+            mode: LoreReplyMode.template,
+            outcome: LoreOutcome.answered));
+    container.read(chatLogProvider.notifier).add(answer);
+    container.read(spokenReplyProvider.notifier).state = (message: answer, sounding: true);
+    final stop = find.descendant(
+        of: find.byType(ReplyToast), matching: find.byIcon(Icons.stop_rounded));
+
+    await tester.pump();
+    await tester.pump(kThinkingTime);
+    await tester.pump(kReplyToastTime);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(stop, findsOneWidget, reason: 'its time is up, but it is still being said');
+
+    container.read(spokenReplyProvider.notifier).state = null; // said to the end
+    await tester.pump();
+    expect(stop, findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Iron is mined by ship in Stanton.'), findsNothing);
   });
 
   testWidgets('a tap on the reply opens the Assistant', (tester) async {

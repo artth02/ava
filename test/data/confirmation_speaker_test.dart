@@ -8,6 +8,7 @@ import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/game/domain/utterance_outcome.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
+import 'package:ava/presentation/providers/chat_providers.dart';
 import 'package:ava/presentation/providers/lore_providers.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -173,6 +174,51 @@ void main() {
 
       speaker.finishPlayback();
       await Future.wait([first, second]);
+    });
+
+    test('a reply replaced before its audio starts is never said', () async {
+      final speaker = FakeTtsSpeaker(holdPlayback: true);
+      final c = await boot(speaker);
+      final voice = c.read(confirmationSpeakerProvider);
+
+      // The second lands while the first is still getting ready to speak.
+      final old = voice.speak('Old.');
+      final newer = voice.speak('New.');
+      await until(() => speaker.spoken.isNotEmpty);
+
+      expect(speaker.spoken.first.text, 'New.');
+      speaker.finishPlayback();
+      await Future.wait([old, newer]);
+      expect(speaker.spoken.map((s) => s.text).toList(), ['New.']);
+    });
+
+    test('stop cuts off the reply and drops the one waiting', () async {
+      final speaker = FakeTtsSpeaker(holdPlayback: true);
+      final c = await boot(speaker);
+      final voice = c.read(confirmationSpeakerProvider);
+
+      final a = voice.speak('One.');
+      await until(() => speaker.isPlaying);
+      expect(c.read(spokenReplyProvider)?.sounding, isTrue);
+      final b = voice.speak('Two.');
+      await voice.stop();
+      expect(c.read(spokenReplyProvider), isNull);
+      await Future.wait([a, b]);
+
+      expect(speaker.spoken.map((s) => s.text).toList(), ['One.']);
+      expect(speaker.isPlaying, isFalse);
+    });
+
+    test('a command card keeps its line, said or not', () async {
+      final speaker = FakeTtsSpeaker();
+      final c = await boot(speaker);
+      await c.read(spokenRepliesProvider.notifier).set(false);
+
+      await c.read(commandRunnerProvider.notifier).run('ship, raise the landing gear');
+
+      final card = c.read(chatLogProvider).whereType<CommandFeedback>().single;
+      expect(spokenLineOf(card), isIn(['Gear up.', 'Raising the gear.', 'Bringing the gear up.']));
+      expect(speaker.spoken, isEmpty);
     });
 
     test('of several queued while one speaks, only the newest is said', () async {

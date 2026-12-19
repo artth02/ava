@@ -83,6 +83,10 @@
   "@chatUndo": {},
   "chatUndone": "Undone",
   "@chatUndone": {},
+  "replyStop": "Stop reading",
+  "@replyStop": {},
+  "replyPlay": "Play reply",
+  "@replyPlay": {},
   "chatStillWaiting": "I still need an answer to my question. {prompt}",
   "@chatStillWaiting": {
     "placeholders": { "prompt": { "type": "String" } }

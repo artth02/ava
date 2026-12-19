@@ -23,6 +23,7 @@ List<Override> voiceEdges({
   FakeSpeechTranscriber? stt,
   FakeTtsCapabilityService? tts,
   FakeGlobalHotkeyHook? hook,
+  FakeTtsSpeaker? speaker,
 }) =>
     [
       microphoneServiceProvider.overrideWithValue(mic ?? FakeMicrophoneService()),
@@ -34,7 +35,7 @@ List<Override> voiceEdges({
       ttsCapabilityServiceProvider
           .overrideWithValue(tts ?? FakeTtsCapabilityService()),
       ttsSpeakerProvider.overrideWith(
-        (ref) => FakeTtsSpeaker(voices: kTtsVoiceCatalog),
+        (ref) => speaker ?? FakeTtsSpeaker(voices: kTtsVoiceCatalog),
       ),
       hotkeyHookProvider.overrideWithValue(hook ?? FakeGlobalHotkeyHook()),
       pushToTalkSupportedProvider.overrideWithValue(true),
