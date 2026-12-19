@@ -7658,6 +7658,321 @@ class CorpusMetaTableCompanion extends UpdateCompanion<CorpusMetaEntry> {
   }
 }
 
+class $GameIdsTable extends GameIds with TableInfo<$GameIdsTable, GameIdRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GameIdsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _entityKindMeta = const VerificationMeta(
+    'entityKind',
+  );
+  @override
+  late final GeneratedColumn<String> entityKind = GeneratedColumn<String>(
+    'entity_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idTypeMeta = const VerificationMeta('idType');
+  @override
+  late final GeneratedColumn<String> idType = GeneratedColumn<String>(
+    'id_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [entityKind, entityId, idType, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'game_ids';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GameIdRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('entity_kind')) {
+      context.handle(
+        _entityKindMeta,
+        entityKind.isAcceptableOrUnknown(data['entity_kind']!, _entityKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityKindMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('id_type')) {
+      context.handle(
+        _idTypeMeta,
+        idType.isAcceptableOrUnknown(data['id_type']!, _idTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_idTypeMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entityKind, entityId, idType, value};
+  @override
+  GameIdRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GameIdRow(
+      entityKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_kind'],
+      )!,
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      idType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id_type'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $GameIdsTable createAlias(String alias) {
+    return $GameIdsTable(attachedDatabase, alias);
+  }
+}
+
+class GameIdRow extends DataClass implements Insertable<GameIdRow> {
+  /// [EntityKind] name.
+  final String entityKind;
+  final String entityId;
+
+  /// [GameIdType] name.
+  final String idType;
+  final String value;
+  const GameIdRow({
+    required this.entityKind,
+    required this.entityId,
+    required this.idType,
+    required this.value,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['entity_kind'] = Variable<String>(entityKind);
+    map['entity_id'] = Variable<String>(entityId);
+    map['id_type'] = Variable<String>(idType);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  GameIdsCompanion toCompanion(bool nullToAbsent) {
+    return GameIdsCompanion(
+      entityKind: Value(entityKind),
+      entityId: Value(entityId),
+      idType: Value(idType),
+      value: Value(value),
+    );
+  }
+
+  factory GameIdRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GameIdRow(
+      entityKind: serializer.fromJson<String>(json['entityKind']),
+      entityId: serializer.fromJson<String>(json['entityId']),
+      idType: serializer.fromJson<String>(json['idType']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'entityKind': serializer.toJson<String>(entityKind),
+      'entityId': serializer.toJson<String>(entityId),
+      'idType': serializer.toJson<String>(idType),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  GameIdRow copyWith({
+    String? entityKind,
+    String? entityId,
+    String? idType,
+    String? value,
+  }) => GameIdRow(
+    entityKind: entityKind ?? this.entityKind,
+    entityId: entityId ?? this.entityId,
+    idType: idType ?? this.idType,
+    value: value ?? this.value,
+  );
+  GameIdRow copyWithCompanion(GameIdsCompanion data) {
+    return GameIdRow(
+      entityKind: data.entityKind.present
+          ? data.entityKind.value
+          : this.entityKind,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      idType: data.idType.present ? data.idType.value : this.idType,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GameIdRow(')
+          ..write('entityKind: $entityKind, ')
+          ..write('entityId: $entityId, ')
+          ..write('idType: $idType, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(entityKind, entityId, idType, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GameIdRow &&
+          other.entityKind == this.entityKind &&
+          other.entityId == this.entityId &&
+          other.idType == this.idType &&
+          other.value == this.value);
+}
+
+class GameIdsCompanion extends UpdateCompanion<GameIdRow> {
+  final Value<String> entityKind;
+  final Value<String> entityId;
+  final Value<String> idType;
+  final Value<String> value;
+  final Value<int> rowid;
+  const GameIdsCompanion({
+    this.entityKind = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.idType = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GameIdsCompanion.insert({
+    required String entityKind,
+    required String entityId,
+    required String idType,
+    required String value,
+    this.rowid = const Value.absent(),
+  }) : entityKind = Value(entityKind),
+       entityId = Value(entityId),
+       idType = Value(idType),
+       value = Value(value);
+  static Insertable<GameIdRow> custom({
+    Expression<String>? entityKind,
+    Expression<String>? entityId,
+    Expression<String>? idType,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (entityKind != null) 'entity_kind': entityKind,
+      if (entityId != null) 'entity_id': entityId,
+      if (idType != null) 'id_type': idType,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GameIdsCompanion copyWith({
+    Value<String>? entityKind,
+    Value<String>? entityId,
+    Value<String>? idType,
+    Value<String>? value,
+    Value<int>? rowid,
+  }) {
+    return GameIdsCompanion(
+      entityKind: entityKind ?? this.entityKind,
+      entityId: entityId ?? this.entityId,
+      idType: idType ?? this.idType,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (entityKind.present) {
+      map['entity_kind'] = Variable<String>(entityKind.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (idType.present) {
+      map['id_type'] = Variable<String>(idType.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GameIdsCompanion(')
+          ..write('entityKind: $entityKind, ')
+          ..write('entityId: $entityId, ')
+          ..write('idType: $idType, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$UniverseDatabase extends GeneratedDatabase {
   _$UniverseDatabase(QueryExecutor e) : super(e);
   $UniverseDatabaseManager get managers => $UniverseDatabaseManager(this);
@@ -7685,6 +8000,7 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
   late final $CorpusMetaTableTable corpusMetaTable = $CorpusMetaTableTable(
     this,
   );
+  late final $GameIdsTable gameIds = $GameIdsTable(this);
   late final Index idxItemsNameNorm = Index(
     'idx_items_name_norm',
     'CREATE INDEX idx_items_name_norm ON items (name_norm)',
@@ -7725,6 +8041,10 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     'idx_lore_chunks_entity_ref',
     'CREATE INDEX idx_lore_chunks_entity_ref ON lore_chunks (entity_ref)',
   );
+  late final Index idxGameIdsValue = Index(
+    'idx_game_ids_value',
+    'CREATE INDEX idx_game_ids_value ON game_ids (id_type, value)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7749,6 +8069,7 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     mineableSites,
     loreChunks,
     corpusMetaTable,
+    gameIds,
     idxItemsNameNorm,
     idxItemsFamily,
     idxShipsNameNorm,
@@ -7759,6 +8080,7 @@ abstract class _$UniverseDatabase extends GeneratedDatabase {
     idxEntityAttributesRank,
     idxBlueprintDropsBlueprint,
     idxLoreChunksEntityRef,
+    idxGameIdsValue,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -12067,6 +12389,195 @@ typedef $$CorpusMetaTableTableProcessedTableManager =
       CorpusMetaEntry,
       PrefetchHooks Function()
     >;
+typedef $$GameIdsTableCreateCompanionBuilder =
+    GameIdsCompanion Function({
+      required String entityKind,
+      required String entityId,
+      required String idType,
+      required String value,
+      Value<int> rowid,
+    });
+typedef $$GameIdsTableUpdateCompanionBuilder =
+    GameIdsCompanion Function({
+      Value<String> entityKind,
+      Value<String> entityId,
+      Value<String> idType,
+      Value<String> value,
+      Value<int> rowid,
+    });
+
+class $$GameIdsTableFilterComposer
+    extends Composer<_$UniverseDatabase, $GameIdsTable> {
+  $$GameIdsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get entityKind => $composableBuilder(
+    column: $table.entityKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get idType => $composableBuilder(
+    column: $table.idType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GameIdsTableOrderingComposer
+    extends Composer<_$UniverseDatabase, $GameIdsTable> {
+  $$GameIdsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get entityKind => $composableBuilder(
+    column: $table.entityKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get idType => $composableBuilder(
+    column: $table.idType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GameIdsTableAnnotationComposer
+    extends Composer<_$UniverseDatabase, $GameIdsTable> {
+  $$GameIdsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get entityKind => $composableBuilder(
+    column: $table.entityKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get idType =>
+      $composableBuilder(column: $table.idType, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$GameIdsTableTableManager
+    extends
+        RootTableManager<
+          _$UniverseDatabase,
+          $GameIdsTable,
+          GameIdRow,
+          $$GameIdsTableFilterComposer,
+          $$GameIdsTableOrderingComposer,
+          $$GameIdsTableAnnotationComposer,
+          $$GameIdsTableCreateCompanionBuilder,
+          $$GameIdsTableUpdateCompanionBuilder,
+          (
+            GameIdRow,
+            BaseReferences<_$UniverseDatabase, $GameIdsTable, GameIdRow>,
+          ),
+          GameIdRow,
+          PrefetchHooks Function()
+        > {
+  $$GameIdsTableTableManager(_$UniverseDatabase db, $GameIdsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GameIdsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GameIdsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GameIdsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> entityKind = const Value.absent(),
+                Value<String> entityId = const Value.absent(),
+                Value<String> idType = const Value.absent(),
+                Value<String> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GameIdsCompanion(
+                entityKind: entityKind,
+                entityId: entityId,
+                idType: idType,
+                value: value,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String entityKind,
+                required String entityId,
+                required String idType,
+                required String value,
+                Value<int> rowid = const Value.absent(),
+              }) => GameIdsCompanion.insert(
+                entityKind: entityKind,
+                entityId: entityId,
+                idType: idType,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GameIdsTable, GameIdRow>(table),
+                  BaseReferences<_$UniverseDatabase, $GameIdsTable, GameIdRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GameIdsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UniverseDatabase,
+      $GameIdsTable,
+      GameIdRow,
+      $$GameIdsTableFilterComposer,
+      $$GameIdsTableOrderingComposer,
+      $$GameIdsTableAnnotationComposer,
+      $$GameIdsTableCreateCompanionBuilder,
+      $$GameIdsTableUpdateCompanionBuilder,
+      (GameIdRow, BaseReferences<_$UniverseDatabase, $GameIdsTable, GameIdRow>),
+      GameIdRow,
+      PrefetchHooks Function()
+    >;
 
 class $UniverseDatabaseManager {
   final _$UniverseDatabase _db;
@@ -12109,4 +12620,6 @@ class $UniverseDatabaseManager {
       $$LoreChunksTableTableManager(_db, _db.loreChunks);
   $$CorpusMetaTableTableTableManager get corpusMetaTable =>
       $$CorpusMetaTableTableTableManager(_db, _db.corpusMetaTable);
+  $$GameIdsTableTableManager get gameIds =>
+      $$GameIdsTableTableManager(_db, _db.gameIds);
 }

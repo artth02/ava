@@ -662,6 +662,11 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     ].join(' ');
   }
 
+  /// Closes a gap in prices or places when that half of the game data isn't
+  /// installed: "I don't have shop data for the Arrow yet: …".
+  static String _yet(LoreContext ctx) =>
+      ctx.onlineData ? '' : ' yet: prices and mining spots aren\'t installed';
+
   // ---- ranked: "fastest light fighter", "best place to mine iron" --------
 
   /// The ranked list the repository already ordered, top [kMaxRanked],
@@ -687,7 +692,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         final side = r.side!;
         if (ctx.listings.isEmpty) {
           return (
-            text: "I don't have ${side.name} prices for ${_objectName(subject)}.",
+            text: "I don't have ${side.name} prices for ${_objectName(subject)}${_yet(ctx)}.",
             hedged: true,
             used: used,
           );
@@ -999,7 +1004,9 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
 
     final hedged = sentences.isEmpty;
     if (missingLabels.isNotEmpty) {
-      final gap = "I don't have ${naturalJoin(missingLabels)} data for ${_objectName(c)}.";
+      final online = missingLabels.any(const {'shop', 'price', 'location'}.contains);
+      final gap = "I don't have ${naturalJoin(missingLabels)} data for ${_objectName(c)}"
+          "${online ? _yet(ctx) : ''}.";
       hedged ? sentences.insert(0, gap) : sentences.add(gap);
     }
     // Answered: the asked fact only, the full name already says which one.

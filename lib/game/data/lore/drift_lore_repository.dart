@@ -236,7 +236,7 @@ class DriftLoreRepository implements LoreRepository {
     if (frame.comparison != null) {
       final compared = await _timed(trace, 'Compare', () => _compared(frame),
           detail: (cs) => cs == null ? 'not one thing each' : '${cs.length} compared');
-      if (compared != null) return LoreContext(frame: frame, candidates: compared);
+      if (compared != null) return LoreContext(frame: frame, candidates: compared, onlineData: _db.hasOnlineData);
     }
     final ranking = frame.ranking;
     if (ranking != null && ranking.attribute.rankMeasure != null) {
@@ -321,6 +321,7 @@ class DriftLoreRepository implements LoreRepository {
 
     final near = frame.near;
     return LoreContext(
+      onlineData: _db.hasOnlineData,
       frame: frame,
       candidates: candidates,
       missingFacets: missing,
@@ -370,6 +371,7 @@ class DriftLoreRepository implements LoreRepository {
     final query = request.query ?? resolved?.query;
     if (query == null) {
       return LoreContext(
+      onlineData: _db.hasOnlineData,
         frame: frame,
         list: const ListResult(
             query: ListQuery(ListKind.item), label: '', entries: [], namesNothing: true),
@@ -418,6 +420,7 @@ class DriftLoreRepository implements LoreRepository {
     }
 
     return LoreContext(
+      onlineData: _db.hasOnlineData,
       frame: frame,
       list: ListResult(
         query: sorted,
@@ -667,6 +670,7 @@ class DriftLoreRepository implements LoreRepository {
     ];
     final kinds = rows.map((r) => r.kind).toSet();
     return LoreContext(
+      onlineData: _db.hasOnlineData,
       frame: frame,
       candidates: candidates,
       rankScope: scope.label ?? (kinds.length == 1 ? _kindPlural[kinds.single] : null),

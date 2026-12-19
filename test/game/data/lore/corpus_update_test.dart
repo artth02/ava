@@ -104,7 +104,12 @@ void main() {
     expect(progress.last, _db.length);
     expect(file('universe.sqlite').readAsStringSync(), 'old', reason: 'untouched until the swap');
 
+    // Halves installed by hand would be opened before the new file.
+    file('game-live.sqlite').writeAsStringSync('half');
+    file('online.sqlite').writeAsStringSync('half');
     updater.swapIn(part);
+    expect(file('game-live.sqlite').existsSync(), isFalse);
+    expect(file('online.sqlite').existsSync(), isFalse);
     expect(file('universe.sqlite').readAsBytesSync(), _db);
     expect(file('universe.previous.sqlite').readAsStringSync(), 'old');
     expect(updater.canRestore, isTrue);

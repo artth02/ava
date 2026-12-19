@@ -107,4 +107,37 @@ void main() {
           CorpusState.ready);
     });
   });
+
+  group('locateUniverse', () {
+    String half(String name) => p.join(tmp.path, 'universe', name);
+    ({CorpusState state, UniverseFiles? files}) locate() => locateUniverse(tmp.path,
+        gameSchema: 10, onlineSchema: 1, singleSchema: 4, bundledPath: seed);
+
+    test('two halves win over the single file', () {
+      _corpusFile(placed, 4);
+      _corpusFile(half('game-live.sqlite'), 10);
+      _corpusFile(half('online.sqlite'), 1);
+      expect(locate().files,
+          UniverseFiles.parts(game: half('game-live.sqlite'), online: half('online.sqlite')));
+    });
+
+    test('an online half missing, older or newer than this app reads is left out, the game half still opens', () {
+      _corpusFile(half('game-live.sqlite'), 10);
+      expect(locate().files!.hasOnline, isFalse);
+      for (final schema in [0, 2]) {
+        _corpusFile(half('online.sqlite'), schema);
+        expect(locate().state, CorpusState.ready);
+        expect(locate().files!.hasOnline, isFalse, reason: 'schema $schema');
+      }
+    });
+
+    test('a game half in another format falls back to the single file, else is outdated', () {
+      _corpusFile(half('game-live.sqlite'), 11);
+      expect(locate(), (state: CorpusState.outdated, files: null));
+      _corpusFile(placed, 4);
+      expect(locate().files, UniverseFiles.single(placed));
+    });
+
+    test('nothing at all is missing', () => expect(locate(), (state: CorpusState.missing, files: null)));
+  });
 }

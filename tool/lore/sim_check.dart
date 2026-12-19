@@ -1,10 +1,10 @@
 /// Checks the loadout simulator against the API's own stock totals: runs
 /// [simulateLoadout] on every ship's stock loadout from stage 1's output
-/// (`normalized.json`, no database needed) in both power modes, and
+/// (`normalized-game.json`, no database needed) in both power modes, and
 /// compares power, cooling, EM, IR and pilot DPS with the ship's stored
 /// measures (vehicle `power`, `cooling`, `signature`, `weaponry`).
 ///
-///   dart run tool/lore/sim_check.dart [path/to/normalized.json] [--ship AEGS_Gladius] [--misses "pilot DPS"] [--json sim.json]
+///   dart run tool/lore/sim_check.dart [path/to/normalized-game.json] [--ship AEGS_Gladius] [--misses "pilot DPS"] [--json sim.json]
 ///
 /// Prints, per stat, how many ships match within 1% and 5%, the worst
 /// misses, and the named ships in full. A miss is reported, never tuned
@@ -18,7 +18,7 @@ import 'package:ava/game/domain/loadout/loadout.dart';
 import 'package:ava/game/domain/loadout/loadout_simulator.dart';
 import 'package:ava/game/domain/lore/measure.dart';
 
-const _defaultPath = 'tool/lore/out/normalized.json';
+const _defaultPath = 'build/corpus/normalized-game.json';
 const _defaultShips = ['AEGS_Gladius', 'ANVL_Arrow', 'DRAK_Cutlass_Black'];
 
 class _JsonCatalog implements LoadoutCatalog {
@@ -60,7 +60,7 @@ Future<void> main(List<String> args) async {
   ].firstOrNull;
   final file = File(path);
   if (!file.existsSync()) {
-    stderr.writeln('No $path: run tool/lore/fetch_sources.dart first.');
+    stderr.writeln('No $path: run tool/lore/fetch_sources.dart --part game first.');
     exitCode = 2;
     return;
   }

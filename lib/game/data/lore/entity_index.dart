@@ -457,7 +457,7 @@ class EntityIndex {
 
     final claimed = List<bool>.filled(words.length, false);
     final matches = <_Match>[];
-    void pass(EntityHit? Function(String window) match, {required bool edgesMatter}) {
+    void pass(EntityHit? Function(String window, String after) match, {required bool edgesMatter}) {
       for (var windowLen = _maxWindow; windowLen >= 1; windowLen--) {
         for (var start = 0; start + windowLen <= words.length; start++) {
           final end = start + windowLen;
@@ -471,7 +471,7 @@ class EntityIndex {
             continue;
           }
 
-          final hit = match(span.join(' '));
+          final hit = match(span.join(' '), words.sublist(end).join(' '));
           if (hit != null) {
             matches.add(_Match(start: start, end: end, hit: hit));
             for (var i = start; i < end; i++) {
@@ -512,17 +512,19 @@ class EntityIndex {
 
   /// A full name or nickname (1.0), else a type family (0.7), else a group
   /// (0.7).
-  EntityHit? _exact(String windowText) => _lookup(windowText, windowText, fuzzy: false);
+  EntityHit? _exact(String windowText, String after) =>
+      _lookup(windowText, windowText, after: after, fuzzy: false);
 
-  EntityHit? _fuzzy(String windowText) {
+  EntityHit? _fuzzy(String windowText, String after) {
     final key = _fuzzyMatch(windowText);
-    return key == null ? null : _lookup(key, windowText, fuzzy: true);
+    return key == null ? null : _lookup(key, windowText, after: after, fuzzy: true);
   }
 
-  EntityHit? _lookup(String key, String matchedText, {required bool fuzzy}) {
+  /// [after]: what the text says right after the name.
+  EntityHit? _lookup(String key, String matchedText, {required String after, required bool fuzzy}) {
     final named = _exactByNorm[key] ?? _nicknames[key];
     if (named != null) {
-      final e = _bestOfTies(named);
+      final e = _bestOfTies(_shipOrPart(named, after));
       return EntityHit(
         ref: EntityRef(kind: _kindOf(e.kind), id: e.id, name: e.name),
         family: e.family,
@@ -559,13 +561,43 @@ class EntityIndex {
       if ((_familyAliasToId.containsKey(singular) || _groups.containsKey(singular)) &&
           _exactByNorm[singular] == null &&
           _nicknames[singular] == null) {
-        return _lookup(singular, matchedText, fuzzy: false);
+        return _lookup(singular, matchedText, after: after, fuzzy: false);
       }
     }
     return null;
   }
 
   String? _fuzzyMatch(String windowText) => _fuzzyNames.match(windowText);
+
+  /// Five ships share their name with a part or a knife (Eclipse, Guardian,
+  /// Liberator, Nova, Shiv, on 2026-12-19): the ship is meant, unless the part's
+  /// type follows the name ("Eclipse power plant", "Nova drive") or it goes on
+  /// something of the pilot's ("a Guardian on my Arrow").
+  static List<EntityName> _shipOrPart(List<EntityName> tied, String after) {
+    final ships = [for (final e in tied) if (e.kind == 'ship') e];
+    final items = [for (final e in tied) if (e.kind == 'item') e];
+    if (ships.isEmpty || items.isEmpty) return tied;
+    if (_ontoMine.hasMatch(after)) return items;
+    final typed = [
+      for (final e in items)
+        if (_typeWords(e.family).any((t) => '$after '.startsWith('$t '))) e,
+    ];
+    return typed.isEmpty ? ships : typed;
+  }
+
+  static final _ontoMine = RegExp(r'^(on|onto|in|into|to) (my|our)\b');
+
+  /// "TYDT:PowerPlant:Power" -> "power plant", "plant", "power".
+  static Iterable<String> _typeWords(String? family) sync* {
+    for (final part in (family ?? '').split(':').skip(1)) {
+      final words = part.replaceAllMapped(_camel, (m) => ' ${m[0]}').trim().toLowerCase();
+      if (words.isEmpty || words == 'undefined') continue;
+      yield words;
+      yield words.split(' ').last;
+    }
+  }
+
+  static final _camel = RegExp(r'(?<=[a-z])[A-Z]');
 
   /// One entity for a name several carry: by kind priority, then the one the
   /// corpus knows most about ([EntityName.weight]), then the shortest id —

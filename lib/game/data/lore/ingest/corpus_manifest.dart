@@ -5,7 +5,7 @@
 library;
 
 /// Bumped on any ingest/schema shape change (not on a routine data refresh).
-const int kCorpusVersion = 10;
+const int kCorpusVersion = 11;
 
 // The game version a corpus holds is read from the API at fetch time
 // (`gameVersionOf`, `corpus_build.dart`), never set by hand.
@@ -34,7 +34,9 @@ const String kLicenseCigText = 'cig-text';
 const String kGameDataCredit = 'Star Citizen game data via api.star-citizen.wiki';
 const String kGalactapediaCredit = 'Galactapedia, © Cloud Imperium Games';
 const String kGameTextCredit = 'In-game text, © Cloud Imperium Games';
-const String kUexCredit = 'Terminal prices: UEX (uexcorp.space) via api.star-citizen.wiki';
+/// Terminal prices, from UEX's own feeds (`uex_source.dart`).
+const String kUexCredit = 'Terminal prices: UEX (uexcorp.space)';
+const String kUexAttribution = 'UEX (uexcorp.space): community-reported terminal prices';
 
 /// Credit for the pictures `EntityImages` links to: hosted by the Star
 /// Citizen Wiki (starcitizen.tools), game art © Cloud Imperium Games, shown

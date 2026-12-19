@@ -4,9 +4,11 @@
 /// a database.
 library;
 
+import '../../db/universe_part.dart';
 import '../../../domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 import '../../../domain/lore/measure.dart';
 
+export '../../db/universe_part.dart' show GameIdType;
 export '../../../domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 export '../../../domain/lore/measure.dart';
 
@@ -491,6 +493,16 @@ class ChunkDraft {
 
 /// Everything one ingest pass produced, before chunk text is built and
 /// nothing is embedded yet.
+/// One outside key of one entity (`GameIds`).
+class GameIdDraft {
+  const GameIdDraft(this.entityKind, this.entityId, this.idType, this.value);
+
+  final EntityKind entityKind;
+  final String entityId;
+  final GameIdType idType;
+  final String value;
+}
+
 class CorpusDraft {
   CorpusDraft({
     List<ManufacturerDraft>? manufacturers,
@@ -510,6 +522,7 @@ class CorpusDraft {
     List<BlueprintDropDraft>? blueprintDrops,
     List<MineableSiteDraft>? mineableSites,
     List<ChunkDraft>? chunks,
+    List<GameIdDraft>? gameIds,
   })  : // Always its own growable copies — the integrity check and shop
         // resolution edit a draft in place.
         manufacturers = [...?manufacturers],
@@ -528,7 +541,8 @@ class CorpusDraft {
         missions = [...?missions],
         blueprintDrops = [...?blueprintDrops],
         mineableSites = [...?mineableSites],
-        chunks = [...?chunks];
+        chunks = [...?chunks],
+        gameIds = [...?gameIds];
 
   final List<ManufacturerDraft> manufacturers;
   final List<ItemDraft> items;
@@ -547,6 +561,7 @@ class CorpusDraft {
   final List<BlueprintDropDraft> blueprintDrops;
   final List<MineableSiteDraft> mineableSites;
   final List<ChunkDraft> chunks;
+  final List<GameIdDraft> gameIds;
 
   void addAll(CorpusDraft other) {
     manufacturers.addAll(other.manufacturers);
@@ -566,6 +581,7 @@ class CorpusDraft {
     blueprintDrops.addAll(other.blueprintDrops);
     mineableSites.addAll(other.mineableSites);
     chunks.addAll(other.chunks);
+    gameIds.addAll(other.gameIds);
   }
 
   /// Every stored measure, grouped per entity — for code that reads the

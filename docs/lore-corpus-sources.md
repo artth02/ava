@@ -1,7 +1,19 @@
 # Lore corpus: where the data comes from, and how to refresh it
 
-This is the maintenance doc for `universe.sqlite` (the lore RAG corpus,
-`docs/lore-rag-plan.md`). It exists because the corpus goes stale every time
+This is the maintenance doc for the game database (the lore RAG corpus,
+`docs/lore-rag-plan.md`). **It has two halves**, built and checked apart
+(`docs/corpus-auto-update-plan.md`, phase 2):
+
+| Half | File | From | Changes |
+|---|---|---|---|
+| game | `game-live.sqlite` | the wiki API pinned to one game version; mining stats from the extract of the game files | with a game version |
+| online | `online.sqlite` | UEX (prices), Strata (mining spots), the Galactapedia and star systems | daily (prices) |
+
+The app opens them as one database (`universe_open.dart`). Until it can fetch
+them itself (phase 4), they are also joined into the single `universe.sqlite`
+that released versions bundle and download.
+
+This doc It exists because the corpus goes stale every time
 CIG patches the game — read this before re-running the builder, not the
 design doc (which describes the target architecture, not the day-to-day
 "how do I pull fresh data" workflow).
@@ -12,7 +24,7 @@ design doc (which describes the target architecture, not the day-to-day
 `api.star-citizen.wiki` (`StarCitizenWiki/API` on GitHub — the same org that
 runs `scunpacked-data` and `starcitizen.tools`). **This is a corpus-builder
 dependency, not a runtime one.** Only `tool/lore/fetch_sources.dart` ever
-calls it; the shipped app only opens the placed `universe.sqlite` file
+calls it; the shipped app only opens the placed database
 (`lib/game/data/db/universe_db_locator.dart`), exactly like the whisper/
 sherpa/embedding models. Re-running the builder is how the corpus catches up
 to a new game patch — there is no live refresh path, by design (see
@@ -29,8 +41,8 @@ content and credited wherever an answer cites them. `LoreChunks.license`
 records which: `game-data` (A.V.A's own lines built from game data) or
 `cig-text` (Cloud Imperium's own words). A reply's Sources name what it used
 (`corpus_manifest.dart`): `kGameDataCredit`, `kGalactapediaCredit`,
-`kGameTextCredit`, `kUexCredit` for terminal prices (the API's `uex_prices`
-come from UEX), `kStrataAttribution` for mine sites.
+`kGameTextCredit`, `kUexCredit` for terminal prices, `kStrataAttribution` for
+mine sites.
 `docs/lore-rag-plan.md`'s original data-sources decision named
 `scunpacked-data` + scraping `starcitizen.tools` directly; that was replaced
 during increment 2 once this API turned out to cover the same ground (plus
@@ -38,15 +50,29 @@ prose and real terminal prices) through a documented, paginated, rate-limited
 API instead of HTML scraping — see that file's own increment-2 notes for the
 full comparison.
 
+**Pinned to one game version.** The game half's fetch asks
+`/api/game-versions` for the channel's newest version (or takes
+`--game-version`) and sends `version=<code>` with every request that takes one
+(not star systems or the Galactapedia). Every vehicle, item, mission and place
+record must say it is from that version (`expectGameVersion`), else the build
+fails; commodity and blueprint rows don't say. The API's answers for a version
+are corrected after it first appears, so the build also records the extract's
+commit (`sourceRevision`).
+
+**Its prices are not used any more** (they are UEX's, asked one entity at a
+time), but its terminals' places are: see `online-seed.json` below.
+
 ### Endpoints used, and why each needs the shape it needs
 
 | Endpoint | What it gives | Gotcha found the hard way |
 |---|---|---|
 | `GET /api/vehicles` (list) | Ship roster + slugs | **Missing the gun nested inside a gimbal mount** — everything else (missile racks, shields, coolers, power plants, quantum drives) comes through fine from the list; only the gun doesn't. Fixed by fetching each ship's own detail endpoint too (below). |
 | `GET /api/vehicles/{slug}` (detail) | Full ship, `ports[]` complete including the gun; `uex_prices.purchase[]`/`rental[]` (where it's sold and rented, with prices); flight and ops stats (`speed.boost_forward`, `agility`, `fuel`, `quantum`, `armor`, `insurance`, `mass_total`) | One call per ship (297 total). This is *why* the builder is slow now — see budget below. A terminal can appear in both `purchase[]` and `rental[]`: one listing row, both prices. |
-| `GET /api/items` | **Every item** (12,361 rows, ~100 `type`s on 2026-09-28), paginated, **with `uex_prices`** (where each item is sold) and each type's own blocks (`shield`, `power_plant`, `cooler`, `quantum_drive.standard_jump`, `missile`, `vehicle_weapon`, `personal_weapon`, `emission`, `resource_network`, `distortion`, `durability`, `temperature_resistance`, `ports`, `is_base_variant`) | `type`/`sub_type` don't distinguish weapon *lines* (a Klaus & Werner laser repeater and someone else's ballistic cannon both report `sub_type: "Gun"`). Use `vehicle_weapon.type` ("Laser Repeater", or `personal_weapon.type`: "Sniper Rifle") for the family grouping instead. `itemKindOf` (`corpus_manifest.dart`) maps each `type` to an `ItemKind`; a type it doesn't know is stored as `other` and named in the log. `Cargo` (commodity crates) is skipped. Unlike commodities, item prices *are* on the list rows — no per-item detail call. An item port names what it holds by uuid (`equipped_item_uuid`), not class name. |
+| `GET /api/items` | **Every item** (12,361 rows, ~100 `type`s on 2026-09-28), paginated, **with `uex_prices`** (where each item is sold) and each type's own blocks (`shield`, `power_plant`, `cooler`, `quantum_drive.standard_jump`, `missile`, `vehicle_weapon`, `personal_weapon`, `emission`, `resource_network`, `distortion`, `durability`, `temperature_resistance`, `ports`, `is_base_variant`) | `type`/`sub_type` don't distinguish weapon *lines* (a Klaus & Werner laser repeater and someone else's ballistic cannon both report `sub_type: "Gun"`). Use `vehicle_weapon.type` ("Laser Repeater", or `personal_weapon.type`: "Sniper Rifle") for the family grouping instead. `itemKindOf` (`corpus_manifest.dart`) maps each `type` to an `ItemKind`; a type it doesn't know is stored as `other` and named in the log. `Cargo` (commodity crates) is skipped. Unlike commodities, item prices *are* on the list rows — no per-item detail call. An item port names what it holds by uuid (`equipped_item_uuid`), not class name. **Ask with `sort=class_name`**: in the default order items sharing a name have no fixed place, so across pages some came twice and as many never came (68 on 2026-12-18). |
 | `GET /api/commodities` (list) | Commodity roster | **`uex_prices` is always `null` on the list response**, even with `?include=locations`. Real terminal buy/sell data only appears on the single-resource endpoint. |
 | `GET /api/commodities/{slug}?include=locations` (detail) | `uex_prices.purchase[]` — real per-terminal prices, dated; `kind` (harvestable / remains / mineable); `locations[]` — where it's got: each place's `name`, `type`, `parent_name`, `system`, and `resources[].group_name` (how) | One call per commodity (206 total). The API reports `0` for the direction a terminal doesn't do (buy-only vs. sell-only) — converted to `null` on our side, never both null. Each terminal also carries `starmap_location {name, slug, type_name, parent_name, star_system_name}` — its uuid is a starmap id no other source uses, so the shop is joined to `Locations` by name (`resolveShopLocations`, see "Data model" below). |
+| `GET /api/locations` | The game's star map (2,034 places): `uuid`, `slug`, `name`, `parent`, `system` | Says which places the game itself knows: those go in the game half with the game's uuid (`place_split.dart`). Names repeat ("Stanton Gateway" in Nyx and in Pyro): matched by parent too, else no id. |
+| `GET /api/game-versions`, `/{code}/changelog` | The versions per channel; what one added, removed and changed | The changelog goes in the manifest and the report. |
 | `GET /api/starsystems` | Official, multilingual system prose | Used directly from the list — no per-system detail call needed. |
 | `GET /api/galactapedia` | CIG's in-universe encyclopedia, multilingual, `translations` inline in the list | Filter out `"Pending review by the Ark research team..."` stub articles and anything under 30 characters — not every article has been written yet. |
 | `GET /api/blueprints` | Every crafting blueprint (1,606): `output_name`, `output_class`, `output.type_label`/`grade`, `craft_time_seconds`, `is_available_by_default`, `ingredients[{name, kind resource\|item, quantity_scu\|quantity}]` | Three rows have no `output_name` (named by `key`); 14 output names are shared by two blueprints. The list row has the ingredients. |
@@ -54,8 +80,6 @@ full comparison.
 | `GET /api/missions?filter[has_blueprints]=true` | The missions that can award a blueprint (786) | The list names the blueprints but not the odds. |
 | `GET /api/missions/{uuid}` (detail) | `blueprints[{drop_chance, pool_uuid, items[{name, blueprint_link}]}]`: reward pools, one drop chance per pool | One call per mission (786). A pool shares one chance across its N blueprints and the pick within it isn't stated, so answers say "can drop from" and show the pool's chance, never a per-blueprint odds. An entry's `uuid` is the **item** it makes; the blueprint is the tail of `blueprint_link`. `star_systems` is empty, so missions have no location. |
 
-**Not sourced from anywhere yet**: `scunpacked-data` as a cross-check
-(deliberately deferred, not required for the corpus to work).
 
 **Every item, and what is left out.** Of the 12,361 rows (2026-09-28): 8,148
 items, 946 unlisted ship parts, 1,586 stubs, 1,473 crates, 73 carryables.
@@ -74,16 +98,51 @@ items, 946 unlisted ship parts, 1,586 stubs, 1,473 crates, 73 carryables.
   its exact name only, never a misheard one, and has no chunk; twenty jackets
   differing in colour would otherwise crowd every fuzzy and vector search.
 
+## Source: UEX, build-time only
+
+`uex_source.dart` takes every terminal price from UEX's own bulk feeds
+(`api.uexcorp.space/2.0`): terminals, vehicles, and the prices of commodities,
+items, ships for sale and for rent. Six requests for what took ~1,500 through
+the wiki, and the same numbers (compared on 2026-12-18: all 2,596 commodity
+listings, 20,924 of 20,941 item prices; the rest had simply moved since).
+
+- **Matching** (`UexTargets`): an item or ship by the game's uuid (`GameIds`)
+  when its name agrees, else by its exact normalized name (a ship's also with
+  the maker left out), else by the uuid alone. The name wins a disagreement
+  because UEX has the wrong uuid on some (20 on 2026-12-18: its J-5 Helmet
+  carries the Exo-8's). Of several items sharing a name: the one the wiki has
+  prices on (`pricedAs` in the seed), else the plain one the others are versions
+  of, else none. A commodity goes by name. Never a fuzzy guess; what matches
+  nothing is listed in `report.md` (25 names, 1% of the item rows).
+- **Fewer rows than before, same prices**: the wiki put one price on every item
+  of a name (a Bengal's own cannon "sold" like the plain one); UEX's uuid says
+  which is sold.
+- **Where a terminal is**: the place the wiki gave for it, saved by the game
+  half's fetch. A terminal it doesn't know goes by the city, station, outpost
+  or moon UEX names, in its own star system; a place only UEX names gets a
+  `uex_` row under its planet or moon.
+- A price of 0 means the terminal doesn't do that; a negative one stops the
+  build.
+
+## Source: the game files' extract, build-time only
+
+`extract_mining_source.dart` reads mining instability, resistance, scanner
+signature and rarity from `StarCitizenWiki/scunpacked-data` (two JSON files,
+at the newest commit titled with the game version). An ore's stats sit on what
+it refines into. Only rocks made for one ore count
+(`MineableRock_AsteroidRare_…`), not the generic asteroid types. Rarity comes
+from the rock's class name: the record's own `Tier` contradicts it for two
+ores on 4.10.3. Strata's numbers are compared, and a difference is a line in
+the report (none on 2026-12-18; the extract has 13 values Strata lacks).
+
 ## Source: `SeekND/Strata`, build-time only
 
 `lib/game/data/lore/ingest/strata_mining_source.dart` fetches
 [`mining_data.json`](https://github.com/SeekND/Strata) — a community mining
 reference for Star Citizen — directly from `raw.githubusercontent.com`, same
-build-time-only posture as `api.star-citizen.wiki`. It fills `MineableSites`
-and adds mining-relevant measures (`scannerSignal`, `miningInstability`,
-`miningResistance`, and `rarity` from `scanner_signals[].tier`) as
-`EntityAttributes` rows for whichever `Commodities` the wiki already ingested
-(`strataCommodityAttributes`). Only the tiers `common`/`uncommon`/`rare`/
+build-time-only posture as `api.star-citizen.wiki`. It fills `MineableSites`.
+Its mining measures (`strataCommodityAttributes`) are only the cross-check for
+the extract's now. Only the tiers `common`/`uncommon`/`rare`/
 `epic`/`legendary` are a rarity; `fps` and `vehicle` name a mining method.
 An ore whose entries disagree on the tier gets no rarity, and the log says so.
 
@@ -127,9 +186,17 @@ feature, not a "what's the X of Y" lookup). Pick these up only if a real
 question demonstrates a real gap, same discipline as everything else in this
 file.
 
-## Data model (schema v9, corpus v8)
+## Data model (corpus v11; schema: single file v9, game half v10, online half v1)
 
-`lib/game/data/db/database.dart`. Identity and facet columns stay on the
+`lib/game/data/db/database.dart`: one set of table classes, and
+`UniverseDatabase.tablesOf` says which half holds each. Shops, ShopInventory,
+MineableSites and EntityImages are the online half's; Locations, LoreChunks and
+CorpusMeta are in both (the online half adds the places only its sources name,
+and articles, whose chunk ids start at 1,000,000); the rest is the game half's.
+A row naming an id the other half lacks (halves from different days) is
+ignored.
+
+Identity and facet columns stay on the
 entity tables (they filter and disambiguate); **every stat lives in one typed
 table**, `EntityAttributes`, one row per (entity, `Measure`) — so every source
 writes the same shape, every answer reads it through one formatter
@@ -166,6 +233,8 @@ BlueprintDrops    (blueprintId → Blueprints, missionId → Missions, poolId) P
 LoreChunks        id PK · kind · entityRef → its entity · title · body · sourceRef · license
                   · embedding (384 × float32 LE)
 CorpusMeta        key PK · value
+GameIds           (entityKind, entityId, idType uuid|className|slug) · value
+                  (how outside data finds our rows: UEX by uuid)
 ```
 
 `Measure` (`lib/game/domain/lore/measure.dart`) is the closed list of stats
@@ -191,7 +260,7 @@ stat = a new `Measure` value, the parser line that fills it, and the
 | power plant | `emPerSegment` | `emission.em_per_segment` |
 | hull armor (a part, or the ship's own record) | `signalEm`, `signalIr`, `signalCrossSection` (multipliers) | `armor.signal_electromagnetic/infrared/cross_section` |
 | ship, for the simulator | `weaponPool` (segments all guns share; -1 is none), `shieldsMax` (generators that can be on), `pilotTurrets` (text: the turret ports the pilot can slave) | vehicle detail `power_pools.WeaponGun/Shield.size`, `turrets[].is_pilot_slaveable` |
-| mineral | `scannerSignal`, `miningInstability`, `miningResistance`, `rarity` (text) | Strata |
+| mineral | `scannerSignal`, `miningInstability`, `miningResistance`, `rarity` (text) | the game files' extract |
 
 **Units are never guessed.** The fuel capacities print bare because neither
 the API nor the wiki's own ship pages state their unit (starcitizen.tools
@@ -253,7 +322,8 @@ shown, and only as CIG's fan-content terms allow. Coverage sampled on
 2026-09-26: ships 43/50, items 52/100, commodities 24/50; the audit prints the
 real figures.
 
-**Integrity check** (`corpus_integrity.dart`, run by stage 1 before writing):
+**Integrity check** (`corpus_integrity.dart`, run by stage 1 before writing;
+the online half is checked together with the game half it was matched to):
 every `→` above is verified. Policy: a stock-loadout row naming an item that
 was never ingested (an unreleased/debug stub the item parser filters, such as
 `QDRV_WETK_S04_Idris_TEMP`, or an unlisted part) is dropped and counted in the
@@ -270,48 +340,55 @@ listing one entity twice, a listing whose id names no table (or more than
 one), or a loop in the location tree throws and the build fails. A broken
 corpus never ships.
 
-**Versions.** `UniverseDatabase.kSchemaVersion` is written into SQLite's
+**Versions.** Each file's schema version (`kSchemaVersion`,
+`kGameSchemaVersion`, `kOnlineSchemaVersion`) is written into SQLite's
 `user_version`; the app reads it from the file header before opening
 anything (`corpusSchemaVersion`, `universe_db_locator.dart`). A placed corpus
 of another schema is reported as outdated in the Lore config card, never
 opened, and never migrated in place (the `MigrationStrategy` throws as a
-guard). `kCorpusVersion` (in `normalized.json` and `CorpusMeta`) is the
-ingest shape: stage 2 refuses a `normalized.json` from another version, so
+guard). An online half in another format is left out and the game half still
+answers ("I don't have shop data for … yet"). `kCorpusVersion` (in
+`normalized-*.json` and `CorpusMeta`) is the ingest shape: stage 2 refuses rows
+from another version, so
 stage 1 always runs again after an ingest change.
 
 ## Refreshing the corpus
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1            # build into build/corpus
-powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 -Install   # and use it in the app on this PC
-powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 -SkipFetch # stage 2 only, on the last fetch
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1               # both halves, into build/corpus
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 -Install      # and use them in the app on this PC
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 -Part online  # today's prices only, no model needed
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 -SkipFetch    # build again from the last fetch
 ```
 
-Runs both stages in order and stops on the first failure. Everything goes
-into **`build/corpus/`** (gitignored), never the app's data folder unless
-you pass `-Install`:
+Runs in order and stops on the first failure. Everything goes into
+**`build/corpus/`** (gitignored), never the app's data folder unless you pass
+`-Install`:
 
 | File | What |
 |---|---|
-| `normalized.json` | stage 1's output |
-| `universe.sqlite` | the database |
-| `corpus.json` | what the build is (`CorpusBuildManifest`, `corpus_build.dart`): the game version the API reported, corpus and schema versions, rows per table, size and SHA-256, the embedding model's hash, chunks embedded and reused |
-| `universe.previous.sqlite`, `corpus.previous.json` | the build before this one |
+| `normalized-game.json`, `normalized-online.json` | what stage 1 fetched |
+| `online-seed.json` | what the game half's pages said that the online half needs: where each terminal is, the wiki's found-at places, picture links. The daily build reads it instead of asking ~1,500 pages again |
+| `game-live.sqlite`, `online.sqlite` | the two halves |
+| `game-live.json`, `online.json` | what each is (`CorpusBuildManifest`, `corpus_build.dart`): `buildId`, game version, extract commit and changelog (game half), rows per table, size and SHA-256, the embedding model's hash, texts embedded and kept |
+| `*.previous.*` | the build before this one |
+| `universe.sqlite`, `corpus.json` | both halves in one file (`combine_corpus.dart`), for released apps; LIVE only |
 
-**The game version is read from the API**, never set by hand: every vehicle
-and item record carries `"version": "4.10.1-LIVE.…"`, and stage 1 keeps the
-build most of them name (`gameVersionOf`). No version found fails the run:
-the API changed shape.
+**Order matters once:** the online half is matched to a built game half, so a
+game version needs `-Part both`. After that `-Part online` runs on its own.
 
-**Only changed text is embedded again.** Stage 2 keeps the last build as
-`universe.previous.sqlite` and reuses the embedding of every chunk whose
-title and body are unchanged (`embeddingKey`, a SHA-256 of the text),
-provided it was made with the same model (a hash of the model files, stored
-as `embeddingModel` in the file and the manifest). A small patch re-embeds
-only what it changed; another model re-embeds everything. Stage 2 runs in
-**profile** mode, so its build lands in `build/windows/x64/runner/Profile`
-and never overwrites your Release `ava.exe`. `-ModelRoot` points it at a
-folder holding `embedding/` (default: the app's data folder).
+**Only changed text is embedded again.** The builder (`corpus_writer.dart`)
+reuses the embedding of every text whose title and body are unchanged
+(`embeddingKey`, a SHA-256 of the text), from the half's last file or the
+single file in the same folder, provided it was made with the same model (a
+hash of the model files, stored as `embeddingModel`). No text names a price, so
+a price build embeds nothing and runs as plain Dart (`build_online_db.dart`);
+it exits 3 when a text is new, and the script then runs the build with the
+model. The articles carry over between online builds unless `-Texts` (or `-Part
+both`) fetches them again. The build with the model (`build_universe_db.dart`)
+is a Flutter entrypoint in **profile** mode, so it never overwrites your Release
+`ava.exe`. `-ModelRoot` points it at a folder holding `embedding/` (default: the
+app's data folder).
 
 **Every build goes through the quality gate** (`tool/lore/check_corpus.dart`,
 rules in `corpus_gate.dart`; `-SkipChecks` skips it for parser work). It
@@ -321,13 +398,16 @@ and stops (exit 1, nothing installed) when a source looks broken:
 | Check | Stops when |
 |---|---|
 | Integrity | stage 1 already refuses a dangling reference |
-| Question corpus against the new DB | any case fails (`questions.txt`) |
+| Question corpus against both halves together | any case fails (`questions.txt`) |
 | Shrink limits (`kShrinkLimits`) | ships, items, commodities or places drop more than 5%; blueprints or missions 10%; shop prices 15%; any table empty |
 | Loadout simulator (`sim_check.dart --json`, `sim.json`) | a stat matches a share of ships more than 2 points smaller |
+| Ids (game half) | an id now has another game uuid *and* another name: the pilot's profile keeps these ids |
+| Prices (online half) | one at or below zero; under 80% of UEX's item rows matched; more than 5% of prices moved over 10x |
 | Audit (`audit.txt`) | never: coverage and names, for reading |
 
 Growth never stops a build. When a patch really did remove that much, rerun
-with `-AcceptShrink items` (comma-separated tables): the report records it.
+with `-AcceptShrink items` (comma-separated tables; `game_ids` for the id
+check): the report records it.
 `report.md` says passed or stopped and why, the game version against the
 last good one, the rows per table with the change, and the simulator's
 matches. A passing build becomes the last good one.
@@ -342,31 +422,8 @@ off until the repository variable `CORPUS_AUTO` is `true`; a manual run
 (with "force", or `accept_shrink`) works any time. `release.yml` bundles the
 latest corpus release into the Windows installer.
 
-Or run the stages separately:
-
-```bash
-dart run tool/lore/fetch_sources.dart [--out tool/lore/out] [--cache tool/lore/cache]
-```
-
-Pure Dart (no Flutter, so no `path_provider` — matches every other `tool/`
-script). Writes `tool/lore/out/normalized.json` (gitignored). `--cache <dir>`
-keeps every response on disk and reads a request made before back from it
-(gitignored `tool/lore/cache/`): for working on the parsers without another
-half-hour download. A release refresh doesn't pass it. Then:
-
-```bash
-flutter run -d windows --profile -t tool/lore/build_universe_db.dart \
-  --dart-define=AVA_LORE_IN=build/corpus/normalized.json \
-  --dart-define=AVA_CORPUS_OUT=build/corpus \
-  --dart-define=AVA_MODEL_ROOT=path/to/folder-holding-embedding
-```
-
-Stage 2 is a Flutter entrypoint (needs the ONNX platform channel), not `dart
-run`. It embeds every changed chunk with the same on-device model the app
-uses for intent classification (fails loud if the model folder is empty),
-and writes the whole corpus — structured tables and embeddings together —
-plus `corpus.json`. With no `AVA_CORPUS_OUT` it writes
-`<app-support>/universe/universe.sqlite`, as it always did.
+CI runs `-Part both` and publishes the single file, until phase 3 gives each
+half its own job.
 
 **Ships in the installer.** `tool/release.sh windows` copies
 `build/corpus/universe.sqlite` (when `corpus.json` is next to it, naming the
@@ -382,23 +439,17 @@ same schema is never overwritten (a user refresh wins), so picking up a new
 game patch with the same schema still means re-running the refresh (or an
 in-app updater, not built yet).
 
-**Request budget**, current corpus (2026-09-25, SC 4.10.x-LIVE; items
-updated 2026-09-28): 299 vehicle detail calls + 62 item pages (every item,
-200 a page) + 206 commodity
-detail calls + a handful of starsystem/galactapedia pages (90 systems, 1480
-galactapedia articles) + one Strata `mining_data.json` ≈ 550 requests, about 5 minutes
-at the client's pace: one at a time, at most two a second
-(`StarCitizenWikiClient.pacing`). The vehicle
-and commodity detail calls are the bulk of it and the reason a refresh isn't
-instant; if `api.star-citizen.wiki` ever exposes guns/prices on the list
-endpoints this collapses to a handful of paginated calls. **Blueprints add
-~800 more** (9 blueprint pages, 4 mission pages, 786 mission details for the
-drop chances), and the ship parts' quality curves ~460: **about 1,860 in
-all, ~16 minutes** (counted 2026-12-18). A busy answer (429/503) is retried
-three times (2 s, 4 s, 8 s) before the build fails; each one is logged, and
-the log ends with how many requests were sent. The CI build keeps the raw
-answers for the rest of the UTC day (`-Cache`), so running it again on the
-same game version asks only for what is missing; its **fresh** input asks for
+**Request budget** (counted 2026-12-18, SC 4.10.3-LIVE): the game half is
+**1,881 requests, ~16 minutes** at the client's pace: one at a time, at most
+two a second (`StarCitizenWikiClient.pacing`). Ship details (311), item pages
+(64), commodity details (206: where each terminal is), mission details (794:
+the drop chances) and blueprint details (463: quality curves) are the bulk of
+it. A busy answer (429/503) is retried three times (2 s, 4 s, 8 s) before the
+build fails; each one is logged. The online half is 8 requests, plus the
+articles' pages when they are fetched. `-Cache <dir>` keeps the game half's
+answers per game version and extract commit, so building the same version again
+asks only for what is missing, and a corrected version is asked for again. CI
+keeps that folder for the rest of the UTC day; its **fresh** input asks for
 everything again.
 
 **Last real run's numbers** (2026-09-25, corpus v3 / schema v5): 299 ships /
@@ -415,7 +466,7 @@ treat them as current without re-running the builder.
 ## Auditing the corpus
 
 ```bash
-dart run tool/lore/audit_corpus.dart [path/to/normalized.json]
+dart run tool/lore/audit_corpus.dart [build folder]
 ```
 
 The standing answer to "A.V.A said it doesn't know, is the data really
@@ -468,8 +519,8 @@ had no mine site (Strata's spelling).
   entry, not inside `equipped_item` — that structural detail is exactly what
   broke the first version of this parser (`_collectLoadout` in
   `star_citizen_wiki_source.dart` has the full explanation inline).
-- A commodity shows no prices → same shape of bug: confirm `uex_prices` came
-  from the per-resource `fetchCommodityPrices` call, not the list.
+- Something shows no price → `report.md` lists the UEX names that matched
+  nothing; its uuid or its exact name must be one of ours (`GameIds`).
 - An ore has no mine site, or a name can't be asked about → run the audit
   (above); its Listings and Resolution sections name each one. An ore Strata
   spells its own way joins through the wiki id (`commodityJoinKeys`); stage 1

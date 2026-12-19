@@ -3,6 +3,9 @@ import 'package:drift/drift.dart';
 import '../../domain/lore/lore_entities.dart' show EntityKind, SiteMethod;
 import '../../domain/lore/measure.dart';
 import '../lore/ingest/corpus_manifest.dart' show kCosmeticItemKindNames;
+import 'universe_part.dart';
+
+export 'universe_part.dart';
 
 part 'database.g.dart';
 
@@ -378,6 +381,25 @@ class LoreChunks extends Table {
 /// Named `CorpusMetaTable` (not `CorpusMeta`, per the plan) purely to dodge
 /// the collision with [UniverseDatabase.corpusMeta] — Drift derives the
 /// generated table-accessor field from the class name.
+/// How data from outside names our rows: the keys each source gives for one
+/// entity, every one it gives ([GameIdType]). UEX prices find an item by its
+/// uuid; live game data will find a ship by its class name. Places can share
+/// a name, never a uuid.
+@TableIndex(name: 'idx_game_ids_value', columns: {#idType, #value})
+@DataClassName('GameIdRow')
+class GameIds extends Table {
+  /// [EntityKind] name.
+  TextColumn get entityKind => text()();
+  TextColumn get entityId => text()();
+
+  /// [GameIdType] name.
+  TextColumn get idType => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {entityKind, entityId, idType, value};
+}
+
 @DataClassName('CorpusMetaEntry')
 class CorpusMetaTable extends Table {
   TextColumn get key => text()();
@@ -504,27 +526,77 @@ class ChunkVectorRow {
   MineableSites,
   LoreChunks,
   CorpusMetaTable,
+  GameIds,
 ])
 class UniverseDatabase extends _$UniverseDatabase {
   /// No default executor — the app, the corpus-builder tool and tests each
   /// open their own (placed file, placed file, in-memory respectively).
-  UniverseDatabase(super.executor);
+  UniverseDatabase(super.executor, {this.part, this.onlineAttached = false, this.hasOnlineData = true});
+
+  /// Which half of the corpus this file is, or null for the whole corpus: the
+  /// single `universe.sqlite`, or both halves opened together
+  /// (`openUniverse`, which never creates anything).
+  final UniversePart? part;
+
+  /// The online half is attached as `online` ([corpusMeta] reads both metas).
+  final bool onlineAttached;
+
+  /// There are prices, shops and mining spots to answer from. False with the
+  /// game half alone: their tables are there, empty, and an answer says it has
+  /// none *yet* rather than that there are none.
+  final bool hasOnlineData;
 
   /// Written into SQLite's `user_version` by Drift on create; the locator
   /// reads it back from the file header (`corpusSchemaVersion`) to tell an
   /// old corpus apart before ever opening it.
   static const int kSchemaVersion = 9;
 
+  /// The same for each half, so a change to the online one never asks for new
+  /// game files.
+  static const int kGameSchemaVersion = 10;
+  static const int kOnlineSchemaVersion = 1;
+
   @override
-  int get schemaVersion => kSchemaVersion;
+  int get schemaVersion => switch (part) {
+        null => kSchemaVersion,
+        UniversePart.game => kGameSchemaVersion,
+        UniversePart.online => kOnlineSchemaVersion,
+      };
+
+  /// The tables [part] holds. Three are in both halves: places (the online
+  /// one adds those only its sources name), text chunks, and each file's own
+  /// meta.
+  List<TableInfo<Table, Object?>> tablesOf(UniversePart part) => switch (part) {
+        UniversePart.game => [
+            manufacturers, items, ports, portTypes, ships, shipLoadouts, commodities, blueprints,
+            blueprintIngredients, missions, blueprintDrops, entityAttributes, gameIds, locations,
+            loreChunks, corpusMetaTable,
+          ],
+        UniversePart.online => [
+            shops, shopInventory, mineableSites, entityImages, locations, loreChunks, corpusMetaTable,
+          ],
+      };
 
   /// A corpus is a build artifact, rebuilt from sources — never migrated in
   /// place. The locator already refuses a file whose header says another
   /// version; this is the guard behind it (Drift routes a downgrade here too).
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          final half = part;
+          if (half == null) return m.createAll();
+          final tables = tablesOf(half);
+          for (final t in tables) {
+            await m.createTable(t);
+          }
+          final names = {for (final t in tables) t.actualTableName};
+          for (final e in allSchemaEntities.whereType<Index>()) {
+            final on = RegExp(r'ON "?(\w+)"?').firstMatch(e.createStatementsByDialect.values.first)!.group(1);
+            if (names.contains(on)) await m.createIndex(e);
+          }
+        },
         onUpgrade: (m, from, to) async => throw StateError(
-            'universe.sqlite is schema v$from, this app reads v$to — '
+            '${part == null ? 'universe' : part!.name}.sqlite is schema v$from, this app reads v$to — '
             'the corpus must be rebuilt, it is never migrated in place.'),
       );
 
@@ -546,7 +618,21 @@ class UniverseDatabase extends _$UniverseDatabase {
 
   Future<Map<String, String>> corpusMeta() async {
     final rows = await select(corpusMetaTable).get();
-    return {for (final r in rows) r.key: r.value};
+    final meta = {for (final r in rows) r.key: r.value};
+    if (!onlineAttached) return meta;
+    final online = {
+      for (final r in await customSelect('SELECT key, value FROM online.corpus_meta_table').get())
+        r.read<String>('key'): r.read<String>('value'),
+    };
+    // The game half says what the corpus is; the online half adds its own
+    // credits and dates, and its chunks to the count.
+    int chunks(Map<String, String> m) => int.tryParse(m['chunkCount'] ?? '') ?? 0;
+    return {
+      ...online,
+      ...meta,
+      'chunkCount': '${chunks(meta) + chunks(online)}',
+      'onlineBuiltAt': ?online['dbBuiltAt'],
+    };
   }
 
   Future<List<EntityName>> allEntityNames() async {

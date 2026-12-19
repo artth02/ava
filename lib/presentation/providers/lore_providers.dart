@@ -3,9 +3,7 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -18,6 +16,7 @@ import '../../core/setup/dependency_probe.dart';
 import '../../domain/reply_language.dart';
 import '../../game/data/db/database.dart';
 import '../../game/data/db/universe_db_locator.dart';
+import '../../game/data/db/universe_open.dart';
 import '../../game/data/lore/corpus_update.dart';
 import '../../game/data/lore/drift_lore_repository.dart';
 import '../../game/data/lore/lazy_llm_synthesizer.dart';
@@ -45,21 +44,28 @@ class LoreEnabled extends Notifier<bool> {
   }
 }
 
-/// Places the bundled seed if it's needed ([placeCorpus]) and reports
-/// whether the corpus at `<app-support>/universe/universe.sqlite` can be
-/// opened by this app — `outdated` for one built for another schema.
-final corpusStateProvider = FutureProvider<CorpusState>((ref) async {
-  final dir = (await getApplicationSupportDirectory()).path;
-  return placeCorpus(dir, appSchemaVersion: UniverseDatabase.kSchemaVersion);
-});
+/// The game database files this app can open ([locateUniverse]): the two
+/// halves when installed, else the single file, the bundled seed placed
+/// first if it's needed.
+Future<({CorpusState state, UniverseFiles? files})> _locate() async => locateUniverse(
+      (await getApplicationSupportDirectory()).path,
+      gameSchema: UniverseDatabase.kGameSchemaVersion,
+      onlineSchema: UniverseDatabase.kOnlineSchemaVersion,
+      singleSchema: UniverseDatabase.kSchemaVersion,
+    );
 
-/// The placed corpus, or null when none is [CorpusState.ready] — missing
+/// Whether there is game data this app can open: `outdated` for data built
+/// for another schema.
+final corpusStateProvider = FutureProvider<CorpusState>((ref) async => (await _locate()).state);
+
+/// The open corpus, or null when none is [CorpusState.ready] — missing
 /// or outdated is not an error, lore just reports it
 /// ([corpusStateProvider]).
 final universeDbProvider = FutureProvider<UniverseDatabase?>((ref) async {
   if (await ref.watch(corpusStateProvider.future) != CorpusState.ready) return null;
-  final dir = (await getApplicationSupportDirectory()).path;
-  final db = UniverseDatabase(NativeDatabase(File(universeDbPath(dir))));
+  final files = (await _locate()).files;
+  if (files == null) return null;
+  final db = await openUniverse(files);
   ref.onDispose(db.close);
   return db;
 });

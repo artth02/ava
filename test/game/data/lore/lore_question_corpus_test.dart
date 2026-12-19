@@ -4,16 +4,20 @@ import 'dart:math';
 
 import 'package:ava/core/text/normalize.dart';
 import 'package:ava/game/data/db/database.dart';
+import 'package:ava/game/data/db/universe_open.dart';
 import 'package:ava/game/data/lore/drift_lore_repository.dart';
 import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
 import 'package:ava/game/domain/lore/question_parser.dart';
 import 'package:ava/game/domain/usecases/ask_lore.dart';
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
+import '../../../support/split_universe.dart';
 import '../../../support/universe_fixtures.dart';
 
 /// End-to-end guard for lore answers: every question in
@@ -28,7 +32,8 @@ import '../../../support/universe_fixtures.dart';
 ///   $env:AVA_LORE_DB = "$env:APPDATA\com.ava\ava\universe\universe.sqlite"
 ///   flutter test test/game/data/lore/lore_question_corpus_test.dart
 ///
-/// The file is copied to a temp dir first, so the live corpus is never
+/// Or a folder holding the two files a build makes (build/corpus).
+/// The files are copied to a temp dir first, so the live corpus is never
 /// touched. No embedder here: structured answers only, no prose passages.
 /// `AVA_LORE_VERBOSE=1` prints the fixture run's report as well.
 ///
@@ -50,27 +55,117 @@ void main() {
     }
   });
 
-  final realPath = Platform.environment['AVA_LORE_DB'];
-  test('real corpus (AVA_LORE_DB): every non-gap question is answered as expected',
-      () async {
-    final tmp = Directory.systemTemp.createTempSync('ava_lore_eval');
-    final copy = File('${tmp.path}${Platform.pathSeparator}universe.sqlite');
-    File(realPath!).copySync(copy.path);
-    final db = UniverseDatabase(NativeDatabase(copy));
+  // The corpus is two files in the app: the same rows must answer the same
+  // from either shape, and neither file may change by being read.
+  test('fixture corpus: two files answer exactly like one', () async {
+    final tmp = Directory.systemTemp.createTempSync('ava_lore_split');
     try {
-      await _runCorpus(db, corpus.cast<Map<String, dynamic>>(), verbose: true);
-    } finally {
+      final whole = File(p.join(tmp.path, 'whole.sqlite'));
+      final db = UniverseDatabase(NativeDatabase(whole));
+      await _seedFixture(db);
       await db.close();
+      await _expectSameFromHalves(whole, tmp, corpus.cast<Map<String, dynamic>>());
+    } finally {
+      tmp.deleteSync(recursive: true);
+    }
+  });
+
+  // A universe.sqlite, or a folder holding game-live.sqlite and online.sqlite.
+  final realPath = Platform.environment['AVA_LORE_DB'];
+  final real = realPath == null ? null : universeFilesAt(realPath);
+  final skipReal = real == null
+      ? 'set AVA_LORE_DB to a build folder (or a universe.sqlite) to run against the real corpus'
+      : false;
+  test('real corpus (AVA_LORE_DB): every non-gap question is answered as expected', () async {
+    final tmp = Directory.systemTemp.createTempSync('ava_lore_eval');
+    try {
+      final db = await openUniverse(copyUniverse(real!, tmp));
+      try {
+        await _runCorpus(db, corpus.cast<Map<String, dynamic>>(), verbose: true);
+      } finally {
+        await db.close();
+      }
+    } finally {
+      tmp.deleteSync(recursive: true);
+    }
+  }, skip: skipReal, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('real corpus (AVA_LORE_DB): every ship is found by its game name', () async {
+    final tmp = Directory.systemTemp.createTempSync('ava_lore_ships');
+    try {
+      final db = await openUniverse(copyUniverse(real!, tmp));
+      try {
+        final repo = DriftLoreRepository(db);
+        await repo.warmUp();
+        final ships = await db.select(db.ships).get();
+        expect(ships, isNotEmpty);
+        final byId = {for (final s in ships) s.id: s.nameNorm};
+        // Another ship of the very same name counts: the Idris-P is in the data
+        // three times.
+        final lost = [
+          for (final s in ships)
+            if (!repo
+                .resolveEntities(s.name, limit: 50)
+                .any((h) => h.ref.kind == EntityKind.ship && byId[h.ref.id] == s.nameNorm))
+              s.name,
+        ];
+        expect(lost, isEmpty);
+      } finally {
+        await db.close();
+      }
+    } finally {
+      tmp.deleteSync(recursive: true);
+    }
+  }, skip: skipReal);
+
+  test('single-file corpus (AVA_LORE_DB): two files answer exactly like one', () async {
+    final tmp = Directory.systemTemp.createTempSync('ava_lore_split');
+    try {
+      final copy = copyUniverse(real!, tmp);
+      await _expectSameFromHalves(File(copy.single!), tmp, corpus.cast<Map<String, dynamic>>());
+    } finally {
       tmp.deleteSync(recursive: true);
     }
   },
-      skip: realPath == null || !File(realPath).existsSync()
-          ? 'set AVA_LORE_DB to a universe.sqlite to run against the real corpus'
-          : false,
+      skip: skipReal != false ? skipReal : (real!.single == null ? 'AVA_LORE_DB is already two files' : false),
       timeout: const Timeout(Duration(minutes: 2)));
 }
 
-Future<void> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
+Future<void> _expectSameFromHalves(File whole, Directory dir, List<Map<String, dynamic>> cases) async {
+  final files = await splitUniverse(whole.path, dir);
+  String hashes() => [
+        for (final f in [files.game!, files.online!]) '${sha256.convert(File(f).readAsBytesSync())}',
+      ].join(' ');
+  final before = hashes();
+
+  final one = await openUniverse(UniverseFiles.single(whole.path));
+  final String fromOne;
+  try {
+    fromOne = await _runCorpus(one, cases, verbose: false);
+  } finally {
+    await one.close();
+  }
+  final two = await openUniverse(files);
+  final String fromTwo;
+  try {
+    expect(await two.allLocations(), hasLength((await two.customSelect(
+        'SELECT (SELECT COUNT(*) FROM main.locations) + (SELECT COUNT(*) FROM online.locations) AS n').getSingle())
+        .read<int>('n')));
+    fromTwo = await _runCorpus(two, cases, verbose: false);
+  } finally {
+    await two.close();
+  }
+  final a = fromOne.split('\n');
+  final b = fromTwo.split('\n');
+  expect([
+    for (var i = 0; i < a.length; i++)
+      if (i >= b.length || a[i] != b[i]) 'one: ${a[i].trim()}\n two: ${i < b.length ? b[i].trim() : '(nothing)'}',
+  ], isEmpty, reason: 'answers that differ between one file and two');
+  expect(hashes(), before, reason: 'reading must not change either file');
+}
+
+/// Returns the report: every question, what was understood and the answer.
+Future<String> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
     {required bool verbose}) async {
   final repo = DriftLoreRepository(db);
   await repo.warmUp();
@@ -140,6 +235,7 @@ Future<void> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
   }
   expect([...failures, ...lost], isEmpty,
       reason: 'failed questions (see the report above), then stat phrases lost next to a named ship');
+  return '';
 }
 
 /// What [answer] got wrong against one corpus turn's expectations: `about`

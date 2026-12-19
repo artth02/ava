@@ -5,6 +5,7 @@
 /// Pure Dart, no I/O.
 library;
 
+import '../../db/universe_part.dart';
 import 'corpus_build.dart';
 
 /// How much a table may shrink since the last good build before the build
@@ -65,6 +66,65 @@ List<GateFinding> shrinkFindings(
   return out;
 }
 
+/// What one of our ids names: the game's uuid for it and its name.
+typedef IdMeaning = ({String? uuid, String nameNorm});
+
+/// Ids (by "item KLWE_LaserRepeater_S3") that no longer mean what they meant
+/// in the last good build. The pilot's profile keeps these ids, so one that
+/// now names another thing would put it in their hangar. Another uuid *and*
+/// another name is another thing; either alone is the source renaming or
+/// re-keying the same one. [accepted]: the person running it looked.
+List<GateFinding> idFindings(
+  Map<String, IdMeaning> before,
+  Map<String, IdMeaning> after, {
+  bool accepted = false,
+}) => [
+      for (final MapEntry(key: id, value: was) in before.entries)
+        if (after[id] case final now?
+            when was.uuid != null && now.uuid != null && was.uuid != now.uuid && was.nameNorm != now.nameNorm)
+          GateFinding('ids', '$id was "${was.nameNorm}", is "${now.nameNorm}"${accepted ? ': accepted' : ''}',
+              stops: !accepted),
+    ];
+
+/// The share of the pricing feed's item rows that must find an item of ours.
+const double kMinItemRowsMatched = 0.80;
+
+/// How many times over a price may change before it counts as a jump, and the
+/// share of prices that may jump.
+const double kPriceJump = 10;
+const double kMaxPriceJumps = 0.05;
+
+/// What the online half's prices must hold: none at or below zero
+/// ([badPrices]: the feed's negative ones, dropped before writing), enough
+/// rows matched, and no mass jump since [before]. Prices are keyed by
+/// "terminal item side".
+List<GateFinding> priceFindings({
+  required Map<String, double> before,
+  required Map<String, double> after,
+  required List<String> badPrices,
+  required int itemRows,
+  required int itemRowsMatched,
+}) {
+  final zero = [for (final e in after.entries) if (e.value <= 0) e.key];
+  final shared = [for (final k in after.keys) if (before[k] != null) k];
+  final jumps = [
+    for (final k in shared)
+      if (after[k]! > before[k]! * kPriceJump || after[k]! * kPriceJump < before[k]!) k,
+  ];
+  final matched = itemRows == 0 ? 0.0 : itemRowsMatched / itemRows;
+  return [
+    if (zero.isNotEmpty || badPrices.isNotEmpty)
+      GateFinding('prices', '${zero.length + badPrices.length} prices at or below zero: '
+          '${[...badPrices, ...zero].take(5).join('; ')}', stops: true),
+    if (matched < kMinItemRowsMatched)
+      GateFinding('prices', 'only $itemRowsMatched of $itemRows item rows (${_pct(matched)}) name an item we have, '
+          'the limit is ${_pct(kMinItemRowsMatched)}', stops: true),
+    if (shared.isNotEmpty && jumps.length / shared.length > kMaxPriceJumps)
+      GateFinding('prices', '${jumps.length} of ${shared.length} prices moved more than '
+          '${kPriceJump.round()}x, the first: ${jumps.take(3).join('; ')}', stops: true),
+  ];
+}
+
 /// One simulator stat as `sim_check.dart --json` writes it.
 typedef SimStat = ({int ships, int within1, int within5});
 
@@ -105,37 +165,47 @@ List<GateFinding> simFindings(Map<String, SimStat> before, Map<String, SimStat> 
 String _pct(double share) => '${(share * 100).toStringAsFixed(share * 100 < 10 ? 1 : 0)}%';
 
 /// `report.md`: what changed and whether the build may be used, readable in
-/// a minute.
+/// a minute. [last] is each half's last good build; [notes] is what a person
+/// should read but nothing stops on (mining stats Strata disagrees with, shop
+/// names that matched nothing).
 String renderReport({
-  required CorpusBuildManifest build,
-  required CorpusBuildManifest? lastGood,
-  required Map<String, SimStat> sim,
-  required Map<String, SimStat>? lastGoodSim,
+  required List<CorpusBuildManifest> builds,
+  required Map<UniversePart, CorpusBuildManifest> last,
+  required Map<String, SimStat>? sim,
+  required Map<String, SimStat>? lastSim,
   required bool questionsPassed,
   required List<GateFinding> findings,
+  List<String> notes = const [],
 }) {
   final stops = findings.where((f) => f.stops).toList();
   final b = StringBuffer()
     ..writeln('# Corpus build: ${stops.isEmpty ? 'PASSED' : 'STOPPED'}')
-    ..writeln()
-    ..writeln('- Game version: **${build.gameVersion}**'
-        '${lastGood == null ? ' (first checked build)' : lastGood.gameVersion == build.gameVersion ? ' (unchanged)' : ' (was ${lastGood.gameVersion})'}')
-    ..writeln('- Built: ${build.dbBuiltAt.toUtc().toIso8601String()}, sources fetched '
-        '${build.sourceBuiltAt.toUtc().toIso8601String()}')
-    ..writeln('- File: ${build.bytes} bytes, SHA-256 `${build.sha256}`')
-    ..writeln('- Embeddings: ${build.chunksEmbedded} computed, ${build.chunksReused} kept from the last build')
     ..writeln();
-
-  b.writeln(stops.isEmpty ? '## Nothing stopped the build' : '## Why it stopped');
+  for (final build in builds) {
+    final was = last[build.part];
+    b
+      ..writeln('- **${build.buildId}**: game ${build.gameVersion}'
+          '${was == null ? ' (first checked build)' : was.gameVersion == build.gameVersion ? ' (unchanged)' : ' (was ${was.gameVersion})'}'
+          ', sources fetched ${build.sourceBuiltAt.toUtc().toIso8601String()}'
+          '${build.sourceRevision == null ? '' : ', extract ${build.sourceRevision!.substring(0, 10)}'}')
+      ..writeln('  - ${build.bytes} bytes, SHA-256 `${build.sha256}`')
+      ..writeln('  - embeddings: ${build.chunksEmbedded} computed, ${build.chunksReused} kept from the last build');
+    if (build.changelog case final log? when log.isNotEmpty) {
+      b.writeln('  - the patch: ${_changes(log)}');
+    }
+  }
+  b
+    ..writeln()
+    ..writeln(stops.isEmpty ? '## Nothing stopped the build' : '## Why it stopped');
   for (final f in stops) {
     b.writeln('- **${f.check}**: ${f.message}');
   }
-  final notes = findings.where((f) => !f.stops).toList();
-  if (notes.isNotEmpty) {
+  final accepted = findings.where((f) => !f.stops).toList();
+  if (accepted.isNotEmpty) {
     b
       ..writeln()
       ..writeln('Accepted:');
-    for (final f in notes) {
+    for (final f in accepted) {
       b.writeln('- ${f.check}: ${f.message}');
     }
   }
@@ -144,29 +214,55 @@ String renderReport({
     ..writeln()
     ..writeln('## Checks')
     ..writeln('- Integrity (every reference resolves): passed, enforced by stage 1')
-    ..writeln('- Question corpus against this database: ${questionsPassed ? 'passed' : '**failed** (see questions.txt)'}')
-    ..writeln('- Coverage and names: see audit.txt (informational)')
-    ..writeln()
-    ..writeln('## Rows')
-    ..writeln('| Table | Last good | Now | Change |')
-    ..writeln('|---|---:|---:|---:|');
-  final tables = {...build.counts.keys, ...?lastGood?.counts.keys}.toList()..sort();
-  for (final t in tables) {
-    final now = build.counts[t] ?? 0;
-    final was = lastGood?.counts[t];
-    final change = was == null ? 'new' : now == was ? '=' : '${now > was ? '+' : ''}${now - was}';
-    b.writeln('| $t | ${was ?? '-'} | $now | $change |');
+    ..writeln('- Question corpus against both halves: ${questionsPassed ? 'passed' : '**failed** (see questions.txt)'}')
+    ..writeln('- Coverage and names: see audit.txt (informational)');
+
+  for (final build in builds) {
+    final was = last[build.part]?.counts;
+    b
+      ..writeln()
+      ..writeln('## Rows, ${build.part!.name} half')
+      ..writeln('| Table | Last good | Now | Change |')
+      ..writeln('|---|---:|---:|---:|');
+    for (final t in {...build.counts.keys, ...?was?.keys}.toList()..sort()) {
+      final now = build.counts[t] ?? 0;
+      final before = was?[t];
+      final change = before == null ? 'new' : now == before ? '=' : '${now > before ? '+' : ''}${now - before}';
+      b.writeln('| $t | ${before ?? '-'} | $now | $change |');
+    }
   }
 
-  b
-    ..writeln()
-    ..writeln('## Loadout simulator (ships matching the published totals within 1%)')
-    ..writeln('| Stat | Last good | Now |')
-    ..writeln('|---|---:|---:|');
-  for (final e in sim.entries) {
-    final was = lastGoodSim?[e.key];
-    b.writeln('| ${e.key} | ${was == null ? '-' : '${was.within1}/${was.ships}'} | '
-        '${e.value.within1}/${e.value.ships} |');
+  if (sim != null) {
+    b
+      ..writeln()
+      ..writeln('## Loadout simulator (ships matching the published totals within 1%)')
+      ..writeln('| Stat | Last good | Now |')
+      ..writeln('|---|---:|---:|');
+    for (final e in sim.entries) {
+      final was = lastSim?[e.key];
+      b.writeln('| ${e.key} | ${was == null ? '-' : '${was.within1}/${was.ships}'} | '
+          '${e.value.within1}/${e.value.ships} |');
+    }
+  }
+  if (notes.isNotEmpty) {
+    b
+      ..writeln()
+      ..writeln('## Worth a look (nothing stops on these)');
+    for (final n in notes) {
+      b.writeln('- $n');
+    }
   }
   return b.toString();
 }
+
+/// "item +12 -3 ~140, vehicle +1" from the API's change counts.
+String _changes(Map<String, dynamic> changelog) => [
+      for (final e in changelog.entries)
+        if (e.value case final Map<String, dynamic> c)
+          [
+            e.key,
+            if (c['added'] case final int n when n > 0) '+$n',
+            if (c['removed'] case final int n when n > 0) '-$n',
+            if (c['modified'] case final int n when n > 0) '~$n',
+          ].join(' '),
+    ].where((s) => s.contains(' ')).join(', ');

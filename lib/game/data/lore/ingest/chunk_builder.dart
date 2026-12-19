@@ -11,24 +11,20 @@ import '../../../domain/lore/lore_attribute.dart';
 import 'corpus_manifest.dart';
 import 'draft_rows.dart';
 
-
-
 String _joinFacts(Iterable<String?> facts) =>
     facts.whereType<String>().where((s) => s.isNotEmpty).join(' ');
 
-List<ChunkDraft> buildChunks(CorpusDraft draft) {
+/// The game half's text: a card per item, ship and commodity. No prices: they
+/// change daily, and a price in here would mean embedding the text again for
+/// each one. Price answers read `ShopInventory`.
+List<ChunkDraft> buildGameChunks(CorpusDraft draft) {
   final shipsById = {for (final s in draft.ships) s.id: s};
   final manufacturersById = {for (final m in draft.manufacturers) m.id: m.name};
-  final shopsById = {for (final s in draft.shops) s.id: s};
   final measures = draft.attributesByEntity();
 
   final loadoutByItem = <String, List<ShipLoadoutDraft>>{};
   for (final l in draft.shipLoadouts) {
     loadoutByItem.putIfAbsent(l.itemId, () => []).add(l);
-  }
-  final inventoryByItem = <String, List<ShopInventoryDraft>>{};
-  for (final inv in draft.shopInventory) {
-    inventoryByItem.putIfAbsent(inv.itemId, () => []).add(inv);
   }
 
   final chunks = <ChunkDraft>[];
@@ -62,10 +58,7 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
         ? 'Stock on: none.'
         : 'Stock on: ${carriers.join(', ')}.';
 
-    final soldLine = _priceLine('Sold at', inventoryByItem[item.id], shopsById, (l) => l.priceBuy) ??
-        'Sold at: no vendor data.';
-
-    final body = [factCard, stockLine, soldLine, item.description]
+    final body = [factCard, stockLine, item.description]
         .where((s) => s.isNotEmpty)
         .join('\n');
 
@@ -95,11 +88,8 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
       ship.hardpointSummary.isNotEmpty ? '${ship.hardpointSummary}.' : null,
     ]);
 
-    final listings = inventoryByItem[ship.id];
     final body = [
       factCard,
-      ?_priceLine('Sold at', listings, shopsById, (l) => l.priceBuy),
-      ?_priceLine('Rented at', listings, shopsById, (l) => l.priceRent),
       ship.description,
     ].where((s) => s.isNotEmpty).join('\n');
 
@@ -114,20 +104,8 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
   }
 
   for (final commodity in draft.commodities) {
-    final listings = inventoryByItem[commodity.id];
-    final priceLine = (listings == null || listings.isEmpty)
-        ? 'No terminal price data.'
-        : 'Traded at: ${listings.take(5).map((l) {
-            final shop = shopsById[l.shopId];
-            final parts = <String>[];
-            if (l.priceBuy != null) parts.add('buys ${l.priceBuy!.round()}');
-            if (l.priceSell != null) parts.add('sells ${l.priceSell!.round()}');
-            return '${shop?.name} (${parts.join(', ')} aUEC/unit)';
-          }).join(', ')}.';
-
     final body = [
       '${commodity.name}. ${commodity.kind}.',
-      priceLine,
       commodity.description ?? '',
     ].where((s) => s.isNotEmpty).join('\n');
 
@@ -141,6 +119,12 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
     ));
   }
 
+  return chunks;
+}
+
+/// The online half's text: star systems' descriptions and the articles.
+List<ChunkDraft> buildOnlineChunks(CorpusDraft draft) {
+  final chunks = <ChunkDraft>[];
   for (final location in draft.locations) {
     if (location.description == null || location.description!.isEmpty) continue;
     chunks.add(ChunkDraft(
@@ -155,21 +139,4 @@ List<ChunkDraft> buildChunks(CorpusDraft draft) {
 
   chunks.addAll(draft.chunks);
   return chunks;
-}
-
-/// "Sold at: Levski (42715 aUEC), … and 24 more." — the terminals with a
-/// [price] for this entity, cheapest first, five named; null when none has
-/// one.
-String? _priceLine(String label, List<ShopInventoryDraft>? listings,
-    Map<String, ShopDraft> shopsById, double? Function(ShopInventoryDraft) price) {
-  final priced = [
-    for (final l in listings ?? const <ShopInventoryDraft>[])
-      if (price(l) != null) l,
-  ]..sort((a, b) => price(a)!.compareTo(price(b)!));
-  if (priced.isEmpty) return null;
-  final named = [
-    for (final l in priced.take(5)) '${shopsById[l.shopId]?.name ?? l.shopId} (${price(l)!.round()} aUEC)',
-  ];
-  final more = priced.length > named.length ? ' and ${priced.length - named.length} more' : '';
-  return '$label: ${named.join(', ')}$more.';
 }

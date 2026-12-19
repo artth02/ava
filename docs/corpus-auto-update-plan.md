@@ -1,7 +1,7 @@
 # Plan: game data that updates itself
 
-Status: **proposal; only phase 1's chat note is built** (first written 2026-12-18, revised the
-same day after checking the sources). It replaces phases 3 and 4 of
+Status: **phases 1 and 2 are built; 3 onwards are a proposal** (first written
+2026-12-18, revised the same day after checking the sources). It replaces phases 3 and 4 of
 `docs/corpus-refresh-plan.md` (the CI build and the in-app updater, built in
 1.92.0/1.93.0 but never used) and keeps its phases 1 and 2 (one-command build,
 quality gate). How the corpus is built today is in
@@ -622,12 +622,36 @@ and the suite green, and updates CLAUDE.md and the docs it touches.
   two. Its first publish makes today's **Check for updates** work.
 - Code: the note with its cause and button (6.10), on today's updater.
   **Built in 1.97.0** (`game_data_providers.dart`, `NoteBubble`). The first
-  publish, above, is still to do: until then the button says no game data is
-  published yet.
+  corpus was published on 2026-12-18 (game 4.10.3), and the button was tried
+  in the running app. Still open: the message to the wiki maintainers (D2),
+  needed before phase 3 turns the schedule on.
 - Tests: `chat_view_test` and `command_runner_test`, one case per state.
 - **Done when:** a PC with no data shows the cause, and the button gets it.
 
 ### Phase 2. Two parts
+
+**Built in 1.101.0.** What came out differently from the plan:
+
+- It didn't wait for the SDK test: the game's uuid, slug and class name are all
+  kept (`GameIds`), so whichever the SDK sends can be matched.
+- **One file stays, for now.** The two halves are joined into the old
+  `universe.sqlite` + `corpus.json` after every build, so CI, the site, the
+  installer and "Check for updates" in released versions keep working until
+  phases 3 and 4 replace them. The app opens the halves when they are
+  installed, else the single file. Remove the join with `CorpusUpdater`.
+- **The game half still reads two lists of place names** (star systems and
+  Strata's) to keep today's place ids, which `pilot.sqlite` holds. The 33 places
+  only miners name are in the online half.
+- **`online-seed.json`** carries what the wiki's pages say that belongs online
+  (terminal places, found-at, picture links). Phase 3 must publish it with each
+  game build: the daily job needs it.
+- The check that every ship is found by its game name found five that weren't
+  (Eclipse, Guardian, Liberator, Nova, Shiv: a part or a knife has the name too).
+  The ship now wins, unless the words name the part's type or fit it.
+- The first PTU build's "compare with LIVE, only warn" isn't built (no PTU data
+  exists yet): phase 5.
+
+The plan as written:
 
 - Runs after stage 1 of the SDK plan, which shows what place id to store.
 - `openUniverse` (attach and views), per-part schemas, `game ids`, `--part`, pinned
