@@ -1540,7 +1540,9 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         used: names,
       );
     }
-    final lines = [for (final c in ctx.candidates) _lineFor(c)];
+    // Asked for stats, everything on file; else one short line each.
+    final specs = ctx.frame.kind == QuestionKind.stats;
+    final lines = [for (final c in ctx.candidates) specs ? _specsFor(c) : _lineFor(c)];
     if (lines.isEmpty && ctx.passages.isNotEmpty) {
       final passage = ctx.passages.first;
       // Zero candidates for an item/ship/commodity/location-kind passage means
@@ -1559,7 +1561,10 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       );
     }
     final used = [for (final c in ctx.candidates) ...c.facts.values];
-    final body = lines.join(' ');
+    final body = [
+      ...lines,
+      if (!specs && ctx.candidates.length == 1) ..._shortWhere(ctx, ctx.candidates.single, used),
+    ].join(' ');
     // No attribute was recognised, yet the question still had words this
     // description doesn't cover (an attribute the lexicon doesn't know yet)
     // — say so softly rather than pretend the description answers it.
@@ -1576,7 +1581,8 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   /// Content words from the question that neither named an entity nor
   /// matched a fact key/value on any candidate being described.
   List<String> _unexplainedWords(LoreContext ctx) {
-    final explained = <String>{};
+    // Asking for the stats is what a description answers, not a word it missed.
+    final explained = <String>{'stat', 'stats', 'spec', 'specs'};
     for (final hit in ctx.frame.entityHits) {
       explained.addAll(_tokens(hit.matchedText));
     }
@@ -1634,7 +1640,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         final kind = f['kind'];
         return kind == null ? null : "It's ${_article(kind)} $kind commodity.";
       case EntityKind.location:
-        final kind = f['kind']?.replaceAll('_', ' ');
+        final kind = f['kind']?.replaceAll('_', ' ').replaceAll('landingzone', 'landing zone');
         return kind == null ? null : "It's ${_article(kind)} $kind.";
       case EntityKind.blueprint:
         final type = f['type'];
@@ -1665,6 +1671,13 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     return 'Which $label: ${naturalJoin(options)}?';
   }
 
+  String _specsFor(LoreCandidate c) => switch (c.ref.kind) {
+        EntityKind.item => _itemSpecs(c),
+        EntityKind.ship => _shipSpecs(c),
+        EntityKind.commodity => _commoditySpecs(c),
+        EntityKind.location || EntityKind.blueprint => _lineFor(c),
+      };
+
   String _lineFor(LoreCandidate c) => switch (c.ref.kind) {
         EntityKind.item => _itemLine(c),
         EntityKind.ship => _shipLine(c),
@@ -1682,7 +1695,88 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         : '${_subject(c)} crafts ${_article(type)} ${type.toLowerCase()}.';
   }
 
+  // ---- "tell me about it": one short line ---------------------------------
+  //
+  // What it is, who makes it, what it stands out for. Every other stat is a
+  // follow-up away ("how much does it weigh?").
+
   String _itemLine(LoreCandidate c) {
+    final f = c.facts;
+    final type = f['class'] ?? (f['type'] == null ? 'item' : itemTypeNoun(f['type']!));
+    final phrase = [
+      if (f['size'] != null) 'size ${f['size']}',
+      if (f['grade'] != null) 'grade ${f['grade']}',
+      type,
+    ].join(' ');
+    final maker = f['manufacturer'] != null ? ' from ${f['manufacturer']}' : '';
+    return _withStat('${c.ref.name} is ${_article(phrase)} $phrase$maker', _itemStat(f));
+  }
+
+  /// The one stat a part is picked for; each kind of part has its own.
+  String? _itemStat(Map<String, String> f) {
+    // "545.6 DPS (278.9 sustained)": the burst is enough here.
+    if (f['dps']?.split(' (').first case final dps?) {
+      return dps.endsWith('DPS') ? dps : '$dps DPS';
+    }
+    if (f['missile damage'] case final v?) return '$v damage';
+    if (f['shield'] case final v?) return '$v of shields';
+    if (f['power output'] case final v?) return 'power output $v';
+    if (f['cooling rate'] case final v?) return 'cooling rate $v';
+    if (f['quantum speed'] case final v?) return '$v quantum speed';
+    if (f['damage reduction'] case final v?) return '$v damage reduction';
+    return null;
+  }
+
+  String _withStat(String sentence, String? stat) =>
+      stat == null ? '$sentence.' : '$sentence: $stat.';
+
+  static final _haulingRole = RegExp('freight|cargo|haul|transport|mining|salvage');
+
+  /// A role that already names a kind of craft ("light fighter"); the others
+  /// ("heavy freight", "racing") read with "ship" after them.
+  static final _roleIsNoun =
+      RegExp(r'(fighter|bomber|frigate|destroyer|corvette|ship|tank|carrier|interceptor|pathfinder)$');
+
+  String _shipLine(LoreCandidate c) {
+    final f = c.facts;
+    final role = f['role']?.toLowerCase();
+    final noun = role == null || _roleIsNoun.hasMatch(role)
+        ? role
+        : '$role ${role.startsWith('anti-') ? 'vehicle' : 'ship'}';
+    final roleText = noun != null ? '${_article(noun)} $noun' : 'a ship';
+    final maker = f['manufacturer'] != null ? ' from ${f['manufacturer']}' : '';
+    final cargo = f['cargo'] == null || f['cargo']!.startsWith('0 ') ? null : '${f['cargo']} of cargo';
+    final dps = f['dps']?.split(' (').first;
+    final guns = dps == null ? null : (dps.endsWith('DPS') ? dps : '$dps DPS');
+    final speed = f['speed'] == null ? null : 'speed ${f['speed']}';
+    final crew = f['crew'] == null ? null : 'a crew of ${f['crew']}';
+    final stat = role != null && _haulingRole.hasMatch(role)
+        ? cargo ?? crew
+        : role != null && role.contains('racing')
+            ? speed ?? crew
+            : guns ?? cargo ?? crew;
+    return _withStat('${c.ref.name} is $roleText$maker', stat);
+  }
+
+  String _commodityLine(LoreCandidate c) {
+    final f = c.facts;
+    final what = [?f['rarity']?.toLowerCase(), ?f['kind']].join(' ');
+    return what.isEmpty
+        ? '${c.ref.name} is a commodity.'
+        : '${c.ref.name} is ${_article(what)} $what commodity.';
+  }
+
+  String _locationLine(LoreCandidate c) {
+    final kind = c.facts['kind']?.replaceAll('_', ' ').replaceAll('landingzone', 'landing zone');
+    final about = c.facts['about'] ??
+        (kind != null ? '${c.ref.name} is ${_article(kind)} $kind.' : '${c.ref.name} is a place.');
+    final there = c.facts['there'];
+    return there == null ? about : '$about $there';
+  }
+
+  // ---- "what are its stats?": everything on file ---------------------------
+
+  String _itemSpecs(LoreCandidate c) {
     final f = c.facts;
     final type = f['class'] ?? (f['type'] == null ? 'item' : itemTypeNoun(f['type']!));
     final specs = [
@@ -1720,7 +1814,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     return sentence.toString();
   }
 
-  String _shipLine(LoreCandidate c) {
+  String _shipSpecs(LoreCandidate c) {
     final f = c.facts;
     final role = f['role'];
     final roleText = role != null ? '${_article(role)} ${role.toLowerCase()}' : 'a ship';
@@ -1747,7 +1841,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     return sentence.toString();
   }
 
-  String _commodityLine(LoreCandidate c) {
+  String _commoditySpecs(LoreCandidate c) {
     final f = c.facts;
     final kind = f['kind'];
     final sentence = StringBuffer(kind != null
@@ -1766,11 +1860,43 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     return sentence.toString();
   }
 
-  String _locationLine(LoreCandidate c) {
-    final kind = c.facts['kind']?.replaceAll('_', ' ');
-    return kind != null
-        ? '${c.ref.name} is ${_article(kind)} $kind.'
-        : '${c.ref.name} is a place.';
+  /// Where to get the one thing just described: the cheapest terminal, what
+  /// a commodity fetches and where it is mined, or else how one comes by it.
+  List<String> _shortWhere(LoreContext ctx, LoreCandidate c, List<String> used) {
+    ShopListing? best(PriceSide side) => ([
+          for (final l in ctx.listings)
+            if (l.priceOn(side) != null) l,
+        ]..sort(ShopListing.byPrice(side, highestFirst: side == PriceSide.sell)))
+        .firstOrNull;
+    String at(ShopListing l, PriceSide side) =>
+        'at ${_shopPlace(l, used)} for ${_aUec(l.priceOn(side)!)}';
+
+    final buy = best(PriceSide.buy);
+    switch (c.ref.kind) {
+      case EntityKind.item:
+        if (buy != null) return ['Sold ${at(buy, PriceSide.buy)}.'];
+        if (ctx.blueprints.isNotEmpty) return const ['You can craft it from a blueprint.'];
+        return [
+          if (ctx.stockOnShips.isNotEmpty) 'It comes standard on ${ctx.stockOnShips.first}.',
+        ];
+      case EntityKind.ship:
+        if (buy != null) return ['Sold ${at(buy, PriceSide.buy)}.'];
+        final rent = best(PriceSide.rent);
+        return [if (rent != null) 'Rent it ${at(rent, PriceSide.rent)}.'];
+      case EntityKind.commodity:
+        final sell = best(PriceSide.sell);
+        final site = ctx.mineSites.firstOrNull;
+        final mine = site == null ? null : _siteFrom(site, Nearness.sameSystem, used);
+        return [
+          if (sell != null)
+            'Sells for up to ${_aUec(sell.priceOn(PriceSide.sell)!)} at ${_shopPlace(sell, used)}.'
+          else if (buy != null)
+            'Sold ${at(buy, PriceSide.buy)}.',
+          if (mine != null) 'Best found at $mine.',
+        ];
+      case EntityKind.location || EntityKind.blueprint:
+        return const [];
+    }
   }
 
   /// "You can buy it at Teasa Spaceport in Lorville (4,650,340 aUEC)." — one
@@ -1848,7 +1974,10 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       return [passageCredit(ctx.passages.first)];
     }
     final ranked = ctx.frame.ranking?.attribute;
-    final places = ctx.frame.asksAboutPlaces ||
+    // A description of one thing names its best terminal and mine site too.
+    final described = ctx.candidates.length == 1 && ctx.frame.askedAbout.isEmpty;
+    final places = described ||
+        ctx.frame.asksAboutPlaces ||
         ranked == LoreAttribute.location ||
         ranked == LoreAttribute.price;
     return [

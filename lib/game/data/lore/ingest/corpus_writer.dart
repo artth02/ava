@@ -16,6 +16,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../../db/database.dart';
 import '../../db/universe_db_locator.dart';
 import '../../db/universe_open.dart';
+import '../../../domain/lore/place_guide.dart';
 import 'corpus_build.dart';
 import 'corpus_manifest.dart';
 import 'draft_rows.dart';
@@ -379,6 +380,7 @@ Future<CorpusBuildManifest> writeCorpusPart(
         UniversePart.online => {
             'textsAt': json['textsAt'] as String,
             'pricesAt': ?json['pricesAt'] as String?,
+            PlaceGuide.metaKey: ?json[PlaceGuide.metaKey] as String?,
             'attributionPrices': kUexAttribution,
             'attributionMining': kStrataAttribution,
             'imageAttribution': kImageAttribution,

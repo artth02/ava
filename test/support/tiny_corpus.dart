@@ -60,7 +60,7 @@ Map<String, dynamic> tinyGame({String gun = 'Panther Repeater', String version =
 
 /// What the online half adds: a terminal, a price, a belt only miners name,
 /// and one row for an item the game half doesn't have (another day's build).
-Map<String, dynamic> tinyOnline({String article = 'An article.', double price = 12500}) {
+Map<String, dynamic> tinyOnline({String article = 'An article.', double price = 12500, String? placeGuide}) {
   final draft = CorpusDraft(
     locations: const [
       LocationDraft(id: 'belt', name: 'Halo Belt', nameNorm: 'halo belt', kind: 'asteroid_belt', parentId: 'ST'),
@@ -77,6 +77,7 @@ Map<String, dynamic> tinyOnline({String article = 'An article.', double price = 
   return {
     'corpusVersion': kCorpusVersion, 'part': 'online', 'gameVersion': kTinyVersion,
     'builtAt': '2026-12-18T11:00:00Z', 'textsAt': '2026-12-01T00:00:00Z',
+    'placeGuide': ?placeGuide,
     ...onlinePartJson(draft, [
       ChunkDraft(
           kind: 'prose', title: 'Vanduul', body: article, sourceRef: 'galactapedia:1', license: kLicenseCigText),

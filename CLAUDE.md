@@ -458,6 +458,29 @@ trace dialog. **To extend it**: add the failing real question to
 `test/fixtures/lore_question_corpus.json`, run it against the real corpus
 (command above), then fix the lexicon/pipeline — not a one-off alias.
 
+**"Tell me about X" is one short line** (`_lineFor` in the template): what it
+is, maker, its standout stat, then one "where" for a single thing
+(`_shortWhere`: cheapest terminal, a commodity's best sale and mine site,
+else blueprint or the ship it comes on). Every other stat is a follow-up;
+"stats"/"specs" questions (`QuestionKind.stats`) get the full lines
+(`_specsFor`). **Places** have a hand-written guide,
+`assets/game/data/sc_places.json` (`PlaceGuide`,
+`lib/game/domain/lore/place_guide.dart`): a ~10-word line for the planets,
+moons, cities and belts of Stanton, Pyro and Nyx, other names ("Stanton I" is
+Hurston; "Pyro II" is Monox), places the data lacks (Delamar) and entries not
+counted as planets ("Green"). The repository adds what the data lists there
+(cities, moons, outposts, the three richest ores, what shops sell), and every
+numbered place is heard with a digit or a word ("Nyx 1", "Nyx one"). A new
+place in the game needs a new line; the real-corpus test fails when the guide
+names one the data dropped. **The lines travel with the prices**:
+`fetch_sources.dart --part online` checks the file and puts it in the online
+half's meta table (`PlaceGuide.metaKey`), so an edit merged to master reaches
+installed apps with the next daily price build, no release. The app reads the
+data's copy and uses its bundled one only when the data has none. No schema
+bump on purpose: an app only downloads its own format number, and an extra
+meta key is one older apps ignore. Unknown keys in the file must stay
+harmless to older parsers for the same reason.
+
 **Exploration: list questions** ("list me some blueprints", "what ships does
 Drake make?", "what can I mine in Pyro?", "blueprints that need Hadanite",
 "what moons does Hurston have?"). `QuestionParser` sets

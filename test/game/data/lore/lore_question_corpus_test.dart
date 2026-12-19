@@ -9,6 +9,7 @@ import 'package:ava/game/data/lore/drift_lore_repository.dart';
 import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
+import 'package:ava/game/domain/lore/place_guide.dart';
 import 'package:ava/game/domain/lore/question_parser.dart';
 import 'package:ava/game/domain/usecases/ask_lore.dart';
 import 'package:crypto/crypto.dart';
@@ -82,6 +83,40 @@ void main() {
       final db = await openUniverse(copyUniverse(real!, tmp));
       try {
         await _runCorpus(db, corpus.cast<Map<String, dynamic>>(), verbose: true);
+      } finally {
+        await db.close();
+      }
+    } finally {
+      tmp.deleteSync(recursive: true);
+    }
+  }, skip: skipReal, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('real corpus (AVA_LORE_DB): every place note is about a listed place', () async {
+    final tmp = Directory.systemTemp.createTempSync('ava_lore_places');
+    try {
+      final db = await openUniverse(copyUniverse(real!, tmp));
+      try {
+        final listed = {for (final l in await db.allLocations()) l.nameNorm};
+        final lost = [
+          for (final note in _places().notes)
+            if (!listed.contains(normalizeName(note.parent ?? note.name))) note.name,
+        ];
+        expect(lost, isEmpty, reason: 'sc_places.json names places the data no longer has');
+
+        // The fixture has no numbered planets: how they're said is checked here.
+        final repo = DriftLoreRepository(db, places: _places());
+        await repo.warmUp();
+        for (final (said, meant) in [
+          ('Nyx 1', 'Nyx I'),
+          ('Nyx one', 'Nyx I'),
+          ('Nyx', 'Nyx'),
+          ('Stanton 1', 'Hurston'),
+          ('Pyro 2', 'Monox'),
+          ('Delamar', 'Delamar'),
+        ]) {
+          expect(repo.resolveEntities('tell me about $said').firstOrNull?.ref.name, meant,
+              reason: said);
+        }
       } finally {
         await db.close();
       }
@@ -164,10 +199,14 @@ Future<void> _expectSameFromHalves(File whole, Directory dir, List<Map<String, d
   expect(hashes(), before, reason: 'reading must not change either file');
 }
 
+/// The place guide the app answers with.
+PlaceGuide _places() =>
+    PlaceGuide.fromJson(File('assets/game/data/sc_places.json').readAsStringSync());
+
 /// Returns the report: every question, what was understood and the answer.
 Future<String> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
     {required bool verbose}) async {
-  final repo = DriftLoreRepository(db);
+  final repo = DriftLoreRepository(db, places: _places());
   await repo.warmUp();
   final failures = <String>[];
   final report = StringBuffer();

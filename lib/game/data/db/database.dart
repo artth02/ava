@@ -603,6 +603,38 @@ class UniverseDatabase extends _$UniverseDatabase {
             'the corpus must be rebuilt, it is never migrated in place.'),
       );
 
+  /// The richest [limit] ores mined at a location, by name.
+  Future<List<String>> oresAt(String locationId, {required int limit}) async {
+    final rows = await customSelect(
+      'SELECT c.name AS name FROM mineable_sites m '
+      'JOIN commodities c ON c.id = m.commodity_id '
+      "WHERE m.location_id = ? AND m.method IN ('ship', 'roc', 'hand') "
+      'GROUP BY c.name ORDER BY MAX(m.yield_percent) DESC, c.name LIMIT ?',
+      variables: [Variable<String>(locationId), Variable<int>(limit)],
+    ).get();
+    return [for (final r in rows) r.read<String>('name')];
+  }
+
+  /// What the terminals of a location sell: "ships", "gear", "trade goods".
+  Future<List<String>> soldAt(String locationId) async {
+    final out = <String>[];
+    for (final (table, label) in const [
+      ('ships', 'ships'),
+      ('items', 'gear'),
+      ('commodities', 'trade goods'),
+    ]) {
+      final row = await customSelect(
+        'SELECT 1 AS found FROM shop_inventory i '
+        'JOIN shops s ON s.id = i.shop_id '
+        'JOIN $table t ON t.id = i.item_id '
+        'WHERE s.location_id = ? AND i.price_buy IS NOT NULL LIMIT 1',
+        variables: [Variable<String>(locationId)],
+      ).getSingleOrNull();
+      if (row != null) out.add(label);
+    }
+    return out;
+  }
+
   /// Every stored [Measure] for [ids] of one [kind], keyed by entity id.
   /// Throws on a row naming an unknown measure or holding both/neither value
   /// — a corrupt corpus fails loud instead of printing garbage.

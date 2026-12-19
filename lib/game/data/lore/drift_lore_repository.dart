@@ -8,6 +8,7 @@ import '../../../core/text/natural_join.dart';
 import '../../../core/text/normalize.dart';
 import '../../../core/trace/command_trace.dart';
 import '../../domain/lore/passage_relevance.dart';
+import '../../domain/lore/place_guide.dart';
 import '../../domain/lore/exploration.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../../domain/lore/question_parser.dart' show listHits;
@@ -138,10 +139,23 @@ String _rolePlural(String role) =>
     _countableRoleHeads.contains(role.split(' ').last) ? _plural(role) : '$role ships';
 
 class DriftLoreRepository implements LoreRepository {
-  DriftLoreRepository(this._db, {TextEmbedder? embedder}) : _embedder = embedder;
+  DriftLoreRepository(this._db,
+      {TextEmbedder? embedder, PlaceGuide places = const PlaceGuide.none()})
+      : _embedder = embedder,
+        _bundledGuide = places,
+        _guide = places;
 
   final UniverseDatabase _db;
   final TextEmbedder? _embedder;
+
+  /// The app's own copy of the place lines, for data that carries none.
+  final PlaceGuide _bundledGuide;
+  PlaceGuide _guide;
+
+  /// The guide's line by location id, and the locations another one stands
+  /// for ("Pyro II" is Monox).
+  final Map<String, String> _placeLines = {};
+  final Set<String> _replacedPlaces = {};
 
   EntityIndex? _entityIndex;
   ChunkVectors? _vectors;
@@ -155,11 +169,63 @@ class DriftLoreRepository implements LoreRepository {
   Future<void> warmUp() async {
     if (_entityIndex != null) return;
     final names = await _db.allEntityNames();
-    _entityIndex = EntityIndex.build(names);
-    _vectors = await ChunkVectors.load(_db.streamChunkVectors());
     final locations = await _db.allLocations();
     _locationsById = {for (final l in locations) l.id: l};
+    // The lines the data carries are newer than the ones this app came with.
+    final stored = (await _db.corpusMeta())[PlaceGuide.metaKey];
+    _guide = stored == null ? _bundledGuide : PlaceGuide.fromJson(stored);
+    _entityIndex = EntityIndex.build(_withPlaceNames(names));
+    _vectors = await ChunkVectors.load(_db.streamChunkVectors());
 
+  }
+
+  /// [names] with what the place guide adds: the places the data doesn't
+  /// list, their other names, and numbered places said with a digit or a
+  /// word ("Nyx 1", "Nyx one").
+  List<EntityName> _withPlaceNames(List<EntityName> names) {
+    final byName = {for (final l in _locationsById.values) l.nameNorm: l};
+    final extra = <EntityName>[];
+    EntityName said(Location l, String nameNorm) => EntityName(
+        id: l.id, name: l.name, nameNorm: nameNorm, kind: EntityKind.location.name, fuzzy: false);
+
+    for (final note in _guide.notes) {
+      final norm = normalizeName(note.name);
+      var place = byName[norm];
+      if (place == null) {
+        // A place of the guide's own; one the data merely lacks today
+        // (a partial database) is left alone.
+        final parent = note.parent == null ? null : byName[normalizeName(note.parent!)];
+        if (parent == null) continue;
+        place = Location(
+            id: 'guide:$norm',
+            name: note.name,
+            nameNorm: norm,
+            kind: note.kind!,
+            parentId: parent.id);
+        _locationsById[place.id] = place;
+        byName[norm] = place;
+        extra.add(EntityName(
+            id: place.id, name: place.name, nameNorm: norm, kind: EntityKind.location.name));
+      }
+      _placeLines[place.id] = note.line;
+      for (final alias in note.aliases.map(normalizeName)) {
+        final other = byName[alias];
+        if (other != null) _replacedPlaces.add(other.id);
+        extra.add(said(place, alias));
+        extra.addAll([for (final form in numberedForms(alias)) said(place, form)]);
+      }
+    }
+    final aliased = {for (final e in extra) e.nameNorm};
+    for (final l in _locationsById.values) {
+      for (final form in numberedForms(l.nameNorm)) {
+        if (!aliased.contains(form)) extra.add(said(l, form));
+      }
+    }
+    return [
+      for (final n in names)
+        if (n.kind != EntityKind.location.name || !_replacedPlaces.contains(n.id)) n,
+      ...extra,
+    ];
   }
 
   @override
@@ -864,8 +930,7 @@ class DriftLoreRepository implements LoreRepository {
         final commodities = await _db.commoditiesByIds([topHit.ref.id]);
         return _commodityCandidates(commodities);
       case EntityKind.location:
-        final locations = await _db.locationsByIds([topHit.ref.id]);
-        return _locationCandidates(locations);
+        return _locationCandidates([?_locationsById[topHit.ref.id]]);
       case EntityKind.blueprint:
         return _blueprintCandidates(await _db.blueprintsByIds([topHit.ref.id]));
     }
@@ -1034,13 +1099,57 @@ class DriftLoreRepository implements LoreRepository {
     ];
   }
 
-  List<LoreCandidate> _locationCandidates(List<Location> rows) => [
+  Future<List<LoreCandidate>> _locationCandidates(List<Location> rows) async => [
         for (final l in rows)
           LoreCandidate(
             ref: EntityRef(kind: EntityKind.location, id: l.id, name: l.name),
-            facts: {'name': l.name, 'kind': l.kind},
+            facts: {
+              'name': l.name,
+              'kind': l.kind,
+              'about': ?_placeLines[l.id],
+              'there': ?await _whatIsThere(l),
+            },
           ),
       ];
+
+  /// What a pilot finds at [place], from the game data: "It has Lorville and
+  /// 4 moons. You can mine Aphorite, Tin and Aluminum there." Null when the
+  /// data lists nothing.
+  Future<String?> _whatIsThere(Location place) async {
+    final inside = [
+      for (final l in _locationsById.values)
+        if (l.parentId == place.id &&
+            !_replacedPlaces.contains(l.id) &&
+            !_guide.uncounted.contains(l.nameNorm))
+          l,
+    ];
+    int count(String kind) => inside.where((l) => l.kind == kind).length;
+    String? counted(int n, String noun) => n == 0 ? null : '$n $noun${n == 1 ? '' : 's'}';
+
+    final has = <String>[
+      ...switch (place.kind) {
+        'system' => [
+            ?counted(count('planet'), 'planet'),
+            ?counted(count('asteroid_belt'), 'asteroid belt'),
+          ],
+        'planet' => [
+            for (final l in inside)
+              if (l.kind == 'landingzone') l.name,
+            ?counted(count('moon'), 'moon'),
+          ],
+        'moon' => [?counted(count('outpost'), 'outpost')],
+        _ => const <String>[],
+      },
+    ];
+    final ores = await _db.oresAt(place.id, limit: 3);
+    final sold = await _db.soldAt(place.id);
+    final sentences = [
+      if (has.isNotEmpty) 'It has ${naturalJoin(has)}.',
+      if (ores.isNotEmpty) 'You can mine ${naturalJoin(ores)} there.',
+      if (sold.isNotEmpty) 'Shops there sell ${naturalJoin(sold)}.',
+    ];
+    return sentences.isEmpty ? null : sentences.join(' ');
+  }
 
   Future<Map<String, String>> _manufacturerNames(Set<String> ids) async {
     if (ids.isEmpty) return const {};
