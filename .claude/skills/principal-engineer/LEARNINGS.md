@@ -14,6 +14,7 @@ entry: `- YYYY-MM-DD — <rule>. Why: <trigger>.`
 - 2026-12-17 — Edit project files with the Edit tool, never PowerShell `Set-Content`: on Windows PowerShell 5.1 `-Encoding utf8` writes a BOM. Why: a version bump that way put a BOM in `pubspec.yaml`.
 - 2026-12-17 — Before recommending a change to a pipeline, confirm from the code which path actually runs; don't infer behaviour from CLAUDE.md prose. Why: a TTS plan assumed lore answers were spoken; they aren't.
 - 2026-12-18 — Read a build's own log before saying it passed; a wrapper script or a background task's "exit code 0" only says the wrapper ended. Why: a crashed quality gate was reported as passed.
+- 2026-12-19 — Before calling a CI failure a glitch, check every value in its error line against what it should be, and say what is unproven. Why: "channel: live" named the cause of the failed `corpus-game` run and was read past; the re-run failed the same way.
 
 ## Project & toolchain facts
 - 2026-12-17 — Use Flutter 3.47.4 (the `FLUTTER_VERSION` pinned in `.github/workflows/*.yml`), installed at `C:\src\flutter`. Why: matching CI avoids version drift; a fresh machine had no Flutter.
@@ -24,3 +25,4 @@ entry: `- YYYY-MM-DD — <rule>. Why: <trigger>.`
 - 2026-12-18 — Read CI with `"C:\Program Files\GitHub CLI\gh.exe"` (signed in as artth02, not on PATH in older shells); a stopped corpus run keeps `questions.txt` in its `corpus-report` artifact. Why: the log only says "the question corpus fails".
 - 2026-12-18 — When running test groups in parallel, give `test/core` its own `flutter test` with a `timeout`, apart from `test/domain` and `test/tool`. Why: the three in one run, beside two other test runs, hung twice after `voice_listener_test` (cause unknown; run apart they passed every time).
 - 2026-12-18 — In a `dart run` tool, start every child `dart run` before opening a database: once `sqlite3.dll` is loaded, the child can't replace it in `.dart_tool` and dies with "Cannot delete file". Same for two `flutter test` runs at once when one opens the real database: run them one after the other. Why: the corpus gate crashed on its first real run.
+- 2026-12-19 — Never name a workflow-level env variable `CHANNEL` (or another name a called action's script may read): `subosito/flutter-action` takes its own channel from it. A new workflow isn't proven until it has run on GitHub. Why: `corpus-game.yml` asked for Flutter's "live" channel and could never start.
