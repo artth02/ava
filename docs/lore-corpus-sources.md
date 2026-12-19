@@ -449,6 +449,11 @@ matches. A passing build becomes the last good one.
   is open, the same version at the same commit isn't built again. Close it once
   the cause is fixed, or run `corpus-game.yml` by hand. Any other failure opens
   an issue too, and the next day tries again; what was fetched is reused.
+- **An older game version than the published one is refused**
+  (`refuseOlderGame`): the newest build is what everybody gets. A version typed
+  in stops before the wiki is asked for anything; what was built is checked
+  again before publishing. `allow_older` goes back on purpose; the next daily
+  run builds the newest version again, so turn `CORPUS_AUTO` off as well.
 - **A commit under 12 hours old waits**, so the API has time to catch up.
 - **A correction waits until the published build is a week old**
   (`kCorrectionInterval`); a new version doesn't.

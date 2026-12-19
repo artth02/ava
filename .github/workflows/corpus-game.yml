@@ -31,6 +31,10 @@ on:
         description: Tables a patch really shrank past their limit (items,ships), or game_ids
         type: string
         default: ''
+      allow_older:
+        description: Publish it even if it is older than the published game version (everybody gets it)
+        type: boolean
+        default: false
       fresh:
         description: Ask the wiki for everything again, even what an earlier run fetched
         type: boolean
@@ -53,6 +57,7 @@ env:
   GAME_VERSION: ${{ inputs.game_version }}
   SOURCE_REVISION: ${{ inputs.source_revision }}
   ACCEPT_SHRINK: ${{ inputs.accept_shrink }}
+  ALLOW_OLDER: ${{ inputs.allow_older }}
 
 jobs:
   build:
@@ -72,7 +77,9 @@ jobs:
       - id: last
         name: The last published build
         shell: bash
-        run: dart run tool/lore/fetch_published.dart --for game --channel "$DATA_CHANNEL"
+        run: |
+          dart run tool/lore/fetch_published.dart --for game --channel "$DATA_CHANNEL" \
+            --game-version "$GAME_VERSION" --allow-older "$ALLOW_OLDER"
 
       # The wiki's answers for one version at one commit don't change, so a run
       # that stopped after fetching is repeated without asking for them twice.
@@ -110,7 +117,7 @@ jobs:
         shell: bash
         env:
           PART: ${{ steps.last.outputs.part }}
-        run: dart run tool/lore/publish_corpus.dart --part "$PART" --channel "$DATA_CHANNEL"
+        run: dart run tool/lore/publish_corpus.dart --part "$PART" --channel "$DATA_CHANNEL" --allow-older "$ALLOW_OLDER"
 
       - name: Keep the report
         if: always()

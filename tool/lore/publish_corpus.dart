@@ -2,11 +2,12 @@
 /// GitHub Release named by its build id, then deletes builds past the last
 /// ten of each part and channel (`corpus_releases.dart`).
 ///
-///   dart run tool/lore/publish_corpus.dart --part game|online|both [--channel live] [--dir build/corpus]
+///   dart run tool/lore/publish_corpus.dart --part game|online|both [--channel live] [--dir build/corpus] [--allow-older true]
 ///
-/// An online half that says the same as the last one isn't published. Starts
-/// the workflows that follow: the site, and after a LIVE game half the prices
-/// matched to it.
+/// A game half older than the published one isn't published, unless
+/// `--allow-older true`. An online half that says the same as the last one isn't
+/// published. Starts the workflows that follow: the site, and after a LIVE game
+/// half the prices matched to it.
 library;
 
 import 'dart:io';
@@ -34,6 +35,11 @@ Future<void> main(List<String> args) async {
   }
 
   final github = GitHub();
+  if (parts.contains(UniversePart.game) && option(args, '--allow-older') != 'true') {
+    final manifest = CorpusBuildManifest.parse(
+        File(PartFiles(dir, UniversePart.game, channel: channel).manifest).readAsStringSync());
+    refuseOlderGame(await github.releaseTags(), channel: channel, gameVersion: manifest.gameVersion);
+  }
   var published = false;
   for (final part in parts) {
     final files = PartFiles(dir, part, channel: channel);

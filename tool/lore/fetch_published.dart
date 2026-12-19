@@ -1,9 +1,11 @@
 /// Downloads published builds into a build folder, ready to build on.
 ///
-///   dart run tool/lore/fetch_published.dart --for game [--channel live] [--dir build/corpus]
+///   dart run tool/lore/fetch_published.dart --for game [--channel live] [--dir build/corpus] [--game-version v] [--allow-older true]
 ///       the last build of that channel (embeddings to reuse, and what the gate
 ///       compares with) and the online half the questions need. Before any
-///       half was published: the last single-file build instead.
+///       half was published: the last single-file build instead. Stops when the
+///       version asked for is older than the published one (publish_corpus.dart
+///       would refuse it, after asking the wiki for all of it).
 ///   dart run tool/lore/fetch_published.dart --for online
 ///       the LIVE game half and its seed, and the last online half.
 ///   dart run tool/lore/fetch_published.dart --for app
@@ -51,6 +53,9 @@ Future<void> main(List<String> args) async {
 
   switch (option(args, '--for')) {
     case 'game':
+      if (option(args, '--game-version') case final version? when option(args, '--allow-older') != 'true') {
+        refuseOlderGame(tags, channel: channel, gameVersion: version);
+      }
       if (game != null) {
         final checks = ['sim.json', 'ids-$channel.json'];
         await getGame(checks);

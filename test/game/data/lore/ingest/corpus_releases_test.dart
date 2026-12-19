@@ -51,6 +51,35 @@ void main() {
     expect(newestSingleFile(tags), 'corpus-4.10.3-LIVE.13165946-20261219-0146');
   });
 
+  test('a game version is older by patch, then by build number', () {
+    for (final (a, b, older) in const [
+      ('4.9.5-LIVE.12000000', '4.10.0-LIVE.12100000', true),
+      ('4.10.2-LIVE.12881860', '4.10.3-LIVE.13165946', true),
+      ('4.10.3-LIVE.13165946', '4.10.2-LIVE.12881860', false),
+      ('4.10.3-LIVE.13165945', '4.10.3-LIVE.13165946', true),
+      ('4.10.3-LIVE.13165946', '4.10.3-LIVE.13165946', false),
+      // A higher build number doesn't make an older patch newer.
+      ('4.10.2-LIVE.19999999', '4.10.3-LIVE.13165946', true),
+      ('4.10', '4.10.1-LIVE.12660092', true),
+      ('4.10.3', '4.10.3-LIVE.13165946', false),
+    ]) {
+      expect(isOlderGameVersion(a, b), older, reason: '$a before $b');
+    }
+    expect(() => isOlderGameVersion('newest', '4.10.3'), throwsFormatException);
+  });
+
+  test('a game half older than the one published last in its channel is refused', () {
+    void check(String version, {String channel = 'live', Iterable<String> among = tags}) =>
+        refuseOlderGame(among, channel: channel, gameVersion: version);
+    expect(() => check('4.10.3-LIVE.13165946'), throwsA(isA<StateError>().having(
+        (e) => e.message, 'message', allOf(contains('4.10.4-LIVE.13500000'), contains('allow_older')))));
+    check('4.10.4-LIVE.13500000');
+    check('4.11.0-LIVE.13900000');
+    check('4.10.3-LIVE.13165946', among: const ['corpus-4.10.4-LIVE.13500000-20261219-0146']);
+    expect(() => check('4.10.4-PTU.13500000', channel: 'ptu'), throwsStateError);
+    check('5.0.0-PTU.13441760', channel: 'ptu');
+  });
+
   test('the last ten stay, and so does the newest of the format before', () {
     final builds = [for (var d = 28; d > 14; d--) _build(UniversePart.online, d, schema: d > 16 ? 2 : 1)];
     expect(releasesToDelete(builds), ['online-20261218-0605', 'online-20261217-0605', 'online-20261215-0605'],

@@ -17,6 +17,23 @@ import '../../db/universe_part.dart';
 /// before the first "-" is the patch ("4.10.1").
 final _gameVersion = RegExp(r'^\d+\.\d+(?:\.\d+)?(?:-[A-Za-z]+(?:\.\d+)?)?$');
 
+/// Whether [version] came out before [than]: by patch, then by build number.
+/// Two builds of one patch are only told apart when both name their number.
+bool isOlderGameVersion(String version, String than) {
+  List<int> numbers(String v) {
+    if (!_gameVersion.hasMatch(v)) throw FormatException('not a game version', v);
+    final [patch, ...build] = v.split('-');
+    final parts = [for (final n in patch.split('.')) int.parse(n)];
+    return [...parts, if (parts.length < 3) 0, ?int.tryParse(build.join().split('.').last)];
+  }
+
+  final a = numbers(version), b = numbers(than);
+  for (var i = 0; i < a.length && i < b.length; i++) {
+    if (a[i] != b[i]) return a[i] < b[i];
+  }
+  return false;
+}
+
 /// Throws unless every one of [records] (the [what] page's rows) says it is
 /// from [gameVersion]: a page that ignored the version it was asked for would
 /// quietly mix two game versions in one build.

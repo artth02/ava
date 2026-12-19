@@ -22,7 +22,7 @@ final _onlineTag = RegExp(r'^online-(\d{8}-\d{4})$');
 
 /// One published build, as its tag names it.
 class CorpusRelease {
-  const CorpusRelease._(this.tag, this.part, this.channel, this.stamp);
+  const CorpusRelease._(this.tag, this.part, this.channel, this.gameVersion, this.stamp);
 
   final String tag;
   final UniversePart part;
@@ -30,16 +30,19 @@ class CorpusRelease {
   /// A game half's channel; null for the online half.
   final String? channel;
 
+  /// The game version a game half holds; null for the online half.
+  final String? gameVersion;
+
   /// When it was built, "yyyymmdd-hhmm" UTC: sorts by age.
   final String stamp;
 
   /// Null for any other release: an app version, or a single-file `corpus-…`.
   static CorpusRelease? parse(String tag) {
     if (_gameTag.firstMatch(tag) case final m?) {
-      return CorpusRelease._(tag, UniversePart.game, m.group(1), m.group(3)!);
+      return CorpusRelease._(tag, UniversePart.game, m.group(1), m.group(2), m.group(3)!);
     }
     if (_onlineTag.firstMatch(tag) case final m?) {
-      return CorpusRelease._(tag, UniversePart.online, null, m.group(1)!);
+      return CorpusRelease._(tag, UniversePart.online, null, null, m.group(1)!);
     }
     return null;
   }
@@ -54,6 +57,15 @@ List<CorpusRelease> releasesOf(Iterable<String> tags, UniversePart part, {String
     for (final t in tags)
       if (CorpusRelease.parse(t) case final r? when r.part == part && r.channel == channel) r,
   ]..sort((a, b) => b.stamp.compareTo(a.stamp));
+}
+
+/// Throws when [gameVersion] is older than what [channel] has published:
+/// the newest build is the one everybody gets, so it would take them back.
+void refuseOlderGame(Iterable<String> tags, {required String channel, required String gameVersion}) {
+  final last = releasesOf(tags, UniversePart.game, channel: channel).firstOrNull;
+  if (last == null || !isOlderGameVersion(gameVersion, last.gameVersion!)) return;
+  throw StateError('$gameVersion is older than ${last.gameVersion}, the $channel data published last '
+      '(${last.tag}). To go back to it anyway, run corpus-game with "allow_older" ticked.');
 }
 
 /// The newest single-file build, from before the halves were published.

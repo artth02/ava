@@ -407,7 +407,8 @@ An empty channel is simply skipped. **The day PTU data appears, it is built
 with no change by anyone.**
 
 **`corpus-game.yml`**: Windows. Inputs `channel`, `game_version`,
-`source_revision`, `ref`, `accept_shrink`. Fetch, build (reusing the last
+`source_revision`, `ref`, `accept_shrink`, `allow_older` (an older version
+than the published one is refused without it), `fresh`. Fetch, build (reusing the last
 build's embeddings), gate, publish as
 `game-live-4.10.3-LIVE.13165946-<yyyymmdd-hhmm>`. A stop opens an issue with
 the report, as today.
