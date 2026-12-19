@@ -62,6 +62,12 @@ enum ListFacet {
 /// how many blueprints a mission awards, how many products a maker has, and
 /// a commodity's best yield under a place ([yieldKey]).
 const kSortSellPrice = 'sellPrice';
+
+/// The cheapest terminal price to buy or rent a thing, and its rarity's
+/// place in `kRarityOrder`: what a ranking sorts on.
+const kSortBuyPrice = 'buyPrice';
+const kSortRentPrice = 'rentPrice';
+const kSortRarity = 'rarityRank';
 const kSortBlueprints = 'blueprints';
 const kSortProducts = 'products';
 String yieldKey(String placeId) => 'yield@$placeId';
@@ -651,6 +657,8 @@ const kListFillerWords = {
   'like', 'please', 'some', 'any', 'all', 'every', 'few', 'couple', 'several', 'many', 'more',
   'other', 'else', 'kind', 'type', 'sort', 'example', 'exist', 'available', 'currently', 'now',
   'game', 'verse', 'thing', 'stuff', 'one', 'ones', 'get', 'got', 'have', 'has', 'make', 'build',
+  'ever', 'overall', 'actually', 'exactly', 'today', 'say', 'think', 'recommend', 'suggest',
+  'pick', 'choose', 'called', 'own', 'fly', 'flying', 'hold', 'money',
   'produce', 'manufacture', 'mine', 'harvest', 'collect', 'gather', 'buy', 'purchase', 'sell',
   'craft', 'drop', 'award', 'reward', 'need', 'use', 'require', 'take', 'made', 'come',
   'about', 'into', 'up', 'out', 'here', 'this', 'these', 'those', 'be', 'been', 'being', 'also',

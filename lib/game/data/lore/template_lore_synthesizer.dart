@@ -234,7 +234,8 @@ String _predicate(LoreAttribute attr, String value) => switch (attr) {
       LoreAttribute.carryCapacity => 'carries $value',
       LoreAttribute.weaponModifiers => 'changes $value',
       LoreAttribute.zoom => 'zooms $value',
-      LoreAttribute.size => 'is size $value',
+      // A part's size is a class ("size 3"), a ship's its dimensions.
+      LoreAttribute.size => value.endsWith(' high') ? 'is $value' : 'is size $value',
       LoreAttribute.grade => 'is grade $value',
       LoreAttribute.manufacturer => 'is made by $value',
       LoreAttribute.role => 'is ${_article(value)} ${value.toLowerCase()}',
@@ -676,7 +677,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   _Body? _ranked(LoreContext ctx, Ranking r) {
     final used = <String>[];
     final subject = ctx.candidates.firstOrNull;
-    switch (r.attribute) {
+    switch (r.byPlace ? r.attribute : null) {
       case LoreAttribute.location:
         if (subject == null || ctx.mineSites.isEmpty) return null;
         if (r.level == PlaceLevel.system) return _systemsToMine(ctx.mineSites, subject, r, used);
@@ -721,10 +722,16 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
         };
         return (text: '$heading ${subject.ref.name}: ${naturalJoin(shown)}.', hedged: false, used: used);
       default:
+        // A ranking of things has its stat: named, or filled in by the
+        // repository.
+        final attribute = r.attribute!;
+        final label = attribute == LoreAttribute.price ? '${r.side!.name} price' : attribute.label;
+        final note =
+            ctx.unmatched.isEmpty ? '' : 'I don\'t know "${ctx.unmatched.join(' ')}". ';
         final scope = ctx.rankScope;
         if (ctx.candidates.isEmpty) {
           return (
-            text: "I don't have ${r.attribute.label} data${scope == null ? '' : ' for $scope'}.",
+            text: "${note}I don't have $label data${scope == null ? '' : ' for $scope'}.",
             hedged: true,
             used: used,
           );
@@ -734,11 +741,18 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
             c.rankValue == null ? c.ref.name : '${c.ref.name} (${c.rankValue})',
         ];
         used.addAll(ctx.candidates.map((c) => c.rankValue).whereType<String>());
-        final word = switch (r.word) { 'best' => 'highest', 'worst' => 'lowest', final w => w };
-        final heading = r.implied
-            ? '${_capitalize(r.word)} ${scope ?? 'matches'}'
-            : '${_capitalize(scope ?? 'top matches')} with the $word ${r.attribute.label}';
-        return (text: '$heading: ${naturalJoin(shown)}.', hedged: false, used: used);
+        final word = switch (r.word) {
+          'best' || 'strongest' || 'most powerful' => 'highest',
+          'worst' || 'weakest' => 'lowest',
+          final w => w,
+        };
+        final heading = r.assumed
+            // The stat wasn't said, so it's named: "Biggest ships by length".
+            ? '${_capitalize(r.word)} ${scope ?? 'matches'} by $label'
+            : r.implied
+                ? '${_capitalize(r.word)} ${scope ?? 'matches'}'
+                : '${_capitalize(scope ?? 'top matches')} with the $word $label';
+        return (text: '$note$heading: ${naturalJoin(shown)}.', hedged: note.isNotEmpty, used: used);
     }
   }
 
@@ -1185,6 +1199,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       (LoreAttribute.boostSpeed, true), (LoreAttribute.dps, true), (LoreAttribute.shield, true),
       (LoreAttribute.hull, true), (LoreAttribute.armor, true), (LoreAttribute.cargo, true),
       (LoreAttribute.crew, false), (LoreAttribute.quantumRange, true), (LoreAttribute.mass, false),
+      (LoreAttribute.length, false),
     ],
     EntityKind.item: [
       (LoreAttribute.role, false), (LoreAttribute.manufacturer, false), (LoreAttribute.size, false),
@@ -1239,6 +1254,11 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   /// prints it ("1,236 m/s"); null when it has none.
   ({double number, String text})? _comparedValue(LoreAttribute attr, LoreCandidate c) {
     final measure = attr.rankMeasure;
+    if (attr == LoreAttribute.rarity) {
+      final text = attr.valueIn(c.facts);
+      final rank = text == null ? -1 : kRarityOrder.indexOf(text.toLowerCase());
+      return rank < 0 ? null : (number: rank.toDouble(), text: text!.toLowerCase());
+    }
     if (measure == null) {
       final n = double.tryParse(attr.valueIn(c.facts) ?? '');
       return n == null ? null : (number: n, text: '${attr.label} ${attr.valueIn(c.facts)}');
@@ -1256,7 +1276,15 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
   /// guessed past.
   _Body _compared(List<LoreCandidate> cs, Comparison comparison) {
     final used = <String>[];
-    final attr = comparison.attribute;
+    var attr = comparison.attribute;
+    var comparative = comparison.word;
+    // "Which is bigger" of two ships: their length, or their mass in game
+    // data that has no lengths.
+    if (attr == LoreAttribute.size && cs.first.ref.kind == EntityKind.ship) {
+      final long = cs.any((c) => c.measures.containsKey(Measure.length));
+      attr = long ? LoreAttribute.length : LoreAttribute.mass;
+      if (!long) comparative = null;
+    }
     if (attr == null) {
       final parts = <String>[];
       for (final a in _comparedStats[cs.first.ref.kind] ?? const <LoreAttribute>[]) {
@@ -1296,8 +1324,8 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       sentence = '${comparison.yesNo ? 'No, they' : 'They'} have the same ${attr.label}: ${best.v.text}.';
     } else {
       final against = naturalJoin([for (final r in rest) '${r.v.text} for ${_objectName(r.c)}']);
-      final verb = comparison.word != null && !_superlativeWord(comparison.word!)
-          ? 'is ${comparison.word}'
+      final verb = comparative != null && !_superlativeWord(comparative)
+          ? 'is $comparative'
           : 'has the ${comparison.order == RankOrder.highest ? 'higher' : 'lower'} ${attr.label}';
       final said = '$verb: ${best.v.text}, against $against.';
       sentence = comparison.yesNo

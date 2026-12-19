@@ -493,19 +493,26 @@ the same list (`ListNarrowed`), anything else drops it. A spoken list
 question counts as naming game data, so it's answered without the call word
 (`isListRequest`), and "more" within the conversation window too.
 
-**Rankings** ("fastest light fighter", "heaviest size 3 laser repeater",
-"best place to mine iron", "where to sell Agricium for the most"):
-`QuestionParser` turns a superlative into `QuestionFrame.ranking` — one that
-names its attribute ("fastest" → speed) or a generic one that takes it from
-the question ("most cargo"); none for a specific named item/ship (that asks
-for its value). `Ranking.scopeWords` is what's left once entity names,
-attribute phrases and filler are gone; `DriftLoreRepository` resolves it
-against the corpus (family hit + size slot, then a ship role from
-`Ships.role`, split on "/", then a head noun like "fighter", then a kind
-noun like "ship") and sorts `EntityAttributes` on the attribute's
-`rankMeasure`; place rankings reorder mine sites (yield) or listings (buy or
-sell price, one entry per place). `LoreSession` always answers a ranking,
-never asks "which size?". `EntityIndex` matches exact names in a first pass
+**Rankings** ("fastest Drake ship", "biggest ship", "cheapest light fighter",
+"best place to mine iron"): `QuestionParser` turns a superlative into
+`QuestionFrame.ranking`. It ranks either **places** (`Ranking.byPlace`: mine
+sites by yield, or the listings of one named thing by price) or a **set of
+things** by one stat. The stat is named by the superlative ("fastest" →
+speed) or the question ("most cargo"); "best", "strongest", "most powerful",
+"biggest" and their like may name none (`attribute` null), and the repository
+takes the set's main one and names it ("Best fighters by DPS"): a ship's DPS,
+a hauler's or miner's cargo, a racer's speed, its length for "biggest" (mass
+in game data without lengths), a part's `kItemKeyMeasure`, armor's damage
+reduction, a commodity's sell price. "Cheapest"/"most valuable" over a set
+rank terminal prices (`kSortBuyPrice`…), "rarest" rarity. A superlative with
+no stat and no kind ("the best way to…"), one that needs a stat ("most
+popular ship"), or one naming a single thing ("is the Gladius the fastest")
+ranks nothing. **The set is filtered exactly as a list question's**
+(`Ranking.scopeWords` → `_listQuery` over the `ExplorationIndex`: maker,
+role, category, family, size, grade), and words that named nothing are said
+("I don't know "zorg"."), never dropped silently. `LoreSession` always
+answers a ranking, never asks "which size?". "Which is bigger, A or B" sets
+two ships side by side by length. `EntityIndex` matches exact names in a first pass
 and fuzzy ones only over leftover words whose window doesn't start or end
 on filler or a generic noun ("ship" once fuzzy-matched the Shiv) or is only
 stat vocabulary ("range" once matched the Ranger); its widest window is the
@@ -548,7 +555,13 @@ signature runs …") and an invite to name one; "Tell me about the Hornet"
 lists the variants. A real name always beats a group ("gladius" is the
 Gladius). A name a ship and a part share ("Eclipse", "Guardian", "Nova") is the ship, unless the part's type follows it ("Eclipse power plant") or it goes "on my …" (`_shipOrPart`). A stat that is also an entity's name ("armor", "hydrogen fuel" are
 commodities) is the stat when the question names something else
-(`QuestionParser`). `tool/lore/audit_corpus.dart` checks every entity's
+(`QuestionParser`). **Ordinary English is never a misspelt name**
+(`everyday_words.dart`): the fuzzy pass skips a single everyday word, and a
+longer window opening on a talk verb ("get rich"), since "make money" once
+answered about Maze; a name said right still matches. A word that means a
+whole sort of thing ("armor", "rifle", `_categoryWords`) means an item
+literally named that only with its type after it ("the ARMOR shield").
+`tool/lore/audit_corpus.dart` checks every entity's
 spoken forms against the real index.
 
 **Routing lives in `CommandRunner` (`app_providers.dart`), not a separate

@@ -174,7 +174,7 @@ class AskLore {
     // iron", "and aluminum?"); a measure ranking or a comparison asked about
     // one thing is that thing's value.
     final ranking = last.ranking;
-    final placeRanking = ranking != null && ranking.attribute.rankMeasure == null;
+    final placeRanking = ranking != null && ranking.byPlace;
     return QuestionFrame(
       rawText: text,
       kind: last.kind,

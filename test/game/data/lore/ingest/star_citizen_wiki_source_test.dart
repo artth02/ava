@@ -203,6 +203,16 @@ void main() {
       expect(_measures(parsed.attributes)[Measure.mass], MeasureValue.number(55646));
     });
 
+    test('outer dimensions in metres; a zero is the API having none', () {
+      final sized = _measures(parseVehicle({
+        ..._fixture('gladius_vehicle.json'),
+        'dimension': {'length': 21, 'width': 17.5, 'height': 0},
+      }).attributes);
+      expect(sized[Measure.length], MeasureValue.number(21));
+      expect(sized[Measure.width], MeasureValue.number(17.5));
+      expect(sized[Measure.height], isNull);
+    });
+
     test('ports: every port with its path, parent, sizes, what fits and what it holds', () {
       final byPath = {for (final p in parsed.ports) p.path: p};
       final mount = byPath['hardpoint_gun_left_wing']!;

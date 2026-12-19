@@ -33,6 +33,17 @@ LoreReply _dummyReply() => const LoreReply(
     );
 
 void main() {
+  test('a ranking retrieval gave up on, with nothing found, is not found', () {
+    const frame = QuestionFrame(
+      rawText: "what's the fastest way to earn credits",
+      kind: QuestionKind.describe,
+      ranking: Ranking(LoreAttribute.speed, RankOrder.highest,
+          word: 'fastest', scopeWords: 'way earn credits'),
+    );
+    final ctx = LoreContext(frame: frame.copyWith(dropRanking: true));
+    expect(LoreSession().decide(frame, ctx), isA<NotFound>());
+  });
+
   group('decide: answering across variants', () {
     QuestionFrame asking(Set<LoreAttribute> attrs, {QuestionKind kind = QuestionKind.describe}) =>
         QuestionFrame(rawText: 'x', kind: kind, attributes: attrs);
