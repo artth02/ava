@@ -688,52 +688,6 @@ class UniverseDatabase extends _$UniverseDatabase {
     ];
   }
 
-  /// The [limit] entities with the highest (or lowest) [measure], ties by id
-  /// for a stable order — narrowed to one [kind] and/or the ids [within]
-  /// when given. [positiveOnly] drops zero/negative values (a lowest-speed
-  /// ranking shouldn't list parked ground vehicles at 0 m/s).
-  Future<List<({EntityKind kind, String id, double value})>> rankByMeasure(
-    Measure measure, {
-    required bool descending,
-    required int limit,
-    EntityKind? kind,
-    Iterable<String>? within,
-    bool positiveOnly = false,
-  }) async {
-    final query = select(entityAttributes)
-      ..where((t) {
-        var c = t.measure.equals(measure.name) & t.numValue.isNotNull();
-        if (kind != null) c = c & t.entityKind.equals(kind.name);
-        if (within != null) c = c & t.entityId.isIn(within);
-        if (positiveOnly) c = c & t.numValue.isBiggerThanValue(0);
-        // An unlisted ship part is simulator data, never a ranking's answer.
-        if (kind == null || kind == EntityKind.item) {
-          c = c &
-              (t.entityKind.equals(EntityKind.item.name).not() |
-                  t.entityId.isNotInQuery(selectOnly(items)
-                    ..addColumns([items.id])
-                    ..where(items.listed.equals(false))));
-        }
-        return c;
-      })
-      ..orderBy([
-        (t) => OrderingTerm(
-            expression: t.numValue, mode: descending ? OrderingMode.desc : OrderingMode.asc),
-        (t) => OrderingTerm.asc(t.entityId),
-      ])
-      ..limit(limit);
-    return [
-      for (final r in await query.get())
-        (kind: EntityKind.values.byName(r.entityKind), id: r.entityId, value: r.numValue!),
-    ];
-  }
-
-  /// Every ship's (id, role) — the role index ranking scopes resolve
-  /// "light fighter" against.
-  Future<List<({String id, String role})>> shipRoles() async => [
-        for (final s in await select(ships).get()) (id: s.id, role: s.role),
-      ];
-
   /// Ids of every item of one [ItemKind] (`weaponGun`, `missile`, …).
   Future<List<String>> itemIdsOfKind(String kind) async => [
         for (final i in await (select(items)

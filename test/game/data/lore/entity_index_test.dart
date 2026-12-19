@@ -394,6 +394,45 @@ void main() {
     });
   });
 
+  group('everyday words', () {
+    EntityName item(String id, String name, String family) => EntityName(
+        id: id, name: name, nameNorm: name.toLowerCase(), kind: 'item', family: family);
+    final names = EntityIndex.build([
+      item('armor', 'ARMOR', 'BASL:Shield:Shield'),
+      item('polar', 'Polar', 'AEGS:Cooler:Cooler'),
+      item('flood', 'Flood', 'ARCC:QuantumDrive:QDrive'),
+      item('starex', 'Star EX', 'ACOM:Cooler:Cooler'),
+      item('tea', 'Black Mountain Sujin Tea (Rich)', 'NONE:Drink:UNDEFINED'),
+      _entity(id: 'maze', name: 'Maze', nameNorm: 'maze', kind: 'commodity'),
+      _entity(id: 'gold', name: 'Gold', nameNorm: 'gold', kind: 'commodity'),
+    ]);
+
+    test('are never heard as a misspelt name', () {
+      for (final said in [
+        'what is the most popular ship',
+        'where can i buy food',
+        'how do i make money',
+        'the biggest cargo hold',
+        'the best starter ship',
+        'how do i get rich',
+      ]) {
+        expect(names.resolve(said), isEmpty, reason: said);
+      }
+    });
+
+    test('a category word is the category, not an item literally named it', () {
+      expect(names.resolve('what is the best armor'), isEmpty);
+      expect(names.resolve('what is the best armor shield').first.ref.id, 'armor');
+    });
+
+    test('a name said right still matches', () {
+      expect(names.resolve('tell me about the polar cooler').first.ref.id, 'polar');
+      expect(names.resolve('tell me about flood').first.ref.id, 'flood');
+      expect(names.resolve('how much is maze').first.ref.id, 'maze');
+      expect(names.resolve('where can i mine gold').first.ref.id, 'gold');
+    });
+  });
+
   test('respects the limit', () {
     final hits = index.resolve(
         'gladius panther repeater badger repeater quantainium levski', limit: 2);

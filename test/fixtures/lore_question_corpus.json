@@ -1,6 +1,20 @@
 {
   "_comment": "Real questions from live testing, run end to end (parser -> EntityIndex -> repository -> decide -> template) by test/game/data/lore/lore_question_corpus_test.dart: against a small fixture DB in every `flutter test`, and against the real corpus when AVA_LORE_DB points at a universe.sqlite. `about` = QuestionFrame.askedAbout labels; `contains`/`notContains` are checked against the reply text; `order` lists substrings that must appear in that order. Expectations are phrased so they hold for the fixture and the real corpus alike. `gap: true` = a known miss: reported, never fails; drop the flag once it passes.",
   "cases": [
+    { "ask": "What's the biggest ship?", "contains": ["Biggest ships by "], "notContains": ["I don't have", "Can't find"] },
+    { "ask": "Whats the biggest ship in the verse?", "contains": ["Biggest ships by "], "notContains": ["I don't have", "I don't know"] },
+    { "ask": "How big is the Gladius?", "contains": ["The Gladius is ", " m long", " m wide"], "notContains": ["I don't have", "is size"] },
+    { "ask": "How long is the Gladius?", "contains": ["The Gladius has a length of ", " m."], "notContains": ["I don't have"] },
+    { "ask": "Which is bigger, the Gladius or the Arrow?", "contains": ["Gladius", "against"], "notContains": ["I don't have"] },
+    { "ask": "What's the best light fighter?", "contains": ["Best light fighters by DPS: "], "notContains": ["I don't have"] },
+    { "ask": "What's the fastest Aegis ship?", "contains": ["Fastest Aegis Dynamics ships: "], "notContains": ["I don't have"] },
+    { "ask": "What's the cheapest light fighter?", "contains": ["Cheapest light fighters: ", " aUEC)"], "notContains": ["I don't have"] },
+    { "ask": "What's the fastest cargo ship?", "contains": ["freight ships: "], "notContains": ["Gladius", "Arrow"] },
+    { "ask": "What's the highest DPS size 3 gun?", "contains": ["Size 3 ship weapons with the highest DPS: "], "notContains": ["I don't have"] },
+    { "ask": "What's the strongest size 1 shield?", "contains": ["Size 1 shield generators with the highest shield: "], "notContains": ["I don't have", "Can't find"] },
+    { "ask": "What's the rarest ore?", "contains": ["Rarest ores: "], "notContains": ["I don't have", "Can't find"] },
+    { "ask": "What's the fastest medium fighter?", "contains": ["Fastest medium fighters: "], "notContains": ["I don't have"] },
+    { "ask": "What's the fastest Zorg ship?", "contains": ["I don't know \"zorg\". Fastest ships: "] },
     {
       "ask": "What's the damage reduction of the Palatino Core?",
       "about": ["damage reduction"],
@@ -529,6 +543,30 @@
       "then": [
         { "say": "what about in Nyx?", "contains": ["Keeger Belt"], "notContains": ["I don't have", "Nyx is"] }
       ]
+    },
+    {
+      "ask": "What's the best armor?",
+      "notContains": ["shield generator"]
+    },
+    {
+      "ask": "What's the most popular ship?",
+      "notContains": ["is a cooler"]
+    },
+    {
+      "ask": "Where can I buy food?",
+      "notContains": ["Clipper", "Flood"]
+    },
+    {
+      "ask": "How do I make money?",
+      "notContains": ["Maze"]
+    },
+    {
+      "ask": "What's the biggest cargo hold?",
+      "notContains": ["Gold"]
+    },
+    {
+      "ask": "What's the fastest way to earn credits?",
+      "notContains": ["Fastest ships"]
     }
   ]
 }

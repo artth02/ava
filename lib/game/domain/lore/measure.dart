@@ -7,6 +7,11 @@ library;
 
 enum Measure {
   mass(unit: 'kg'),
+
+  /// A ship's outer dimensions.
+  length(unit: 'm'),
+  width(unit: 'm'),
+  height(unit: 'm'),
   rateOfFire(unit: 'rpm'),
   range(unit: 'm'),
   dps(),
@@ -174,6 +179,9 @@ enum Measure {
   /// Holds [MeasureValue.text] ("Rare"), not a number.
   final bool isText;
 }
+
+/// The game's rarities, commonest first: what "rarest" ranks by.
+const kRarityOrder = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 
 /// One stored measurement: exactly one of [number] (finite) / [text]
 /// (non-empty) is set — enforced here, so no reader ever has to guess which.

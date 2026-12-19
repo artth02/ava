@@ -135,7 +135,10 @@ enum LoreAttribute {
       measures: [Measure.zoom, Measure.zoomMax]),
 
   // Identity columns (Items.size/grade/manufacturerId), not measures.
-  size('size', 'size', ['size', 'how big']),
+  size('size', 'size', ['size', 'how big', 'how large', 'how wide', 'how tall', 'dimensions']),
+
+  /// A ship's length. Its "size" says all three dimensions.
+  length('length', 'length', ['length'], measures: [Measure.length]),
   grade('grade', 'grade', ['grade']),
   manufacturer('manufacturer', 'manufacturer',
       ['manufacturer', 'made by', 'who makes', 'who built', 'maker', 'brand', 'who builds', 'which company', 'what company']),
@@ -190,6 +193,7 @@ enum LoreAttribute {
   Measure? get rankMeasure => switch (this) {
         speed => Measure.speedMax,
         crew => Measure.crewMax,
+        damageReduction => Measure.damageReduction,
         _ when measures.length == 1 && !measures.single.isText => measures.single,
         _ => null,
       };

@@ -97,6 +97,7 @@ const _notMakers = {'unknown', 'consumable', '987'};
 const _roleSynonyms = {
   'freighter': 'freight', 'hauler': 'freight', 'miner': 'mining', 'racer': 'racing',
   'salvager': 'salvage', 'explorer': 'exploration',
+  'cargo ship': 'freight', 'cargo hauler': 'freight',
 };
 
 Future<ExplorationIndex> loadExplorationIndex(UniverseDatabase db) async {
@@ -133,8 +134,13 @@ Future<ExplorationIndex> loadExplorationIndex(UniverseDatabase db) async {
   // ---- stats ----------------------------------------------------------------
   final numbers = <(String, String), Map<String, double>>{};
   for (final a in await db.select(db.entityAttributes).get()) {
-    final v = a.numValue;
-    if (v != null) (numbers[(a.entityKind, a.entityId)] ??= {})[a.measure] = v;
+    var key = a.measure;
+    var v = a.numValue;
+    if (key == Measure.rarity.name) {
+      final rank = kRarityOrder.indexOf((a.textValue ?? '').toLowerCase());
+      (key, v) = (kSortRarity, rank < 0 ? null : rank + 1.0);
+    }
+    if (v != null) (numbers[(a.entityKind, a.entityId)] ??= {})[key] = v;
   }
 
   // ---- makers -----------------------------------------------------------------
@@ -165,7 +171,12 @@ Future<ExplorationIndex> loadExplorationIndex(UniverseDatabase db) async {
   final soldAt = <String, Set<String>>{};
   final boughtAt = <String, Set<String>>{};
   final bestSell = <String, double>{};
+  final bestBuy = <String, double>{};
+  final bestRent = <String, double>{};
   for (final i in await db.select(db.shopInventory).get()) {
+    for (final (price, best) in [(i.priceBuy, bestBuy), (i.priceRent, bestRent)]) {
+      if (price != null && price > 0) best[i.itemId] = math.min(best[i.itemId] ?? price, price);
+    }
     final places = shopPlaces[i.shopId] ?? const {};
     if (i.priceBuy != null || i.priceRent != null) (soldAt[i.itemId] ??= {}).addAll(places);
     final sell = i.priceSell;
@@ -174,6 +185,12 @@ Future<ExplorationIndex> loadExplorationIndex(UniverseDatabase db) async {
       bestSell[i.itemId] = math.max(bestSell[i.itemId] ?? 0, sell);
     }
   }
+
+  Map<String, double> pricesOf(String id) => {
+        kSortBuyPrice: ?bestBuy[id],
+        kSortRentPrice: ?bestRent[id],
+        kSortSellPrice: ?bestSell[id],
+      };
 
   // ---- items ------------------------------------------------------------------
   final allItems = await db.select(db.items).get();
@@ -206,7 +223,7 @@ Future<ExplorationIndex> loadExplorationIndex(UniverseDatabase db) async {
         if (i.manufacturerId != null) ListFacet.maker: {i.manufacturerId!},
         ListFacet.soldAt: ?soldAt[i.id],
       },
-      sort: numbers[(EntityKind.item.name, i.id)] ?? const {},
+      sort: {...?numbers[(EntityKind.item.name, i.id)], ...pricesOf(i.id)},
     ));
   }
   for (final c in kListCategories) {
@@ -259,7 +276,7 @@ Future<ExplorationIndex> loadExplorationIndex(UniverseDatabase db) async {
         if (s.manufacturerId != null) ListFacet.maker: {s.manufacturerId!},
         ListFacet.soldAt: ?soldAt[s.id],
       },
-      sort: numbers[(EntityKind.ship.name, s.id)] ?? const {},
+      sort: {...?numbers[(EntityKind.ship.name, s.id)], ...pricesOf(s.id)},
     ));
   }
   // A kind noun is never a role: "Gun Ship" ends in "ship", and "Drake
@@ -326,8 +343,9 @@ Future<ExplorationIndex> loadExplorationIndex(UniverseDatabase db) async {
         ListFacet.boughtAt: ?boughtAt[c.id],
       },
       sort: {
+        ...?numbers[(EntityKind.commodity.name, c.id)],
         ...?yieldIn[c.id],
-        kSortSellPrice: ?bestSell[c.id],
+        ...pricesOf(c.id),
       },
     ));
   }

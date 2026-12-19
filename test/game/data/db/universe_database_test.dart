@@ -189,8 +189,6 @@ void main() {
       expect(names['jacket_black']!.fuzzy, isFalse);
       expect(names['gun_variant']!.fuzzy, isTrue); // a gun's variant is still gear
 
-      final heaviest = await db.rankByMeasure(Measure.mass, descending: true, limit: 10);
-      expect(heaviest.map((r) => r.id), isNot(contains('blade')));
       expect(await db.itemIdsOfKind('component'), isEmpty);
     });
 

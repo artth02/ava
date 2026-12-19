@@ -112,11 +112,15 @@ const int kMaxRanked = 3;
 /// is paid ([sell]) or pays to rent a ship ([rent]).
 enum PriceSide { buy, sell, rent }
 
+/// Superlatives about how big something is: a ship ranks by its length, an
+/// item by its main stat (a bigger shield is a stronger one).
+const kSizeSuperlatives = {'biggest', 'largest', 'smallest', 'longest', 'shortest'};
+
 /// A superlative question — "fastest light fighter", "best place to mine
-/// iron", "sell Agricium for the most". [attribute] is a rankable measure
-/// ([LoreAttribute.rankMeasure] non-null) or a place attribute
-/// ([LoreAttribute.location] ranks mine sites by yield, [LoreAttribute.price]
-/// ranks listings on [side]).
+/// iron", "sell Agricium for the most". It ranks either places ([byPlace]:
+/// [LoreAttribute.location] mine sites by yield, [LoreAttribute.price]
+/// listings on [side]) or a set of things by one stat ("fastest ship",
+/// "cheapest light fighter", "biggest ship").
 class Ranking {
   const Ranking(
     this.attribute,
@@ -126,9 +130,38 @@ class Ranking {
     this.side,
     this.scopeWords = '',
     this.level = PlaceLevel.site,
+    this.acrossThings = false,
+    this.assumed = false,
   });
 
-  final LoreAttribute attribute;
+  /// Null when the superlative names no stat ("biggest ship", "best
+  /// fighter"): the repository picks the main one for what's ranked
+  /// ([filled]).
+  final LoreAttribute? attribute;
+
+  /// A price ranking across things ("cheapest light fighter"), not across
+  /// the places that trade one thing.
+  final bool acrossThings;
+
+  /// [attribute] was picked by the repository, so the answer names it.
+  final bool assumed;
+
+  /// It ranks places, not things.
+  bool get byPlace =>
+      attribute == LoreAttribute.location || (attribute == LoreAttribute.price && !acrossThings);
+
+  /// This ranking on [attribute], the stat the repository ranked by.
+  Ranking filled(LoreAttribute attribute, {PriceSide? side}) => Ranking(
+        attribute,
+        order,
+        word: word,
+        implied: implied,
+        side: side ?? this.side,
+        scopeWords: scopeWords,
+        level: level,
+        acrossThings: true,
+        assumed: true,
+      );
   final RankOrder order;
 
   /// The superlative as said ("fastest", "most") — the answer's heading
@@ -138,6 +171,7 @@ class Ranking {
   /// [word] names the attribute itself ("fastest"), vs a generic one that
   /// took it from the question ("most cargo").
   final bool implied;
+
 
   /// Set only for [LoreAttribute.price].
   final PriceSide? side;
@@ -156,7 +190,8 @@ class Ranking {
   String get describe => '${order.name} ${switch (attribute) {
         LoreAttribute.price => '${side!.name} price',
         LoreAttribute.location => 'yield',
-        _ => attribute.label,
+        null => 'main stat',
+        final a => a.label,
       }}${level == PlaceLevel.system ? ' by system' : ''}';
 }
 
@@ -342,6 +377,9 @@ class QuestionFrame {
     EntityRef? near,
     ListRequest? listing,
     bool? carriedQuestion,
+    Ranking? ranking,
+    bool dropRanking = false,
+    Set<LoreAttribute>? attributes,
   }) =>
       QuestionFrame(
         listing: listing ?? this.listing,
@@ -355,8 +393,8 @@ class QuestionFrame {
         unknownFacets: unknownFacets,
         descriptors: descriptors,
         addressedShipId: addressedShipId,
-        attributes: attributes,
-        ranking: ranking,
+        attributes: attributes ?? this.attributes,
+        ranking: dropRanking ? null : ranking ?? this.ranking,
         priceSide: priceSide,
         near: near ?? this.near,
         wantsNearest: wantsNearest,
@@ -494,6 +532,7 @@ class MineSite {
 
 class LoreContext {
   const LoreContext({
+    this.unmatched = const [],
     required this.frame,
     this.candidates = const [],
     this.missingFacets = const [],
@@ -508,6 +547,10 @@ class LoreContext {
     this.list,
     this.onlineData = true,
   });
+
+  /// Words of a ranking question that named nothing to filter by: the answer
+  /// says so, never drops them silently.
+  final List<String> unmatched;
 
   /// Prices, shops and mining spots are installed. When they aren't, an answer
   /// missing one says it doesn't have it yet.
