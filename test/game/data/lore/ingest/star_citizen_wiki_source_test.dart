@@ -658,7 +658,7 @@ void main() {
         }),
         retryDelays: const [Duration.zero, Duration.zero, Duration.zero],
       );
-      expect((await client.fetchMissionDetail('m1'))['uuid'], 'm1');
+      expect((await client.fetchVehicleDetail('m1'))['uuid'], 'm1');
       expect(calls, 3);
       expect(client.requests, 3);
       expect(waits, [(503, Duration.zero), (429, Duration.zero)]);
@@ -702,14 +702,14 @@ void main() {
           return http.Response(jsonEncode({'data': {'uuid': req.url.pathSegments.last}}), 200);
         }),
       );
-      await client.fetchMissionDetail('a');
+      await client.fetchVehicleDetail('a');
       await client.fetchVehicleDetail('b');
-      await client.fetchBlueprintDetail('c');
+      await client.fetchVehicleDetail('c');
       for (var i = 1; i < at.length; i++) {
         expect((at[i] - at[i - 1]).inMilliseconds, greaterThanOrEqualTo(55));
       }
       for (var i = 0; i < 50; i++) {
-        await client.fetchMissionDetail('a');
+        await client.fetchVehicleDetail('a');
       }
       expect(client.requests, 3);
       expect(dir.listSync().where((f) => f.path.endsWith('.part')), isEmpty);
@@ -727,7 +727,7 @@ void main() {
         }),
         retryDelays: const [Duration.zero, Duration.zero],
       );
-      await expectLater(busy.fetchMissionDetail('m1'), throwsA(isA<HttpException>()));
+      await expectLater(busy.fetchVehicleDetail('m1'), throwsA(isA<HttpException>()));
       expect(calls, 3);
       expect(lastWait, isNull, reason: 'giving up is said too');
 
@@ -739,7 +739,7 @@ void main() {
         }),
         retryDelays: const [Duration.zero],
       );
-      await expectLater(missing.fetchMissionDetail('m1'), throwsA(isA<HttpException>()));
+      await expectLater(missing.fetchVehicleDetail('m1'), throwsA(isA<HttpException>()));
       expect(calls, 1); // not retried
     });
 
@@ -754,8 +754,8 @@ void main() {
             }),
             cacheDir: dir,
           );
-      expect((await cached().fetchMissionDetail('m1'))['uuid'], 'm1');
-      expect((await cached().fetchMissionDetail('m1'))['uuid'], 'm1');
+      expect((await cached().fetchVehicleDetail('m1'))['uuid'], 'm1');
+      expect((await cached().fetchVehicleDetail('m1'))['uuid'], 'm1');
       expect(calls, 1);
     });
   });

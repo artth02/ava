@@ -1,8 +1,8 @@
 /// `online-seed.json`: what the game half's fetch learned that belongs to the
 /// online half. The wiki's ship, item and commodity pages say where each
 /// terminal is, where things are found and which picture shows them; asking
-/// again every day for what only changes with a game version would be ~1,500
-/// requests for nothing.
+/// again every day for what only changes with a game version would be hundreds
+/// of requests for nothing.
 library;
 
 import 'draft_rows.dart';
