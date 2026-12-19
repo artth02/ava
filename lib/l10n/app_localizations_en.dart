@@ -12,9 +12,6 @@ class AppL10nEn extends AppL10n {
   String get appTitle => 'A.V.A';
 
   @override
-  String get sidebarGames => 'Games';
-
-  @override
   String get sidebarSettings => 'Settings';
 
   @override
@@ -240,6 +237,52 @@ class AppL10nEn extends AppL10n {
   String get tacticalSettings => 'Voice';
 
   @override
+  String get gameRunning => 'Running';
+
+  @override
+  String get gameNotRunning => 'Not running';
+
+  @override
+  String get micOff => 'Mic off';
+
+  @override
+  String get micOffHint => 'Click the mic to listen';
+
+  @override
+  String get micStarting => 'Starting…';
+
+  @override
+  String get voiceTurnOn => 'Turn listening on';
+
+  @override
+  String get voiceTurnOff => 'Turn listening off';
+
+  @override
+  String get voiceAllReady => 'All systems ready';
+
+  @override
+  String get voiceBasicMatching => 'Basic command matching';
+
+  @override
+  String get voiceCantHear => 'Can\'t hear you yet';
+
+  @override
+  String get voiceMicBlocked =>
+      'The microphone is blocked. Allow it in your system settings.';
+
+  @override
+  String get voiceNoMic => 'No microphone found';
+
+  @override
+  String get voiceNoSpeechModel => 'The speech model isn\'t installed';
+
+  @override
+  String get voiceTryAgain => 'Try again';
+
+  @override
+  String get voiceFix => 'Fix';
+
+  @override
   String get micIdle => 'Mic idle';
 
   @override
@@ -308,35 +351,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get keybindUnrecognized => 'unrecognized';
-
-  @override
-  String intentEngineReady(String engine) {
-    return 'ready ($engine)';
-  }
-
-  @override
-  String get intentEngineOffline => 'offline';
-
-  @override
-  String get statusIntentLabel => 'Intent';
-
-  @override
-  String get statusMicLabel => 'Microphone';
-
-  @override
-  String get statusSttLabel => 'Speech model';
-
-  @override
-  String get statusReady => 'ready';
-
-  @override
-  String get statusNotReady => 'not ready';
-
-  @override
-  String get statusMicBlocked => 'blocked';
-
-  @override
-  String get statusMicNoDevice => 'unavailable';
 
   @override
   String get statusChecking => 'checking…';
@@ -467,12 +481,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get voiceEngineOffline => 'offline';
-
-  @override
-  String get micBlocked => 'Mic blocked';
-
-  @override
-  String get micNoEngine => 'Voice: no engine';
 
   @override
   String get micHearing => 'Hearing…';

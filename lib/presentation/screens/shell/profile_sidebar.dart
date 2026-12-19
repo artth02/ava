@@ -3,18 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../data/intent/fast_path_intent_parser.dart';
-import '../../../domain/intent_engine.dart';
 import '../../../game/domain/entities/game_profile.dart';
 import '../../../game/presentation/widgets/game_icon.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
-import '../../providers/audio_providers.dart';
-import '../../providers/listening_providers.dart';
 import '../../theme/ava_theme.dart';
-import '../../widgets/mic_state.dart';
 import '../../../game/presentation/screens/configuration_dialog.dart';
 import '../settings/settings_dialog.dart';
+import 'voice_card.dart';
 
 // Sidebar geometry shared with HomeShell, whose panel tab is drawn from it: the
 // selected game tile must sit exactly at [kSidebarHeaderHeight] +
@@ -52,8 +48,7 @@ class ProfileSidebar extends ConsumerWidget {
             onTap: () => ref.read(activeProfileProvider.notifier).select(p),
           ),
         const Spacer(),
-        Divider(height: 1, color: AvaTheme.dividerLow),
-        _StatusBlock(collapsed: collapsed),
+        const VoiceCard(),
         Divider(height: 1, color: AvaTheme.dividerLow),
         _SettingsRow(collapsed: collapsed),
       ],
@@ -61,65 +56,31 @@ class ProfileSidebar extends ConsumerWidget {
   }
 }
 
-// Game-selector only — no A.V.A branding or voice feedback here (spec §5):
-// the state logo and mic status live in the tactical panel's header instead.
-// The whole row (label + chevron) is one tap target for the collapse
-// toggle, not just the icon — a plain Icon here, not a nested IconButton.
+// The game list with each game's state, then the voice card and Settings.
+// The whole header row is the collapse toggle, not just its chevron.
 class _Header extends ConsumerWidget {
   const _Header({required this.collapsed});
 
   final bool collapsed;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-    void toggle() => ref.read(sidebarCollapsedProvider.notifier).toggle();
-
-    if (collapsed) {
-      return InkWell(
+  Widget build(BuildContext context, WidgetRef ref) => InkWell(
         mouseCursor: AvaTheme.clickable,
-        onTap: toggle,
+        onTap: () => ref.read(sidebarCollapsedProvider.notifier).toggle(),
         child: SizedBox(
           height: kSidebarHeaderHeight,
-          child: Center(
-            child: Icon(Icons.chevron_right, size: 16, color: AvaTheme.textDim),
-          ),
-        ),
-      );
-    }
-
-    return InkWell(
-      mouseCursor: AvaTheme.clickable,
-      onTap: toggle,
-      child: SizedBox(
-        height: kSidebarHeaderHeight,
-        child: Padding(
-          padding: const EdgeInsets.only(left: 16),
-          // Sidebar width and this Row's layout switch on independent
-          // clocks — HomeShell eases the width over 180ms while `collapsed`
-          // flips this branch instantly — so mid-animation frames can be
-          // narrower than this Row's natural size. Clip rather than error.
-          child: ClipRect(
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(l10n.sidebarGames.toUpperCase(),
-                      overflow: TextOverflow.clip,
-                      softWrap: false,
-                      style: TextStyle(
-                          color: AvaTheme.textDim,
-                          fontSize: 11,
-                          letterSpacing: 2)),
-                ),
-                const Spacer(),
-                Icon(Icons.chevron_left, size: 16, color: AvaTheme.textDim),
-              ],
+          child: Align(
+            alignment: collapsed ? Alignment.center : Alignment.centerRight,
+            child: Padding(
+              padding: EdgeInsets.only(right: collapsed ? 0 : 12),
+              child: Icon(
+                  collapsed ? Icons.chevron_right : Icons.chevron_left,
+                  size: 16,
+                  color: AvaTheme.textDim),
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 class _GameTile extends StatelessWidget {
@@ -139,10 +100,10 @@ class _GameTile extends StatelessWidget {
   final bool collapsed;
   final VoidCallback onTap;
 
-  Widget _icon(double size) {
+  Widget _icon(double size, {bool badge = false}) {
     final icon = GameIcon(profile: profile, size: size);
     // Too small mid-animation for a badge to read.
-    if (size < 30) return icon;
+    if (!badge || size < 30) return icon;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -161,7 +122,7 @@ class _GameTile extends StatelessWidget {
     // The selected tile has no fill of its own: the panel's curved tab is
     // painted behind it (see TabbedPanel), so it reads as part of the panel.
     Widget row(BuildContext context) {
-      if (collapsed) return Center(child: _icon(44));
+      if (collapsed) return Center(child: _icon(44, badge: true));
       // Unlike _Header/_SettingsRow (whose fixed leading elements are
       // narrow enough to always fit), GameIcon(40) + the 10px gap
       // alone exceed the ~38px the sidebar passes through mid
@@ -181,23 +142,27 @@ class _GameTile extends StatelessWidget {
           }
           return Row(
             children: [
+              _icon(40),
+              const SizedBox(width: 10),
               Expanded(
-                child: Tooltip(
-                  message: status,
-                  child: Row(
-                    children: [
-                      _icon(40),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(profile.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.clip,
-                            softWrap: false,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w600)),
-                      ),
-                    ],
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(profile.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        softWrap: false,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(detected ? l10n.gameRunning : l10n.gameNotRunning,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        softWrap: false,
+                        style: TextStyle(
+                            fontSize: 11,
+                            color:
+                                detected ? AvaTheme.ok : AvaTheme.textDim)),
+                  ],
                 ),
               ),
               // Game-specific configuration, right-aligned on the game's row.
@@ -234,8 +199,7 @@ class _GameTile extends StatelessWidget {
         ),
       ),
     );
-    // Expanded: the status tooltip is on the name area (the cog has its own);
-    // collapsed: only the icon is left, so the whole tile carries it.
+    // Collapsed: only the icon is left, so the whole tile says the state.
     return collapsed ? Tooltip(message: status, child: tile) : tile;
   }
 }
@@ -304,166 +268,5 @@ class _SettingsRow extends StatelessWidget {
       ),
     );
     return collapsed ? Tooltip(message: l10n.sidebarSettings, child: row) : row;
-  }
-}
-
-class _StatusBlock extends ConsumerWidget {
-  const _StatusBlock({required this.collapsed});
-
-  final bool collapsed;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppL10n.of(context);
-
-    // `keyword` is a deliberate choice, not a degradation — anything else
-    // resolving to a bare FakeIntentParser means its real engine didn't load
-    // (e.g. the embedding model isn't installed) and we fell back.
-    final engine = ref.watch(intentEngineProvider);
-    final parserAsync = ref.watch(intentParserProvider);
-    final (Color intentColor, String intentText) = parserAsync.maybeWhen(
-      data: (parser) =>
-          (engine == IntentEngine.keyword || parser is FastPathIntentParser)
-              ? (AvaTheme.ok, l10n.intentEngineReady(engine.name))
-              : (AvaTheme.warn, l10n.intentEngineOffline),
-      orElse: () => (AvaTheme.textDim, l10n.statusChecking),
-    );
-
-    final micPermission = ref.watch(micPermissionProvider);
-    final devices = ref.watch(inputDevicesProvider);
-    final (Color micColor, String micText) = micPermission.maybeWhen(
-      data: (granted) => !granted
-          ? (AvaTheme.warn, l10n.statusMicBlocked)
-          : devices.maybeWhen(
-              data: (list) => list.isEmpty
-                  ? (AvaTheme.warn, l10n.statusMicNoDevice)
-                  : (AvaTheme.ok, l10n.statusReady),
-              orElse: () => (AvaTheme.textDim, l10n.statusChecking),
-            ),
-      orElse: () => (AvaTheme.textDim, l10n.statusChecking),
-    );
-
-    final sttReady = ref.watch(speechReadyProvider);
-    final (Color sttColor, String sttText) = sttReady.maybeWhen(
-      data: (ready) => ready
-          ? (AvaTheme.ok, l10n.statusReady)
-          : (AvaTheme.warn, l10n.statusNotReady),
-      orElse: () => (AvaTheme.textDim, l10n.statusChecking),
-    );
-
-    // Live listening state — an icon (not a dot, unlike the lines above)
-    // since it already has its own icon per phase, moved here from the
-    // tactical panel header.
-    final mic = micStateOf(ref.watch(voicePipelineProvider), l10n);
-
-    return Padding(
-      padding:
-          EdgeInsets.symmetric(horizontal: collapsed ? 0 : 16, vertical: 12),
-      child: Column(
-        crossAxisAlignment:
-            collapsed ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-        children: [
-          _StatusIconLine(
-              icon: mic.icon,
-              color: mic.color,
-              text: mic.text,
-              collapsed: collapsed),
-          const SizedBox(height: 6),
-          _StatusLine(
-              color: intentColor,
-              text: '${l10n.statusIntentLabel} $intentText',
-              collapsed: collapsed),
-          const SizedBox(height: 6),
-          _StatusLine(
-              color: micColor,
-              text: '${l10n.statusMicLabel} $micText',
-              collapsed: collapsed),
-          const SizedBox(height: 6),
-          _StatusLine(
-              color: sttColor,
-              text: '${l10n.statusSttLabel} $sttText',
-              collapsed: collapsed),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusIconLine extends StatelessWidget {
-  const _StatusIconLine({
-    required this.icon,
-    required this.color,
-    required this.text,
-    required this.collapsed,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String text;
-  final bool collapsed;
-
-  @override
-  Widget build(BuildContext context) {
-    // Same fixed-width, centered leading column as _StatusLine's dot
-    // (see _kStatusLeadWidth) — the icon (12px) is wider than the dot
-    // (8px), so centering it in a box that size overflowed both edges
-    // and visually shifted it left of the dots above/below it.
-    final marker = SizedBox(
-      width: _kStatusLeadWidth,
-      height: _kStatusLeadWidth,
-      child: Center(child: Icon(icon, size: 12, color: color)),
-    );
-    // Collapsed: just the marker, centered in the icon rail — no label to
-    // show, same vertical slot as the expanded row.
-    if (collapsed) return marker;
-    return Row(
-      children: [
-        marker,
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(text,
-              style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
-        ),
-      ],
-    );
-  }
-}
-
-// Shared leading-column width for _StatusLine's dot and _StatusIconLine's
-// icon, so both center on the same axis and neither overflows its column.
-const _kStatusLeadWidth = 14.0;
-
-class _StatusLine extends StatelessWidget {
-  const _StatusLine(
-      {required this.color, required this.text, required this.collapsed});
-
-  final Color color;
-  final String text;
-  final bool collapsed;
-
-  @override
-  Widget build(BuildContext context) {
-    final marker = SizedBox(
-      width: _kStatusLeadWidth,
-      height: _kStatusLeadWidth,
-      child: Center(
-        child: Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-      ),
-    );
-    if (collapsed) return marker;
-    return Row(
-      children: [
-        marker,
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(text,
-              style: TextStyle(color: AvaTheme.textDim, fontSize: 11)),
-        ),
-      ],
-    );
   }
 }

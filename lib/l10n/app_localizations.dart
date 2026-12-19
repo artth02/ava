@@ -99,12 +99,6 @@ abstract class AppL10n {
   /// **'A.V.A'**
   String get appTitle;
 
-  /// No description provided for @sidebarGames.
-  ///
-  /// In en, this message translates to:
-  /// **'Games'**
-  String get sidebarGames;
-
   /// No description provided for @sidebarSettings.
   ///
   /// In en, this message translates to:
@@ -501,6 +495,96 @@ abstract class AppL10n {
   /// **'Voice'**
   String get tacticalSettings;
 
+  /// No description provided for @gameRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get gameRunning;
+
+  /// No description provided for @gameNotRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Not running'**
+  String get gameNotRunning;
+
+  /// No description provided for @micOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Mic off'**
+  String get micOff;
+
+  /// No description provided for @micOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click the mic to listen'**
+  String get micOffHint;
+
+  /// No description provided for @micStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting…'**
+  String get micStarting;
+
+  /// No description provided for @voiceTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn listening on'**
+  String get voiceTurnOn;
+
+  /// No description provided for @voiceTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn listening off'**
+  String get voiceTurnOff;
+
+  /// No description provided for @voiceAllReady.
+  ///
+  /// In en, this message translates to:
+  /// **'All systems ready'**
+  String get voiceAllReady;
+
+  /// No description provided for @voiceBasicMatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic command matching'**
+  String get voiceBasicMatching;
+
+  /// No description provided for @voiceCantHear.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t hear you yet'**
+  String get voiceCantHear;
+
+  /// No description provided for @voiceMicBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone is blocked. Allow it in your system settings.'**
+  String get voiceMicBlocked;
+
+  /// No description provided for @voiceNoMic.
+  ///
+  /// In en, this message translates to:
+  /// **'No microphone found'**
+  String get voiceNoMic;
+
+  /// No description provided for @voiceNoSpeechModel.
+  ///
+  /// In en, this message translates to:
+  /// **'The speech model isn\'t installed'**
+  String get voiceNoSpeechModel;
+
+  /// No description provided for @voiceTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get voiceTryAgain;
+
+  /// No description provided for @voiceFix.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix'**
+  String get voiceFix;
+
   /// No description provided for @micIdle.
   ///
   /// In en, this message translates to:
@@ -632,60 +716,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'unrecognized'**
   String get keybindUnrecognized;
-
-  /// No description provided for @intentEngineReady.
-  ///
-  /// In en, this message translates to:
-  /// **'ready ({engine})'**
-  String intentEngineReady(String engine);
-
-  /// No description provided for @intentEngineOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'offline'**
-  String get intentEngineOffline;
-
-  /// No description provided for @statusIntentLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Intent'**
-  String get statusIntentLabel;
-
-  /// No description provided for @statusMicLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Microphone'**
-  String get statusMicLabel;
-
-  /// No description provided for @statusSttLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Speech model'**
-  String get statusSttLabel;
-
-  /// No description provided for @statusReady.
-  ///
-  /// In en, this message translates to:
-  /// **'ready'**
-  String get statusReady;
-
-  /// No description provided for @statusNotReady.
-  ///
-  /// In en, this message translates to:
-  /// **'not ready'**
-  String get statusNotReady;
-
-  /// No description provided for @statusMicBlocked.
-  ///
-  /// In en, this message translates to:
-  /// **'blocked'**
-  String get statusMicBlocked;
-
-  /// No description provided for @statusMicNoDevice.
-  ///
-  /// In en, this message translates to:
-  /// **'unavailable'**
-  String get statusMicNoDevice;
 
   /// No description provided for @statusChecking.
   ///
@@ -914,18 +944,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'offline'**
   String get voiceEngineOffline;
-
-  /// No description provided for @micBlocked.
-  ///
-  /// In en, this message translates to:
-  /// **'Mic blocked'**
-  String get micBlocked;
-
-  /// No description provided for @micNoEngine.
-  ///
-  /// In en, this message translates to:
-  /// **'Voice: no engine'**
-  String get micNoEngine;
 
   /// No description provided for @micHearing.
   ///

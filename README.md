@@ -95,7 +95,7 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 - ✅ Logs tab beside the chat: per-command trace and the keys a recognised-but-disabled
   command *would* have pressed; a compact view keeps just the voice bars and the latest
   exchange
-- ✅ Game detection badge in the sidebar, and a focus guard that still recognises
+- ✅ Game detection and a voice card in the sidebar, and a focus guard that still recognises
   Star Citizen when EAC hides its process details
 - ✅ Per-game Configuration modal (keybinds) and a card-based Settings modal, both with a
   curved tab that joins the selected item to its panel

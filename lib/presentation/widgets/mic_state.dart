@@ -5,34 +5,53 @@ import '../../l10n/app_localizations.dart';
 import '../providers/listening_providers.dart';
 import '../theme/ava_theme.dart';
 
-/// What the mic is doing, as an icon, a colour and a word: the sidebar's
-/// status block and the main page's dock both show it.
-({IconData icon, Color color, String text}) micStateOf(
+/// What the mic is doing, as an icon, a colour, a word and a line about how
+/// it listens: the sidebar's voice card. A blocked microphone or a missing
+/// speech model is the card's to explain.
+({IconData icon, Color color, String title, String detail}) micStateOf(
     VoicePipelineState state, AppL10n l10n) {
+  final key = state.talkKey;
+  final mode =
+      key == null ? l10n.listenAlwaysOn : l10n.micHoldToTalk(key.label);
   return switch (state) {
-    _ when !state.enabled =>
-      (icon: Icons.mic_off, color: AvaTheme.textDim, text: l10n.micIdle),
-    _ when state.blockedBy == VoiceBlock.permission =>
-      (icon: Icons.mic_off, color: AvaTheme.warn, text: l10n.micBlocked),
-    _ when state.blockedBy == VoiceBlock.engine =>
-      (icon: Icons.mic_none, color: AvaTheme.textDim, text: l10n.micNoEngine),
+    _ when !state.enabled => (
+        icon: Icons.mic_off,
+        color: AvaTheme.textDim,
+        title: l10n.micOff,
+        detail: l10n.micOffHint
+      ),
+    // Still being looked into, or about to be explained as a problem.
+    _ when state.blockedBy != null => (
+        icon: Icons.mic_none,
+        color: AvaTheme.textDim,
+        title: l10n.micStarting,
+        detail: mode
+      ),
     _ => switch (state.phase) {
-        VoiceListenerPhase.hearing =>
-          (icon: Icons.graphic_eq, color: AvaTheme.ok, text: l10n.micHearing),
+        VoiceListenerPhase.hearing => (
+            icon: Icons.graphic_eq,
+            color: AvaTheme.ok,
+            title: l10n.micHearing,
+            detail: mode
+          ),
         VoiceListenerPhase.transcribing => (
             icon: Icons.pending,
             color: AvaTheme.accent,
-            text: l10n.micTranscribing
+            title: l10n.micTranscribing,
+            detail: mode
           ),
-        VoiceListenerPhase.listening when state.talkKey != null => (
-            icon: Icons.mic_none,
+        VoiceListenerPhase.listening => (
+            icon: key == null ? Icons.mic : Icons.mic_none,
             color: AvaTheme.ok,
-            text: l10n.micHoldToTalk(state.talkKey!.label)
+            title: l10n.micListening,
+            detail: mode
           ),
-        VoiceListenerPhase.listening =>
-          (icon: Icons.mic, color: AvaTheme.ok, text: l10n.micListening),
-        VoiceListenerPhase.stopped =>
-          (icon: Icons.mic_off, color: AvaTheme.textDim, text: l10n.micIdle),
+        VoiceListenerPhase.stopped => (
+            icon: Icons.mic_off,
+            color: AvaTheme.textDim,
+            title: l10n.micIdle,
+            detail: mode
+          ),
       },
   };
 }

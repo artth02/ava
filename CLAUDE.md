@@ -865,6 +865,16 @@ button that opens a menu is an `OutlinedButton` calling `showMenu`, never a
 `PopupMenuButton` with a `child` (it wraps the child in its own square
 `InkWell`).
 
+**Sidebar** (`profile_sidebar.dart`, `voice_card.dart`): the collapse chevron,
+the game list (each tile says "Running" / "Not running"; collapsed, a badge and
+a tooltip do), the **voice card** and Settings. The card shows what the mic is
+doing (`micStateOf`) beside a round button that turns listening on and off,
+and one health line ("All systems ready", or "Basic command matching" with Fix
+when the intent model didn't load). What stops A.V.A hearing (mic blocked, no
+mic, no speech model) replaces the card with the reason and its way out ("Try
+again" / "Fix"). Under 150 px (the collapsed rail) it is the button alone. The
+card always watches `voicePipelineProvider`: that keeps the pipeline alive.
+
 **Main page: sections over a dock.** `TacticalPanel` is the open section
 (`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`), a
 HUD rail floating over the section: a carousel of circles on a thin glowing
@@ -880,7 +890,7 @@ and shows through it, blurred more toward the foot (`GradientBlur`, under a
 light tint). The dock's height is the sections' bottom
 MediaQuery padding, and every section's scroll view ends that far up (the
 Loadout scales to the room above it), so nothing rests under it; the Assistant's ask field stays clear. The mic state
-is the sidebar's alone (`micStateOf`). The **Assistant** (`AssistantSection`) holds the wordmark
+is the sidebar's alone (see "Sidebar"). The **Assistant** (`AssistantSection`) holds the wordmark
 over `_AssistantBody`: the **command lane** (`CommandLane`, `command_lane.dart`)
 on the left, its own scrolling list of `CommandStripCard`s, newest at the
 bottom, on a thin timeline with a status-coloured dot per card; and the
