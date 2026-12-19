@@ -156,6 +156,7 @@ class _QualityDialogState extends State<QualityDialog> {
           children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
+              hoverColor: Colors.transparent,
               title: Text(l10n.hangarQualityCrafted),
               subtitle: Text(_crafted ? l10n.hangarQualityCraftedHint : l10n.hangarQualityBoughtHint),
               value: _crafted,

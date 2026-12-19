@@ -832,7 +832,9 @@ edge leaves `kScrollbarGutter` there for the scrollbar.
 **Only real buttons ripple** (`AvaTheme.build`: `NoSplash` and a transparent
 `highlightColor` for everything, `InkRipple` in the button themes;
 `press_effects_test`): an ink fill ignores the rounded shape drawn over it and
-flashes as a square. Rows, cards, chips and menu items keep their hover tint. A
+flashes as a square. Rows, cards, chips and menu items that open or pick
+something keep their hover tint; a switch row doesn't (`hoverColor` transparent,
+as in `SettingsToggleRow`: only its switch lights up). A
 button that opens a menu is an `OutlinedButton` calling `showMenu`, never a
 `PopupMenuButton` with a `child` (it wraps the child in its own square
 `InkWell`).
