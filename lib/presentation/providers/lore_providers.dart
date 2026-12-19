@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -22,6 +23,7 @@ import '../../game/data/lore/llm_lore_polisher.dart';
 import '../../game/data/lore/sync/corpus_sync.dart';
 import '../../game/data/lore/template_lore_synthesizer.dart';
 import '../../game/domain/lore/lore_entities.dart';
+import '../../game/domain/lore/place_guide.dart';
 import '../../game/domain/lore/lore_reply.dart';
 import '../../game/domain/lore/lore_session.dart';
 import '../../game/domain/usecases/ask_lore.dart';
@@ -139,7 +141,9 @@ final loreRepositoryProvider = FutureProvider<LoreRepository?>((ref) async {
   final db = await ref.watch(universeDbProvider.future);
   if (db == null) return null;
   final embedder = await ref.watch(textEmbedderProvider.future);
-  final repo = DriftLoreRepository(db, embedder: embedder);
+  final places =
+      PlaceGuide.fromJson(await rootBundle.loadString('assets/game/data/sc_places.json'));
+  final repo = DriftLoreRepository(db, embedder: embedder, places: places);
   await repo.warmUp();
   return repo;
 });

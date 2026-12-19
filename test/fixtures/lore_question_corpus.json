@@ -267,7 +267,7 @@
     {
       "ask": "Tell me about the Panther Repeater",
       "about": [],
-      "contains": ["CF-337 Panther Repeater is a laser repeater"],
+      "contains": ["CF-337 Panther Repeater is a size 3", "laser repeater"],
       "notContains": ["I don't have"]
     },
     {
@@ -567,6 +567,14 @@
     {
       "ask": "What's the fastest way to earn credits?",
       "notContains": ["Fastest ships"]
+    },
+    {
+      "ask": "Tell me about Stanton 1",
+      "notContains": ["Stanton is a"]
+    },
+    {
+      "ask": "Tell me about Delamar",
+      "notContains": ["power plant"]
     }
   ]
 }

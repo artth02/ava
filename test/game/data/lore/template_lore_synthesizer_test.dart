@@ -101,7 +101,21 @@ void main() {
     final reply = await synth.synthesize(Answer(ctx), languageTag: 'en-US');
     expect(reply.answer, contains('Avenger Stalker is an interceptor from Aegis'));
     expect(reply.answer, contains('a crew of 1'));
-    expect(reply.answer, contains('Hardpoints: 1x S4 weapon.'));
+    expect(reply.answer, isNot(contains('Hardpoints')), reason: 'a short line, not the specs');
+
+    final stats = await synth.synthesize(
+        Answer(LoreContext(
+            frame: const QuestionFrame(rawText: 'stats of the stalker', kind: QuestionKind.stats),
+            candidates: const [ship])),
+        languageTag: 'en-US');
+    expect(stats.answer, contains('Hardpoints: 1x S4 weapon.'));
+    final asked = await synth.synthesize(
+        Answer(LoreContext(
+            frame: const QuestionFrame(
+                rawText: 'stats of the stalker', kind: QuestionKind.stats, descriptors: ['stats']),
+            candidates: const [ship])),
+        languageTag: 'en-US');
+    expect(asked.answer, isNot(contains('Not sure')), reason: '"stats" is what was answered');
   });
 
   test('an item type is humanized, not the raw PascalCase DB value',
@@ -113,7 +127,7 @@ void main() {
     );
     final ctx = LoreContext(frame: _frame(), candidates: [item]);
     final reply = await synth.synthesize(Answer(ctx), languageTag: 'en-US');
-    expect(reply.answer, contains('a gun'));
+    expect(reply.answer, contains('10-Series Greatsword is a size 2 gun from KnightBridge Arms.'));
     expect(reply.answer, isNot(contains('WeaponGun')));
   });
 
@@ -188,8 +202,16 @@ void main() {
     final reply = await synth.synthesize(
         Answer(LoreContext(frame: frame, candidates: const [item])),
         languageTag: 'en-US');
-    expect(reply.answer, contains('It deals 545.6 DPS (278.9 sustained).'));
-    expect(reply.answer, isNot(contains('sustained) DPS')));
+    expect(reply.answer, contains('laser repeater: 545.6 DPS.'));
+    expect(reply.answer, isNot(contains('sustained')));
+
+    final stats = await synth.synthesize(
+        Answer(LoreContext(
+            frame: const QuestionFrame(rawText: 'panther stats', kind: QuestionKind.stats),
+            candidates: const [item])),
+        languageTag: 'en-US');
+    expect(stats.answer, contains('It deals 545.6 DPS (278.9 sustained).'));
+    expect(stats.answer, isNot(contains('sustained) DPS')));
   });
 
   test('an attribute question answers that fact alone, in one sentence — no '

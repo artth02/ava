@@ -51,6 +51,7 @@ import 'package:ava/game/data/lore/ingest/star_citizen_wiki_source.dart';
 import 'package:ava/game/data/lore/ingest/strata_mining_source.dart';
 import 'package:ava/game/data/lore/ingest/uex_source.dart';
 import 'package:ava/game/domain/loadout/part_quality.dart';
+import 'package:ava/game/domain/lore/place_guide.dart';
 import 'package:http/http.dart' as http;
 
 import 'github.dart';
@@ -638,7 +639,14 @@ Future<void> _fetchOnline(
   enforceCorpusIntegrity(draft, chunks: chunks);
   _log('integrity: every reference resolves');
   draft.locations.removeWhere((l) => gameLocationIds.contains(l.id));
+  // The hand-written place lines travel with the prices, so a fix reaches
+  // installed apps without a release. A guide the app couldn't read stops
+  // the build here.
+  final guide = File('assets/game/data/sc_places.json').readAsStringSync();
+  PlaceGuide.fromJson(guide);
+
   _write('$out/normalized-online.json', {
+    PlaceGuide.metaKey: jsonEncode(jsonDecode(guide)),
     'corpusVersion': kCorpusVersion,
     'part': 'online',
     'gameVersion': game.gameVersion,

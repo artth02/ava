@@ -14,6 +14,12 @@ ones itself from the product site, where the online half is served as two
 files, prices and articles (`splitOnlineHalf`). The site also serves both
 halves joined into the single `universe.sqlite`, for A.V.A before 1.105.
 
+One thing in the online half comes from this repo: the hand-written place
+lines (`assets/game/data/sc_places.json`). Stage 1 checks the file and stores
+it in the half's meta table as `placeGuide`, so an edit reaches installed apps
+with the next daily build. It needs no schema bump: apps that don't know the
+key ignore it, and an app given data without it uses its bundled copy.
+
 This doc It exists because the corpus goes stale every time
 CIG patches the game — read this before re-running the builder, not the
 design doc (which describes the target architecture, not the day-to-day

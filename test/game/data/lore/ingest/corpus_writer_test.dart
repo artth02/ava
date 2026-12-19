@@ -13,6 +13,7 @@ import 'package:ava/game/data/lore/ingest/game_part_reader.dart';
 import 'package:ava/game/data/lore/ingest/online_seed.dart';
 import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
+import 'package:ava/game/domain/lore/place_guide.dart';
 import 'package:ava/game/domain/usecases/ask_lore.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
@@ -158,6 +159,50 @@ void main() {
     expect(sameOnlineData(now, before), isFalse);
     await build(moved..['textsAt'] = '2027-01-19T10:00:00Z');
     expect(sameOnlineData(now, before), isFalse, reason: 'or the articles would be fetched again every day');
+  });
+
+  test('place lines ride with the prices: same format, a new line publishes, the app reads it', () async {
+    String guide(String line) =>
+        jsonEncode({'places': [{'name': 'Hurston', 'line': line}]});
+    String at(String name) => p.join(tmp.path, name);
+    final bundled = PlaceGuide.fromJson(guide('The app\'s own line.'));
+    Future<String> about(UniverseFiles files) async {
+      final db = await openUniverse(files);
+      try {
+        final repo = DriftLoreRepository(db, places: bundled);
+        await repo.warmUp();
+        final lore = AskLore(
+            repository: repo, session: LoreSession(), synthesizer: TemplateLoreSynthesizer(withOpeners: false));
+        return (await lore.ask('tell me about Hurston', languageTag: 'en-US')).answer;
+      } finally {
+        await db.close();
+      }
+    }
+
+    await build(tinyGame());
+    await build(tinyOnline());
+    expect(await about(universeFilesAt(tmp.path)!), contains('The app\'s own line.'),
+        reason: 'data without lines: the bundled copy');
+
+    final online = await build(tinyOnline(placeGuide: guide('A line from the data.')));
+    // Apps already out only download their own format number.
+    expect(online.schemaVersion, UniverseDatabase.kOnlineSchemaVersion);
+    expect(sameOnlineData(at('online.sqlite'), at('online.previous.sqlite')), isFalse);
+    expect(await about(universeFilesAt(tmp.path)!), contains('A line from the data.'));
+
+    splitOnlineHalf(at('online.sqlite'), prices: at('prices.sqlite'), articles: at('articles.sqlite'));
+    expect(
+        await about(UniverseFiles.parts(
+            game: at('game-live.sqlite'), online: at('prices.sqlite'), articles: at('articles.sqlite'))),
+        contains('A line from the data.'),
+        reason: 'the downloaded prices file carries them');
+
+    await combineCorpusParts(tmp.path);
+    expect(await about(UniverseFiles.single(at('universe.sqlite'))), contains('A line from the data.'));
+
+    await build(tinyOnline(placeGuide: guide('A new line.')));
+    expect(sameOnlineData(at('online.sqlite'), at('online.previous.sqlite')), isFalse,
+        reason: 'an edited line alone is worth publishing');
   });
 
   test('split for the site: prices and articles, nothing lost, and new prices leave the articles\' file alone', () async {
