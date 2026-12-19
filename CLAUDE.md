@@ -365,8 +365,10 @@ so a wrong id is audible (`bf_*`/`bm_*` must sound British). The speed slider
 while it is on, a card names the voice and how it is set (accent, style,
 speed, pitch) with HEAR (a test phrase, shown while said) and CHANGE (the
 voice list, download buttons in front; opening it re-checks what's
-installed), DOWNLOAD in place of HEAR while the model is missing; a
-Fine-tune drawer, closed by default, holds the style and the sliders.
+installed), DOWNLOAD in place of HEAR while the model is missing; the same
+card's Fine-tune drawer, closed by default, holds the styles as tiles
+(`_StyleTiles`, each naming the voice it switches to; none lit and "Custom"
+shown once tuned away) and the sliders.
 "Talk over replies" follows it.
 
 ## Downloads (models and engines)

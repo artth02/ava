@@ -879,6 +879,12 @@ abstract class AppL10n {
   /// **'Fine-tune volume, speed and pitch'**
   String get voiceFineTune;
 
+  /// No description provided for @voiceAdjust.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust'**
+  String get voiceAdjust;
+
   /// No description provided for @voiceReady.
   ///
   /// In en, this message translates to:

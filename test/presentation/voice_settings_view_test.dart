@@ -169,8 +169,8 @@ void main() {
     expect(find.text('Emma'), findsOneWidget);
     expect(find.text('British · Default · 1.00× · 0.0 st'), findsOneWidget);
     expect(find.text('HEAR'), findsOneWidget);
-    expect(find.text('SPEED'), findsNothing);
-    expect(find.text('Style'), findsNothing);
+    expect(find.text('Speed'), findsNothing);
+    expect(find.text('STYLE'), findsNothing);
     // Under the Spoken replies switch, not in a card of its own.
     expect(find.text('Reply voice'), findsNothing);
     expect(tester.getTopLeft(find.text('Emma')).dy,
@@ -178,12 +178,12 @@ void main() {
 
     await tester.tap(find.text('Fine-tune volume, speed and pitch'));
     await tester.pumpAndSettle();
-    expect(find.text('SPEED'), findsOneWidget);
-    expect(find.text('Style'), findsOneWidget);
+    expect(find.text('Speed'), findsOneWidget);
+    expect(find.text('STYLE'), findsOneWidget);
 
     await tester.tap(find.text('Fine-tune volume, speed and pitch'));
     await tester.pumpAndSettle();
-    expect(find.text('SPEED'), findsNothing);
+    expect(find.text('Speed'), findsNothing);
   });
 
   testWidgets('Change lists the voices and picks one', (tester) async {
@@ -199,7 +199,7 @@ void main() {
 
   testWidgets('with spoken replies off the voice is gone', (tester) async {
     final app = await open(tester);
-    expect(find.text('Style'), findsOneWidget);
+    expect(find.text('STYLE'), findsOneWidget);
 
     await tester.tap(find.ancestor(
         of: find.text('Spoken replies'), matching: find.byType(SwitchListTile)));
@@ -208,7 +208,7 @@ void main() {
     expect(app.container.read(spokenRepliesProvider), isFalse);
     expect(find.text('Emma'), findsNothing);
     expect(find.text('HEAR'), findsNothing);
-    expect(find.text('Style'), findsNothing);
+    expect(find.text('STYLE'), findsNothing);
   });
 
   testWidgets('the reply volume slider changes the volume', (tester) async {
@@ -224,7 +224,7 @@ void main() {
   testWidgets('there is a speed slider, showing the current speed',
       (tester) async {
     await open(tester);
-    expect(find.text('SPEED'), findsOneWidget);
+    expect(find.text('Speed'), findsOneWidget);
     expect(find.text('1.00×'), findsOneWidget);
   });
 
@@ -625,19 +625,38 @@ void main() {
   });
 
   group('tuning the Kokoro voice', () {
-    testWidgets('the style dropdown and a pitch slider at 0 semitones',
+    const styles = ['Default', 'Commanding', 'Velvet', 'Iron velvet'];
+
+    Future<void> pickStyle(WidgetTester tester, String style) async {
+      await tester.tap(find.text(style));
+      await tester.pumpAndSettle();
+    }
+
+    /// The styles whose tile is marked as the one in use.
+    List<String> litStyles(WidgetTester tester) => [
+          for (final s in styles)
+            if (tester
+                .widgetList<Semantics>(find.ancestor(
+                    of: find.text(s), matching: find.byType(Semantics)))
+                .any((w) => w.properties.selected ?? false))
+              s,
+        ];
+
+    testWidgets('the style tiles and a pitch slider at 0 semitones',
         (tester) async {
       await open(tester);
-      expect(find.text('PITCH'), findsOneWidget);
+      expect(find.text('Pitch'), findsOneWidget);
       expect(find.text('0.0 st'), findsOneWidget);
-      expect(find.text('Default'), findsOneWidget); // the untouched settings
+      expect(litStyles(tester), ['Default']); // the untouched settings
+      // Each style names the voice it switches to.
+      expect(find.text('Kore · firm'), findsOneWidget);
     });
 
     testWidgets('picking a preset sets the voice, the pace and the pitch at once',
         (tester) async {
       final app = await open(tester);
 
-      await choose<String>(tester, 'Default', 'Velvet');
+      await pickStyle(tester, 'Velvet');
 
       expect(app.container.read(selectedVoiceProvider).id, 'af_nicole');
       expect(app.container.read(ttsSpeedProvider), closeTo(0.88, 1e-9));
@@ -654,8 +673,10 @@ void main() {
     testWidgets('tuning away from a preset turns the style to Custom',
         (tester) async {
       final app = await open(tester);
-      await choose<String>(tester, 'Default', 'Velvet');
-      expect(find.text('Velvet'), findsOneWidget);
+      await pickStyle(tester, 'Velvet');
+      expect(litStyles(tester), ['Velvet']);
+      final tile = tester.getRect(find.text('Velvet'));
+      expect(find.text('Custom'), findsNothing);
 
       // Speed is the third slider: end-of-speech delay, volume, speed, pitch.
       await tester.drag(find.byType(AvaSlider).at(2), const Offset(60, 0));
@@ -663,7 +684,9 @@ void main() {
 
       expect(app.container.read(ttsSpeedProvider), isNot(closeTo(0.88, 1e-3)));
       expect(find.text('Custom'), findsOneWidget);
-      expect(find.text('Velvet'), findsNothing);
+      expect(litStyles(tester), isEmpty);
+      // "Custom" appearing does not move the tiles.
+      expect(tester.getRect(find.text('Velvet')), tile);
     });
 
     testWidgets('the pitch slider moves the pitch, inside its range, and '
@@ -680,24 +703,16 @@ void main() {
       expect((await tester.runAsync(app.reopenSettings))!.ttsPitch, pitch);
     });
 
-    testWidgets('choosing Custom itself changes nothing', (tester) async {
-      final app = await open(tester);
-      await choose<String>(tester, 'Default', 'Velvet');
-      await tester.drag(find.byType(AvaSlider).at(2), const Offset(60, 0));
+    testWidgets('a narrow window puts the styles two by two', (tester) async {
+      await open(tester);
+      double top(String style) => tester.getTopLeft(find.text(style)).dy;
+      expect(top('Velvet'), top('Default'));
+
+      tester.view.physicalSize = const Size(520, 2600);
       await tester.pumpAndSettle();
-      final before = (
-        app.container.read(selectedVoiceProvider).id,
-        app.container.read(ttsSpeedProvider),
-        app.container.read(ttsPitchProvider),
-      );
-
-      await choose<String>(tester, 'Custom', 'Custom');
-
-      expect(before, (
-        app.container.read(selectedVoiceProvider).id,
-        app.container.read(ttsSpeedProvider),
-        app.container.read(ttsPitchProvider),
-      ));
+      expect(top('Commanding'), top('Default'));
+      expect(top('Velvet'), greaterThan(top('Default')));
+      expect(top('Iron velvet'), top('Velvet'));
     });
   });
 

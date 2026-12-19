@@ -297,7 +297,7 @@ class _InteractionCard extends ConsumerWidget {
   }
 }
 
-/// Dropdown key for "the current settings match no preset".
+/// Style id for "the current settings match no preset".
 const _customStyle = 'custom';
 
 String _styleLabel(AppL10n l10n, String presetId) => switch (presetId) {
@@ -315,10 +315,10 @@ String _semitones(double v) {
   return '${v < 0 ? '−' : '+'}$abs st';
 }
 
-/// The reply voice under "Spoken replies": a card naming the voice and how it
-/// is set (accent, style, speed, pitch) with Hear and Change, and a Fine-tune
-/// drawer, closed by default, holding the style and the sliders. Most pilots
-/// pick a voice once; the sliders stay out of the way until asked for.
+/// The reply voice under "Spoken replies", one card: the voice and how it is
+/// set (accent, style, speed, pitch) with Hear and Change, then a Fine-tune
+/// drawer, closed by default, holding the style tiles and the sliders. Most
+/// pilots pick a voice once; the sliders stay out of the way until asked for.
 class _ReplyVoicePanel extends ConsumerStatefulWidget {
   const _ReplyVoicePanel();
 
@@ -340,90 +340,221 @@ class _ReplyVoicePanelState extends ConsumerState<_ReplyVoicePanel> {
     final style = styleId == _customStyle
         ? l10n.voiceStyleCustom
         : _styleLabel(l10n, styleId);
+    final install = ref.watch(installsProvider
+        .select((m) => m[DependencyId.kokoroVoices]?.status));
+    final showsInstall = install != null && install != InstallStatus.idle;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _VoiceCard(
-            summary:
-                '$style · ${speed.toStringAsFixed(2)}× · ${_semitones(pitch)}',
-          ),
-          const InstallProgressRow(ids: [DependencyId.kokoroVoices]),
-          const SizedBox(height: 4),
-          _FineTuneHeader(
-            open: _fineTune,
-            onTap: () => setState(() => _fineTune = !_fineTune),
-          ),
-          if (_fineTune) ...[
-            const SizedBox(height: 6),
-            // A preset sets voice, pace and pitch at once.
-            SettingsDropdown<String>(
-              // The field keeps its own value once built, so it is rebuilt
-              // whenever the voice / pace / pitch move it to another style (or
-              // to "Custom") from outside — e.g. the Speed slider.
-              key: ValueKey(styleId),
-              value: styleId,
-              label: l10n.settingsVoiceStyle,
-              items: [
-                for (final p in kVoicePresets)
-                  DropdownMenuItem(
-                    value: p.id,
-                    child: Text(_styleLabel(l10n, p.id)),
+      child: Material(
+        color: AvaTheme.fieldOnCard,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _VoiceCard(
+              summary:
+                  '$style · ${speed.toStringAsFixed(2)}× · ${_semitones(pitch)}',
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, showsInstall ? 14 : 0),
+              child: const InstallProgressRow(ids: [DependencyId.kokoroVoices]),
+            ),
+            Divider(height: 1, color: AvaTheme.textDim.withValues(alpha: 0.18)),
+            _FineTuneHeader(
+              open: _fineTune,
+              onTap: () => setState(() => _fineTune = !_fineTune),
+            ),
+            if (_fineTune)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: 18, // fixed: "Custom" must not push the tiles
+                      child: Row(
+                        children: [
+                          Expanded(child: _Caption(l10n.settingsVoiceStyle)),
+                          // Tuned away from every style: no tile is lit.
+                          if (styleId == _customStyle)
+                            Text(
+                              l10n.voiceStyleCustom,
+                              style: TextStyle(
+                                  color: AvaTheme.textDim, fontSize: 12),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _StyleTiles(selectedId: styleId, onPick: _applyStyle),
+                    const SizedBox(height: 24),
+                    _Caption(l10n.voiceAdjust),
+                    const SizedBox(height: 6),
+                    _SliderRow(
+                      label: l10n.settingsVoiceVolume,
+                      slider: AvaSlider(
+                        value: volume.clamp(0.0, 1.0),
+                        onChanged: (v) =>
+                            ref.read(ttsVolumeProvider.notifier).set(v),
+                      ),
+                      readout: '${(volume * 100).round()}',
+                    ),
+                    _SliderRow(
+                      label: l10n.settingsVoiceSpeed,
+                      slider: AvaSlider(
+                        value: speed.clamp(kTtsSpeedMin, kTtsSpeedMax),
+                        min: kTtsSpeedMin,
+                        max: kTtsSpeedMax,
+                        divisions: 30, // steps of 0.05
+                        label: '${speed.toStringAsFixed(2)}×',
+                        onChanged: (v) =>
+                            ref.read(ttsSpeedProvider.notifier).set(v),
+                      ),
+                      readout: '${speed.toStringAsFixed(2)}×',
+                    ),
+                    _SliderRow(
+                      label: l10n.settingsVoicePitch,
+                      slider: AvaSlider(
+                        value: pitch.clamp(kTtsPitchMin, kTtsPitchMax),
+                        min: kTtsPitchMin,
+                        max: kTtsPitchMax,
+                        divisions: 12, // steps of 0.5 semitone
+                        label: _semitones(pitch),
+                        onChanged: (v) =>
+                            ref.read(ttsPitchProvider.notifier).set(v),
+                      ),
+                      readout: _semitones(pitch),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A style sets voice, pace and pitch at once.
+  Future<void> _applyStyle(VoicePreset preset) async {
+    final voice = voiceById(preset.voiceId);
+    if (voice == null) {
+      throw StateError('style ${preset.id} names no voice: ${preset.voiceId}');
+    }
+    await ref.read(selectedVoiceProvider.notifier).select(voice);
+    await ref.read(ttsSpeedProvider.notifier).set(preset.speed);
+    await ref.read(ttsPitchProvider.notifier).set(preset.pitch);
+  }
+}
+
+/// A small heading inside the drawer.
+class _Caption extends StatelessWidget {
+  const _Caption(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text.toUpperCase(),
+        style: TextStyle(
+            color: AvaTheme.textDim, fontSize: 10, letterSpacing: 1.5),
+      );
+}
+
+/// The ready-made styles side by side (two by two when narrow), each naming
+/// the voice it switches to. None is lit when [selectedId] is no preset.
+class _StyleTiles extends StatelessWidget {
+  const _StyleTiles({required this.selectedId, required this.onPick});
+
+  static const _gap = 10.0;
+  static const _minTileWidth = 130.0;
+
+  final String selectedId;
+  final ValueChanged<VoicePreset> onPick;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final count = kVoicePresets.length;
+          final oneRow = constraints.maxWidth >=
+              count * _minTileWidth + (count - 1) * _gap;
+          final columns = oneRow ? count : 2;
+          final width =
+              (constraints.maxWidth - (columns - 1) * _gap) / columns;
+          return Wrap(
+            spacing: _gap,
+            runSpacing: _gap,
+            children: [
+              for (final p in kVoicePresets)
+                SizedBox(
+                  // A hair under, so rounding never wraps the row.
+                  width: width - 0.01,
+                  child: _StyleTile(
+                    preset: p,
+                    selected: p.id == selectedId,
+                    onTap: () => onPick(p),
                   ),
-                DropdownMenuItem(
-                  value: _customStyle,
-                  child: Text(l10n.voiceStyleCustom),
+                ),
+            ],
+          );
+        },
+      );
+}
+
+class _StyleTile extends StatelessWidget {
+  const _StyleTile({
+    required this.preset,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final VoicePreset preset;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(10);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected
+            ? Color.alphaBlend(
+                AvaTheme.accent.withValues(alpha: 0.14), AvaTheme.surfaceHi)
+            : AvaTheme.surfaceHi,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(
+              color: selected ? AvaTheme.accent : AvaTheme.fieldBorder),
+        ),
+        child: InkWell(
+          mouseCursor: AvaTheme.clickable,
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _styleLabel(AppL10n.of(context), preset.id),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  voiceById(preset.voiceId)?.label ?? preset.voiceId,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AvaTheme.textDim, fontSize: 11),
                 ),
               ],
-              onChanged: (id) async {
-                // "Custom" is a description of the current settings, not a
-                // choice: there is nothing to apply.
-                final preset =
-                    kVoicePresets.where((p) => p.id == id).firstOrNull;
-                final voice = preset == null ? null : voiceById(preset.voiceId);
-                if (preset == null || voice == null) return;
-                await ref.read(selectedVoiceProvider.notifier).select(voice);
-                await ref.read(ttsSpeedProvider.notifier).set(preset.speed);
-                await ref.read(ttsPitchProvider.notifier).set(preset.pitch);
-              },
             ),
-            const SizedBox(height: 6),
-            _SliderRow(
-              label: l10n.settingsVoiceVolume,
-              slider: AvaSlider(
-                value: volume.clamp(0.0, 1.0),
-                onChanged: (v) => ref.read(ttsVolumeProvider.notifier).set(v),
-              ),
-              readout: '${(volume * 100).round()}',
-            ),
-            _SliderRow(
-              label: l10n.settingsVoiceSpeed,
-              slider: AvaSlider(
-                value: speed.clamp(kTtsSpeedMin, kTtsSpeedMax),
-                min: kTtsSpeedMin,
-                max: kTtsSpeedMax,
-                divisions: 30, // steps of 0.05
-                label: '${speed.toStringAsFixed(2)}×',
-                onChanged: (v) => ref.read(ttsSpeedProvider.notifier).set(v),
-              ),
-              readout: '${speed.toStringAsFixed(2)}×',
-            ),
-            _SliderRow(
-              label: l10n.settingsVoicePitch,
-              slider: AvaSlider(
-                value: pitch.clamp(kTtsPitchMin, kTtsPitchMax),
-                min: kTtsPitchMin,
-                max: kTtsPitchMax,
-                divisions: 12, // steps of 0.5 semitone
-                label: _semitones(pitch),
-                onChanged: (v) => ref.read(ttsPitchProvider.notifier).set(v),
-              ),
-              readout: _semitones(pitch),
-            ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -438,10 +569,9 @@ class _FineTuneHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               Icon(Icons.tune, size: 15, color: AvaTheme.textDim),
@@ -511,12 +641,8 @@ class _VoiceCardState extends ConsumerState<_VoiceCard> {
     final dim = TextStyle(color: AvaTheme.textDim, fontSize: 12);
     final small = const TextStyle(fontSize: 11);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: AvaTheme.fieldOnCard,
-        borderRadius: BorderRadius.circular(10),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
       child: Row(
         children: [
           Container(
@@ -653,29 +779,25 @@ class _SliderRow extends StatelessWidget {
   final String readout;
 
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          SizedBox(
-            width: 58, // same for every row, so the sliders line up
-            child: Text(
-              label.toUpperCase(),
-              style: TextStyle(
-                color: AvaTheme.textDim,
-                fontSize: 10,
-                letterSpacing: 1.5,
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 72, // same for every row, so the sliders line up
+              child: Text(label, style: const TextStyle(fontSize: 13)),
+            ),
+            Expanded(child: slider),
+            SizedBox(
+              width: 60,
+              child: Text(
+                readout,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 13),
               ),
             ),
-          ),
-          Expanded(child: slider),
-          SizedBox(
-            width: 42,
-            child: Text(
-              readout,
-              textAlign: TextAlign.right,
-              style: TextStyle(color: AvaTheme.textDim, fontSize: 11),
-            ),
-          ),
-        ],
+          ],
+        ),
       );
 }
 

@@ -449,6 +449,9 @@ class AppL10nEn extends AppL10n {
   String get voiceFineTune => 'Fine-tune volume, speed and pitch';
 
   @override
+  String get voiceAdjust => 'Adjust';
+
+  @override
   String get voiceReady => 'ready';
 
   @override

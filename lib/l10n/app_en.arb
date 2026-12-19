@@ -291,6 +291,8 @@
   "@voiceChange": {},
   "voiceFineTune": "Fine-tune volume, speed and pitch",
   "@voiceFineTune": {},
+  "voiceAdjust": "Adjust",
+  "@voiceAdjust": {},
   "voiceReady": "ready",
   "@voiceReady": {},
   "voiceNeedsModel": "not downloaded",
