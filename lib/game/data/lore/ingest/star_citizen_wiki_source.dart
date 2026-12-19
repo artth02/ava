@@ -1092,38 +1092,47 @@ class StarCitizenWikiClient {
   StarCitizenWikiClient({
     http.Client? client,
     Uri? base,
-    this.pacing = const Duration(milliseconds: 150),
+    this.pacing = const Duration(milliseconds: 500),
     this.retryDelays = const [Duration(seconds: 2), Duration(seconds: 4), Duration(seconds: 8)],
     this.cacheDir,
+    this.onBusy,
   })  : _client = client ?? http.Client(),
         _base = base ?? Uri.parse(kScWikiApiBase);
 
   final http.Client _client;
   final Uri _base;
 
-  /// Delay between successive pages of the same listing — a courtesy to a
-  /// free community API, not a documented hard limit for list/detail calls.
+  /// Least time between the starts of two requests, so at most two a second:
+  /// a courtesy to a free community API, which documents no limit.
   final Duration pacing;
 
   /// How long to wait before each retry of a request the API turned away
   /// as busy (429, 503); once they run out, the build fails loud.
   final List<Duration> retryDelays;
 
+  /// Told of every busy answer and how long the client waits before asking
+  /// again (null: it gives up).
+  final void Function(Uri uri, int status, Duration? wait)? onBusy;
+
   /// Where every response is kept, when set: a request made before is read
-  /// back from disk instead of the network (`fetch_sources.dart --cache`,
-  /// for iterating on the parsers; a release refresh never passes it, so it
-  /// always reads the API fresh).
+  /// back from disk instead of the network (`fetch_sources.dart --cache`:
+  /// work on the parsers, and the CI build run again on the same day).
   final Directory? cacheDir;
 
-  /// Whether the last request went to the network (false: read from
-  /// [cacheDir]) — [pace] only waits after a real request.
-  bool _lastWasNetwork = false;
+  /// Requests sent to the API, retries included; cache hits are not.
+  int requests = 0;
 
   static const _kBusy = {429, 503};
 
-  /// The courtesy delay between requests, skipped after a cache hit.
-  Future<void> pace() async {
-    if (_lastWasNetwork && pacing > Duration.zero) await Future<void>.delayed(pacing);
+  final Stopwatch _sinceRequest = Stopwatch();
+
+  /// Waits out what is left of [pacing] since the last request.
+  Future<void> _pace() async {
+    final left = pacing - _sinceRequest.elapsed;
+    if (_sinceRequest.isRunning && left > Duration.zero) await Future<void>.delayed(left);
+    _sinceRequest
+      ..reset()
+      ..start();
   }
 
   File? _cached(Uri uri) => cacheDir == null
@@ -1134,11 +1143,11 @@ class StarCitizenWikiClient {
   Future<Map<String, dynamic>> _getJson(Uri uri) async {
     final cached = _cached(uri);
     if (cached != null && cached.existsSync()) {
-      _lastWasNetwork = false;
       return jsonDecode(cached.readAsStringSync()) as Map<String, dynamic>;
     }
-    _lastWasNetwork = true;
     for (var attempt = 0;; attempt++) {
+      await _pace();
+      requests++;
       final res = await _client.get(uri, headers: {
         'Accept': 'application/json',
         'User-Agent': kScWikiUserAgent,
@@ -1146,15 +1155,21 @@ class StarCitizenWikiClient {
       if (res.statusCode == 200) {
         if (cached != null) {
           cached.parent.createSync(recursive: true);
-          cached.writeAsStringSync(res.body);
+          // Renamed into place: a run stopped mid-write leaves no half answer.
+          File('${cached.path}.part')
+            ..writeAsStringSync(res.body)
+            ..renameSync(cached.path);
         }
         return jsonDecode(res.body) as Map<String, dynamic>;
       }
-      if (!_kBusy.contains(res.statusCode) || attempt >= retryDelays.length) {
+      final busy = _kBusy.contains(res.statusCode);
+      final wait = busy && attempt < retryDelays.length ? retryDelays[attempt] : null;
+      if (busy) onBusy?.call(uri, res.statusCode, wait);
+      if (wait == null) {
         throw HttpException('${res.statusCode} fetching $uri'
             '${attempt > 0 ? ' (after $attempt retries)' : ''}');
       }
-      await Future<void>.delayed(retryDelays[attempt]);
+      await Future<void>.delayed(wait);
     }
   }
 
@@ -1184,7 +1199,6 @@ class StarCitizenWikiClient {
       final last = lastPage is num ? lastPage.toInt() : page;
       if (page >= last || data.isEmpty) break;
       page++;
-      await pace();
     }
     return results;
   }
@@ -1200,8 +1214,7 @@ class StarCitizenWikiClient {
   Future<List<Map<String, dynamic>>> fetchVehicles() => _fetchAllPages('vehicles');
 
   /// The single-resource endpoint — full `ports`, gun included. One call per
-  /// ship (297 total); [pacing] applies the same courtesy delay as paginated
-  /// list calls.
+  /// ship (297 total).
   Future<Map<String, dynamic>> fetchVehicleDetail(String slug) => _getData('vehicles/$slug');
 
   Future<List<Map<String, dynamic>>> fetchCommodities() =>

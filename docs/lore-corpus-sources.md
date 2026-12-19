@@ -386,14 +386,20 @@ in-app updater, not built yet).
 updated 2026-09-28): 299 vehicle detail calls + 62 item pages (every item,
 200 a page) + 206 commodity
 detail calls + a handful of starsystem/galactapedia pages (90 systems, 1480
-galactapedia articles) + one Strata `mining_data.json` ≈ 550 requests, a
-courtesy 150 ms pace between each → about 8 minutes end to end. The vehicle
+galactapedia articles) + one Strata `mining_data.json` ≈ 550 requests, about 5 minutes
+at the client's pace: one at a time, at most two a second
+(`StarCitizenWikiClient.pacing`). The vehicle
 and commodity detail calls are the bulk of it and the reason a refresh isn't
 instant; if `api.star-citizen.wiki` ever exposes guns/prices on the list
 endpoints this collapses to a handful of paginated calls. **Blueprints add
 ~800 more** (9 blueprint pages, 4 mission pages, 786 mission details for the
-drop chances), roughly doubling the run. A busy answer (429/503) is retried
-three times (2 s, 4 s, 8 s) before the build fails.
+drop chances), and the ship parts' quality curves ~460: **about 1,860 in
+all, ~16 minutes** (counted 2026-12-18). A busy answer (429/503) is retried
+three times (2 s, 4 s, 8 s) before the build fails; each one is logged, and
+the log ends with how many requests were sent. The CI build keeps the raw
+answers for the rest of the UTC day (`-Cache`), so running it again on the
+same game version asks only for what is missing; its **fresh** input asks for
+everything again.
 
 **Last real run's numbers** (2026-09-25, corpus v3 / schema v5): 299 ships /
 6189 loadout rows (44 stub rows dropped by the integrity check, naming 9

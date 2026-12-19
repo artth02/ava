@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -24,13 +26,69 @@ const double _rowHeight = 44;
 const double _rowGap = 4;
 const double _tabLeft = 12;
 
+/// Room the close button takes over the top of a section: handed to it as the
+/// top MediaQuery padding, so a list starts clear of it and scrolls under it.
+const double kDialogHeaderHeight = 56;
+
+/// How strongly the app behind the dialog blurs, and how dark it gets.
+const double kDialogBackdropSigma = 10;
+const double _kBarrierOpacity = 0.4;
+
+/// Opens a [SectionedDialog] over the app, which blurs as the dialog fades in.
+Future<void> showSectionedDialog(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  return navigator.push(
+    _BlurredDialogRoute(
+      context: context,
+      builder: builder,
+      barrierColor: Colors.black.withValues(alpha: _kBarrierOpacity),
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+    ),
+  );
+}
+
+class _BlurredDialogRoute extends DialogRoute<void> {
+  _BlurredDialogRoute({
+    required super.context,
+    required super.builder,
+    super.barrierColor,
+    super.themes,
+  });
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (_, child) {
+        final sigma = kDialogBackdropSigma * animation.value;
+        return BackdropFilter(
+          enabled: sigma > 0,
+          filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          child: child,
+        );
+      },
+      child: super.buildTransitions(
+          context, animation, secondaryAnimation, child),
+    );
+  }
+}
+
 double _rowTop(int i) => _titleBlock + i * (_rowHeight + _rowGap);
 
 /// Near-fullscreen modal: a left list of sections, a right panel showing the
 /// selected section's screen. The selected row is joined to the panel by a
 /// curved tab that slides between rows. The panel carries no heading of its
-/// own — the selected rail row already names it. Shared by Settings and
-/// Configuration.
+/// own — the selected rail row already names it; the close button floats over
+/// the section, which clears it by the top MediaQuery padding
+/// ([kDialogHeaderHeight]). Shared by Settings and Configuration.
 class SectionedDialog extends StatefulWidget {
   SectionedDialog({super.key, required this.title, required this.sections})
     : assert(sections.isNotEmpty, 'SectionedDialog needs at least one section');
@@ -98,21 +156,30 @@ class _SectionedDialogState extends State<SectionedDialog> {
               ),
           ],
         ),
-        panel: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        panel: Stack(
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 8, 10, 0),
-                child: IconButton(
-                  icon: const Icon(Icons.close),
-                  tooltip: l10n.traceClose,
-                  onPressed: () => Navigator.pop(context),
+            Positioned.fill(
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  padding: const EdgeInsets.only(top: kDialogHeaderHeight),
                 ),
+                child: Builder(builder: section.builder),
               ),
             ),
-            Expanded(child: section.builder(context)),
+            Positioned(
+              top: 8,
+              right: 10,
+              child: IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: l10n.traceClose,
+                // Solid: the list scrolls past behind it.
+                style: IconButton.styleFrom(
+                  backgroundColor: AvaTheme.surface,
+                  side: BorderSide(color: AvaTheme.surfaceHi),
+                ),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
           ],
         ),
       ),

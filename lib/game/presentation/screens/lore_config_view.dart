@@ -25,7 +25,8 @@ class LoreConfigView extends ConsumerWidget {
     final outdated = ref.watch(corpusStateProvider).value == CorpusState.outdated;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+      padding: EdgeInsets.fromLTRB(
+          20, 6 + MediaQuery.paddingOf(context).top, 20, 20),
       child: SettingsCard(
         label: l10n.loreSectionLabel,
         children: [

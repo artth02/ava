@@ -8,8 +8,8 @@ import 'lore_config_view.dart';
 /// Game configuration modal, opened from the tactical panel header. Add new
 /// game-specific sections to the list below.
 Future<void> showConfigurationDialog(BuildContext context) {
-  return showDialog<void>(
-    context: context,
+  return showSectionedDialog(
+    context,
     builder: (context) {
       final l10n = AppL10n.of(context);
       return SectionedDialog(

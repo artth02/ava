@@ -1,7 +1,7 @@
 /// Stage 1 of the lore corpus builder — pure Dart, no Flutter/path_provider
 /// (`dart run` can't load those; see `CLAUDE.md`'s Downloads section).
 ///
-///   dart run tool/lore/fetch_sources.dart [--out <dir>]
+///   dart run tool/lore/fetch_sources.dart [--out <dir>] [--cache <dir>]
 ///
 /// Fetches every source `lib/game/data/lore/ingest/` knows about
 /// (`api.star-citizen.wiki` for ships/items/commodities/locations/prose),
@@ -37,11 +37,18 @@ Future<void> main(List<String> args) async {
     if (args[i] == '--cache') cacheDir = args[i + 1];
   }
 
-  // --cache <dir>: reuse responses saved by an earlier run (for working on
-  // the parsers). A release refresh never passes it.
+  // --cache <dir>: reuse responses saved by an earlier run (work on the
+  // parsers, or the CI build run again on the same day).
   if (cacheDir != null) _log('reusing cached responses in $cacheDir');
-  final client =
-      StarCitizenWikiClient(cacheDir: cacheDir == null ? null : Directory(cacheDir));
+  var busy = 0;
+  final client = StarCitizenWikiClient(
+    cacheDir: cacheDir == null ? null : Directory(cacheDir),
+    onBusy: (uri, status, wait) {
+      busy++;
+      _log('  busy: HTTP $status for ${uri.path}, '
+          '${wait == null ? 'giving up' : 'asking again in ${wait.inSeconds} s'}');
+    },
+  );
   final draft = CorpusDraft();
   // The wiki's hand, ROC, plant and remains places, placed once every
   // location source (systems, Strata) is in.
@@ -87,7 +94,6 @@ Future<void> main(List<String> args) async {
       draft.shopInventory.addAll(parsed.inventory);
       noteManufacturer(v);
       if (i % 25 == 0) _log('  ...${i + 1}/${vehicleSummaries.length}');
-      await client.pace();
     }
     _log('  ${draft.ships.length} ships, ${draft.shipLoadouts.length} loadout rows, '
         '${draft.shopInventory.length} ship terminal listings');
@@ -175,7 +181,6 @@ Future<void> main(List<String> args) async {
       draft.shops.addAll(parsed.shops);
       draft.shopInventory.addAll(parsed.inventory);
       if (i % 25 == 0) _log('  ...${i + 1}/${commodities.length}');
-      await client.pace();
     }
     _log('  ${draft.commodities.length} commodities, ${draft.shopInventory.length} '
         'terminal listings across ${draft.shops.map((s) => s.id).toSet().length} shops');
@@ -218,7 +223,6 @@ Future<void> main(List<String> args) async {
         withQuality++;
       }
       if (i % 50 == 0) _log('  ...${i + 1}/${shipParts.length}');
-      await client.pace();
     }
     _log('  $withQuality with quality modifiers'
         '${unmapped.isEmpty ? '' : '; properties nothing simulates: $unmapped'}');
@@ -233,7 +237,6 @@ Future<void> main(List<String> args) async {
       draft.missions.add(parsed.mission);
       draft.blueprintDrops.addAll(parsed.drops);
       if (i % 50 == 0) _log('  ...${i + 1}/${missionRows.length}');
-      await client.pace();
     }
     _log('  ${draft.blueprintDrops.length} blueprint drops');
 
@@ -303,6 +306,7 @@ Future<void> main(List<String> args) async {
         '${draft.mineableSites.length} mine sites (${skippedMiningRefs.length} ore/location refs '
         'skipped${skippedMiningRefs.isEmpty ? '' : ': ${(skippedMiningRefs.toList()..sort()).join(', ')}'})');
   } finally {
+    _log('wiki: ${client.requests} requests sent, $busy answered busy');
     client.close();
   }
 

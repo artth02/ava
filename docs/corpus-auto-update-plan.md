@@ -73,7 +73,7 @@ The chain breaks three times:
 
 ```
 api.star-citizen.wiki ─┐
-Strata mining_data.json┴─> stage 1  fetch_sources.dart        (~1,350 requests, ~16 min)
+Strata mining_data.json┴─> stage 1  fetch_sources.dart        (~1,860 requests, ~16 min)
                          ─> stage 2  build_universe_db.dart    (Windows: the ONNX embedder)
                               universe.sqlite (~60 MB) + corpus.json
                          ─> gate     check_corpus.dart
@@ -351,7 +351,7 @@ LIVE and PTU use this same command with a different `--channel`. Nothing in
 the builder, the gate or the app branches on which one it is.
 
 **Worth measuring once:** the extract repo holds everything stage 1 asks the
-API for, in a handful of files. Building from it would replace ~1,350 requests
+API for, in a handful of files. Building from it would replace ~1,860 requests
 with one download, and its shape is close to what a local reader would produce
 (6.8). It has to be tried against the gate, and its license checked, first.
 
@@ -583,9 +583,11 @@ The unavailable note says what is wrong and offers the fix:
 - The app requests static files from the product site only. Nothing about the
   pilot or their game is sent. This goes in the README and, with a yes, on the
   site.
-- Load on others, from CI only: the wiki gets ~1,350 requests per build plus
+- Load on others, from CI only: the wiki gets ~1,860 requests per build (counted
+  2026-12-18), at most two a second and one at a time, plus
   one a day and a monthly article refresh (~10 requests); UEX
-  gets five a day. Every request names the project.
+  gets five a day. A build run again on the same day reuses what was
+  fetched. Every request names the project and links the product site.
 - Credits stay as they are. UEX is already credited for prices.
 
 ---

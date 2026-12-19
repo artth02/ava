@@ -35,7 +35,8 @@ sources, never from guessing, and a bad refresh can never replace a good one.
 **Built (1.90.0)**: `refresh_corpus.ps1` writes `build/corpus/` with
 `corpus.json`; the game version comes from the API; stage 2 runs in profile
 mode and reuses unchanged embeddings. Not done: HTTP revalidation in stage 1
-(every run still downloads everything, about 1,350 requests).
+(every run downloads everything, about 1,860 requests, except a CI run
+repeated on the same day: it reuses the earlier one's answers).
 
 - **One entry point**: `tool/lore/refresh_corpus.ps1 -Out build/corpus/`. It
   writes to a build folder instead of `%APPDATA%`, and takes the embedding
@@ -172,5 +173,5 @@ depends on 3 (it needs somewhere to download from).
 3. ~~Cadence~~: decided, when the game version changes (see Phase 3).
 4. ~~Thresholds for the hard stops~~: decided, per data kind (see Phase 2).
 5. ~~Courtesy to `api.star-citizen.wiki`~~: decided, tell the wiki
-   maintainers before automating. A run per game patch (about 1,350 requests,
-   with revalidation) is light.
+   maintainers before automating. A run per game patch (about 1,860 requests,
+   at most two a second) is light.

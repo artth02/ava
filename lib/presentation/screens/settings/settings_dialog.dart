@@ -5,8 +5,8 @@ import '../../widgets/sectioned_dialog.dart';
 import '../tactical/voice_settings_view.dart';
 
 Future<void> showSettingsDialog(BuildContext context) {
-  return showDialog<void>(
-    context: context,
+  return showSectionedDialog(
+    context,
     builder: (context) {
       final l10n = AppL10n.of(context);
       return SectionedDialog(

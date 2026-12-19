@@ -646,7 +646,10 @@ void main() {
   group('client', () {
     test('a busy API (503, 429) is retried, then answers', () async {
       var calls = 0;
+      final waits = <(int, Duration?)>[];
       final client = StarCitizenWikiClient(
+        pacing: Duration.zero,
+        onBusy: (_, status, wait) => waits.add((status, wait)),
         client: MockClient((_) async {
           calls++;
           return calls < 3
@@ -657,11 +660,42 @@ void main() {
       );
       expect((await client.fetchMissionDetail('m1'))['uuid'], 'm1');
       expect(calls, 3);
+      expect(client.requests, 3);
+      expect(waits, [(503, Duration.zero), (429, Duration.zero)]);
+    });
+
+    test('never faster than its pace, whatever is asked; a cache hit costs no wait', () async {
+      final dir = Directory.systemTemp.createTempSync('ava_wiki_pace');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final clock = Stopwatch()..start();
+      final at = <Duration>[];
+      final client = StarCitizenWikiClient(
+        pacing: const Duration(milliseconds: 60),
+        cacheDir: dir,
+        client: MockClient((req) async {
+          at.add(clock.elapsed);
+          return http.Response(jsonEncode({'data': {'uuid': req.url.pathSegments.last}}), 200);
+        }),
+      );
+      await client.fetchMissionDetail('a');
+      await client.fetchVehicleDetail('b');
+      await client.fetchBlueprintDetail('c');
+      for (var i = 1; i < at.length; i++) {
+        expect((at[i] - at[i - 1]).inMilliseconds, greaterThanOrEqualTo(55));
+      }
+      for (var i = 0; i < 50; i++) {
+        await client.fetchMissionDetail('a');
+      }
+      expect(client.requests, 3);
+      expect(dir.listSync().where((f) => f.path.endsWith('.part')), isEmpty);
     });
 
     test('still busy after every retry, or any other error: the build fails loud', () async {
       var calls = 0;
+      Duration? lastWait = const Duration(days: 1);
       final busy = StarCitizenWikiClient(
+        pacing: Duration.zero,
+        onBusy: (_, _, wait) => lastWait = wait,
         client: MockClient((_) async {
           calls++;
           return http.Response('busy', 503);
@@ -670,6 +704,7 @@ void main() {
       );
       await expectLater(busy.fetchMissionDetail('m1'), throwsA(isA<HttpException>()));
       expect(calls, 3);
+      expect(lastWait, isNull, reason: 'giving up is said too');
 
       calls = 0;
       final missing = StarCitizenWikiClient(

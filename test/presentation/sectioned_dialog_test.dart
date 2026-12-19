@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/theme/ava_theme.dart';
 import 'package:ava/presentation/widgets/sectioned_dialog.dart';
@@ -116,6 +118,68 @@ void main() {
       await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
       expect(find.byType(SectionedDialog), findsNothing);
+    });
+
+    Future<void> openOverApp(WidgetTester tester, DialogSection section) async {
+      await tester.pumpWidget(_app(
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showSectionedDialog(
+                context,
+                builder: (_) =>
+                    SectionedDialog(title: 'Title', sections: [section]),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the app behind blurs, and a click outside closes it',
+        (tester) async {
+      await openOverApp(tester, _sections().first);
+      final blur = tester.widget<BackdropFilter>(find
+          .ancestor(
+              of: find.byType(SectionedDialog),
+              matching: find.byType(BackdropFilter))
+          .first);
+      expect(blur.enabled, isTrue);
+      expect(
+          blur.filter,
+          ImageFilter.blur(
+              sigmaX: kDialogBackdropSigma, sigmaY: kDialogBackdropSigma));
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(SectionedDialog), findsNothing);
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+
+    testWidgets('a list starts clear of the close button and scrolls under it',
+        (tester) async {
+      await openOverApp(
+        tester,
+        DialogSection(
+          icon: Icons.mic,
+          label: 'First',
+          builder: (context) => ListView(
+            padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+            children: [
+              for (var i = 0; i < 30; i++)
+                SizedBox(height: 60, child: Text('row $i')),
+            ],
+          ),
+        ),
+      );
+      final close = tester.getRect(find.byType(IconButton));
+      expect(tester.getTopLeft(find.text('row 0')).dy,
+          greaterThanOrEqualTo(close.bottom));
+      // The list itself reaches the panel's top edge.
+      expect(tester.getTopLeft(find.byType(ListView)).dy, lessThan(close.top));
     });
   });
 }

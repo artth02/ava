@@ -30,6 +30,10 @@ on:
         description: Tables a patch really shrank past their limit (comma-separated, e.g. items,ships)
         type: string
         default: ''
+      fresh:
+        description: Ask the wiki for everything again, even what a run fetched earlier today
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -122,12 +126,34 @@ jobs:
             -p universe.sqlite -p corpus.json -p sim.json -D build/corpus
           cp build/corpus/corpus.json build/corpus/sim.json build/corpus/last-good/
 
+      # The wiki's answers are kept for the rest of the (UTC) day, so a run
+      # that stopped after fetching is run again without asking for them all
+      # twice. Raw answers: a parser fix in between still applies.
+      - id: day
+        shell: bash
+        run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+      - name: What an earlier run fetched today
+        if: ${{ !inputs.fresh }}
+        uses: actions/cache/restore@v5
+        with:
+          path: build/wiki-cache
+          key: wiki-${{ needs.check.outputs.game_version }}-${{ steps.day.outputs.day }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: wiki-${{ needs.check.outputs.game_version }}-${{ steps.day.outputs.day }}-
+
       - name: Build and check
         shell: pwsh
         env:
           ACCEPT_SHRINK: ${{ inputs.accept_shrink }}
         run: |
-          ./tool/lore/refresh_corpus.ps1 -ModelRoot "$env:RUNNER_TEMP\model" -AcceptShrink "$env:ACCEPT_SHRINK"
+          ./tool/lore/refresh_corpus.ps1 -ModelRoot "$env:RUNNER_TEMP\model" -AcceptShrink "$env:ACCEPT_SHRINK" -Cache build/wiki-cache
+
+      - name: Keep what was fetched
+        if: always() && steps.day.outputs.day != ''
+        uses: actions/cache/save@v5
+        with:
+          path: build/wiki-cache
+          key: wiki-${{ needs.check.outputs.game_version }}-${{ steps.day.outputs.day }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Publish
         shell: bash

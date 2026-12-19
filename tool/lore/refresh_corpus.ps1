@@ -25,8 +25,8 @@ docs/lore-corpus-sources.md and docs/corpus-refresh-plan.md.
   -Install          also copy the database into the app's data folder, so the
                     app on this PC uses it
   -SkipFetch        reuse <Out>/normalized.json instead of fetching again
-  -Cache <dir>      stage 1 reuses saved responses (parser work only, never a
-                    release)
+  -Cache <dir>      stage 1 saves the API's responses there and reuses the
+                    ones it finds (parser work; CI reruns on the same day)
   -AcceptShrink <t> tables a patch really did shrink past their limit
                     ("items,ships"): reported, not stopped on
   -SkipChecks       skip the quality gate (parser work only)

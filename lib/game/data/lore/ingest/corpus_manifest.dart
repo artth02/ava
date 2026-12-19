@@ -18,7 +18,10 @@ const int kCorpusVersion = 10;
 /// credited wherever an answer cites them.
 const String kScWikiApiBase = 'https://api.star-citizen.wiki/api';
 const String kScWikiAttribution = 'api.star-citizen.wiki (Star Citizen Wiki API)';
-const String kScWikiUserAgent = 'AVA-corpus-builder/1.0 (+https://github.com/artth02/ava)';
+
+/// Says who is asking, with a page its maintainers can open (the repository
+/// is private).
+const String kScWikiUserAgent = 'AVA-corpus-builder/1.0 (+https://artth02.github.io/ava/)';
 
 /// `LoreChunks.license`: what a chunk's text is, and so on what basis it is
 /// reused. [kLicenseGameData]: A.V.A's own lines built from game data (stats,

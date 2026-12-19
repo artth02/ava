@@ -10,6 +10,7 @@ import '../../domain/repositories/keybind_repository.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../presentation/providers/app_providers.dart';
 import '../../../presentation/theme/ava_theme.dart';
+import '../../../presentation/widgets/soft_scroll_edges.dart';
 import '../widgets/keybind_chip.dart';
 
 const _categoryOrder = <String>[
@@ -82,6 +83,7 @@ class CommandsView extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SizedBox(height: MediaQuery.paddingOf(context).top),
         const _BindingsSourceBar(),
         const Divider(height: 1),
         Padding(
@@ -116,20 +118,27 @@ class CommandsView extends ConsumerWidget {
         ),
         const Divider(height: 1),
         Expanded(
-          child: ListView(
-            key: const PageStorageKey('commands-list'),
-            padding: const EdgeInsets.only(bottom: 16),
-            children: [
-              for (final (cat, label, specs) in visible)
-                _CategorySection(
-                  categoryId: cat,
-                  categoryLabel: label,
-                  specs: specs,
-                  enabled: enabled,
-                  keymap: keymap,
-                  customOverrides: customOverrides,
-                ),
-            ],
+          // The rows above already clear the dialog's close button.
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: SoftScrollEdges(
+              child: ListView(
+                key: const PageStorageKey('commands-list'),
+                padding: const EdgeInsets.only(bottom: 16),
+                children: [
+                  for (final (cat, label, specs) in visible)
+                    _CategorySection(
+                      categoryId: cat,
+                      categoryLabel: label,
+                      specs: specs,
+                      enabled: enabled,
+                      keymap: keymap,
+                      customOverrides: customOverrides,
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ],

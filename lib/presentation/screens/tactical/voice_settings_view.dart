@@ -18,6 +18,7 @@ import '../../theme/ava_theme.dart';
 import '../../widgets/ava_slider.dart';
 import '../../widgets/install_widgets.dart';
 import '../../widgets/settings_card.dart';
+import '../../widgets/soft_scroll_edges.dart';
 import 'mic_level_meter.dart';
 /// Voice configuration (spec §5), one card per concern. A.V.A is English-only;
 /// the reply voice sits under "Spoken replies", shown only while it is on.
@@ -33,19 +34,22 @@ class VoiceSettingsView extends ConsumerWidget {
             const [])
         .isNotEmpty;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
-      children: [
-        const _InputCard(),
-        const SizedBox(height: 14),
-        const _ProcessingCard(),
-        const SizedBox(height: 14),
-        const _InteractionCard(),
-        if (intentModelMissing) ...const [
-          SizedBox(height: 14),
-          _IntentCard(),
+    return SoftScrollEdges(
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+            20, 6 + MediaQuery.paddingOf(context).top, 20, 20),
+        children: [
+          const _InputCard(),
+          const SizedBox(height: 14),
+          const _ProcessingCard(),
+          const SizedBox(height: 14),
+          const _InteractionCard(),
+          if (intentModelMissing) ...const [
+            SizedBox(height: 14),
+            _IntentCard(),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
