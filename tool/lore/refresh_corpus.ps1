@@ -27,6 +27,8 @@ your Release ava.exe. See docs/lore-corpus-sources.md.
   -Channel <c>      the game channel of the game half (default live)
   -GameVersion <v>  build this version, not the channel's newest
                     ("4.10.3-LIVE.13165946")
+  -SourceRevision <c> build from this commit of the game files' extract, not
+                    the newest for that version
   -Texts            with -Part online: fetch the articles again too (they
                     carry over otherwise; -Part both always fetches them)
   -Out <dir>        where the build goes (default build/corpus)
@@ -54,9 +56,10 @@ param(
   [ValidateSet('game', 'online', 'both')][string]$Part = 'both',
   [string]$Channel = 'live',
   [string]$GameVersion = '',
+  [string]$SourceRevision = '',
   [switch]$Texts,
   [string]$Out = 'build/corpus',
-  [string]$ModelRoot = (Join-Path $env:APPDATA 'com.ava\ava'),
+  [string]$ModelRoot = '',
   [switch]$Install,
   [switch]$SkipFetch,
   [string]$Cache = '',
@@ -64,7 +67,9 @@ param(
   [switch]$SkipChecks
 )
 $ErrorActionPreference = 'Stop'
-Set-Location (Join-Path $PSScriptRoot '..\..')
+# The price build runs on Linux too, where there is no app data folder.
+if ($ModelRoot -eq '' -and $env:APPDATA) { $ModelRoot = Join-Path $env:APPDATA 'com.ava\ava' }
+Set-Location (Join-Path $PSScriptRoot '../..')
 New-Item -ItemType Directory -Force $Out | Out-Null
 $outAbs = (Resolve-Path $Out).Path
 
@@ -84,7 +89,7 @@ function Invoke-Fetch([string]$half, [string[]]$extra) {
 
 # Embeds and writes one half with the model, inside a Flutter engine.
 function Invoke-ModelBuild([string]$half, [string]$database) {
-  if (-not (Test-Path (Join-Path $ModelRoot 'embedding'))) {
+  if ($ModelRoot -eq '' -or -not (Test-Path (Join-Path $ModelRoot 'embedding'))) {
     throw "No embedding model under $ModelRoot\embedding: install it from Voice settings, or pass -ModelRoot"
   }
   $started = Get-Date
@@ -106,6 +111,7 @@ $onlineDb = Join-Path $Out 'online.sqlite'
 if ($Part -ne 'online') {
   $extra = @()
   if ($GameVersion -ne '') { $extra += @('--game-version', $GameVersion) }
+  if ($SourceRevision -ne '') { $extra += @('--source-revision', $SourceRevision) }
   if ($Cache -ne '') { $extra += @('--cache', $Cache) }
   Invoke-Fetch 'game' $extra
   Write-Host '==> game half: embedding and writing...' -ForegroundColor Cyan

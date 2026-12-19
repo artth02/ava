@@ -2,7 +2,8 @@
 /// rows as JSON. Pure Dart, no Flutter (`dart run` can't load path_provider).
 ///
 ///   dart run tool/lore/fetch_sources.dart --part game --out build/corpus
-///       [--channel live] [--game-version 4.10.3-LIVE.13165946] [--cache <dir>]
+///       [--channel live] [--game-version 4.10.3-LIVE.13165946]
+///       [--source-revision <extract commit>] [--cache <dir>]
 ///   dart run tool/lore/fetch_sources.dart --part online --out build/corpus
 ///       [--channel live] [--texts] [--cache <dir>]
 ///
@@ -50,20 +51,18 @@ import 'package:ava/game/data/lore/ingest/uex_source.dart';
 import 'package:ava/game/domain/loadout/part_quality.dart';
 import 'package:http/http.dart' as http;
 
+import 'github.dart';
+
 void _log(String s) => stderr.writeln('[fetch_sources] $s');
 
 Future<void> main(List<String> args) async {
-  String? option(String name) {
-    final i = args.indexOf(name);
-    return i < 0 || i + 1 >= args.length ? null : args[i + 1];
-  }
-
-  final out = option('--out') ?? 'build/corpus';
-  final channel = option('--channel') ?? kDefaultChannel;
-  final cache = option('--cache');
-  switch (option('--part')) {
+  final out = option(args, '--out') ?? 'build/corpus';
+  final channel = option(args, '--channel') ?? kDefaultChannel;
+  final cache = option(args, '--cache');
+  switch (option(args, '--part')) {
     case 'game':
-      await _fetchGame(out: out, channel: channel, version: option('--game-version'), cache: cache);
+      await _fetchGame(out: out, channel: channel, version: option(args, '--game-version'),
+          revision: option(args, '--source-revision'), cache: cache);
     case 'online':
       await _fetchOnline(out: out, channel: channel, texts: args.contains('--texts'), cache: cache);
     case final other:
@@ -87,20 +86,6 @@ Future<Object?> _getJson(String url, {String? cache, String? as}) async {
   return json;
 }
 
-/// The extract's commit for [gameVersion]. GH_TOKEN (set in CI) only lifts
-/// GitHub's hourly limit for shared addresses.
-Future<String> _extractRevisionFor(String gameVersion) async {
-  final token = Platform.environment['GH_TOKEN'] ?? '';
-  final url = Uri.parse('https://api.github.com/repos/$kExtractRepo/commits?per_page=100');
-  final res = await http.get(url, headers: {
-    'Accept': 'application/vnd.github+json',
-    'User-Agent': kScWikiUserAgent,
-    if (token.isNotEmpty) 'Authorization': 'Bearer $token',
-  });
-  if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode} for $url');
-  return extractRevision((jsonDecode(res.body) as List).cast<Map<String, dynamic>>(), gameVersion);
-}
-
 Future<Map<String, dynamic>> _strata(String? cache) async =>
     await _getJson(kStrataMiningDataUrl, cache: cache, as: 'strata_mining_data.json') as Map<String, dynamic>;
 
@@ -110,7 +95,7 @@ void _write(String path, Map<String, dynamic> json) {
   _log('wrote $path (${file.lengthSync()} bytes)');
 }
 
-Future<void> _fetchGame({required String out, required String channel, String? version, String? cache}) async {
+Future<void> _fetchGame({required String out, required String channel, String? version, String? revision, String? cache}) async {
   // Which version, and which commit of the extract: both pinned for the run.
   final versions = StarCitizenWikiClient();
   final String code;
@@ -124,7 +109,12 @@ Future<void> _fetchGame({required String out, required String channel, String? v
   } finally {
     versions.close();
   }
-  final revision = await _extractRevisionFor(code);
+  final commits = await fetchExtractCommits();
+  if (revision == null) {
+    revision = extractRevision(commits, code);
+  } else {
+    extractRevision([for (final c in commits) if (c['sha'] == revision) c], code);
+  }
   _log('game version $code ($channel), extract commit ${revision.substring(0, 10)}');
   final cacheDir = cache == null ? null : '$cache/$code-${revision.substring(0, 10)}';
 

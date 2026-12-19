@@ -98,7 +98,9 @@ Every build is checked before it can be used:
 
 ### Phase 3: refresh on a schedule, publish the result
 
-**Built (1.92.0), not yet run**: `.github/workflows/corpus.yml`. A daily
+**Replaced in 1.102.0** by `corpus-watch.yml`, `corpus-game.yml` and
+`corpus-online.yml` (`docs/corpus-auto-update-plan.md`, phase 3). As first
+built (1.92.0), `.github/workflows/corpus.yml`: a daily
 `check` job asks the API for its game version (one request, the list
 endpoint's first vehicle) and compares it with the latest `corpus-*`
 release; a new version (or a manual run with "force") starts `build` on a

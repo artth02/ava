@@ -1,0 +1,44 @@
+name: corpus-watch
+
+# Is there game data to build? (docs/corpus-auto-update-plan.md, 6.5)
+# tool/lore/plan_builds.dart compares what the wiki has with what is published
+# and starts corpus-game.yml for a new or corrected game version, and
+# corpus-online.yml for the day's prices.
+#
+# The daily schedule does nothing until the repository variable CORPUS_AUTO is
+# "true" (Settings > Secrets and variables > Actions > Variables): the one off
+# switch for everything that runs by itself. Running it by hand always works.
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+    inputs:
+      start:
+        description: Start the builds it finds (off, it only says what it would do)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: read
+  actions: write  # starts the builds
+
+concurrency:
+  group: corpus-watch
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.47.4
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  plan:
+    if: github.event_name == 'workflow_dispatch' || vars.CORPUS_AUTO == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: dart run tool/lore/plan_builds.dart ${{ (github.event_name == 'schedule' || inputs.start) && '--start' || '' }}

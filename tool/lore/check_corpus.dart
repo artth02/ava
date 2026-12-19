@@ -23,7 +23,8 @@
 /// - **Online half**: a price at or below zero, too few item rows matched, a
 ///   mass price jump.
 /// - **Audit** (`audit_corpus.dart`, coverage and names): informational, in
-///   `audit.txt`.
+///   `audit.txt`. Needs both halves' fetched rows, so a build of one half in CI
+///   has none.
 ///
 /// What a passing build is compared with next time is kept in
 /// `<dir>/last-good/`. A folder that only has a single-file build's
@@ -89,10 +90,12 @@ Future<void> main(List<String> args) async {
     final run = await _run('dart', ['run', 'tool/lore/sim_check.dart', '$dir/normalized-game.json', '--json', '$dir/sim.json']);
     if (run.exitCode != 0) throw StateError('sim_check.dart failed:\n${run.stderr}');
   }
-  _log('audit...');
-  final audit = await _run('dart', ['run', 'tool/lore/audit_corpus.dart', dir]);
-  if (audit.exitCode != 0) throw StateError('audit_corpus.dart failed:\n${audit.stderr}');
-  File('$dir/audit.txt').writeAsStringSync('${audit.stdout}');
+  if (UniversePart.values.every((part) => File('$dir/normalized-${part.name}.json').existsSync())) {
+    _log('audit...');
+    final audit = await _run('dart', ['run', 'tool/lore/audit_corpus.dart', dir]);
+    if (audit.exitCode != 0) throw StateError('audit_corpus.dart failed:\n${audit.stderr}');
+    File('$dir/audit.txt').writeAsStringSync('${audit.stdout}');
+  }
 
   _log('question corpus against both halves...');
   // The test takes a folder with one LIVE game half; another channel's gets

@@ -431,6 +431,8 @@ Future<CorpusBuildManifest> writeCorpusPart(
     channel: channel,
     sourceRevision: json['sourceRevision'] as String?,
     changelog: json['changelog'] as Map<String, dynamic>?,
+    textsAt: DateTime.tryParse(json['textsAt'] as String? ?? ''),
+    pricesAt: DateTime.tryParse(json['pricesAt'] as String? ?? ''),
   );
   _rotate(files.database, files.previousDatabase);
   building.renameSync(files.database);
@@ -466,7 +468,8 @@ Future<CorpusBuildManifest> combineCorpusParts(String outDir, {String channel = 
   final raw = sqlite3.open(building.path);
   final db = UniverseDatabase(NativeDatabase.opened(raw));
   final counts = <String, int>{};
-  final String builtAt = DateTime.now().toUtc().toIso8601String();
+  // The newer half's: joining the same two again is not a newer build.
+  final String builtAt = (g.dbBuiltAt.isAfter(o.dbBuiltAt) ? g : o).dbBuiltAt.toUtc().toIso8601String();
   try {
     await db.corpusMeta(); // creates the tables
     for (final (schema, files, part) in [('g', game, UniversePart.game), ('o', online, UniversePart.online)]) {
@@ -510,6 +513,36 @@ Future<CorpusBuildManifest> combineCorpusParts(String outDir, {String channel = 
   _rotate(path, p.join(outDir, 'corpus.previous.json'));
   File(path).writeAsStringSync(manifest.encode());
   return manifest;
+}
+
+/// Whether two online halves say the same: every row but the build's own
+/// times, from the same game version and the same day's articles. A day
+/// nothing changed publishes nothing.
+bool sameOnlineData(String pathA, String pathB) {
+  final db = sqlite3.open(pathA, mode: OpenMode.readOnly);
+  try {
+    db.execute('ATTACH DATABASE ? AS b', [pathB]);
+    for (final t in corpusTables(UniversePart.online)) {
+      List<String> columns(String schema) =>
+          [for (final r in db.select('PRAGMA $schema.table_info($t)')) '${r['name']}'];
+      final own = columns('main');
+      if (own.join(',') != columns('b').join(',')) return false;
+      final String rows;
+      if (t == 'corpus_meta_table') {
+        rows = "SELECT key, value FROM %.$t WHERE key NOT IN ('sourceBuiltAt', 'dbBuiltAt', 'pricesAt')";
+      } else {
+        // A chunk's id is only its place in the list.
+        rows = 'SELECT ${own.where((c) => t != 'lore_chunks' || c != 'id').join(', ')} FROM %.$t';
+      }
+      final a = rows.replaceFirst('%', 'main');
+      final b = rows.replaceFirst('%', 'b');
+      int count(String query) => db.select('SELECT COUNT(*) AS n FROM ($query)').single['n'] as int;
+      if (count(a) != count(b) || count('$a EXCEPT $b') > 0 || count('$b EXCEPT $a') > 0) return false;
+    }
+    return true;
+  } finally {
+    db.close();
+  }
 }
 
 /// The names of the tables [part] holds.

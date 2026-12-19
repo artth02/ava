@@ -69,6 +69,8 @@ class CorpusBuildManifest {
     this.channel,
     this.sourceRevision,
     this.changelog,
+    this.textsAt,
+    this.pricesAt,
   }) {
     if ((part == UniversePart.game) != (channel != null)) {
       throw ArgumentError.value(channel, 'channel', 'a game half has one, anything else none');
@@ -129,6 +131,11 @@ class CorpusBuildManifest {
   /// counts it.
   final Map<String, dynamic>? changelog;
 
+  /// An online half: when its articles were fetched (they carry over between
+  /// price builds), and how new the newest price in it is.
+  final DateTime? textsAt;
+  final DateTime? pricesAt;
+
   /// The game's own build number (13165946 of "4.10.3-LIVE.13165946"), the
   /// same one the launcher writes in `build_manifest.id`.
   int? get p4Change => int.tryParse(gameVersion.split('.').last);
@@ -164,6 +171,8 @@ class CorpusBuildManifest {
         if (channel != null) ...{'channel': channel, 'p4Change': p4Change},
         'sourceRevision': ?sourceRevision,
         'changelog': ?changelog,
+        'textsAt': ?textsAt?.toUtc().toIso8601String(),
+        'pricesAt': ?pricesAt?.toUtc().toIso8601String(),
       };
 
   String encode() => const JsonEncoder.withIndent('  ').convert(toJson());
@@ -185,6 +194,8 @@ class CorpusBuildManifest {
         channel: channel,
         sourceRevision: sourceRevision,
         changelog: changelog,
+        textsAt: textsAt,
+        pricesAt: pricesAt,
       );
 
   static CorpusBuildManifest parse(String text) => switch (jsonDecode(text)) {
@@ -195,6 +206,7 @@ class CorpusBuildManifest {
   /// Throws [FormatException] for a file that isn't a manifest this code
   /// wrote.
   factory CorpusBuildManifest.fromJson(Map<String, dynamic> json) {
+    DateTime? date(String key) => json[key] == null ? null : DateTime.parse(json[key] as String);
     T field<T>(String key) {
       final v = json[key];
       if (v is! T) throw FormatException('corpus.json: "$key" missing or not a $T');
@@ -223,6 +235,8 @@ class CorpusBuildManifest {
         channel: field<String?>('channel'),
         sourceRevision: field<String?>('sourceRevision'),
         changelog: field<Map<String, dynamic>?>('changelog'),
+        textsAt: date('textsAt'),
+        pricesAt: date('pricesAt'),
       );
     } on ArgumentError catch (e) {
       throw FormatException('corpus.json: ${e.message}');
