@@ -12,6 +12,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../presentation/providers/hangar_providers.dart';
 import '../../../../presentation/providers/profile_providers.dart';
 import '../../../../presentation/theme/ava_theme.dart';
+import '../../../../presentation/widgets/smooth_scroll.dart';
 import '../../../domain/loadout/loadout.dart';
 import '../../../domain/lore/item_glyph.dart';
 import '../../../domain/lore/lore_entities.dart';
@@ -308,23 +309,23 @@ class ShipEditor extends ConsumerWidget {
           children: [
             Expanded(
               child: LayoutBuilder(
-                builder: (context, main) => ListView(
+                builder: (context, main) => SmoothScroll(child: ListView(
                   padding: EdgeInsets.fromLTRB(20, 16, 10, 20 + bottom),
                   children: [header, const SizedBox(height: 18), parts(main.maxWidth - 30)],
-                ),
+                )),
               ),
             ),
             SizedBox(
               width: _kSideWidth,
-              child: ListView(
+              child: SmoothScroll(child: ListView(
                 padding: EdgeInsets.fromLTRB(10, 16, 20, 20 + bottom),
                 children: [readout, const SizedBox(height: 16), damage, const SizedBox(height: 16), pips],
-              ),
+              )),
             ),
           ],
         );
       }
-      return ListView(
+      return SmoothScroll(child: ListView(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 20 + bottom),
         children: [
           header,
@@ -337,7 +338,7 @@ class ShipEditor extends ConsumerWidget {
           const SizedBox(height: 18),
           parts(box.maxWidth - 32),
         ],
-      );
+      ));
     });
   }
 
@@ -1053,7 +1054,7 @@ class _PartPickerDialogState extends ConsumerState<PartPickerDialog> {
                   if (parts.isEmpty && stock == null) return HangarEmpty(l10n.hangarNoParts);
                   final first = stock == null ? 0 : 1;
                   // Built as they scroll in: a helmet slot lists hundreds.
-                  return ListView.builder(
+                  return SmoothScroll(child: ListView.builder(
                     itemCount: first + parts.length,
                     itemBuilder: (context, i) {
                       if (i < first) {
@@ -1097,7 +1098,7 @@ class _PartPickerDialogState extends ConsumerState<PartPickerDialog> {
                         onTap: () => Navigator.of(context).pop(PickedPart(p)),
                       );
                     },
-                  );
+                  ));
                 },
               ),
             ),

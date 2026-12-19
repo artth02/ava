@@ -91,7 +91,8 @@ class SettingsCard extends StatelessWidget {
 }
 
 /// A titled on/off row for a [SettingsCard]: title, dim [subtitle], and a
-/// switch. The whole row toggles.
+/// switch. The whole row toggles, but only the switch lights up on hover: a
+/// tinted row reads as one that opens something.
 class SettingsToggleRow extends StatelessWidget {
   const SettingsToggleRow({
     super.key,
@@ -110,6 +111,7 @@ class SettingsToggleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return SwitchListTile(
       contentPadding: EdgeInsets.zero,
+      hoverColor: Colors.transparent,
       value: value,
       onChanged: onChanged,
       title: Text(

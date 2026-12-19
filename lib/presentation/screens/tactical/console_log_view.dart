@@ -11,6 +11,7 @@ import '../../../game/presentation/widgets/keybind_chip.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/ava_theme.dart';
+import '../../widgets/smooth_scroll.dart';
 import 'details_dialog.dart';
 import 'lore_details.dart' show loreOutcomeText;
 
@@ -29,7 +30,7 @@ class ConsoleLogView extends ConsumerStatefulWidget {
 enum LogFilter { all, commands, questions, errors }
 
 class _ConsoleLogViewState extends ConsumerState<ConsoleLogView> {
-  final _scroll = ScrollController();
+  final _scroll = SmoothScrollController();
   final _search = TextEditingController();
   final List<LogEntry> _entries = [];
   StreamSubscription<LogEntry>? _sub;

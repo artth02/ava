@@ -8,6 +8,7 @@ import '../../../game/presentation/screens/loadout/loadout_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/chat_providers.dart';
 import '../../widgets/ava_state_logo.dart';
+import '../../widgets/smooth_scroll.dart';
 import 'ask_field.dart';
 import 'chat_view.dart';
 import 'command_lane.dart';
@@ -131,15 +132,17 @@ class _AssistantBody extends StatelessWidget {
                     left: _kLaneMargin,
                     top: 0,
                     bottom: 0,
-                    width: _kLaneWidth,
+                    width: _kLaneWidth + kScrollbarGutter,
                     child: CommandLane(),
                   ),
                 Positioned(
                   left: left ?? 16,
                   top: 0,
                   bottom: 0,
-                  width: chatWidth,
-                  child: TopFade(child: ChatView(timeline: true, showCommands: !lane)),
+                  // The balloons line up with the ask field; the scrollbar
+                  // sits past them.
+                  width: chatWidth + kScrollbarGutter,
+                  child: ChatView(timeline: true, showCommands: !lane),
                 ),
               ],
             ),

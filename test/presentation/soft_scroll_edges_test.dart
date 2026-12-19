@@ -63,6 +63,20 @@ void main() {
     expect(edges(tester), (top: null, bottom: 1.0));
   });
 
+  testWidgets('a reversed list, at rest at its bottom, softens at the top',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: SoftScrollEdges(
+        child: ListView(
+          reverse: true,
+          children: [for (var i = 0; i < 20; i++) const SizedBox(height: 100)],
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(edges(tester), (top: 1.0, bottom: null));
+  });
+
   testWidgets('a soft edge never takes a tap', (tester) async {
     var taps = 0;
     await tester.pumpWidget(MaterialApp(

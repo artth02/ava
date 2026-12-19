@@ -1,4 +1,5 @@
 import 'package:ava/core/logging/console_log.dart';
+import 'package:ava/core/trace/command_trace.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/providers/ava_state_provider.dart';
@@ -20,6 +21,7 @@ import 'package:ava/presentation/widgets/ava_state_logo.dart';
 import 'package:ava/game/presentation/screens/hangar/hangar_screen.dart';
 import 'package:ava/game/presentation/screens/loadout/loadout_view.dart';
 import 'package:ava/presentation/widgets/ava_voice_bars.dart';
+import 'package:ava/presentation/widgets/smooth_scroll.dart';
 import 'package:ava/presentation/widgets/arrival.dart';
 import 'package:ava/game/domain/lore/lore_reply.dart';
 import 'package:flutter/gestures.dart';
@@ -136,7 +138,10 @@ void main() {
     await _pump(tester);
 
     expect(find.byType(CommandLane), findsOneWidget);
-    final chat = tester.getRect(find.byType(ChatView));
+    // The conversation itself: the scrollbar's room beside it doesn't count.
+    final view = tester.getRect(find.byType(ChatView));
+    final chat = Rect.fromLTRB(
+        view.left, view.top, view.right - kScrollbarGutter, view.bottom);
     final panel = tester.getRect(find.byType(TacticalPanel));
     expect(chat.width, lessThanOrEqualTo(920), reason: 'a readable width, not the screen');
     expect(chat.center.dx, closeTo(panel.center.dx, 1), reason: 'centred');
@@ -289,5 +294,32 @@ void main() {
     expect(find.text('ADVANCED VOICE ASSISTANT'), findsOneWidget);
     expect(tester.getTopLeft(find.text('ADVANCED VOICE ASSISTANT')).dy,
         greaterThan(tester.getBottomLeft(find.text('AVA')).dy - 1));
+  });
+
+  testWidgets('the scrollbars sit beside the balloons and the cards, and the '
+      'balloons line up with the ask field', (tester) async {
+    tester.view.physicalSize = const Size(1800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final at = DateTime(2026, 1, 1, 12);
+    await _pump(tester, chat: [
+      for (var i = 0; i < 30; i++) ...[
+        PilotMessage('question $i', via: ChatInput.typed, at: at),
+        CommandFeedback(
+            status: CommandFeedbackStatus.executed,
+            label: 'Landing gear',
+            trace: TraceRecorder().finish('Executed'),
+            at: at),
+      ],
+    ]);
+
+    Rect list(Type inside) => tester.getRect(
+        find.descendant(of: find.byType(inside), matching: find.byType(ListView)));
+    final balloon = tester.getRect(find.byType(ChatBubble).first);
+    expect(balloon.right, closeTo(tester.getRect(find.byType(AskField)).right, 0.5));
+    // A desktop scrollbar takes the list's last 10 px.
+    expect(list(ChatView).right - balloon.right, greaterThanOrEqualTo(12));
+    final card = tester.getRect(find.byType(CommandStripCard).first);
+    expect(list(CommandLane).right - card.right, greaterThanOrEqualTo(12));
   });
 }

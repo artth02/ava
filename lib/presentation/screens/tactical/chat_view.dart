@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/arrival.dart';
+import '../../widgets/smooth_scroll.dart';
+import '../../widgets/soft_scroll_edges.dart';
 import 'chat_bubbles.dart';
 import 'command_lane.dart' show commandStatusColor;
 
@@ -14,8 +16,9 @@ import 'command_lane.dart' show commandStatusColor;
 /// [timeline] draws it as the Assistant's timeline: a gutter on the left with
 /// each message's time and a dot on a thin line (hollow grey for the pilot,
 /// accent for A.V.A, the newest lit, a command's or a note's own colour).
-/// [showCommands] false leaves command feedback out (the Assistant's command
-/// lane shows it).
+/// Its last [kScrollbarGutter] on the right is the scrollbar's, beside the
+/// balloons. [showCommands] false leaves command feedback out (the
+/// Assistant's command lane shows it).
 class ChatView extends ConsumerWidget {
   const ChatView({super.key, this.timeline = false, this.showCommands = true});
 
@@ -33,7 +36,7 @@ class ChatView extends ConsumerWidget {
     if (messages.isEmpty) return const SizedBox.shrink();
     // Reversed: the list's start is the bottom, so the newest balloon stays
     // in view as messages arrive, with no scroll jump after each frame.
-    return ListView.builder(
+    return SmoothScroll(child: ListView.builder(
       reverse: true,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       itemCount: messages.length,
@@ -54,7 +57,7 @@ class ChatView extends ConsumerWidget {
           ),
         );
       },
-    );
+    ));
   }
 }
 
@@ -68,9 +71,9 @@ class _Timeline extends StatelessWidget {
     if (messages.isEmpty) return const SizedBox.shrink();
     final lastAva = messages.lastIndexWhere((m) => m is! PilotMessage);
     return InChatTimeline(
-      child: ListView.builder(
+      child: SoftScrollEdges(child: SmoothScroll(child: ListView.builder(
         reverse: true,
-        padding: const EdgeInsets.fromLTRB(0, 16, 0, 12),
+        padding: const EdgeInsets.fromLTRB(0, 16, kScrollbarGutter, 12),
         itemCount: messages.length,
         itemBuilder: (_, i) {
           final index = messages.length - 1 - i;
@@ -81,7 +84,7 @@ class _Timeline extends StatelessWidget {
             latest: index == lastAva,
           );
         },
-      ),
+      ))),
     );
   }
 }
@@ -172,38 +175,6 @@ class _TimelineRow extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Balloons scrolling up dissolve under the wordmark instead of cutting off
-/// at a line.
-class TopFade extends StatelessWidget {
-  const TopFade({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(child: child),
-        IgnorePointer(
-          child: Container(
-            height: 16,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  AvaTheme.surface,
-                  AvaTheme.surface.withValues(alpha: 0),
-                ],
-              ),
-            ),
           ),
         ),
       ],

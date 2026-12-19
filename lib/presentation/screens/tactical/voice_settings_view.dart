@@ -18,6 +18,7 @@ import '../../theme/ava_theme.dart';
 import '../../widgets/ava_slider.dart';
 import '../../widgets/install_widgets.dart';
 import '../../widgets/settings_card.dart';
+import '../../widgets/smooth_scroll.dart';
 import '../../widgets/soft_scroll_edges.dart';
 import 'mic_level_meter.dart';
 /// Voice configuration (spec §5), one card per concern. A.V.A is English-only;
@@ -35,7 +36,7 @@ class VoiceSettingsView extends ConsumerWidget {
         .isNotEmpty;
 
     return SoftScrollEdges(
-      child: ListView(
+      child: SmoothScroll(child: ListView(
         padding: EdgeInsets.fromLTRB(
             20, 6 + MediaQuery.paddingOf(context).top, 20, 20),
         children: [
@@ -49,7 +50,7 @@ class VoiceSettingsView extends ConsumerWidget {
             _IntentCard(),
           ],
         ],
-      ),
+      )),
     );
   }
 }
@@ -726,41 +727,48 @@ class _ChangeVoiceButton extends ConsumerWidget {
           VoiceAvailability.needsModel => AvaTheme.textDim,
         };
 
-    return PopupMenuButton<String>(
-      tooltip: l10n.settingsVoice,
-      initialValue: selectedId,
-      position: PopupMenuPosition.under,
-      onOpened: () {
-        ref.invalidate(ttsCapabilitiesProvider);
-        ref.invalidate(voiceOptionsProvider);
-      },
-      itemBuilder: (_) => [
-        for (final o in options)
-          PopupMenuItem(
-            value: o.voice.id,
-            child: SizedBox(
-              width: 260,
-              child: _VoiceMenuRow(
-                option: o,
-                status: status(o.availability),
-                statusColor: statusColor(o.availability),
+    Future<void> open() async {
+      ref.invalidate(ttsCapabilitiesProvider);
+      ref.invalidate(voiceOptionsProvider);
+      final button = context.findRenderObject()! as RenderBox;
+      final overlay =
+          Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+      final under = button.localToGlobal(Offset(0, button.size.height),
+              ancestor: overlay) &
+          button.size;
+      final id = await showMenu<String>(
+        context: context,
+        position: RelativeRect.fromRect(under, Offset.zero & overlay.size),
+        initialValue: selectedId,
+        items: [
+          for (final o in options)
+            PopupMenuItem(
+              value: o.voice.id,
+              child: SizedBox(
+                width: 260,
+                child: _VoiceMenuRow(
+                  option: o,
+                  status: status(o.availability),
+                  statusColor: statusColor(o.availability),
+                ),
               ),
             ),
-          ),
-      ],
-      onSelected: (id) => ref
+        ],
+      );
+      if (id == null || !context.mounted) return;
+      ref
           .read(selectedVoiceProvider.notifier)
-          .select(options.firstWhere((o) => o.voice.id == id).voice),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(color: AvaTheme.fieldBorder),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          l10n.voiceChange.toUpperCase(),
-          style: TextStyle(fontSize: 11, color: AvaTheme.accent),
-        ),
+          .select(options.firstWhere((o) => o.voice.id == id).voice);
+    }
+
+    return Tooltip(
+      message: l10n.settingsVoice,
+      // A real button, not a PopupMenuButton: that wraps its child in an
+      // InkWell of its own, a square behind the rounded outline.
+      child: OutlinedButton(
+        onPressed: options.isEmpty ? null : open,
+        child: Text(l10n.voiceChange.toUpperCase(),
+            style: const TextStyle(fontSize: 11)),
       ),
     );
   }

@@ -116,6 +116,12 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 
 ## Roadmap
 
+- Game data that updates itself: a new LIVE or PTU version, and each day's prices, reach every
+  A.V.A within about a day with nothing to press, and a bad build never replaces a good one
+  ([docs/corpus-auto-update-plan.md](docs/corpus-auto-update-plan.md))
+- Live game state through Star Citizen's official SDK (5.0 and later, off until you turn it on):
+  answers that know your ship and where you are, and, if CIG agrees, commands the game itself
+  confirms ([docs/sdk-telemetry-plan.md](docs/sdk-telemetry-plan.md))
 - Voice commands: lower speech-to-text latency, better transcription and intent accuracy
   (`tool/bench/pipeline_bench.dart`, `test/fixtures/intent_corpus.json`)
 - Game questions: faster name resolution and turns, more questions understood

@@ -6,6 +6,7 @@ import '../../../game/domain/lore/lore_reply.dart';
 import '../../../game/presentation/widgets/keybind_chip.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../theme/ava_theme.dart';
+import '../../widgets/smooth_scroll.dart';
 import 'chat_bubbles.dart' show worstTraceStep;
 import 'command_lane.dart';
 import 'lore_details.dart';
@@ -179,7 +180,7 @@ class DetailsDialog extends StatelessWidget {
                 ],
               ),
               Flexible(
-                child: SingleChildScrollView(
+                child: SmoothScroll(child: SingleChildScrollView(
                   padding: const EdgeInsets.only(right: 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -196,7 +197,7 @@ class DetailsDialog extends StatelessWidget {
                       body,
                     ],
                   ),
-                ),
+                )),
               ),
             ],
           ),
