@@ -4,7 +4,7 @@ import 'package:ava/game/data/lore/ingest/draft_rows.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('an item chunk is a fact card, stock/sold lines, then prose', () {
+  test('an item chunk is a fact card, a stock line, then prose; never a price', () {
     final draft = CorpusDraft(
       manufacturers: const [ManufacturerDraft(id: 'KLWE', name: 'Klaus & Werner')],
       items: const [
@@ -56,7 +56,7 @@ void main() {
       ],
     );
 
-    final chunks = buildChunks(draft);
+    final chunks = buildGameChunks(draft);
     final item = chunks.singleWhere((c) => c.kind == 'item');
 
     expect(item.title, 'CF-337 Panther Repeater');
@@ -66,11 +66,12 @@ void main() {
     expect(item.body, contains('by Klaus & Werner.'));
     expect(item.body, contains('DPS 545.6, 750 rpm.'));
     expect(item.body, contains('Stock on: Gladius.'));
-    expect(item.body, contains('Sold at: Levski (12500 aUEC).'));
+    expect(item.body, isNot(contains('Sold')), reason: 'a price would mean embedding it again every day');
+    expect(item.body, isNot(contains('12500')));
     expect(item.body, contains('A true fire-and-forget weapon.'));
   });
 
-  test('an item nobody stocks or sells says so plainly, not silently', () {
+  test('an item no ship stocks says so plainly, not silently', () {
     final draft = CorpusDraft(items: const [
       ItemDraft(
         id: 'x',
@@ -83,9 +84,8 @@ void main() {
       ),
     ]);
 
-    final chunk = buildChunks(draft).single;
+    final chunk = buildGameChunks(draft).single;
     expect(chunk.body, contains('Stock on: none.'));
-    expect(chunk.body, contains('Sold at: no vendor data.'));
   });
 
   test('a ship chunk includes crew, cargo and the hardpoint summary', () {
@@ -109,15 +109,14 @@ void main() {
       ],
     );
 
-    final chunk = buildChunks(draft).single;
+    final chunk = buildGameChunks(draft).single;
     expect(chunk.kind, 'ship');
     expect(chunk.body, contains('Crew 1.'));
     expect(chunk.body, isNot(contains('Cargo')), reason: '0 SCU is not worth a line');
     expect(chunk.body, contains('3x S3 weapon.'));
-    expect(chunk.body, isNot(contains('Sold at')), reason: 'no listing, no line');
   });
 
-  test('a ship chunk says where it is sold and rented, cheapest first, five named', () {
+  test('a ship chunk never says where it is sold or rented', () {
     final draft = CorpusDraft(
       ships: const [
         ShipDraft(
@@ -138,17 +137,16 @@ void main() {
       ],
     );
 
-    final body = buildChunks(draft).single.body;
-    expect(body, contains('Sold at: Terminal 2 (1290370 aUEC), Terminal 1 (1358280 aUEC).'));
-    expect(body, contains('Rented at: Terminal 3 (27003 aUEC), Terminal 4 (27004 aUEC), '
-        'Terminal 5 (27005 aUEC), Terminal 6 (27006 aUEC), Terminal 7 (27007 aUEC).'));
+    final body = buildGameChunks(draft).single.body;
+    expect(body, isNot(contains('Terminal')));
+    expect(body, isNot(contains('aUEC')));
   });
 
   test('a location with no prose produces no chunk', () {
     final draft = CorpusDraft(locations: const [
       LocationDraft(id: 'x', name: 'X', nameNorm: 'x', kind: 'station'),
     ]);
-    expect(buildChunks(draft), isEmpty);
+    expect(buildOnlineChunks(draft), isEmpty);
   });
 
   test('galactapedia chunks already on the draft pass through untouched', () {
@@ -161,7 +159,7 @@ void main() {
         license: kLicenseCigText,
       ),
     ]);
-    expect(buildChunks(draft).single.title, 'Claw Salamanders');
+    expect(buildOnlineChunks(draft).single.title, 'Claw Salamanders');
   });
 
   test('no chunk for an unlisted ship part or a cosmetic colour variant; the base '
@@ -177,7 +175,7 @@ void main() {
           listed: listed,
           baseVariant: base,
         );
-    final chunks = buildChunks(CorpusDraft(items: [
+    final chunks = buildGameChunks(CorpusDraft(items: [
       item('blade', 'component', listed: false),
       item('jacket', 'clothing'),
       item('jacket_black', 'clothing', base: false),

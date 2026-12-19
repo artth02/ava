@@ -1096,6 +1096,7 @@ class StarCitizenWikiClient {
     this.retryDelays = const [Duration(seconds: 2), Duration(seconds: 4), Duration(seconds: 8)],
     this.cacheDir,
     this.onBusy,
+    this.gameVersion,
   })  : _client = client ?? http.Client(),
         _base = base ?? Uri.parse(kScWikiApiBase);
 
@@ -1118,6 +1119,18 @@ class StarCitizenWikiClient {
   /// back from disk instead of the network (`fetch_sources.dart --cache`:
   /// work on the parsers, and the CI build run again on the same day).
   final Directory? cacheDir;
+
+  /// The game version every versioned page is asked for ("4.10.3-LIVE.13165946");
+  /// null takes whatever the API serves by default that minute.
+  final String? gameVersion;
+
+  /// Pages that aren't tied to a game version (lore and RSI's star map).
+  static const _kUnversioned = {'starsystems', 'galactapedia', 'game-versions'};
+
+  Map<String, String> _pinned(String path, Map<String, String> query) => {
+        ...query,
+        if (gameVersion != null && !_kUnversioned.contains(path.split('/').first)) 'version': gameVersion!,
+      };
 
   /// Requests sent to the API, retries included; cache hits are not.
   int requests = 0;
@@ -1173,9 +1186,12 @@ class StarCitizenWikiClient {
     }
   }
 
-  Future<Map<String, dynamic>> _getData(String path, {Map<String, String>? query}) async =>
-      (await _getJson(_base.replace(path: '${_base.path}/$path', queryParameters: query)))['data']
-          as Map<String, dynamic>;
+  Future<Map<String, dynamic>> _getData(String path, {Map<String, String> query = const {}}) async {
+    final pinned = _pinned(path, query);
+    final uri = _base.replace(
+        path: '${_base.path}/$path', queryParameters: pinned.isEmpty ? null : pinned);
+    return (await _getJson(uri))['data'] as Map<String, dynamic>;
+  }
 
   Future<List<Map<String, dynamic>>> _fetchAllPages(
     String path, {
@@ -1187,7 +1203,7 @@ class StarCitizenWikiClient {
       final uri = _base.replace(
         path: '${_base.path}/$path',
         queryParameters: {
-          ...query,
+          ..._pinned(path, query),
           'page[size]': '200',
           'page[number]': '$page',
         },
@@ -1203,8 +1219,12 @@ class StarCitizenWikiClient {
     return results;
   }
 
-  /// Every item the API has (12,331 on 2026-09-28), every type.
-  Future<List<Map<String, dynamic>>> fetchAllItems() => _fetchAllPages('items');
+  /// Every item the API has (12,793 on 2026-12-18), every type. Sorted by
+  /// class name, which no two share: the default order leaves items of one
+  /// name untied, and some came twice across pages while as many never came
+  /// (68 on 2026-12-18).
+  Future<List<Map<String, dynamic>>> fetchAllItems() =>
+      _fetchAllPages('items', query: const {'sort': 'class_name'});
 
   /// Slugs only — enough to drive [fetchVehicleDetail] per ship. The list
   /// endpoint's own `ports` are missing the gun nested inside a gimbal mount
@@ -1217,8 +1237,21 @@ class StarCitizenWikiClient {
   /// ship (297 total).
   Future<Map<String, dynamic>> fetchVehicleDetail(String slug) => _getData('vehicles/$slug');
 
+  /// Every commodity, each with the places it's found at (`locations[]`).
   Future<List<Map<String, dynamic>>> fetchCommodities() =>
-      _fetchAllPages('commodities');
+      _fetchAllPages('commodities', query: const {'include': 'locations'});
+
+  /// Every place on the game's star map (2,034 on 2026-12-18).
+  Future<List<Map<String, dynamic>>> fetchLocations() => _fetchAllPages('locations');
+
+  /// The game versions the API has for [channel] ("live", "ptu"), newest
+  /// first as it lists them.
+  Future<List<Map<String, dynamic>>> fetchGameVersions(String channel) =>
+      _fetchAllPages('game-versions', query: {'filter[channel]': channel});
+
+  /// What [code] added, removed and changed since the version before it.
+  Future<Map<String, dynamic>> fetchChangelog(String code) => _getJson(
+      _base.replace(path: '${_base.path}/game-versions/$code/changelog'));
 
   /// `uex_prices` (terminal buy/sell listings) is only populated on the
   /// single-resource endpoint, verified live: the list endpoint returns

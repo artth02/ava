@@ -1,48 +1,138 @@
-/// Stage 1 of the lore corpus builder — pure Dart, no Flutter/path_provider
-/// (`dart run` can't load those; see `CLAUDE.md`'s Downloads section).
+/// Stage 1 of the game database build: fetches the sources and writes their
+/// rows as JSON. Pure Dart, no Flutter (`dart run` can't load path_provider).
 ///
-///   dart run tool/lore/fetch_sources.dart [--out <dir>] [--cache <dir>]
+///   dart run tool/lore/fetch_sources.dart --part game --out build/corpus
+///       [--channel live] [--game-version 4.10.3-LIVE.13165946] [--cache <dir>]
+///   dart run tool/lore/fetch_sources.dart --part online --out build/corpus
+///       [--channel live] [--texts] [--cache <dir>]
 ///
-/// Fetches every source `lib/game/data/lore/ingest/` knows about
-/// (`api.star-citizen.wiki` for ships/items/commodities/locations/prose),
-/// parses them into the draft rows, builds chunk text, and writes
-/// `tool/lore/out/normalized.json` — a plain JSON dump of the whole
-/// [CorpusDraft] plus its built chunks. Stage 2
-/// (`tool/lore/build_universe_db.dart`, a Flutter entrypoint — it needs the
-/// ONNX embedder) reads that file, embeds the chunks and writes
-/// `universe.sqlite`. This script touches the network; the shipped app never
-/// does (see `docs/lore-rag-plan.md` and this session's corpus-sources note).
+/// The database has two halves (`docs/corpus-auto-update-plan.md`), fetched
+/// and built apart:
+///
+/// - **game**: ships, items, commodities, blueprints, missions, places and
+///   mining stats, from `api.star-citizen.wiki` pinned to one game version and
+///   from the wiki team's extract of the game files at one commit. About 1,500
+///   requests, so only for a new version or a fix to its data. Writes
+///   `normalized-game.json`, and `online-seed.json`: what those pages also said
+///   that belongs to the online half (where each terminal is, the wiki's
+///   found-at places, picture links), so the daily build needn't ask again.
+/// - **online**: prices from UEX's bulk feeds, mining spots from Strata, and
+///   with `--texts` the Galactapedia and star system descriptions (without it
+///   they carry over from the last `online.sqlite`). Eight requests. Needs a
+///   built `game-<channel>.sqlite` and its seed in `--out`. Writes
+///   `normalized-online.json`.
+///
+/// `--cache` saves every response and reuses it (work on the parsers). A game
+/// cache is kept per version and extract commit, so a corrected version is
+/// fetched again; never reuse an online one for a real build, prices move.
+///
+/// Stage 2 (`build_universe_db.dart`) embeds the text and writes the files.
+/// This script touches the network; the shipped app never asks these sources.
 library;
 
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ava/game/data/db/universe_db_locator.dart';
 import 'package:ava/game/data/lore/ingest/chunk_builder.dart';
 import 'package:ava/game/data/lore/ingest/corpus_build.dart';
 import 'package:ava/game/data/lore/ingest/corpus_integrity.dart';
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
+import 'package:ava/game/data/lore/ingest/draft_json.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart';
+import 'package:ava/game/data/lore/ingest/extract_mining_source.dart';
+import 'package:ava/game/data/lore/ingest/game_part_reader.dart';
+import 'package:ava/game/data/lore/ingest/online_seed.dart';
+import 'package:ava/game/data/lore/ingest/place_split.dart';
 import 'package:ava/game/data/lore/ingest/star_citizen_wiki_source.dart';
 import 'package:ava/game/data/lore/ingest/strata_mining_source.dart';
+import 'package:ava/game/data/lore/ingest/uex_source.dart';
 import 'package:ava/game/domain/loadout/part_quality.dart';
 import 'package:http/http.dart' as http;
 
 void _log(String s) => stderr.writeln('[fetch_sources] $s');
 
 Future<void> main(List<String> args) async {
-  var outDir = 'tool/lore/out';
-  String? cacheDir;
-  for (var i = 0; i < args.length - 1; i++) {
-    if (args[i] == '--out') outDir = args[i + 1];
-    if (args[i] == '--cache') cacheDir = args[i + 1];
+  String? option(String name) {
+    final i = args.indexOf(name);
+    return i < 0 || i + 1 >= args.length ? null : args[i + 1];
   }
 
-  // --cache <dir>: reuse responses saved by an earlier run (work on the
-  // parsers, or the CI build run again on the same day).
+  final out = option('--out') ?? 'build/corpus';
+  final channel = option('--channel') ?? kDefaultChannel;
+  final cache = option('--cache');
+  switch (option('--part')) {
+    case 'game':
+      await _fetchGame(out: out, channel: channel, version: option('--game-version'), cache: cache);
+    case 'online':
+      await _fetchOnline(out: out, channel: channel, texts: args.contains('--texts'), cache: cache);
+    case final other:
+      _log('--part must be game or online${other == null ? '' : ', not "$other"'}');
+      exitCode = 2;
+  }
+}
+
+/// A JSON file at [url], from [cache] when an earlier run saved it.
+Future<Object?> _getJson(String url, {String? cache, String? as}) async {
+  final saved = cache == null ? null : File('$cache/$as');
+  if (saved != null && saved.existsSync()) return jsonDecode(saved.readAsStringSync());
+  final res = await http.get(Uri.parse(url), headers: const {'User-Agent': kScWikiUserAgent});
+  if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode} for $url');
+  final body = utf8.decode(res.bodyBytes);
+  final json = jsonDecode(body);
+  if (saved != null) {
+    saved.parent.createSync(recursive: true);
+    saved.writeAsStringSync(body);
+  }
+  return json;
+}
+
+/// The extract's commit for [gameVersion]. GH_TOKEN (set in CI) only lifts
+/// GitHub's hourly limit for shared addresses.
+Future<String> _extractRevisionFor(String gameVersion) async {
+  final token = Platform.environment['GH_TOKEN'] ?? '';
+  final url = Uri.parse('https://api.github.com/repos/$kExtractRepo/commits?per_page=100');
+  final res = await http.get(url, headers: {
+    'Accept': 'application/vnd.github+json',
+    'User-Agent': kScWikiUserAgent,
+    if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+  });
+  if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode} for $url');
+  return extractRevision((jsonDecode(res.body) as List).cast<Map<String, dynamic>>(), gameVersion);
+}
+
+Future<Map<String, dynamic>> _strata(String? cache) async =>
+    await _getJson(kStrataMiningDataUrl, cache: cache, as: 'strata_mining_data.json') as Map<String, dynamic>;
+
+void _write(String path, Map<String, dynamic> json) {
+  final file = File(path)..parent.createSync(recursive: true);
+  file.writeAsStringSync(jsonEncode(json));
+  _log('wrote $path (${file.lengthSync()} bytes)');
+}
+
+Future<void> _fetchGame({required String out, required String channel, String? version, String? cache}) async {
+  // Which version, and which commit of the extract: both pinned for the run.
+  final versions = StarCitizenWikiClient();
+  final String code;
+  try {
+    final listed = [for (final v in await versions.fetchGameVersions(channel)) '${v['code']}'];
+    if (listed.isEmpty) throw StateError('the API has no game version for the "$channel" channel');
+    if (version != null && !listed.contains(version)) {
+      throw StateError('"$version" is not a $channel version the API has: ${listed.join(', ')}');
+    }
+    code = version ?? listed.first;
+  } finally {
+    versions.close();
+  }
+  final revision = await _extractRevisionFor(code);
+  _log('game version $code ($channel), extract commit ${revision.substring(0, 10)}');
+  final cacheDir = cache == null ? null : '$cache/$code-${revision.substring(0, 10)}';
+
   if (cacheDir != null) _log('reusing cached responses in $cacheDir');
   var busy = 0;
   final client = StarCitizenWikiClient(
     cacheDir: cacheDir == null ? null : Directory(cacheDir),
+    gameVersion: code,
     onBusy: (uri, status, wait) {
       busy++;
       _log('  busy: HTTP $status for ${uri.path}, '
@@ -54,9 +144,15 @@ Future<void> main(List<String> args) async {
   // location source (systems, Strata) is in.
   final foundAt = <FoundAtDraft>[];
   final unknownGroups = <String, int>{};
+  var starmap = const <Map<String, dynamic>>[];
+  Map<String, dynamic>? changelog;
+  final warnings = <String>[];
   final manufacturers = <String, String>{}; // id -> name
-  // Every vehicle and item record names the game build its data came from.
-  final versioned = <Map<String, dynamic>>[];
+  // Outside keys, as each page gives them (`GameIds`).
+  void noteIds(EntityKind kind, String id, Map<String, dynamic> row, {String? className}) {
+    if (row['uuid'] case final String uuid) draft.gameIds.add(GameIdDraft(kind, id, GameIdType.uuid, uuid));
+    if (className != null) draft.gameIds.add(GameIdDraft(kind, id, GameIdType.className, className));
+  }
 
   // A row whose images list had entries but no usable (https) link.
   var imagesSkipped = 0;
@@ -83,9 +179,10 @@ Future<void> main(List<String> args) async {
       final v = slug == null
           ? vehicleSummaries[i]
           : await client.fetchVehicleDetail(slug);
-      versioned.add(v);
+      expectGameVersion(code, [v], 'vehicle');
       final parsed = parseVehicle(v);
       draft.ships.add(parsed.ship);
+      noteIds(EntityKind.ship, parsed.ship.id, v, className: v['class_name'] as String?);
       draft.shipLoadouts.addAll(parsed.loadout);
       draft.ports.addAll(parsed.ports);
       noteImage(parsed.image, v['images']);
@@ -101,7 +198,7 @@ Future<void> main(List<String> args) async {
 
     _log('items (every type)...');
     final itemRows = await client.fetchAllItems();
-    versioned.addAll(itemRows);
+    expectGameVersion(code, itemRows, 'item');
     var skippedStubs = 0;
     var skippedTypes = 0;
     final unmappedTypes = <String, int>{};
@@ -128,6 +225,7 @@ Future<void> main(List<String> args) async {
         continue;
       }
       draft.items.add(parsed.item);
+      noteIds(EntityKind.item, parsed.item.id, json, className: json['class_name'] as String?);
       noteImage(parsed.image, json['images']);
       draft.attributes.addAll(parsed.attributes);
       draft.shops.addAll(parsed.shops);
@@ -175,6 +273,7 @@ Future<void> main(List<String> args) async {
       };
       final parsed = parseCommodity(json);
       draft.commodities.add(parsed.commodity);
+      noteIds(EntityKind.commodity, parsed.commodity.id, json, className: json['key'] as String?);
       foundAt.addAll(parseFoundAt(detail, parsed.commodity.id,
           onUnknownGroup: (g) => unknownGroups[g] = (unknownGroups[g] ?? 0) + 1));
       noteImage(parsed.image, json['images']);
@@ -229,6 +328,7 @@ Future<void> main(List<String> args) async {
 
     _log('blueprint missions...');
     final missionRows = await client.fetchBlueprintMissions();
+    expectGameVersion(code, missionRows, 'mission');
     _log('  ${missionRows.length} missions; fetching each one\'s reward pools '
         '(the drop chances are only on the single-mission endpoint)...');
     for (var i = 0; i < missionRows.length; i++) {
@@ -247,29 +347,37 @@ Future<void> main(List<String> args) async {
     }
     _log('  ${draft.locations.length} systems');
 
-    _log('galactapedia...');
-    final entries = await client.fetchGalactapedia();
-    for (final json in entries) {
-      final chunk = parseGalactapediaEntry(json);
-      if (chunk != null) draft.chunks.add(chunk);
-    }
-    _log('  ${draft.chunks.length} usable prose entries '
-        '(of ${entries.length} fetched)');
+    _log('places on the star map...');
+    starmap = await client.fetchLocations();
+    expectGameVersion(code, starmap, 'location');
+    _log('  ${starmap.length} places');
 
-    _log('strata mining data ($kStrataMiningDataUrl)...');
-    final miningResp = await http.get(Uri.parse(kStrataMiningDataUrl));
-    if (miningResp.statusCode != 200) {
-      throw StateError(
-          'Strata mining_data.json fetch failed: HTTP ${miningResp.statusCode}');
-    }
-    final miningData = jsonDecode(miningResp.body) as Map<String, dynamic>;
+    changelog = ((await client.fetchChangelog(code))['data'] as Map?)?['summary'] as Map<String, dynamic>?;
+
+    _log('mining stats (the game files, through the extract)...');
+    final ores = await _getJson(extractUrl(revision, 'resources/commodities.json'),
+        cache: cacheDir, as: 'extract_commodities.json') as List;
+    final rocks = await _getJson(extractUrl(revision, 'resources/resources.json'),
+        cache: cacheDir, as: 'extract_resources.json') as List;
+    final miningData = await _strata(cacheDir);
 
     final commodityIdByNormName = commodityJoinKeys(draft.commodities);
-    final miningAttributes = strataCommodityAttributes(miningData,
-        commodityIdByNormName: commodityIdByNormName,
-        onConflict: (tag) => _log('  strata: conflicting duplicate ore entry, $tag'));
+    final miningAttributes = extractMiningAttributes(
+      commodities: ores.cast<Map<String, dynamic>>(),
+      resources: rocks.cast<Map<String, dynamic>>(),
+      commodityIdByUuid: {
+        for (final g in draft.gameIds)
+          if (g.entityKind == EntityKind.commodity && g.idType == GameIdType.uuid) g.value: g.entityId,
+      },
+      onSkip: (tag) => _log('  mining stats for $tag, which isn\'t a commodity we have'),
+      onConflict: (tag) => _log('  mining: $tag'),
+    );
+    if (miningAttributes.isEmpty) throw StateError('the extract has no mining stats: its shape changed');
     draft.attributes.addAll(miningAttributes);
     final matchedOres = miningAttributes.map((a) => a.entityId).toSet().length;
+    warnings.addAll(miningDifferences(miningAttributes, strataCommodityAttributes(miningData,
+        commodityIdByNormName: commodityIdByNormName)));
+    _log('  $matchedOres commodities have mining stats');
 
     final knownLocationIds = <String, String>{};
     for (final l in draft.locations) {
@@ -294,17 +402,6 @@ Future<void> main(List<String> args) async {
         '$underBody places under a planet or moon'
         '${unresolvedParents.isEmpty ? '' : ', parent codes unresolved (system used): ${unresolvedParents.join(', ')}'}');
 
-    final locationIdByNormName = {for (final l in draft.locations) l.nameNorm: l.id};
-    final skippedMiningRefs = <String>{};
-    draft.mineableSites.addAll(strataMineableSites(
-      miningData,
-      commodityIdByNormName: commodityIdByNormName,
-      locationIdByNormName: locationIdByNormName,
-      onSkip: skippedMiningRefs.add,
-    ));
-    _log('  $matchedOres commodities matched, ${newLocations.length} new locations, '
-        '${draft.mineableSites.length} mine sites (${skippedMiningRefs.length} ore/location refs '
-        'skipped${skippedMiningRefs.isEmpty ? '' : ': ${(skippedMiningRefs.toList()..sort()).join(', ')}'})');
   } finally {
     _log('wiki: ${client.requests} requests sent, $busy answered busy');
     client.close();
@@ -320,24 +417,65 @@ Future<void> main(List<String> args) async {
     ..clear()
     ..addAll(dedupedShops);
 
-  // After every location source (systems, Strata sites), so a terminal at a
-  // place Strata already knows reuses that row.
+  // Every place source is in: terminals first, then the found-at places, each
+  // reusing a place already known by name. This order gives the ids the
+  // pilot's saved places already use.
   final placed = resolveShopLocations(draft);
-  _log('shop locations: ${placed.added} new, ${placed.unplaced} shops without a place');
-  // After Strata, so a place Strata knows is reused and its yield row wins.
+  _log('terminal places: ${placed.added} new, ${placed.unplaced} terminals without one');
   final found = resolveFoundAt(draft, foundAt);
-  final byMethod = <SiteMethod, int>{};
-  for (final f in foundAt) {
-    byMethod[f.method] = (byMethod[f.method] ?? 0) + 1;
-  }
-  _log('found-at (wiki): ${foundAt.length} entries '
-      '(${byMethod.entries.map((e) => '${e.key.name} ${e.value}').join(', ')}): ${found.added} sites added, '
-      '${found.strataHad} Strata already had, ${found.places} new places'
+  _log('found-at (wiki): ${found.added} places to find something, ${found.places} of them new'
       '${unknownGroups.isEmpty ? '' : '; groups with no method, skipped: ${unknownGroups.entries.map((e) => '${e.key} ${e.value}').join(', ')}'}');
 
-  final chunks = buildChunks(draft);
-  _log('${chunks.length} chunks built total');
+  // Items sharing a name: the one with prices, when it's only one.
+  final priced = {for (final l in draft.shopInventory) l.itemId};
+  final sameName = <String, List<String>>{};
+  for (final i in draft.items) {
+    (sameName[i.nameNorm] ??= []).add(i.id);
+  }
+  final pricedAs = {
+    for (final MapEntry(key: name, value: ids) in sameName.entries)
+      if (ids.length > 1)
+        if (ids.where(priced.contains).toList() case [final only]) name: only,
+  };
 
+  // The online half's share of what these pages said.
+  final seed = OnlineSeed(
+    gameVersion: code,
+    terminals: {
+      for (final s in draft.shops)
+        if (s.locationId != null) int.parse(s.id.substring('terminal-'.length)): s.locationId!,
+    },
+    foundAt: [...draft.mineableSites],
+    images: [...draft.images],
+    pricedAs: pricedAs,
+  );
+  draft.shops.clear();
+  draft.shopInventory.clear();
+  draft.mineableSites.clear();
+  draft.images.clear();
+
+  final placeIds = placeGameIds(draft.locations, starmap);
+  final keep = gamePlaces(
+    draft.locations,
+    known: {for (final g in placeIds) g.entityId},
+    referenced: {...seed.terminals.values, for (final f in seed.foundAt) f.locationId},
+  );
+  final onlineOnly = [for (final l in draft.locations) if (!keep.contains(l.id)) l.name];
+  draft.locations.removeWhere((l) => !keep.contains(l.id));
+  draft.gameIds.addAll(placeIds);
+  _log('places: ${draft.locations.length} in the game half '
+      '(${{for (final g in placeIds) g.entityId}.length} with the game\'s own id); '
+      'only miners name ${onlineOnly.length}: ${onlineOnly.join(', ')}');
+  // An id for a row a later rule dropped names nothing.
+  final rows = {
+    for (final i in draft.items) (EntityKind.item, i.id),
+    for (final s in draft.ships) (EntityKind.ship, s.id),
+    for (final c in draft.commodities) (EntityKind.commodity, c.id),
+    for (final l in draft.locations) (EntityKind.location, l.id),
+  };
+  draft.gameIds.removeWhere((g) => !rows.contains((g.entityKind, g.entityId)));
+
+  final chunks = buildGameChunks(draft);
   final integrity = enforceCorpusIntegrity(draft, chunks: chunks);
   _log('integrity: every reference resolves; dropped ${integrity.droppedLoadouts} '
       'stock-loadout rows naming ${integrity.stubItemIds.length} never-ingested stub items, '
@@ -347,136 +485,142 @@ Future<void> main(List<String> args) async {
       '(${integrity.unknownStockItemIds.length} ids never ingested), '
       '${integrity.droppedRepeatPorts} repeated and ${integrity.idlePorts} idle ports '
       '(fixed, empty) dropped, ${draft.ports.length} ports kept');
-
-  // The build the data came from, as the API reports it: what "is the
-  // corpus current?" compares (docs/corpus-refresh-plan.md).
-  final gameVersion = gameVersionOf(versioned);
-  if (gameVersion == null) {
-    throw StateError('No vehicle or item record named its game version ("version": '
-        '"4.10.1-LIVE.…"): the API changed shape. Find the field before refreshing.');
+  for (final w in warnings) {
+    _log('warning: $w');
   }
-  _log('game version: $gameVersion');
 
-  final dir = Directory(outDir)..createSync(recursive: true);
-  final out = File('${dir.path}/normalized.json');
-  out.writeAsStringSync(jsonEncode({
+  _write('$out/normalized-game.json', {
     'corpusVersion': kCorpusVersion,
-    'gameVersion': gameVersion,
-    'attribution': kScWikiAttribution,
+    'part': 'game',
+    'channel': channel,
+    'gameVersion': code,
+    'sourceRevision': revision,
+    'changelog': ?changelog,
+    'warnings': warnings,
     'builtAt': DateTime.now().toUtc().toIso8601String(),
-    'manufacturers': [for (final m in draft.manufacturers) {'id': m.id, 'name': m.name}],
-    'items': [
-      for (final i in draft.items)
-        {
-          'id': i.id, 'name': i.name, 'nameNorm': i.nameNorm, 'family': i.family,
-          'kind': i.kind, 'type': i.type, 'subType': i.subType, 'size': i.size,
-          'grade': i.grade, 'manufacturerId': i.manufacturerId,
-          'description': i.description, 'listed': i.listed, 'baseVariant': i.baseVariant,
-        },
-    ],
-    'ships': [
-      for (final s in draft.ships)
-        {
-          'id': s.id, 'name': s.name, 'nameNorm': s.nameNorm,
-          'manufacturerId': s.manufacturerId, 'role': s.role, 'career': s.career,
-          'sizeClass': s.sizeClass, 'description': s.description,
-          'hardpointSummary': s.hardpointSummary,
-        },
-    ],
-    'attributes': [
-      for (final a in draft.attributes)
-        {
-          'entityKind': a.entityKind.name, 'entityId': a.entityId,
-          'measure': a.measure.name, 'number': a.value.number, 'text': a.value.text,
-        },
-    ],
-    'blueprints': [
-      for (final b in draft.blueprints)
-        {
-          'id': b.id, 'name': b.name, 'nameNorm': b.nameNorm, 'outputClass': b.outputClass,
-          'outputItemId': b.outputItemId, 'outputType': b.outputType, 'grade': b.grade,
-          'craftSeconds': b.craftSeconds, 'defaultAvailable': b.defaultAvailable,
-        },
-    ],
-    'blueprintIngredients': [
-      for (final i in draft.blueprintIngredients)
-        {
-          'blueprintId': i.blueprintId, 'name': i.name, 'kind': i.kind,
-          'quantity': i.quantity, 'quantityScu': i.quantityScu,
-        },
-    ],
-    'missions': [
-      for (final m in draft.missions)
-        {'id': m.id, 'title': m.title, 'giver': m.giver, 'illegal': m.illegal},
-    ],
-    'blueprintDrops': [
-      for (final d in draft.blueprintDrops)
-        {
-          'blueprintId': d.blueprintId, 'missionId': d.missionId, 'poolId': d.poolId,
-          'dropChance': d.dropChance, 'poolSize': d.poolSize,
-        },
-    ],
-    'images': [
-      for (final i in draft.images)
-        {
-          'entityKind': i.entityKind.name, 'entityId': i.entityId, 'url': i.url,
-          'thumbnailUrl': i.thumbnailUrl, 'width': i.width, 'height': i.height,
-          'source': i.source,
-        },
-    ],
-    'shipLoadouts': [
-      for (final l in draft.shipLoadouts)
-        {'shipId': l.shipId, 'itemId': l.itemId, 'port': l.port},
-    ],
-    'ports': [
-      for (final p in draft.ports)
-        {
-          'ownerKind': p.ownerKind.name, 'ownerId': p.ownerId, 'path': p.path,
-          'parentPath': p.parentPath, 'name': p.name, 'category': p.category,
-          'minSize': p.minSize, 'maxSize': p.maxSize, 'editable': p.editable,
-          'stockItemId': p.stockItemId,
-          'types': [for (final t in p.types) [t.type, t.subType]],
-        },
-    ],
-    'locations': [
+    ...gamePartJson(draft, chunks),
+  });
+  _write('$out/online-seed.json', seed.toJson());
+}
+
+Future<void> _fetchOnline(
+    {required String out, required String channel, required bool texts, String? cache}) async {
+  final gamePath = '$out/${gameDbName(channel)}';
+  if (!File(gamePath).existsSync()) {
+    throw StateError('$gamePath not found: build the game half first, the online one is matched to it');
+  }
+  final seedFile = File('$out/online-seed.json');
+  if (!seedFile.existsSync()) throw StateError('${seedFile.path} not found: the game half\'s fetch writes it');
+  final seed = OnlineSeed.fromJson(jsonDecode(seedFile.readAsStringSync()) as Map<String, dynamic>);
+  final game = readGamePart(gamePath, pricedAs: seed.pricedAs);
+  if (seed.gameVersion != game.gameVersion) {
+    throw StateError('online-seed.json is for ${seed.gameVersion}, $gamePath holds ${game.gameVersion}');
+  }
+  final draft = game.draft;
+  final gameLocationIds = {for (final l in draft.locations) l.id};
+  final known = {
+    for (final k in [EntityKind.item, EntityKind.ship, EntityKind.commodity]) k: game.idsOf(k),
+  };
+
+  _log('mining spots (Strata)...');
+  final miningData = await _strata(cache);
+  final idByNorm = <String, String>{};
+  for (final l in draft.locations) {
+    idByNorm.putIfAbsent(l.nameNorm, () => l.id);
+  }
+  draft.locations.addAll(strataNewLocations(
+    miningData,
+    knownIdByNormName: idByNorm,
+    systemIdByNormName: {
       for (final l in draft.locations)
-        {
-          'id': l.id, 'name': l.name, 'nameNorm': l.nameNorm, 'kind': l.kind,
-          'parentId': l.parentId,
-        },
-    ],
-    'shops': [
-      for (final s in draft.shops)
-        {'id': s.id, 'name': s.name, 'locationId': s.locationId},
-    ],
-    'shopInventory': [
-      for (final i in draft.shopInventory)
-        {
-          'shopId': i.shopId, 'itemId': i.itemId, 'priceBuy': i.priceBuy,
-          'priceSell': i.priceSell,
-          'priceRent': i.priceRent,
-        },
-    ],
-    'commodities': [
-      for (final c in draft.commodities)
-        {
-          'id': c.id, 'name': c.name, 'nameNorm': c.nameNorm, 'kind': c.kind,
-        },
-    ],
-    'mineableSites': [
-      for (final m in draft.mineableSites)
-        {
-          'commodityId': m.commodityId, 'locationId': m.locationId, 'method': m.method.name,
-          'yieldPercent': m.yieldPercent, 'note': m.note,
-        },
-    ],
-    'chunks': [
-      for (final c in chunks)
-        {
-          'kind': c.kind, 'entityRef': c.entityRef, 'title': c.title, 'body': c.body,
-          'sourceRef': c.sourceRef, 'license': c.license,
-        },
-    ],
-  }));
-  _log('wrote ${out.path} (${out.lengthSync()} bytes)');
+        if (l.kind == 'system') l.nameNorm: l.id,
+    },
+    onUnresolvedParent: (tag) => _log('  parent unresolved, system used: $tag'),
+  ));
+  for (final l in draft.locations) {
+    idByNorm.putIfAbsent(l.nameNorm, () => l.id);
+  }
+  final skipped = <String>{};
+  draft.mineableSites.addAll(strataMineableSites(
+    miningData,
+    commodityIdByNormName: commodityJoinKeys(draft.commodities),
+    locationIdByNormName: idByNorm,
+    onSkip: skipped.add,
+  ));
+  final strataSites = draft.mineableSites.length;
+  // Strata's row wins: it has a yield.
+  final have = {for (final s in draft.mineableSites) (s.commodityId, s.locationId, s.method)};
+  draft.mineableSites.addAll(seed.foundAt.where((f) => have.add((f.commodityId, f.locationId, f.method))));
+  _log('  $strataSites from Strata, ${draft.mineableSites.length - strataSites} more from the wiki'
+      '${skipped.isEmpty ? '' : '; skipped ${(skipped.toList()..sort()).join(', ')}'}');
+
+  _log('prices (UEX)...');
+  final uex = UexClient(cacheDir: cache == null ? null : Directory(cache));
+  final UexMatch prices;
+  try {
+    prices = matchUexPrices(
+      await uex.fetchAll(),
+      targets: game.uexTargets,
+      terminalPlaces: seed.terminals,
+      locations: draft.locations,
+    );
+  } finally {
+    uex.close();
+  }
+  draft.shops.addAll(prices.shops);
+  draft.shopInventory.addAll(prices.inventory);
+  draft.locations.addAll(prices.newLocations);
+  _log('  ${prices.inventory.length} prices at ${prices.shops.length} terminals; '
+      '${prices.itemRowsMatched} of ${prices.itemRows} item rows matched');
+  if (prices.unmatched.isNotEmpty) {
+    _log('  no match for ${prices.unmatched.length} names: ${prices.unmatched.keys.join('; ')}');
+  }
+  if (prices.newLocations.isNotEmpty) {
+    _log('  places only UEX names: ${prices.newLocations.map((l) => l.name).join(', ')}');
+  }
+
+  draft.images.addAll(seed.images.where((i) => known[i.entityKind]?.contains(i.entityId) ?? false));
+
+  final onlinePath = '$out/$kOnlineDbName';
+  final List<ChunkDraft> chunks;
+  final DateTime textsAt;
+  if (texts || !File(onlinePath).existsSync()) {
+    _log('articles and star systems...');
+    final client = StarCitizenWikiClient(cacheDir: cache == null ? null : Directory(cache));
+    try {
+      final systems = [for (final s in await client.fetchStarSystems()) parseStarSystem(s)];
+      final entries = await client.fetchGalactapedia();
+      chunks = buildOnlineChunks(CorpusDraft(
+        locations: [for (final s in systems) if (gameLocationIds.contains(s.id)) s],
+        chunks: [for (final e in entries) ?parseGalactapediaEntry(e)],
+      ));
+      _log('  ${chunks.length} texts (${entries.length} articles, ${systems.length} systems fetched)');
+    } finally {
+      client.close();
+    }
+    textsAt = DateTime.now().toUtc();
+  } else {
+    final last = readOnlineTexts(onlinePath);
+    chunks = last.chunks;
+    textsAt = last.textsAt;
+    _log('texts: ${chunks.length} carried over from the last online half (fetched $textsAt)');
+  }
+
+  enforceCorpusIntegrity(draft, chunks: chunks);
+  _log('integrity: every reference resolves');
+  draft.locations.removeWhere((l) => gameLocationIds.contains(l.id));
+  _write('$out/normalized-online.json', {
+    'corpusVersion': kCorpusVersion,
+    'part': 'online',
+    'gameVersion': game.gameVersion,
+    'builtAt': DateTime.now().toUtc().toIso8601String(),
+    'textsAt': textsAt.toIso8601String(),
+    'pricesAt': ?prices.newestPrice?.toIso8601String(),
+    'itemRows': prices.itemRows,
+    'itemRowsMatched': prices.itemRowsMatched,
+    'badPrices': prices.badPrices,
+    'unmatched': prices.unmatched,
+    'unplacedShops': prices.unplacedShops,
+    ...onlinePartJson(draft, chunks),
+  });
 }

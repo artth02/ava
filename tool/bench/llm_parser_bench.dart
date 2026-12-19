@@ -24,11 +24,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ava/core/llm/chat_completion_client.dart';
-import 'package:ava/game/data/db/database.dart';
+import 'package:ava/game/data/db/universe_open.dart';
 import 'package:ava/game/data/lore/drift_lore_repository.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/lore/question_parser.dart';
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Phrasings found in conversation that the rules' word list doesn't hold,
@@ -92,9 +91,8 @@ void main() {
 
   test('llm parser bench', () async {
     final tmp = Directory.systemTemp.createTempSync('ava_llm_bench');
-    final copy = File('${tmp.path}${Platform.pathSeparator}universe.sqlite');
-    File(env['AVA_LORE_DB']!).copySync(copy.path);
-    final db = UniverseDatabase(NativeDatabase(copy));
+    final files = universeFilesAt(env['AVA_LORE_DB']!) ?? (throw StateError('no game database at ${env['AVA_LORE_DB']!}'));
+    final db = await openUniverse(copyUniverse(files, tmp));
     final llama = await Process.start(server, [
       '-m', model, '--host', '127.0.0.1', '--port', '$port', '-c', '2048', '-t', threads,
       '--jinja', '--reasoning-format', 'none', '--reasoning-budget', '0', '-np', '1', '--no-webui',
@@ -191,7 +189,7 @@ void main() {
       tmp.deleteSync(recursive: true);
     }
   },
-      skip: env['AVA_LORE_DB'] == null ? 'set AVA_LORE_DB to a universe.sqlite' : false,
+      skip: env['AVA_LORE_DB'] == null ? 'set AVA_LORE_DB to a universe.sqlite or a folder with the two halves' : false,
       timeout: const Timeout(Duration(minutes: 20)));
 }
 

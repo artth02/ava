@@ -506,7 +506,12 @@ class LoreContext {
     this.rankScope,
     this.origin,
     this.list,
+    this.onlineData = true,
   });
+
+  /// Prices, shops and mining spots are installed. When they aren't, an answer
+  /// missing one says it doesn't have it yet.
+  final bool onlineData;
 
   /// A list question's set ([QuestionFrame.listing]): what matched, in
   /// order, and how it breaks down.
@@ -546,7 +551,8 @@ class LoreContext {
       blueprintOverview == null;
 
   /// The same list, showing the page from [from] ("more").
-  LoreContext withListPage(int from) => LoreContext(frame: frame, list: list!.atPage(from));
+  LoreContext withListPage(int from) =>
+      LoreContext(frame: frame, list: list!.atPage(from), onlineData: onlineData);
 
   /// The same retrieved facts answered relative to another place: [frame]
   /// names it ([QuestionFrame.near]) and [origin] is where it sits.
@@ -563,6 +569,7 @@ class LoreContext {
         rankScope: rankScope,
         origin: origin,
         list: list,
+        onlineData: onlineData,
       );
 }
 

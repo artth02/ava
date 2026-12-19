@@ -30,7 +30,7 @@
 /// A Flutter entrypoint, not `dart run`: the ONNX embedder is a platform
 /// channel and `path_provider` needs the engine (same reason as
 /// `build_universe_db.dart`). Reads `test/fixtures/lore_question_corpus.json`
-/// and the placed `<app-support>/universe/universe.sqlite`; with no LLM
+/// and the game data in `<app-support>/universe/`; with no LLM
 /// installed it still prints every draft.
 library;
 
@@ -47,13 +47,13 @@ import 'package:ava/core/platform/process_job_windows.dart';
 import 'package:ava/core/trace/command_trace.dart';
 import 'package:ava/game/data/db/database.dart';
 import 'package:ava/game/data/db/universe_db_locator.dart';
+import 'package:ava/game/data/db/universe_open.dart';
 import 'package:ava/game/data/lore/drift_lore_repository.dart';
 import 'package:ava/game/data/lore/llm_lore_polisher.dart';
 import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
 import 'package:ava/game/domain/lore/lore_reply.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
 import 'package:ava/game/domain/usecases/ask_lore.dart';
-import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -97,14 +97,18 @@ Future<void> _run() async {
 
 Future<void> _eval() async {
   final appSupport = (await getApplicationSupportDirectory()).path;
-  final dbPath = universeDbPath(appSupport);
-  final schema = corpusSchemaVersion(dbPath);
-  if (schema != UniverseDatabase.kSchemaVersion) {
-    throw StateError('No v${UniverseDatabase.kSchemaVersion} corpus at $dbPath (found: $schema) — '
-        'run tool/lore/refresh_corpus.ps1 first.');
+  final (:state, :files) = locateUniverse(
+    appSupport,
+    gameSchema: UniverseDatabase.kGameSchemaVersion,
+    onlineSchema: UniverseDatabase.kOnlineSchemaVersion,
+    singleSchema: UniverseDatabase.kSchemaVersion,
+  );
+  if (files == null) {
+    throw StateError('No usable game data in ${universeDir(appSupport)} (${state.name}): '
+        'run tool/lore/refresh_corpus.ps1 -Install first.');
   }
 
-  final db = UniverseDatabase(NativeDatabase(File(dbPath)));
+  final db = await openUniverse(files);
   final embedder = OnnxTextEmbedder.isInstalled(appSupport)
       ? await OnnxTextEmbedder.load(appSupport)
       : null;

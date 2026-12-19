@@ -1,6 +1,6 @@
 /// Where the lore corpus is missing data or can't be understood — the
 /// standing answer to "why did A.V.A say it doesn't know?". Reads the stage-1
-/// output (`normalized.json`, the exact rows stage 2 inserts) and prints:
+/// output (`normalized-game.json` and `normalized-online.json`, the exact rows stage 2 inserts) and prints:
 ///
 /// - **Coverage**: per stat ([LoreAttribute] with measures) and entity kind,
 ///   how many entities an answer would actually have a value for — decided
@@ -13,7 +13,7 @@
 ///   and full-name ties (one name, several ids).
 /// - **Listings**: entities with no shop listing, ores with no mine site.
 ///
-///   dart run tool/lore/audit_corpus.dart [path/to/normalized.json]
+///   dart run tool/lore/audit_corpus.dart [build folder]
 ///
 /// Report only: it never fails. Re-run after every corpus refresh and read
 /// the deltas (`docs/lore-corpus-sources.md`, "Auditing the corpus").
@@ -27,7 +27,7 @@ import 'package:ava/game/data/lore/entity_index.dart';
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart' show kCosmeticItemKindNames;
 import 'package:ava/game/domain/lore/lore_entities.dart';
 
-const _defaultPath = 'tool/lore/out/normalized.json';
+const _defaultDir = 'build/corpus';
 const _kinds = ['item', 'ship', 'commodity', 'location', 'blueprint'];
 const _examples = 8;
 const _plural = {
@@ -41,15 +41,20 @@ const _plural = {
 void _out(String line) => stdout.writeln(line);
 
 void main(List<String> args) {
-  final path = args.isEmpty ? _defaultPath : args.first;
-  final file = File(path);
-  if (!file.existsSync()) {
-    stderr.writeln('No $path — run tool/lore/fetch_sources.dart first.');
+  final path = args.isEmpty ? _defaultDir : args.first;
+  final halves = [
+    for (final part in const ['game', 'online'])
+      if (File('$path/normalized-$part.json') case final f when f.existsSync())
+        jsonDecode(f.readAsStringSync()) as Map<String, dynamic>,
+  ];
+  if (halves.length != 2) {
+    stderr.writeln('$path needs both normalized-game.json and normalized-online.json: '
+        'run tool/lore/refresh_corpus.ps1 first.');
     exit(2);
   }
-  final corpus = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+  final corpus = halves.first;
   List<Map<String, dynamic>> rows(String key) =>
-      ((corpus[key] as List?) ?? const []).cast<Map<String, dynamic>>();
+      [for (final half in halves) ...((half[key] as List?) ?? const []).cast<Map<String, dynamic>>()];
 
   // EntityName.weight, as UniverseDatabase.allEntityNames counts it.
   final weight = <String, int>{};

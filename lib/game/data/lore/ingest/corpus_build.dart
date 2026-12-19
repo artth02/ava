@@ -11,9 +11,22 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../../db/universe_part.dart';
+
 /// A game version as the API reports it: "4.10.1-LIVE.12660092". The part
 /// before the first "-" is the patch ("4.10.1").
 final _gameVersion = RegExp(r'^\d+\.\d+(?:\.\d+)?(?:-[A-Za-z]+(?:\.\d+)?)?$');
+
+/// Throws unless every one of [records] (the [what] page's rows) says it is
+/// from [gameVersion]: a page that ignored the version it was asked for would
+/// quietly mix two game versions in one build.
+void expectGameVersion(String gameVersion, Iterable<Map<String, dynamic>> records, String what) {
+  for (final r in records) {
+    if (r['version'] == gameVersion) continue;
+    throw StateError('asked for $gameVersion, but $what "${r['name'] ?? r['title'] ?? r['uuid']}" '
+        'is from "${r['version']}"');
+  }
+}
 
 /// The game build most of [records] name in their `version` field, or null
 /// when none names one. The API tags every vehicle and item with the build
@@ -52,7 +65,14 @@ class CorpusBuildManifest {
     required this.sha256,
     required this.chunksEmbedded,
     required this.chunksReused,
+    this.part,
+    this.channel,
+    this.sourceRevision,
+    this.changelog,
   }) {
+    if ((part == UniversePart.game) != (channel != null)) {
+      throw ArgumentError.value(channel, 'channel', 'a game half has one, anything else none');
+    }
     if (corpusVersion < 1 || schemaVersion < 1) {
       throw ArgumentError('corpus and schema versions start at 1');
     }
@@ -95,6 +115,36 @@ class CorpusBuildManifest {
   final int chunksEmbedded;
   final int chunksReused;
 
+  /// Which half this is; null for the single file holding both.
+  final UniversePart? part;
+
+  /// A game half's channel ("live", "ptu").
+  final String? channel;
+
+  /// The extract commit a game half was built from: a version's data is
+  /// corrected after it first appears.
+  final String? sourceRevision;
+
+  /// What the game version added, removed and changed, per kind, as the API
+  /// counts it.
+  final Map<String, dynamic>? changelog;
+
+  /// The game's own build number (13165946 of "4.10.3-LIVE.13165946"), the
+  /// same one the launcher writes in `build_manifest.id`.
+  int? get p4Change => int.tryParse(gameVersion.split('.').last);
+
+  /// "game-live-4.10.3-LIVE.13165946-20261218-0623", "online-20261218-0631".
+  String get buildId {
+    String two(int n) => '$n'.padLeft(2, '0');
+    final t = dbBuiltAt.toUtc();
+    final stamp = '${t.year}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}';
+    return switch (part) {
+      UniversePart.game => 'game-$channel-$gameVersion-$stamp',
+      UniversePart.online => 'online-$stamp',
+      null => 'corpus-$gameVersion-$stamp',
+    };
+  }
+
   /// "4.10.1" of "4.10.1-LIVE.12660092".
   String get patch => gameVersion.split('-').first;
 
@@ -110,9 +160,37 @@ class CorpusBuildManifest {
         'sha256': sha256,
         'chunksEmbedded': chunksEmbedded,
         'chunksReused': chunksReused,
+        if (part != null) ...{'part': part!.name, 'buildId': buildId},
+        if (channel != null) ...{'channel': channel, 'p4Change': p4Change},
+        'sourceRevision': ?sourceRevision,
+        'changelog': ?changelog,
       };
 
   String encode() => const JsonEncoder.withIndent('  ').convert(toJson());
+
+  /// The same build with [counts] in place of its own.
+  CorpusBuildManifest withCounts(Map<String, int> counts) => CorpusBuildManifest(
+        corpusVersion: corpusVersion,
+        schemaVersion: schemaVersion,
+        gameVersion: gameVersion,
+        sourceBuiltAt: sourceBuiltAt,
+        dbBuiltAt: dbBuiltAt,
+        embeddingModel: embeddingModel,
+        counts: counts,
+        bytes: bytes,
+        sha256: sha256,
+        chunksEmbedded: chunksEmbedded,
+        chunksReused: chunksReused,
+        part: part,
+        channel: channel,
+        sourceRevision: sourceRevision,
+        changelog: changelog,
+      );
+
+  static CorpusBuildManifest parse(String text) => switch (jsonDecode(text)) {
+        final Map<String, dynamic> json => CorpusBuildManifest.fromJson(json),
+        _ => throw const FormatException('corpus.json: not an object'),
+      };
 
   /// Throws [FormatException] for a file that isn't a manifest this code
   /// wrote.
@@ -137,6 +215,14 @@ class CorpusBuildManifest {
         sha256: field<String>('sha256'),
         chunksEmbedded: field<int>('chunksEmbedded'),
         chunksReused: field<int>('chunksReused'),
+        part: switch (field<String?>('part')) {
+          null => null,
+          final name => UniversePart.values.asNameMap()[name] ??
+              (throw FormatException('corpus.json: no such part "$name"')),
+        },
+        channel: field<String?>('channel'),
+        sourceRevision: field<String?>('sourceRevision'),
+        changelog: field<Map<String, dynamic>?>('changelog'),
       );
     } on ArgumentError catch (e) {
       throw FormatException('corpus.json: ${e.message}');

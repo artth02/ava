@@ -15,6 +15,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../db/universe_db_locator.dart' show gameDbName, kDefaultChannel, kOnlineDbName;
 import 'ingest/corpus_build.dart';
 
 /// Where published builds are served: the product site (GitHub Pages), which
@@ -159,8 +160,14 @@ class CorpusUpdater {
 
   /// Puts [downloaded] in place of the installed database, which becomes the
   /// previous one. The caller closes the open database first (Windows won't
-  /// move an open file) and reopens it after.
+  /// move an open file) and reopens it after. Installed halves
+  /// (`refresh_corpus.ps1 -Install`) go: the app would open them before the
+  /// file the pilot just asked for.
   void swapIn(File downloaded) {
+    for (final half in [gameDbName(kDefaultChannel), kOnlineDbName]) {
+      final file = File(p.join(universeDir, half));
+      if (file.existsSync()) file.deleteSync();
+    }
     if (_previous.existsSync()) _previous.deleteSync();
     if (_current.existsSync()) _current.renameSync(_previous.path);
     downloaded.renameSync(_current.path);

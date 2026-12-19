@@ -362,6 +362,22 @@ void main() {
           reason: 'equal data: the base id');
     });
 
+    test('a name a ship and a part share is the ship, unless the part is what the words say', () {
+      final shared = EntityIndex.build(const [
+        EntityName(id: 'POWR_Eclipse', name: 'Eclipse', nameNorm: 'eclipse', kind: 'item', family: 'TYDT:PowerPlant:Power'),
+        EntityName(id: 'AEGS_Eclipse', name: 'Eclipse', nameNorm: 'eclipse', kind: 'ship'),
+        EntityName(id: 'ANVL_Arrow', name: 'Arrow', nameNorm: 'arrow', kind: 'ship'),
+      ]);
+      String first(String text) => shared.resolve(text).first.ref.id;
+      for (final text in ['tell me about the Eclipse', 'how much power does the Eclipse use', "what's the Eclipse's top speed"]) {
+        expect(first(text), 'AEGS_Eclipse', reason: text);
+      }
+      for (final text in ['where can I buy an Eclipse power plant', 'I put an Eclipse on my Arrow']) {
+        expect(shared.resolve(text).map((h) => h.ref.id), contains('POWR_Eclipse'), reason: text);
+        expect(shared.resolve(text).map((h) => h.ref.id), isNot(contains('AEGS_Eclipse')), reason: text);
+      }
+    });
+
     test('spokenCore drops the maker code and the part code', () {
       expect(spokenCore(ship('ANVL_Hornet_F7CS_Mk2', 'F7C-S Hornet Ghost Mk II')),
           ['hornet', 'ghost', 'mk', 'ii']);

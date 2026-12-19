@@ -664,6 +664,31 @@ void main() {
       expect(waits, [(503, Duration.zero), (429, Duration.zero)]);
     });
 
+    test('every request names the game version it was pinned to, but for what has none; items page in a '
+        'fixed order', () async {
+      final asked = <String, Map<String, String>>{};
+      final client = StarCitizenWikiClient(
+        pacing: Duration.zero,
+        gameVersion: '4.10.3-LIVE.1',
+        client: MockClient((req) async {
+          asked[req.url.pathSegments.sublist(1).join('/')] = req.url.queryParameters;
+          return http.Response(jsonEncode({'data': req.url.path.endsWith('gladius') ? <String, dynamic>{} : <Object>[]}), 200);
+        }),
+      );
+      await client.fetchAllItems();
+      await client.fetchVehicleDetail('gladius');
+      await client.fetchLocations();
+      await client.fetchStarSystems();
+      await client.fetchGalactapedia();
+      for (final path in ['items', 'vehicles/gladius', 'locations']) {
+        expect(asked[path]!['version'], '4.10.3-LIVE.1', reason: path);
+      }
+      for (final path in ['starsystems', 'galactapedia']) {
+        expect(asked[path]!.containsKey('version'), isFalse, reason: path);
+      }
+      expect(asked['items']!['sort'], 'class_name', reason: 'the default order skips items that share a name');
+    });
+
     test('never faster than its pace, whatever is asked; a cache hit costs no wait', () async {
       final dir = Directory.systemTemp.createTempSync('ava_wiki_pace');
       addTearDown(() => dir.deleteSync(recursive: true));

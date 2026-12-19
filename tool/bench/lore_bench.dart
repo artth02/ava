@@ -21,13 +21,12 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:ava/core/trace/command_trace.dart';
-import 'package:ava/game/data/db/database.dart';
+import 'package:ava/game/data/db/universe_open.dart';
 import 'package:ava/game/data/lore/drift_lore_repository.dart';
 import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
 import 'package:ava/game/domain/lore/lore_reply.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
 import 'package:ava/game/domain/usecases/ask_lore.dart';
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Budget for resolving one utterance's names, which blocks the UI isolate.
@@ -44,9 +43,8 @@ void main() {
 
   test('lore bench', () async {
     final tmp = Directory.systemTemp.createTempSync('ava_lore_bench');
-    final copy = File('${tmp.path}${Platform.pathSeparator}universe.sqlite');
-    File(dbPath!).copySync(copy.path);
-    final db = UniverseDatabase(NativeDatabase(copy));
+    final files = universeFilesAt(dbPath!) ?? (throw StateError('no game database at $dbPath'));
+    final db = await openUniverse(copyUniverse(files, tmp));
     try {
       final repo = DriftLoreRepository(db);
       final warm = Stopwatch()..start();
@@ -157,7 +155,7 @@ void main() {
     }
   },
       skip: dbPath == null || !File(dbPath).existsSync()
-          ? 'set AVA_LORE_DB to a universe.sqlite to run the lore bench'
+          ? 'set AVA_LORE_DB to a universe.sqlite or a folder with the two halves to run the lore bench'
           : false,
       timeout: const Timeout(Duration(minutes: 10)));
 }

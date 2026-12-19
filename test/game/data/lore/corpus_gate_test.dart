@@ -1,8 +1,11 @@
+import 'package:ava/game/data/db/universe_part.dart';
 import 'package:ava/game/data/lore/ingest/corpus_build.dart';
 import 'package:ava/game/data/lore/ingest/corpus_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CorpusBuildManifest _build(Map<String, int> counts, {String version = '4.10.1-LIVE.1'}) => CorpusBuildManifest(
+      part: UniversePart.game,
+      channel: 'live',
       corpusVersion: 10,
       schemaVersion: 9,
       gameVersion: version,
@@ -66,12 +69,56 @@ void main() {
     });
   });
 
+  group('ids', () {
+    const was = {'item A': (uuid: 'u1', nameNorm: 'panther')};
+
+    test('another uuid and another name is another thing: the pilot\'s hangar would show it', () {
+      final f = idFindings(was, {'item A': (uuid: 'u2', nameNorm: 'bulldog')});
+      expect(f.single.stops, isTrue);
+      expect(f.single.message, 'item A was "panther", is "bulldog"');
+      expect(idFindings(was, {'item A': (uuid: 'u2', nameNorm: 'bulldog')}, accepted: true).single.stops, isFalse);
+    });
+
+    test('a rename, a new key for the same thing and a removed one are not', () {
+      expect(idFindings(was, {'item A': (uuid: 'u1', nameNorm: 'panther repeater')}), isEmpty);
+      expect(idFindings(was, {'item A': (uuid: 'u2', nameNorm: 'panther')}), isEmpty);
+      expect(idFindings(was, const {}), isEmpty);
+    });
+  });
+
+  group('prices', () {
+    List<GateFinding> check(Map<String, double> after,
+            {Map<String, double> before = const {}, List<String> bad = const [], int matched = 90}) =>
+        priceFindings(before: before, after: after, badPrices: bad, itemRows: 100, itemRowsMatched: matched);
+
+    test('a price at or below zero stops the build', () {
+      expect(check({'t i buy': 5}), isEmpty);
+      expect(check({'t i buy': 0}).single.stops, isTrue);
+      expect(check({'t i buy': 5}, bad: ['item X at terminal 3: price_buy -4']).single.message, contains('item X'));
+    });
+
+    test('fewer than 80% of item rows matched stops it', () {
+      expect(check(const {}, matched: 80), isEmpty);
+      expect(check(const {}, matched: 79).single.message, contains('79 of 100'));
+    });
+
+    test('a few prices moving 10x is the market, more than 5% is a broken feed', () {
+      final before = {for (var i = 0; i < 100; i++) 't i$i buy': 100.0};
+      Map<String, double> moved(int n, double to) =>
+          {for (var i = 0; i < 100; i++) 't i$i buy': i < n ? to : 100.0};
+      expect(check(moved(5, 2000), before: before), isEmpty);
+      expect(check(moved(6, 2000), before: before).single.stops, isTrue);
+      expect(check(moved(6, 5), before: before).single.stops, isTrue, reason: 'down counts too');
+      expect(check(moved(50, 900), before: before), isEmpty, reason: '9x is not a jump');
+    });
+  });
+
   test('the report says pass or stop, why, and what changed', () {
     final stopped = renderReport(
-      build: _build({'ships': 41}, version: '4.10.2-LIVE.2'),
-      lastGood: _build({'ships': 299}),
+      builds: [_build({'ships': 41}, version: '4.10.2-LIVE.2')],
+      last: {UniversePart.game: _build({'ships': 299})},
       sim: const {'pilot DPS': (ships: 256, within1: 228, within5: 240)},
-      lastGoodSim: const {'pilot DPS': (ships: 256, within1: 228, within5: 240)},
+      lastSim: const {'pilot DPS': (ships: 256, within1: 228, within5: 240)},
       questionsPassed: false,
       findings: shrinkFindings({'ships': 299}, {'ships': 41}),
     );
@@ -83,10 +130,10 @@ void main() {
     expect(stopped, contains('| pilot DPS | 228/256 | 228/256 |'));
 
     final first = renderReport(
-      build: _build({'ships': 299}),
-      lastGood: null,
+      builds: [_build({'ships': 299})],
+      last: const {},
       sim: const {},
-      lastGoodSim: null,
+      lastSim: null,
       questionsPassed: true,
       findings: const [],
     );
