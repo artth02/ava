@@ -111,14 +111,16 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   routes to the injector, and a misheard question gets a second look at lore before it's
   counted as a failed command. English answers come from a template built on the
   retrieved facts, with no LLM; the local `llama-server` (Qwen3) is kept, switched off,
-  for other reply languages. The Windows installer bundles the corpus (refresh it with
-  `tool/lore/refresh_corpus.ps1`, see `docs/lore-corpus-sources.md`). Full design in
+  for other reply languages. The game data keeps itself up to date: A.V.A looks for new
+  game versions and prices on its product site every few hours (static files only, nothing
+  about you or your game is sent, one switch turns it off), checks them before using them and
+  keeps answering meanwhile. The installer bundles a first copy (how it is built:
+  `docs/lore-corpus-sources.md`). Full design in
   `docs/lore-rag-plan.md`
 
 ## Roadmap
 
-- Game data that updates itself: a new LIVE or PTU version, and each day's prices, reach every
-  A.V.A within about a day with nothing to press, and a bad build never replaces a good one
+- PTU game data beside LIVE: A.V.A follows the version you play
   ([docs/corpus-auto-update-plan.md](docs/corpus-auto-update-plan.md))
 - Live game state through Star Citizen's official SDK (5.0 and later, off until you turn it on):
   answers that know your ship and where you are, and, if CIG agrees, commands the game itself

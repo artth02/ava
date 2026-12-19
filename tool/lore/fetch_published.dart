@@ -9,8 +9,7 @@
 ///   dart run tool/lore/fetch_published.dart --for online
 ///       the LIVE game half and its seed, and the last online half.
 ///   dart run tool/lore/fetch_published.dart --for app
-///       both halves joined into universe.sqlite and corpus.json, what the
-///       installer bundles.
+///       both halves, what the installer bundles.
 ///
 /// For a game build it also says which part to build (`part=`, a step output):
 /// `both` while there is no online half to check it with.
@@ -79,19 +78,23 @@ Future<void> main(List<String> args) async {
       await getGame(const ['online-seed.json']);
       if (online != null) await getOnline();
     case 'app':
-      if (!await downloadForApp(github, tags, dir)) {
+      if (game == null || online == null) {
         stdout.writeln('::warning::no game data is published yet');
+        return;
       }
+      await getGame(const []);
+      await github.download(online.tag, const [kOnlineDbName, 'online.json'], dir);
+      summary('Last online half: **${online.tag}**');
     case final other:
       stderr.writeln('--for must be game, online or app${other == null ? '' : ', not "$other"'}');
       exitCode = 2;
   }
 }
 
-/// The single file released apps read, in [dir]: the newest LIVE and online
-/// halves joined, else the last build from before there were halves. False
-/// when nothing is published. Goes with `CorpusUpdater` (phase 4).
-Future<bool> downloadForApp(GitHub github, List<String> tags, String dir) async {
+/// The single file A.V.A before 1.105 reads, in [dir]: the newest LIVE and
+/// online halves joined, else the last build from before there were halves.
+/// False when nothing is published. Goes in phase 6.
+Future<bool> downloadSingleFile(GitHub github, List<String> tags, String dir) async {
   final game = releasesOf(tags, UniversePart.game, channel: kDefaultChannel).firstOrNull;
   final online = releasesOf(tags, UniversePart.online).firstOrNull;
   if (game != null && online != null) {

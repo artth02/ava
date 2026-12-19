@@ -234,7 +234,7 @@ abstract class AppL10n {
   /// No description provided for @chatGameDataDownloading.
   ///
   /// In en, this message translates to:
-  /// **'Getting the game data: {received} of {total} MB.'**
+  /// **'Getting the game data: {received} of {total} MB. I\'ll answer as soon as it\'s in.'**
   String chatGameDataDownloading(String received, String total);
 
   /// No description provided for @chatGameDataReady.
@@ -242,6 +242,42 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'I can answer questions now. Ask me again.'**
   String get chatGameDataReady;
+
+  /// Shown when the question asked before it arrived is answered right after.
+  ///
+  /// In en, this message translates to:
+  /// **'I have the game data now.'**
+  String get chatGameDataIn;
+
+  /// No description provided for @chatGameDataUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Game data updated to {version}.'**
+  String chatGameDataUpdated(String version);
+
+  /// No description provided for @chatGameDataUpdatedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Game data updated to {version}: {added}.'**
+  String chatGameDataUpdatedWith(String version, String added);
+
+  /// No description provided for @chatNewShips.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new ship} other{{count} new ships}}'**
+  String chatNewShips(int count);
+
+  /// No description provided for @chatNewItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new item} other{{count} new items}}'**
+  String chatNewItems(int count);
+
+  /// No description provided for @chatNewBlueprints.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new blueprint} other{{count} new blueprints}}'**
+  String chatNewBlueprints(int count);
 
   /// No description provided for @chatGameDataNeedsApp.
   ///
@@ -1218,7 +1254,7 @@ abstract class AppL10n {
   /// No description provided for @loreDataMissingHint.
   ///
   /// In en, this message translates to:
-  /// **'Check for updates to download it.'**
+  /// **'Press Check now to download it.'**
   String get loreDataMissingHint;
 
   /// No description provided for @loreDataOutdated.
@@ -1230,13 +1266,91 @@ abstract class AppL10n {
   /// No description provided for @loreDataOutdatedHint.
   ///
   /// In en, this message translates to:
-  /// **'It can\'t be used. Reinstall A.V.A to get a matching one.'**
+  /// **'It can\'t be used. Press Check now to get a matching one.'**
   String get loreDataOutdatedHint;
+
+  /// No description provided for @loreAutoUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep game data up to date'**
+  String get loreAutoUpdateTitle;
+
+  /// No description provided for @loreAutoUpdateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Gets new game versions and prices from A.V.A\'s site on its own. Nothing about you is sent.'**
+  String get loreAutoUpdateSubtitle;
+
+  /// No description provided for @lorePricesToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Prices from today'**
+  String get lorePricesToday;
+
+  /// No description provided for @lorePricesYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Prices from yesterday'**
+  String get lorePricesYesterday;
+
+  /// No description provided for @lorePricesDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'Prices from {days} days ago'**
+  String lorePricesDaysAgo(int days);
+
+  /// No description provided for @loreDataChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'checked {ago}'**
+  String loreDataChecked(String ago);
+
+  /// No description provided for @agoJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get agoJustNow;
+
+  /// No description provided for @agoMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min ago'**
+  String agoMinutes(int count);
+
+  /// No description provided for @agoHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} h ago'**
+  String agoHours(int count);
+
+  /// No description provided for @agoDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day ago} other{{count} days ago}}'**
+  String agoDays(int count);
+
+  /// No description provided for @loreUpdatePrices.
+  ///
+  /// In en, this message translates to:
+  /// **'Newer prices are available'**
+  String get loreUpdatePrices;
+
+  /// No description provided for @loreUpdateDownloadingPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading newer prices'**
+  String get loreUpdateDownloadingPrices;
+
+  /// No description provided for @loreUpdateSwitching.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching to the new data…'**
+  String get loreUpdateSwitching;
 
   /// No description provided for @loreUpdateCheck.
   ///
   /// In en, this message translates to:
-  /// **'Check for updates'**
+  /// **'Check now'**
   String get loreUpdateCheck;
 
   /// No description provided for @loreUpdateChecking.

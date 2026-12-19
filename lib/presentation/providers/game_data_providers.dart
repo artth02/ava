@@ -5,7 +5,8 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../game/data/db/universe_db_locator.dart' show CorpusState;
-import '../../game/data/lore/corpus_update.dart';
+import '../../game/data/lore/sync/sync_plan.dart';
+import 'corpus_update_providers.dart';
 import 'lore_providers.dart';
 
 sealed class GameDataAvailability {
@@ -53,17 +54,14 @@ final gameDataAvailabilityProvider = Provider<GameDataAvailability>((ref) {
   if (corpus.value == CorpusState.ready) return const GameDataReady();
   return switch (ref.watch(corpusUpdateProvider)) {
     CorpusUpdateIdle() || CorpusUpdateInstalled() => const GameDataMissing(),
-    CorpusUpdateChecking() => const GameDataChecking(),
+    CorpusUpdateChecking() || CorpusUpdateSwitching() => const GameDataChecking(),
     CorpusUpdateDownloading(:final received, :final total) => GameDataDownloading(received, total),
-    CorpusUpdateFailed() => const GameDataMissing(problem: 'the download didn\'t finish'),
+    CorpusUpdateFailed(:final reason) => GameDataMissing(problem: reason),
     CorpusUpdateChecked(:final result) => switch (result) {
         CorpusUpdateAvailable() => const GameDataMissing(),
         CorpusNeedsNewerApp() => const GameDataNeedsNewerApp(),
         CorpusCheckFailed(:final reason) => GameDataMissing(problem: reason),
-        // Nothing usable is installed, so "up to date" means the published
-        // build is in an older format than this app reads.
-        CorpusUpToDate() =>
-          const GameDataMissing(problem: 'none is published for this version of A.V.A yet'),
+        CorpusUpToDate() => const GameDataMissing(),
       },
   };
 });

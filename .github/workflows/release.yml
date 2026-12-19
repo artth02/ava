@@ -72,9 +72,10 @@ jobs:
             choco install innosetup -y --no-progress
           }
 
-      # The game database the installer ships: the newest LIVE game data and
-      # prices the corpus workflows published, in one file. tool/release.sh
-      # bundles build/corpus; none published yet only warns.
+      # The game data the installer ships, so A.V.A answers before its first
+      # download: the newest LIVE game data and prices the corpus workflows
+      # published. tool/release.sh bundles build/corpus; none published yet
+      # only warns.
       - name: Latest published game data
         if: runner.os == 'Windows'
         shell: bash

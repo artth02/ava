@@ -125,6 +125,26 @@ class LoreUnavailableNote extends AvaNote {
   LoreUnavailableNote(this.cause, {super.at});
 
   final GameDataAvailability cause;
+
+  /// The question was answered after all, once the data was in.
+  bool answered = false;
+}
+
+/// A new game version's data came in while A.V.A was running, and how much it
+/// added.
+class GameDataUpdatedNote extends AvaNote {
+  GameDataUpdatedNote({
+    required this.gameVersion,
+    required this.ships,
+    required this.items,
+    required this.blueprints,
+    super.at,
+  });
+
+  final String gameVersion;
+  final int ships;
+  final int items;
+  final int blueprints;
 }
 
 /// The pilot's message didn't answer the pending ask ([pending]).

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -8,6 +9,7 @@ import 'core/diagnostics/frame_stats.dart';
 import 'data/settings/settings_store.dart';
 import 'presentation/app.dart';
 import 'presentation/providers/app_providers.dart';
+import 'presentation/providers/corpus_update_providers.dart';
 import 'presentation/providers/listening_providers.dart';
 import 'presentation/providers/lore_providers.dart';
 
@@ -50,6 +52,7 @@ Future<void> main() async {
       child: const AvaApp(),
     ),
   );
+  unawaited(container.read(corpusUpdateProvider.notifier).start());
 }
 
 /// Kills the child processes A.V.A spawned (whisper-server, …).

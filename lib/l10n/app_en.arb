@@ -51,12 +51,34 @@
   "@chatGameDataRetry": {},
   "chatGameDataChecking": "Looking for the game data…",
   "@chatGameDataChecking": {},
-  "chatGameDataDownloading": "Getting the game data: {received} of {total} MB.",
+  "chatGameDataDownloading": "Getting the game data: {received} of {total} MB. I'll answer as soon as it's in.",
   "@chatGameDataDownloading": {
     "placeholders": { "received": { "type": "String" }, "total": { "type": "String" } }
   },
   "chatGameDataReady": "I can answer questions now. Ask me again.",
   "@chatGameDataReady": {},
+  "chatGameDataIn": "I have the game data now.",
+  "@chatGameDataIn": {"description": "Shown when the question asked before it arrived is answered right after."},
+  "chatGameDataUpdated": "Game data updated to {version}.",
+  "@chatGameDataUpdated": {
+    "placeholders": {"version": {"type": "String"}}
+  },
+  "chatGameDataUpdatedWith": "Game data updated to {version}: {added}.",
+  "@chatGameDataUpdatedWith": {
+    "placeholders": {"version": {"type": "String"}, "added": {"type": "String"}}
+  },
+  "chatNewShips": "{count, plural, =1{1 new ship} other{{count} new ships}}",
+  "@chatNewShips": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "chatNewItems": "{count, plural, =1{1 new item} other{{count} new items}}",
+  "@chatNewItems": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "chatNewBlueprints": "{count, plural, =1{1 new blueprint} other{{count} new blueprints}}",
+  "@chatNewBlueprints": {
+    "placeholders": {"count": {"type": "int"}}
+  },
   "chatGameDataNeedsApp": "The game data needs a newer A.V.A. Update A.V.A first.",
   "@chatGameDataNeedsApp": {},
   "chatUndo": "Undo",
@@ -411,13 +433,49 @@
   "@loreDataRestored": {},
   "loreDataMissing": "No game data yet",
   "@loreDataMissing": {},
-  "loreDataMissingHint": "Check for updates to download it.",
+  "loreDataMissingHint": "Press Check now to download it.",
   "@loreDataMissingHint": {},
   "loreDataOutdated": "The game data is from a different A.V.A version",
   "@loreDataOutdated": {},
-  "loreDataOutdatedHint": "It can't be used. Reinstall A.V.A to get a matching one.",
+  "loreDataOutdatedHint": "It can't be used. Press Check now to get a matching one.",
   "@loreDataOutdatedHint": {},
-  "loreUpdateCheck": "Check for updates",
+  "loreAutoUpdateTitle": "Keep game data up to date",
+  "@loreAutoUpdateTitle": {},
+  "loreAutoUpdateSubtitle": "Gets new game versions and prices from A.V.A's site on its own. Nothing about you is sent.",
+  "@loreAutoUpdateSubtitle": {},
+  "lorePricesToday": "Prices from today",
+  "@lorePricesToday": {},
+  "lorePricesYesterday": "Prices from yesterday",
+  "@lorePricesYesterday": {},
+  "lorePricesDaysAgo": "Prices from {days} days ago",
+  "@lorePricesDaysAgo": {
+    "placeholders": {"days": {"type": "int"}}
+  },
+  "loreDataChecked": "checked {ago}",
+  "@loreDataChecked": {
+    "placeholders": {"ago": {"type": "String"}}
+  },
+  "agoJustNow": "just now",
+  "@agoJustNow": {},
+  "agoMinutes": "{count} min ago",
+  "@agoMinutes": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "agoHours": "{count} h ago",
+  "@agoHours": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "agoDays": "{count, plural, =1{1 day ago} other{{count} days ago}}",
+  "@agoDays": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "loreUpdatePrices": "Newer prices are available",
+  "@loreUpdatePrices": {},
+  "loreUpdateDownloadingPrices": "Downloading newer prices",
+  "@loreUpdateDownloadingPrices": {},
+  "loreUpdateSwitching": "Switching to the new data…",
+  "@loreUpdateSwitching": {},
+  "loreUpdateCheck": "Check now",
   "@loreUpdateCheck": {},
   "loreUpdateChecking": "Checking for updates…",
   "@loreUpdateChecking": {},

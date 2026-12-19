@@ -531,7 +531,7 @@ class ChunkVectorRow {
 class UniverseDatabase extends _$UniverseDatabase {
   /// No default executor — the app, the corpus-builder tool and tests each
   /// open their own (placed file, placed file, in-memory respectively).
-  UniverseDatabase(super.executor, {this.part, this.onlineAttached = false, this.hasOnlineData = true});
+  UniverseDatabase(super.executor, {this.part, this.onlineAttached = false, this.articlesAttached = false, this.hasOnlineData = true});
 
   /// Which half of the corpus this file is, or null for the whole corpus: the
   /// single `universe.sqlite`, or both halves opened together
@@ -540,6 +540,9 @@ class UniverseDatabase extends _$UniverseDatabase {
 
   /// The online half is attached as `online` ([corpusMeta] reads both metas).
   final bool onlineAttached;
+
+  /// The articles are attached as `articles`, a file of their own.
+  final bool articlesAttached;
 
   /// There are prices, shops and mining spots to answer from. False with the
   /// game half alone: their tables are there, empty, and an answer says it has
@@ -619,18 +622,21 @@ class UniverseDatabase extends _$UniverseDatabase {
   Future<Map<String, String>> corpusMeta() async {
     final rows = await select(corpusMetaTable).get();
     final meta = {for (final r in rows) r.key: r.value};
-    if (!onlineAttached) return meta;
-    final online = {
-      for (final r in await customSelect('SELECT key, value FROM online.corpus_meta_table').get())
-        r.read<String>('key'): r.read<String>('value'),
-    };
-    // The game half says what the corpus is; the online half adds its own
-    // credits and dates, and its chunks to the count.
+    if (!onlineAttached && !articlesAttached) return meta;
+    Future<Map<String, String>> metaOf(String schema) async => {
+          for (final r in await customSelect('SELECT key, value FROM $schema.corpus_meta_table').get())
+            r.read<String>('key'): r.read<String>('value'),
+        };
+    final online = onlineAttached ? await metaOf('online') : const <String, String>{};
+    final articles = articlesAttached ? await metaOf('articles') : const <String, String>{};
+    // The game half says what the corpus is; the others add their own credits
+    // and dates, and their chunks to the count.
     int chunks(Map<String, String> m) => int.tryParse(m['chunkCount'] ?? '') ?? 0;
     return {
       ...online,
+      ...articles,
       ...meta,
-      'chunkCount': '${chunks(meta) + chunks(online)}',
+      'chunkCount': '${chunks(meta) + chunks(online) + chunks(articles)}',
       'onlineBuiltAt': ?online['dbBuiltAt'],
     };
   }

@@ -3,33 +3,33 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-/// Path to the placed universe corpus DB — built offline by
-/// `tool/lore/build_universe_db.dart`, or copied from the bundled seed
-/// (below) by [placeCorpus].
+import 'installed_data.dart';
+
+/// The single-file corpus earlier versions placed here. Still opened, until
+/// the first download replaces it (phase 6 of
+/// `docs/corpus-auto-update-plan.md` drops it).
 String universeDbPath(String appSupportDir) => p.join(universeDir(appSupportDir), kSingleDbName);
 
 /// Where every game database file lives.
 String universeDir(String appSupportDir) => p.join(appSupportDir, 'universe');
 
-/// The whole corpus in one file: what the installer bundles and "Check for
-/// updates" downloads today.
+/// The whole corpus in one file, as published before it came in parts.
 const String kSingleDbName = 'universe.sqlite';
 
 /// The corpus as two files (`universe_open.dart`): one game half per channel,
-/// and the online half every channel shares.
+/// and the online half every channel shares. A download splits the online
+/// half's articles off ([DataFile]).
 const String kOnlineDbName = 'online.sqlite';
+const String kArticlesDbName = 'articles.sqlite';
 String gameDbName(String channel) => 'game-$channel.sqlite';
 
 /// The game channel whose data A.V.A answers from.
 const String kDefaultChannel = 'live';
 
-/// A corpus shipped as a loose file next to `ava.exe` — added to the Windows
-/// Release folder by `tool/release.sh windows` (if the maintainer ran
-/// `tool/lore/refresh_corpus.ps1` first) so Inno Setup's `[Files]` wildcard
-/// picks it up automatically. Never a Flutter asset: Drift needs a real file
-/// path, not `rootBundle` bytes.
-String bundledUniverseDbPath() =>
-    p.join(p.dirname(Platform.resolvedExecutable), 'universe.sqlite');
+/// Where the installer puts the game data it ships: loose files next to
+/// `ava.exe` (`tool/release.sh windows`), opened right there, read-only, until
+/// a download replaces them. Never Flutter assets: SQLite needs a real file.
+String bundledDataDir() => p.dirname(Platform.resolvedExecutable);
 
 /// The schema version a corpus file was built with: SQLite's `user_version`
 /// (Drift writes `schemaVersion` there on create), read straight from the
@@ -52,107 +52,117 @@ int? corpusSchemaVersion(String path) {
 }
 
 enum CorpusState {
-  /// Nothing placed and nothing bundled — lore says "not installed".
+  /// No game data here: lore says it has none yet.
   missing,
 
-  /// A corpus is placed but was built for another schema version — never
-  /// opened (Drift would throw on it).
+  /// There is some, but only in another version's format: never opened.
   outdated,
 
   ready,
 }
 
-/// Puts the best available corpus in place and says whether this app can
-/// open it. The bundled seed is copied over the placed file when nothing is
-/// placed **or** the placed file's schema is older than the seed's (an app
-/// update delivers a usable corpus); otherwise a placed corpus always wins —
-/// a user-refreshed one is never overwritten by the seed, nor downgraded.
-/// Nothing bundled (portable zip, dev builds, non-Windows) is a no-op.
-///
-/// [bundledPath] defaults to [bundledUniverseDbPath] — overridable so tests
-/// don't depend on `Platform.resolvedExecutable`.
-CorpusState placeCorpus(String appSupportDir,
-    {required int appSchemaVersion, String? bundledPath}) {
-  final placed = File(universeDbPath(appSupportDir));
-  final seedPath = bundledPath ?? bundledUniverseDbPath();
-  final seedSchema = corpusSchemaVersion(seedPath);
-  if (seedSchema != null) {
-    // An unreadable placed file counts as older than any seed.
-    final placedSchema = placed.existsSync() ? (corpusSchemaVersion(placed.path) ?? -1) : null;
-    if (placedSchema == null || placedSchema < seedSchema) {
-      placed.parent.createSync(recursive: true);
-      File(seedPath).copySync(placed.path);
-    }
-  }
-  if (!placed.existsSync()) return CorpusState.missing;
-  return corpusSchemaVersion(placed.path) == appSchemaVersion
-      ? CorpusState.ready
-      : CorpusState.outdated;
-}
-
-/// The files to open for [channel], and whether this app can: the two halves
-/// when the game one is installed in this app's format, else the single
-/// file ([placeCorpus], seed included). An online half in another format
-/// counts as not installed: the game half still answers.
+/// The files to open for [channel], and whether this app can. Each part comes
+/// from the first place that has it in this app's format: what was downloaded
+/// (`installed.json`), halves put there by hand (`refresh_corpus.ps1
+/// -Install`), then what the installer shipped. With no game half anywhere,
+/// the single file of an earlier version. A missing online half or articles
+/// don't stop the game half from answering.
 ({CorpusState state, UniverseFiles? files}) locateUniverse(
   String appSupportDir, {
   required int gameSchema,
   required int onlineSchema,
   required int singleSchema,
   String channel = kDefaultChannel,
-  String? bundledPath,
+  String? bundledDir,
 }) {
-  final game = p.join(universeDir(appSupportDir), gameDbName(channel));
-  if (corpusSchemaVersion(game) == gameSchema) {
-    final online = p.join(universeDir(appSupportDir), kOnlineDbName);
+  final dir = universeDir(appSupportDir);
+  final installed = InstalledData.read(dir).current;
+  final found = <String>[];
+  String? find(DataFile kind, String name, int schema) {
+    for (final path in [
+      if (installed[dataKey(kind, channel: channel)] case final file?) p.join(dir, file.file),
+      p.join(dir, name),
+      p.join(bundledDir ?? bundledDataDir(), name),
+    ]) {
+      final has = corpusSchemaVersion(path);
+      if (has == schema) return path;
+      if (has != null && kind == DataFile.game) found.add(path);
+    }
+    return null;
+  }
+
+  if (find(DataFile.game, gameDbName(channel), gameSchema) case final game?) {
     return (
       state: CorpusState.ready,
-      files: UniverseFiles.parts(game: game, online: corpusSchemaVersion(online) == onlineSchema ? online : null),
+      files: UniverseFiles.parts(
+        game: game,
+        online: find(DataFile.online, kOnlineDbName, onlineSchema),
+        articles: find(DataFile.articles, kArticlesDbName, onlineSchema),
+      ),
     );
   }
-  final state = placeCorpus(appSupportDir, appSchemaVersion: singleSchema, bundledPath: bundledPath);
-  return switch (state) {
-    CorpusState.ready => (state: state, files: UniverseFiles.single(universeDbPath(appSupportDir))),
-    CorpusState.missing when File(game).existsSync() => (state: CorpusState.outdated, files: null),
-    _ => (state: state, files: null),
-  };
+  final single = universeDbPath(appSupportDir);
+  if (corpusSchemaVersion(single) == singleSchema) {
+    return (state: CorpusState.ready, files: UniverseFiles.single(single));
+  }
+  final anything = found.isNotEmpty || File(single).existsSync();
+  return (state: anything ? CorpusState.outdated : CorpusState.missing, files: null);
 }
 
-/// The files to open: one half each, or a [single] file holding everything.
-/// [online] is null when that half isn't installed yet.
+/// The files to open: one per part, or a [single] file holding everything.
+/// [online] and [articles] are null when they aren't installed yet, and
+/// [articles] too when the online half holds its own.
 class UniverseFiles {
-  const UniverseFiles.parts({required String this.game, this.online}) : single = null;
+  const UniverseFiles.parts({required String this.game, this.online, this.articles}) : single = null;
   const UniverseFiles.single(String this.single)
       : game = null,
-        online = null;
+        online = null,
+        articles = null;
 
   final String? game;
   final String? online;
+  final String? articles;
   final String? single;
 
   /// Prices, shops and mining spots are there to answer from.
   bool get hasOnline => single != null || online != null;
 
+  /// The same files with [kind]'s replaced by [path].
+  UniverseFiles replacing(DataFile kind, String path) => UniverseFiles.parts(
+        game: kind == DataFile.game ? path : game!,
+        online: kind == DataFile.online ? path : online,
+        articles: kind == DataFile.articles ? path : articles,
+      );
+
   @override
   bool operator ==(Object other) =>
-      other is UniverseFiles && other.game == game && other.online == online && other.single == single;
+      other is UniverseFiles &&
+      other.game == game &&
+      other.online == online &&
+      other.articles == articles &&
+      other.single == single;
 
   @override
-  int get hashCode => Object.hash(game, online, single);
+  int get hashCode => Object.hash(game, online, articles, single);
 
   @override
-  String toString() => single ?? '$game + ${online ?? 'no online half'}';
+  String toString() => single ?? '$game + ${online ?? 'no online half'}${articles == null ? '' : ' + $articles'}';
 }
 
 /// The corpus at [path]: a folder holding `game-<channel>.sqlite` (and
-/// `online.sqlite`), or a single `universe.sqlite` file. Null when neither is
-/// there. What the tools and benches take in `AVA_LORE_DB`.
+/// `online.sqlite`), the app's own `universe/` folder, or a single
+/// `universe.sqlite` file. Null when none is there. What the tools and
+/// benches take in `AVA_LORE_DB`.
 UniverseFiles? universeFilesAt(String path, {String channel = kDefaultChannel}) {
   if (File(path).existsSync()) return UniverseFiles.single(path);
-  final game = p.join(path, gameDbName(channel));
-  if (File(game).existsSync()) {
-    final online = p.join(path, kOnlineDbName);
-    return UniverseFiles.parts(game: game, online: File(online).existsSync() ? online : null);
+  final installed = InstalledData.read(path).current;
+  String? find(DataFile kind, String name) => [
+        if (installed[dataKey(kind, channel: channel)] case final file?) p.join(path, file.file),
+        p.join(path, name),
+      ].where((f) => File(f).existsSync()).firstOrNull;
+  if (find(DataFile.game, gameDbName(channel)) case final game?) {
+    return UniverseFiles.parts(
+        game: game, online: find(DataFile.online, kOnlineDbName), articles: find(DataFile.articles, kArticlesDbName));
   }
   final single = p.join(path, kSingleDbName);
   return File(single).existsSync() ? UniverseFiles.single(single) : null;
@@ -162,7 +172,8 @@ UniverseFiles? universeFilesAt(String path, {String channel = kDefaultChannel}) 
 /// running app has open.
 UniverseFiles copyUniverse(UniverseFiles files, Directory dir) {
   String copy(String path) => File(path).copySync(p.join(dir.path, p.basename(path))).path;
+  String? copyIf(String? path) => path == null ? null : copy(path);
   return files.single == null
-      ? UniverseFiles.parts(game: copy(files.game!), online: files.online == null ? null : copy(files.online!))
+      ? UniverseFiles.parts(game: copy(files.game!), online: copyIf(files.online), articles: copyIf(files.articles))
       : UniverseFiles.single(copy(files.single!));
 }

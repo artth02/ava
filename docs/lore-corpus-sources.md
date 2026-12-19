@@ -9,9 +9,10 @@ This is the maintenance doc for the game database (the lore RAG corpus,
 | game | `game-live.sqlite` | the wiki API pinned to one game version; mining stats from the extract of the game files | with a game version |
 | online | `online.sqlite` | UEX (prices), Strata (mining spots), the Galactapedia and star systems | daily (prices) |
 
-The app opens them as one database (`universe_open.dart`). Until it can fetch
-them itself (phase 4), they are also joined into the single `universe.sqlite`
-that released versions bundle and download.
+The app opens them as one database (`universe_open.dart`) and fetches newer
+ones itself from the product site, where the online half is served as two
+files, prices and articles (`splitOnlineHalf`). The site also serves both
+halves joined into the single `universe.sqlite`, for A.V.A before 1.105.
 
 This doc It exists because the corpus goes stale every time
 CIG patches the game — read this before re-running the builder, not the
@@ -394,7 +395,7 @@ Runs in order and stops on the first failure. Everything goes into
 | `game-live.sqlite`, `online.sqlite` | the two halves |
 | `game-live.json`, `online.json` | what each is (`CorpusBuildManifest`, `corpus_build.dart`): `buildId`, game version, extract commit and changelog (game half), rows per table, size and SHA-256, the embedding model's hash, texts embedded and kept |
 | `*.previous.*` | the build before this one |
-| `universe.sqlite`, `corpus.json` | both halves in one file (`combine_corpus.dart`), for released apps; LIVE only |
+| `universe.sqlite`, `corpus.json` | both halves in one file (`combine_corpus.dart`), for A.V.A before 1.105; LIVE only |
 
 **Order matters once:** the online half is matched to a built game half, so a
 game version needs `-Part both`. After that `-Part online` runs on its own.
@@ -466,18 +467,11 @@ matches. A passing build becomes the last good one.
   `gh`.
 
 **Ships in the installer.** `tool/release.sh windows` copies
-`build/corpus/universe.sqlite` (when `corpus.json` is next to it, naming the
-game version in the log) into the Release folder as a loose
-`universe.sqlite` next to `ava.exe` before zipping/packaging; with no build
-there it falls back to the app's own copy, with a warning that its version
-isn't recorded (and only warns if there's none at all). `placeCorpus`
-(`universe_db_locator.dart`) copies that bundled copy into
-`<app-support>/universe/universe.sqlite` when nothing is placed **or** the
-placed corpus has an older schema than the bundled one, so an app update that
-changes the schema also delivers a corpus it can read. A placed corpus of the
-same schema is never overwritten (a user refresh wins), so picking up a new
-game patch with the same schema still means re-running the refresh (or an
-in-app updater, not built yet).
+`build/corpus/game-live.sqlite` and `online.sqlite` next to `ava.exe` before
+zipping/packaging; with no build there it only warns, and the app downloads
+its data on the first start. The app reads the two where they are
+(`locateUniverse`) until it has fetched newer ones, and again when an app
+update changes the format before the site's matching build has arrived.
 
 **Request budget** (counted 2026-12-18, SC 4.10.3-LIVE): the game half is
 **about 620 requests, ~6 minutes** at the client's pace (1,881 before the drop
@@ -578,6 +572,6 @@ had no mine site (Strata's spelling).
   older stage 1; re-run `fetch_sources.dart` (an ingest-shape change bumps
   `kCorpusVersion`).
 - The Lore card says the corpus "is from a different A.V.A version" → the
-  placed `universe.sqlite` has another schema than this build reads (checked
-  from the file header, never opened). Re-run the refresh, or reinstall so the
-  bundled seed replaces an older one.
+  installed game half has another schema than this build reads (checked
+  from the file header, never opened). "Check now" fetches a matching one;
+  after a local build, re-run the refresh.

@@ -1,7 +1,11 @@
+import 'dart:convert';
+
+
 import 'package:ava/game/data/db/universe_part.dart';
 import 'package:ava/game/data/lore/ingest/corpus_build.dart';
 import 'package:ava/game/data/lore/ingest/corpus_releases.dart';
 import 'package:ava/game/data/lore/ingest/site_index.dart';
+import 'package:ava/game/data/lore/sync/corpus_index.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CorpusBuildManifest _build(UniversePart part, int day, {int schema = 1}) => CorpusBuildManifest(
@@ -100,8 +104,13 @@ void main() {
   test('the index names each build, its file and how to check both', () {
     final hash = 'b' * 64;
     final index = siteIndex([
-      for (final part in UniversePart.values)
-        (_build(part, 19), (path: siteFilePath(hash), sha256: hash, bytes: 42)),
+      for (final kind in DataFile.values)
+        (
+          kind: kind,
+          build: _build(kind == DataFile.game ? UniversePart.game : UniversePart.online, 19),
+          file: (path: siteFilePath(hash), sha256: hash, bytes: 42),
+          database: (sha256: 'a' * 64, bytes: 119),
+        ),
     ], generatedAt: DateTime.utc(2026, 12, 19, 7));
     expect(index['format'], 2);
     expect((index['game'] as List).single, {
@@ -118,5 +127,11 @@ void main() {
     final online = (index['online'] as List).single as Map;
     expect(online['pricesAt'], '2026-12-19T05:00:00.000Z');
     expect(online.containsKey('channel'), isFalse);
+    final articles = (index['articles'] as List).single as Map;
+    expect(articles['builtAt'], '2026-12-01T00:00:00.000Z', reason: 'the same through every day\'s prices');
+    // What writes it and what reads it agree.
+    final read = CorpusIndex.parse(jsonEncode(index)).files;
+    expect(read[DataFile.game]!.single.databaseBytes, 119);
+    expect(read[DataFile.articles]!.single.builtAt, DateTime.utc(2026, 12));
   });
 }

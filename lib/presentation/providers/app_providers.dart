@@ -63,6 +63,7 @@ import '../../game/domain/usecases/execute_voice_command.dart';
 import '../../game/domain/utterance_outcome.dart';
 import 'ava_state_provider.dart';
 import 'chat_providers.dart';
+import 'corpus_update_providers.dart';
 import 'game_data_providers.dart';
 import 'lore_providers.dart';
 import 'profile_providers.dart';
@@ -500,12 +501,48 @@ typedef CommandRunLogData = ({
 /// holding that step's timing.
 typedef _LoreTurnStart = ({List<EntityHit>? hits, TraceRecorder trace});
 
+/// How long a question waits for the game data to arrive.
+const Duration kQuestionWaits = Duration(minutes: 2);
+
 final commandRunnerProvider =
     AsyncNotifierProvider<CommandRunner, UtteranceOutcome?>(CommandRunner.new);
 
 class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   @override
   Future<UtteranceOutcome?> build() async => null;
+
+  /// The last question there was no game data for, kept for
+  /// [kQuestionWaits]: it is answered when the data comes in.
+  ({String text, ChatInput via, LoreUnavailableNote note})? _waiting;
+
+  void _noGameData(String text, ChatInput via) {
+    final note = LoreUnavailableNote(ref.read(gameDataAvailabilityProvider));
+    _chat(note);
+    if (note.cause is LoreOff) return;
+    _waiting = (text: text, via: via, note: note);
+    ref.read(corpusUpdateProvider.notifier).wanted();
+  }
+
+  /// There is game data to answer from now: the question that wanted it gets
+  /// its answer.
+  void gameDataArrived() {
+    final waiting = _waiting;
+    _waiting = null;
+    if (waiting == null || DateTime.now().difference(waiting.note.at) > kQuestionWaits) return;
+    waiting.note.answered = true;
+    unawaited(_inTurn(() async {
+      final text = waiting.text;
+      if (await _handleProfile(text, await _resolve(text), via: waiting.via)) return;
+      await _runLoreDirect(text);
+    }));
+  }
+
+  /// One turn at a time; new game data waits for the turn to end.
+  Future<T> _inTurn<T>(Future<T> Function() turn) {
+    final result = _lock.then((_) => ref.read(questionActivityProvider).during(turn));
+    _lock = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
 
   /// Serializes overlapping utterances so two commands (or a command and a
   /// lore turn) can't race through the use case + injection queue. Chained,
@@ -537,19 +574,14 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   Future<bool> run(String transcript, {TraceRecorder? trace, bool held = false}) {
     final via = trace == null ? ChatInput.typed : ChatInput.voice;
     if (via == ChatInput.typed) _chat(PilotMessage(transcript, via: via));
-    final result =
-        _lock.then((_) => _run(transcript, trace ?? _typedTrace(), via: via, held: held));
-    _lock = result.then<void>((_) {}, onError: (_) {});
-    return result;
+    return _inTurn(() => _run(transcript, trace ?? _typedTrace(), via: via, held: held));
   }
 
   /// Bypasses the call-word gate (a typed question is unambiguous) and always
   /// goes through lore, following a pending clarification if there is one.
   Future<LoreReply?> runLore(String text) {
     _chat(PilotMessage(text, via: ChatInput.typed));
-    final result = _lock.then((_) => _runLoreDirect(text));
-    _lock = result.then<void>((_) {}, onError: (_) {});
-    return result;
+    return _inTurn(() => _runLoreDirect(text));
   }
 
   /// The main page's "ask anything" field: an addressed utterance
@@ -559,9 +591,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// The typed text shows in the chat at once, before any reply.
   Future<void> ask(String text) {
     _chat(PilotMessage(text, via: ChatInput.typed));
-    final result = _lock.then((_) => _ask(text));
-    _lock = result.then<void>((_) {}, onError: (_) {});
-    return result;
+    return _inTurn(() => _ask(text));
   }
 
   static TraceRecorder _typedTrace() => TraceRecorder()
@@ -957,7 +987,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
 
     final ask = await ref.read(askLoreProvider.future);
     if (ask == null) {
-      _chat(LoreUnavailableNote(ref.read(gameDataAvailabilityProvider)));
+      _noGameData(command, ChatInput.voice);
       state = const AsyncData(Ignored(IgnoreReason.loreDisabled));
       return;
     }
@@ -1124,7 +1154,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final session = ref.read(loreSessionProvider);
     final ask = await ref.read(askLoreProvider.future);
     if (ask == null) {
-      _chat(LoreUnavailableNote(ref.read(gameDataAvailabilityProvider)));
+      _noGameData(text, ChatInput.typed);
       return null;
     }
 

@@ -71,6 +71,7 @@ class SettingsStore {
   static const _kLoreEnabled = 'lore.enabled';
   static const _kLoreModel = 'lore.model';
   static const _kReplyLanguage = 'lore.replyLanguage';
+  static const _kCorpusAutoUpdate = 'corpus.autoUpdate';
   static const _kShowPictures = 'hangar.showPictures';
 
   // ---- microphone ----------------------------------------------------------
@@ -248,11 +249,17 @@ class SettingsStore {
 
   // ---- lore -------------------------------------------------------------
 
-  /// Ask-A.V.A-about-the-universe feature. No injection, no network at
-  /// runtime — just local retrieval, so it defaults on.
+  /// Ask-A.V.A-about-the-universe feature. No injection, just local
+  /// retrieval, so it defaults on.
   bool get loreEnabled => _prefs.getBool(_kLoreEnabled) ?? true;
 
   Future<void> setLoreEnabled(bool on) => _prefs.setBool(_kLoreEnabled, on);
+
+  /// New game data and prices are fetched from the product site as they are
+  /// published.
+  bool get corpusAutoUpdate => _prefs.getBool(_kCorpusAutoUpdate) ?? true;
+
+  Future<void> setCorpusAutoUpdate(bool on) => _prefs.setBool(_kCorpusAutoUpdate, on);
 
   /// Which `LoreModel` tier the LLM answer path loads: `fast` (default) or
   /// `quality`. Read through `LoreModel.fromId`.
