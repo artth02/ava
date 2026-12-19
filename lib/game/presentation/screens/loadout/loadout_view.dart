@@ -16,6 +16,7 @@ import '../../../../presentation/providers/hangar_providers.dart';
 import '../../../../presentation/providers/loadout_providers.dart';
 import '../../../../presentation/providers/profile_providers.dart';
 import '../../../../presentation/theme/ava_theme.dart';
+import '../../../../presentation/widgets/smooth_scroll.dart';
 import '../../../domain/loadout/loadout.dart';
 import '../../../domain/loadout/personal_loadout.dart';
 import '../../../domain/profile/pilot_profile.dart';
@@ -246,7 +247,7 @@ class GearEditor extends ConsumerWidget {
                   final dock = MediaQuery.paddingOf(context).bottom;
                   final scale = loadoutScale(
                       Size(room.maxWidth, room.maxHeight - dock));
-                  return SingleChildScrollView(
+                  return SmoothScroll(child: SingleChildScrollView(
                     padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + dock),
                     child: Center(
                       child: SizedBox(
@@ -254,7 +255,7 @@ class GearEditor extends ConsumerWidget {
                         child: FittedBox(fit: BoxFit.fitWidth, child: BodyLayout(view: v, owned: owned)),
                       ),
                     ),
-                  );
+                  ));
                 },
               ),
             ),

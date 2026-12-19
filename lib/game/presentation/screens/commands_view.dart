@@ -10,6 +10,7 @@ import '../../domain/repositories/keybind_repository.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../presentation/providers/app_providers.dart';
 import '../../../presentation/theme/ava_theme.dart';
+import '../../../presentation/widgets/smooth_scroll.dart';
 import '../../../presentation/widgets/soft_scroll_edges.dart';
 import '../widgets/keybind_chip.dart';
 
@@ -123,7 +124,7 @@ class CommandsView extends ConsumerWidget {
             context: context,
             removeTop: true,
             child: SoftScrollEdges(
-              child: ListView(
+              child: SmoothScroll(child: ListView(
                 key: const PageStorageKey('commands-list'),
                 padding: const EdgeInsets.only(bottom: 16),
                 children: [
@@ -137,7 +138,7 @@ class CommandsView extends ConsumerWidget {
                       customOverrides: customOverrides,
                     ),
                 ],
-              ),
+              )),
             ),
           ),
         ),

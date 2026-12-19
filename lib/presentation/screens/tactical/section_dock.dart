@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/ava_voice_bars.dart';
+import '../../widgets/gradient_blur.dart';
 
 /// The main page's foot, a HUD rail floating over the section: a carousel of
 /// circles on a thin glowing line. The open section is always the big circle
@@ -48,7 +47,8 @@ class SectionDock extends ConsumerWidget {
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            const Positioned.fill(child: _Backdrop()),
+            const Positioned.fill(
+                child: GradientBlur(sigma: 6.5, tint: 0.4)),
             // The rail, through the middle of the circles, fading at both ends.
             Positioned(
               left: 0,
@@ -138,55 +138,6 @@ const Map<int, double> _kSlotX = {-1: -108, 0: 0, 1: 108, 2: 196};
 const double _kRailWidth = 780;
 const Duration _kMove = Duration(milliseconds: 400);
 const Curve _kCurve = Cubic(0.2, 0.8, 0.2, 1);
-
-/// Behind the rail: what is under it shows through, blurred more and more
-/// toward the foot (a gradient blur: thin bands, each a little stronger, so
-/// no edge shows where the blur starts), under a light tint that keeps the
-/// rail readable.
-class _Backdrop extends StatelessWidget {
-  const _Backdrop();
-
-  // Blur per band, top to bottom: eases in from almost nothing.
-  static const _sigmas = [0.3, 0.6, 1.0, 1.5, 2.1, 2.8, 3.6, 4.5, 5.5, 6.5];
-
-  @override
-  Widget build(BuildContext context) {
-    final step = kDockHeight / _sigmas.length;
-    return Stack(
-      children: [
-        for (var i = 0; i < _sigmas.length; i++)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: i * step,
-            height: step,
-            child: ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: _sigmas[i], sigmaY: _sigmas[i]),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  AvaTheme.surface.withValues(alpha: 0),
-                  AvaTheme.surface.withValues(alpha: 0.15),
-                  AvaTheme.surface.withValues(alpha: 0.4),
-                ],
-                stops: const [0, 0.5, 1],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
 
 /// One circle of the carousel; it fills the size its slot gives it.
 class _RailItem extends StatefulWidget {

@@ -45,13 +45,33 @@ class AvaTheme {
   /// `InkWell`/`DropdownButtonFormField`.
   static const MouseCursor clickable = WidgetStateMouseCursor.clickable;
 
-  static final ButtonStyle _clickableButton =
-      ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable);
+  static final ButtonStyle _clickableButton = ButtonStyle(
+    mouseCursor: WidgetStateMouseCursor.clickable,
+    splashFactory: InkRipple.splashFactory,
+  );
+
+  /// A switch's or slider's halo: none while pressed or dragged (that one
+  /// grows from the thumb like a ripple), a faint one for hover and focus.
+  static Color _halo(Set<WidgetState> s) {
+    if (s.contains(WidgetState.pressed) || s.contains(WidgetState.dragged)) {
+      return Colors.transparent;
+    }
+    if (s.contains(WidgetState.focused)) return _accent.withValues(alpha: 0.1);
+    if (s.contains(WidgetState.hovered)) return _accent.withValues(alpha: 0.08);
+    return Colors.transparent;
+  }
 
   static ThemeData build() {
     final base = ThemeData.dark(useMaterial3: true);
     return base.copyWith(
+      // Only real buttons ripple ([_clickableButton]). Anything else (a row, a
+      // card, a chip, a menu item) keeps its hover tint, but a press draws
+      // nothing: an ink fill ignores the rounded shape over it and shows as a
+      // square.
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
       switchTheme: SwitchThemeData(
+        overlayColor: WidgetStateProperty.resolveWith(_halo),
         mouseCursor: WidgetStateMouseCursor.clickable,
         thumbColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected) ? _text : _textDim),
@@ -64,7 +84,10 @@ class AvaTheme {
                 ? Colors.transparent
                 : const Color(0xFF2A3342)),
       ),
-      sliderTheme: const SliderThemeData(mouseCursor: WidgetStateMouseCursor.clickable),
+      sliderTheme: SliderThemeData(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        overlayColor: WidgetStateColor.resolveWith(_halo),
+      ),
       // Material's default track is the scheme's secondary container, which
       // `ColorScheme.dark` sets equal to `secondary` = the accent: the empty part
       // of a progress bar came out the same colour as the filled part, so it

@@ -814,7 +814,28 @@ dialog fades in. The close button floats over the section, whose top MediaQuery
 padding is `kDialogHeaderHeight`, so a section pads its own content by it. A
 section that scrolls wraps its list in `SoftScrollEdges`
 (`soft_scroll_edges.dart`): a 28 px strip at each end, a growing blur under a
-light tint of the panel's colour, shown only while there is more that way.
+light tint of the panel's colour, shown only while there is more that way (the
+chat and the command lane too; a reversed list works). **Every blur that grows
+is a `GradientBlur`** (`gradient_blur.dart`: three overlapping blurs, each
+masked by an eased gradient drawn `dstIn` inside its own backdrop layer), never
+stacked bands of `BackdropFilter`: each band blurs alone, so its edge shows
+(measured: 48 levels from one row to the next, against 6;
+`gradient_blur_test`).
+
+**Scrolling** (`smooth_scroll.dart`): Flutter jumps a whole mouse-wheel notch in
+one frame, so every vertical list is wrapped in its own `SmoothScroll` (or uses
+a `SmoothScrollController` when it needs a controller): the wheel glides
+(`kWheelGlide`), quick notches add up, and a touchpad, the scrollbar, a fine
+wheel and reduced motion stay direct. A list whose content reaches its right
+edge leaves `kScrollbarGutter` there for the scrollbar.
+
+**Only real buttons ripple** (`AvaTheme.build`: `NoSplash` and a transparent
+`highlightColor` for everything, `InkRipple` in the button themes;
+`press_effects_test`): an ink fill ignores the rounded shape drawn over it and
+flashes as a square. Rows, cards, chips and menu items keep their hover tint. A
+button that opens a menu is an `OutlinedButton` calling `showMenu`, never a
+`PopupMenuButton` with a `child` (it wraps the child in its own square
+`InkWell`).
 
 **Main page: sections over a dock.** `TacticalPanel` is the open section
 (`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`), a
@@ -827,8 +848,8 @@ Assistant has no border: it is `AvaVoiceBars.ring` (the voice bars round a
 circle, reacting to the voice on every section, still ticks at rest so an
 idle window presents no frames) round a mic, lit from the bars outward when
 open. The section runs on under the whole dock
-and shows through it, blurred more toward the foot in thin bands (a gradient
-blur, `_Backdrop`, under a light tint). The dock's height is the sections' bottom
+and shows through it, blurred more toward the foot (`GradientBlur`, under a
+light tint). The dock's height is the sections' bottom
 MediaQuery padding, and every section's scroll view ends that far up (the
 Loadout scales to the room above it), so nothing rests under it; the Assistant's ask field stays clear. The mic state
 is the sidebar's alone (`micStateOf`). The **Assistant** (`AssistantSection`) holds the wordmark

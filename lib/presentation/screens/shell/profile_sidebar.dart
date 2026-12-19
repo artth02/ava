@@ -75,15 +75,10 @@ class _Header extends ConsumerWidget {
     final l10n = AppL10n.of(context);
     void toggle() => ref.read(sidebarCollapsedProvider.notifier).toggle();
 
-    final splashColor = AvaTheme.accent.withValues(alpha: 0.08);
-    final highlightColor = AvaTheme.accent.withValues(alpha: 0.05);
-
     if (collapsed) {
       return InkWell(
         mouseCursor: AvaTheme.clickable,
         onTap: toggle,
-        splashColor: splashColor,
-        highlightColor: highlightColor,
         child: SizedBox(
           height: kSidebarHeaderHeight,
           child: Center(
@@ -96,8 +91,6 @@ class _Header extends ConsumerWidget {
     return InkWell(
       mouseCursor: AvaTheme.clickable,
       onTap: toggle,
-      splashColor: splashColor,
-      highlightColor: highlightColor,
       child: SizedBox(
         height: kSidebarHeaderHeight,
         child: Padding(

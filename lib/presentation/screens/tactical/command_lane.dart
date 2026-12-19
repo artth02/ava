@@ -9,13 +9,16 @@ import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/hover_toast.dart';
 import '../../widgets/arrival.dart';
+import '../../widgets/smooth_scroll.dart';
+import '../../widgets/soft_scroll_edges.dart';
 import 'chat_bubbles.dart';
 import 'details_dialog.dart';
 
 /// The Assistant's command lane, beside the conversation: every command
 /// attempt as a status-strip card ([CommandStripCard]), newest at the
 /// bottom, in its own scrolling list. A thin timeline runs down its left
-/// edge with a dot per card in the card's status colour.
+/// edge with a dot per card in the card's status colour. Its last
+/// [kScrollbarGutter] on the right is the scrollbar's, beside the cards.
 class CommandLane extends ConsumerWidget {
   const CommandLane({super.key});
 
@@ -62,9 +65,10 @@ class CommandLane extends ConsumerWidget {
                           style: TextStyle(color: AvaTheme.textDim, fontSize: 12)),
                     )
                   // Reversed: newest at the bottom stays in view as cards arrive.
-                  : ListView.builder(
+                  : SoftScrollEdges(child: SmoothScroll(child: ListView.builder(
                       reverse: true,
-                      padding: const EdgeInsets.only(top: 40, bottom: 8),
+                      padding: const EdgeInsets.only(
+                          top: 40, bottom: 8, right: kScrollbarGutter),
                       itemCount: commands.length,
                       itemBuilder: (_, i) {
                         final m = commands[commands.length - 1 - i];
@@ -74,7 +78,7 @@ class CommandLane extends ConsumerWidget {
                           child: Arrival(at: m.at, child: _LaneEntry(message: m, latest: i == 0)),
                         );
                       },
-                    ),
+                    ))),
             ),
           ],
         ),

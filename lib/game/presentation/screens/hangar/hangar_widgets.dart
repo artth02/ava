@@ -10,6 +10,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../presentation/providers/hangar_providers.dart';
 import '../../../../presentation/providers/lore_providers.dart';
 import '../../../../presentation/theme/ava_theme.dart';
+import '../../../../presentation/widgets/smooth_scroll.dart';
 import '../../../domain/lore/item_glyph.dart';
 import '../../../domain/lore/lore_entities.dart';
 import '../../widgets/item_glyph_icon.dart';
@@ -179,7 +180,7 @@ class _EntitySearchDialogState extends ConsumerState<_EntitySearchDialog> {
                 builder: (context, snap) {
                   final found = snap.data;
                   if (found == null) return const SizedBox.shrink();
-                  return ListView.builder(
+                  return SmoothScroll(child: ListView.builder(
                     itemCount: found.length,
                     itemBuilder: (context, i) {
                       final r = found[i];
@@ -190,7 +191,7 @@ class _EntitySearchDialogState extends ConsumerState<_EntitySearchDialog> {
                         onTap: () => Navigator.of(context).pop(r),
                       );
                     },
-                  );
+                  ));
                 },
               ),
             ),

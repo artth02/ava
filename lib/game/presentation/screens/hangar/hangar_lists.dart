@@ -8,6 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../presentation/providers/hangar_providers.dart';
 import '../../../../presentation/providers/profile_providers.dart';
 import '../../../../presentation/theme/ava_theme.dart';
+import '../../../../presentation/widgets/smooth_scroll.dart';
 import '../../../domain/lore/lore_entities.dart';
 import '../../../domain/profile/pilot_profile.dart';
 import 'hangar_places.dart';
@@ -279,7 +280,7 @@ class _HangarBlueprintsTabState extends ConsumerState<HangarBlueprintsTab> {
       ..sort((a, b) => a.name.compareTo(b.name));
     final ownedIds = {for (final b in owned) b.blueprintId};
 
-    Widget list(List<EntityRef> refs) => ListView(
+    Widget list(List<EntityRef> refs) => SmoothScroll(child: ListView(
           children: [
             for (final r in refs)
               ListTile(
@@ -290,7 +291,7 @@ class _HangarBlueprintsTabState extends ConsumerState<HangarBlueprintsTab> {
                 onTap: () => setState(() => _open = r.id),
               ),
           ],
-        );
+        ));
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -356,7 +357,7 @@ class _BlueprintDetail extends ConsumerWidget {
     if (b == null) return const SizedBox.shrink();
     final edit = ref.read(hangarEditProvider);
     final dim = TextStyle(color: AvaTheme.textDim, fontSize: 12.5);
-    return ListView(
+    return SmoothScroll(child: ListView(
       padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.paddingOf(context).bottom),
       children: [
         Row(
@@ -413,7 +414,7 @@ class _BlueprintDetail extends ConsumerWidget {
             ),
         ],
       ],
-    );
+    ));
   }
 }
 
@@ -439,7 +440,7 @@ class HangarHistoryTab extends ConsumerWidget {
     if (history.isEmpty) return HangarEmpty(l10n.hangarNoHistory);
     final loc = MaterialLocalizations.of(context);
 
-    return ListView(
+    return SmoothScroll(child: ListView(
       padding: EdgeInsets.only(top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom),
       children: [
         for (final c in history)
@@ -486,7 +487,7 @@ class HangarHistoryTab extends ConsumerWidget {
             ],
           ),
       ],
-    );
+    ));
   }
 }
 
@@ -516,10 +517,10 @@ class _TabBody extends StatelessWidget {
           Expanded(
             child: empty != null
                 ? HangarEmpty(empty!)
-                : ListView(
+                : SmoothScroll(child: ListView(
                     padding: EdgeInsets.only(
                         top: 4, bottom: 4 + MediaQuery.paddingOf(context).bottom),
-                    children: children),
+                    children: children)),
           ),
         ],
       );
