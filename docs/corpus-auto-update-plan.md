@@ -1,6 +1,6 @@
 # Plan: game data that updates itself
 
-Status: **proposal, nothing built** (first written 2026-12-18, revised the
+Status: **proposal; only phase 1's chat note is built** (first written 2026-12-18, revised the
 same day after checking the sources). It replaces phases 3 and 4 of
 `docs/corpus-refresh-plan.md` (the CI build and the in-app updater, built in
 1.92.0/1.93.0 but never used) and keeps its phases 1 and 2 (one-command build,
@@ -619,6 +619,9 @@ and the suite green, and updates CLAUDE.md and the docs it touches.
   workflow once with **force**. It is the first real run, so expect a fix or
   two. Its first publish makes today's **Check for updates** work.
 - Code: the note with its cause and button (6.10), on today's updater.
+  **Built in 1.97.0** (`game_data_providers.dart`, `NoteBubble`). The first
+  publish, above, is still to do: until then the button says no game data is
+  published yet.
 - Tests: `chat_view_test` and `command_runner_test`, one case per state.
 - **Done when:** a PC with no data shows the cause, and the button gets it.
 

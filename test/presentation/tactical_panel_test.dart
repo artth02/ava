@@ -4,6 +4,7 @@ import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/providers/ava_state_provider.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/chat_providers.dart';
+import 'package:ava/presentation/providers/game_data_providers.dart';
 import 'package:ava/presentation/providers/hangar_providers.dart';
 import 'package:ava/presentation/providers/listening_providers.dart';
 import 'package:ava/presentation/screens/tactical/ask_field.dart';
@@ -223,12 +224,12 @@ void main() {
     await tester.pump();
     expect(find.byType(ChatBubble), findsNothing, reason: "the pilot's own words don't pop up");
 
-    container.read(chatLogProvider.notifier).add(LoreUnavailableNote());
+    container.read(chatLogProvider.notifier).add(LoreUnavailableNote(const GameDataMissing()));
     await tester.pump();
     expect(
         find.descendant(
             of: find.byType(ReplyToast),
-            matching: find.text("I can't answer questions right now: lore is off or the universe data isn't installed.")),
+            matching: find.text("I don't have the game data yet, so I can't answer questions.")),
         findsOneWidget,
         reason: 'one short line over the dock');
 
@@ -265,7 +266,7 @@ void main() {
 
     final container =
         ProviderScope.containerOf(tester.element(find.byType(TacticalPanel)));
-    container.read(chatLogProvider.notifier).add(LoreUnavailableNote());
+    container.read(chatLogProvider.notifier).add(LoreUnavailableNote(const GameDataMissing()));
     await tester.pump();
     await tester.tap(find.byType(ReplyToast));
     await tester.pump();

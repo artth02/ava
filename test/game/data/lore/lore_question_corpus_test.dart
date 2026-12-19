@@ -123,8 +123,6 @@ Future<void> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
     // ignore: avoid_print
     print(report);
   }
-  expect(failures, isEmpty, reason: 'see the report above');
-
   // Every stat phrase keeps its meaning next to a named ship — even one that
   // is some entity's name ("armor", "hydrogen fuel" are commodities) or one
   // edit from one ("range" fuzzy-matched the Ranger).
@@ -140,7 +138,8 @@ Future<void> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
       }
     }
   }
-  expect(lost, isEmpty, reason: 'stat phrases lost next to a named ship');
+  expect([...failures, ...lost], isEmpty,
+      reason: 'failed questions (see the report above), then stat phrases lost next to a named ship');
 }
 
 /// What [answer] got wrong against one corpus turn's expectations: `about`

@@ -451,6 +451,17 @@ class ShopListing {
         PriceSide.sell => priceSell,
         PriceSide.rent => priceRent,
       };
+
+  /// Orders priced listings by what they ask or pay on [side]. Equal prices
+  /// go by place name: the source lists terminals in no fixed order, and the
+  /// same question must name the same place after every data refresh.
+  static int Function(ShopListing, ShopListing) byPrice(PriceSide side, {required bool highestFirst}) =>
+      (a, b) {
+        final pa = a.priceOn(side)!, pb = b.priceOn(side)!;
+        if (pa != pb) return highestFirst ? pb.compareTo(pa) : pa.compareTo(pb);
+        final byPlace = (a.path.place?.name ?? a.shopName).compareTo(b.path.place?.name ?? b.shopName);
+        return byPlace != 0 ? byPlace : a.shopName.compareTo(b.shopName);
+      };
 }
 
 class MineSite {

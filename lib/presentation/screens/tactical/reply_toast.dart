@@ -9,6 +9,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/chat_providers.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/arrival.dart';
+import 'chat_bubbles.dart' show gameDataText;
 import 'chat_view.dart' show avaReplies;
 
 /// How long A.V.A's line stays over the dock.
@@ -96,7 +97,7 @@ String? shortReply(AppL10n l10n, ChatMessage m) => switch (m) {
       LearnedFact(:final text) => _firstSentence(text),
       CommandFeedback m => _commandLine(l10n, m),
       NeedsCallWordNote() => _firstSentence(l10n.chatNeedsCallWord),
-      LoreUnavailableNote() => _firstSentence(l10n.chatLoreUnavailable),
+      LoreUnavailableNote(:final cause) => _firstSentence(gameDataText(l10n, cause)),
       StillWaitingNote() => _firstSentence(l10n.chatStillWaiting('')),
     };
 

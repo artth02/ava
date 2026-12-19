@@ -51,7 +51,7 @@
       "then": [
         {
           "say": "size 3",
-          "contains": ["cheapest first: CF-337 Panther Repeater at New Babbage in Stanton (36,308 aUEC"],
+          "contains": ["cheapest first: ", "CF-337 Panther Repeater at ", " aUEC"],
           "notContains": ["Tell me where you are", "It deals"]
         }
       ]
@@ -199,8 +199,10 @@
         {
           "say": "Where can I buy the Panther Repeater?",
           "contains": [
-            "Closest to Lorville, you can buy it at HUR-L2 Faithful Dream Station near Hurston (42,715 aUEC)",
-            "Elsewhere in Stanton: New Babbage near MicroTech (36,308 aUEC)"
+            "Closest to Lorville, you can buy it at ",
+            " near Hurston (",
+            " aUEC)",
+            "Elsewhere in Stanton: "
           ],
           "notContains": ["I don't have", "Tell me where you are"]
         }

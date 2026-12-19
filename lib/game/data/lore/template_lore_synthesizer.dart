@@ -1436,6 +1436,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       return null;
     }
     final side = ctx.frame.priceSide ?? PriceSide.buy;
+    final order = ShopListing.byPrice(side, highestFirst: side == PriceSide.sell);
     final cheapest = <String, ShopListing>{};
     final placesOf = <String, Set<String>>{};
     for (final l in ctx.listings) {
@@ -1444,15 +1445,14 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       if (id == null || price == null) continue;
       placesOf.putIfAbsent(id, () => {}).add(l.path.place?.id ?? l.shopName);
       final best = cheapest[id];
-      final better = side == PriceSide.sell ? price > (best?.priceOn(side) ?? -1) : price < (best?.priceOn(side) ?? double.infinity);
-      if (better) cheapest[id] = l;
+      if (best == null || order(l, best) < 0) cheapest[id] = l;
     }
     final sold = [
       for (final c in ctx.candidates)
         if (cheapest[c.ref.id] != null) c,
     ]..sort((a, b) {
-        final pa = cheapest[a.ref.id]!.priceOn(side)!, pb = cheapest[b.ref.id]!.priceOn(side)!;
-        return side == PriceSide.sell ? pb.compareTo(pa) : pa.compareTo(pb);
+        final la = cheapest[a.ref.id]!, lb = cheapest[b.ref.id]!;
+        return la.priceOn(side) != lb.priceOn(side) ? order(la, lb) : a.ref.name.compareTo(b.ref.name);
       });
     if (sold.isEmpty) return null;
 
@@ -1753,9 +1753,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       final priced = [
         for (final l in ctx.listings)
           if (l.priceOn(side) != null) l,
-      ]..sort((a, b) => side == PriceSide.sell
-          ? b.priceOn(side)!.compareTo(a.priceOn(side)!)
-          : a.priceOn(side)!.compareTo(b.priceOn(side)!));
+      ]..sort(ShopListing.byPrice(side, highestFirst: side == PriceSide.sell));
       final places = <String>{};
       final perPlace = [
         for (final l in priced)

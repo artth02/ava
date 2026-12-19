@@ -189,11 +189,65 @@ abstract class AppL10n {
   /// **'Lore is off, so I only take commands. Start with a call word, like \"AVA, landing gear down\".'**
   String get chatNeedsCallWord;
 
-  /// No description provided for @chatLoreUnavailable.
+  /// No description provided for @chatLoreOff.
   ///
   /// In en, this message translates to:
-  /// **'I can\'t answer questions right now: lore is off or the universe data isn\'t installed. Check it in the game\'s configuration.'**
-  String get chatLoreUnavailable;
+  /// **'Lore is off, so I can\'t answer questions.'**
+  String get chatLoreOff;
+
+  /// Button on a chat note that says lore is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get chatLoreTurnOn;
+
+  /// No description provided for @chatGameDataMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'I don\'t have the game data yet, so I can\'t answer questions.'**
+  String get chatGameDataMissing;
+
+  /// Button that checks for and downloads the game database.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the game data'**
+  String get chatGameDataGet;
+
+  /// No description provided for @chatGameDataFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'I don\'t have the game data yet. I couldn\'t get it: {problem}.'**
+  String chatGameDataFailed(String problem);
+
+  /// No description provided for @chatGameDataRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get chatGameDataRetry;
+
+  /// No description provided for @chatGameDataChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for the game data…'**
+  String get chatGameDataChecking;
+
+  /// No description provided for @chatGameDataDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting the game data: {received} of {total} MB.'**
+  String chatGameDataDownloading(String received, String total);
+
+  /// No description provided for @chatGameDataReady.
+  ///
+  /// In en, this message translates to:
+  /// **'I can answer questions now. Ask me again.'**
+  String get chatGameDataReady;
+
+  /// No description provided for @chatGameDataNeedsApp.
+  ///
+  /// In en, this message translates to:
+  /// **'The game data needs a newer A.V.A. Update A.V.A first.'**
+  String get chatGameDataNeedsApp;
 
   /// No description provided for @chatUndo.
   ///

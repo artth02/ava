@@ -10,6 +10,8 @@ import '../../../game/presentation/widgets/keybind_chip.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart' show commandRunnerProvider;
 import '../../providers/chat_providers.dart';
+import '../../providers/game_data_providers.dart';
+import '../../providers/lore_providers.dart' show corpusUpdateProvider, loreEnabledProvider;
 import '../../providers/profile_providers.dart' show profileHistoryProvider;
 import '../../theme/ava_theme.dart';
 import 'ask_field.dart' show pendingPromptText;
@@ -422,30 +424,81 @@ class _ProfileAnswerBubble extends StatelessWidget {
       );
 }
 
-/// A.V.A explaining why nothing happened.
-class NoteBubble extends StatelessWidget {
+/// Why a question can't be answered, or that it can be now.
+String gameDataText(AppL10n l10n, GameDataAvailability state) => switch (state) {
+      GameDataReady() => l10n.chatGameDataReady,
+      LoreOff() => l10n.chatLoreOff,
+      GameDataMissing(:final problem?) => l10n.chatGameDataFailed(problem),
+      GameDataMissing() => l10n.chatGameDataMissing,
+      GameDataChecking() => l10n.chatGameDataChecking,
+      GameDataDownloading(:final received, :final total) =>
+        l10n.chatGameDataDownloading(_megabytes(received), _megabytes(total)),
+      GameDataNeedsNewerApp() => l10n.chatGameDataNeedsApp,
+    };
+
+String _megabytes(int bytes) => (bytes / 1e6).toStringAsFixed(0);
+
+/// A.V.A explaining why nothing happened, with a button where she can fix it.
+class NoteBubble extends ConsumerWidget {
   const NoteBubble({super.key, required this.message});
 
   final AvaNote message;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppL10n.of(context);
+    final gameData = _gameData(ref);
     final text = switch (message) {
-      NeedsCallWordNote() => l10n.chatNeedsCallWord,
-      LoreUnavailableNote() => l10n.chatLoreUnavailable,
+      // Lore on since: what still stands in the way, or nothing.
+      NeedsCallWordNote() =>
+        gameData == null || gameData is LoreOff ? l10n.chatNeedsCallWord : gameDataText(l10n, gameData),
+      LoreUnavailableNote(:final cause) => gameDataText(l10n, gameData ?? cause),
       StillWaitingNote(:final pending) =>
         l10n.chatStillWaiting(pendingPromptText(l10n, pending) ?? ''),
     };
+    final words = Text(text.trim(),
+        style: TextStyle(
+            fontSize: 12.5,
+            height: 1.4,
+            fontStyle: FontStyle.italic,
+            color: AvaTheme.textDim));
     return _AvaFrame(
       at: message.at,
-      child: Text(text.trim(),
-          style: TextStyle(
-              fontSize: 12.5,
-              height: 1.4,
-              fontStyle: FontStyle.italic,
-              color: AvaTheme.textDim)),
+      action: switch (gameData) {
+        LoreOff() => (
+            label: l10n.chatLoreTurnOn,
+            onTap: () => ref.read(loreEnabledProvider.notifier).set(true),
+          ),
+        GameDataMissing(:final problem) => (
+            label: problem == null ? l10n.chatGameDataGet : l10n.chatGameDataRetry,
+            onTap: () => ref.read(corpusUpdateProvider.notifier).getGameData(),
+          ),
+        _ => null,
+      },
+      child: gameData is GameDataDownloading
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                words,
+                const SizedBox(height: 8),
+                LinearProgressIndicator(
+                    value: gameData.total == 0 ? null : gameData.received / gameData.total),
+              ],
+            )
+          : words,
     );
+  }
+
+  /// The present state, for the newest note about it only: an older one keeps
+  /// the cause it was posted with, and no button.
+  GameDataAvailability? _gameData(WidgetRef ref) {
+    if (message is StillWaitingNote) return null;
+    final newest = ref.watch(chatLogProvider.select((chat) => chat.lastWhere(
+        (m) => m is LoreUnavailableNote || m is NeedsCallWordNote,
+        orElse: () => message)));
+    if (!identical(newest, message)) return null;
+    return ref.watch(gameDataAvailabilityProvider);
   }
 }
 

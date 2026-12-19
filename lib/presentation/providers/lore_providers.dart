@@ -250,7 +250,18 @@ class CorpusUpdateController extends Notifier<CorpusUpdateStatus> {
   @override
   CorpusUpdateStatus build() => const CorpusUpdateIdle();
 
+  bool get _busy => state is CorpusUpdateChecking || state is CorpusUpdateDownloading;
+
+  /// Check and install in one go: what the chat's button does when there is
+  /// no game data to answer from.
+  Future<void> getGameData() async {
+    if (_busy) return;
+    await check();
+    await install();
+  }
+
   Future<void> check() async {
+    if (_busy) return;
     state = const CorpusUpdateChecking();
     final updater = await ref.read(corpusUpdaterProvider.future);
     final db = await ref.read(universeDbProvider.future);

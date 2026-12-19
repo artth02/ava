@@ -857,7 +857,13 @@ once its call word matched, so background speech never enters the chat),
 (one per command attempt: executed, withheld, failed or ignored, with keycaps,
 the S·I·K·J·R timeline and DETAILS; it replaced the old last-command card) and
 `AvaNote` (a silence explained: no call word with lore off, no corpus, a
-pending ask still unanswered). `CommandRunner` feeds it next to each console
+pending ask still unanswered). A note about lore says the actual cause
+(`gameDataAvailabilityProvider`, `game_data_providers.dart`: lore off, data
+missing and why the last try failed, checking, downloading, needs a newer
+A.V.A, ready) and offers the fix: "Turn on", or "Get the game data" / "Try
+again" (`CorpusUpdateController.getGameData`: check and install in one
+press). Only the newest such note is live; an older one keeps the cause it
+was posted with. `CommandRunner` feeds it next to each console
 call. The same words twice within `kUtteranceRepeatWindow` are one balloon,
 the window the runner's dedupe uses. **No `Tooltip` inside a balloon** (or
 any list item): on Windows a tooltip in a scrolling list makes the
@@ -943,8 +949,9 @@ release there, `corpus.yml` starts it after publishing) and, on the pilot's
 word, downloads `universe.sqlite` beside the installed one, checks its size
 and SHA-256 against the manifest, closes the open database, keeps the old
 file as `universe.previous.sqlite` ("Restore previous" swaps them back) and
-reloads the lore providers. It never checks on its own (decided
-2026-10-25). Pictures are the same: `EntityImages` stores each ship's,
+reloads the lore providers. The chat's "Get the game data" button does the
+same in one press when nothing is installed. It never checks on its own
+(decided 2026-10-25). Pictures are the same: `EntityImages` stores each ship's,
 item's and commodity's image **link** (starcitizen.tools, credit
 `kImageAttribution`), never the bytes (see "Images" in
 `docs/lore-corpus-sources.md`). **Pictures are off for good** (decided

@@ -62,6 +62,7 @@ import '../../game/domain/usecases/execute_voice_command.dart';
 import '../../game/domain/utterance_outcome.dart';
 import 'ava_state_provider.dart';
 import 'chat_providers.dart';
+import 'game_data_providers.dart';
 import 'lore_providers.dart';
 import 'profile_providers.dart';
 import 'voice_providers.dart';
@@ -953,7 +954,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
 
     final ask = await ref.read(askLoreProvider.future);
     if (ask == null) {
-      _chat(LoreUnavailableNote());
+      _chat(LoreUnavailableNote(ref.read(gameDataAvailabilityProvider)));
       state = const AsyncData(Ignored(IgnoreReason.loreDisabled));
       return;
     }
@@ -997,7 +998,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       // than leave the pilot stuck waiting forever.
       session.cancel();
       syncLoreUi(ref, session);
-      _chat(LoreUnavailableNote());
+      _chat(LoreUnavailableNote(ref.read(gameDataAvailabilityProvider)));
       state = const AsyncData(Ignored(IgnoreReason.loreDisabled));
       return;
     }
@@ -1120,7 +1121,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final session = ref.read(loreSessionProvider);
     final ask = await ref.read(askLoreProvider.future);
     if (ask == null) {
-      _chat(LoreUnavailableNote());
+      _chat(LoreUnavailableNote(ref.read(gameDataAvailabilityProvider)));
       return null;
     }
 

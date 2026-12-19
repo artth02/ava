@@ -110,6 +110,8 @@ class CorpusUpdater {
       return CorpusCheckFailed('the published manifest is unreadable (${e.message})');
     } on TimeoutException {
       return const CorpusCheckFailed('the update site didn\'t answer');
+    } on http.ClientException {
+      return const CorpusCheckFailed('the update site can\'t be reached, check your internet connection');
     } on Exception catch (e) {
       return CorpusCheckFailed('couldn\'t reach the update site ($e)');
     }

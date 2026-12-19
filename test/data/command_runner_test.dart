@@ -4,6 +4,7 @@ import 'package:ava/core/logging/console_log.dart';
 import 'package:ava/core/platform/focus_guard_fake.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/game/data/db/database.dart';
+import 'package:ava/game/data/db/universe_db_locator.dart' show CorpusState;
 import 'package:ava/game/data/intent/fake_intent_parser.dart';
 import 'package:ava/game/data/keybind/default_keymap_repository.dart';
 import 'package:ava/data/settings/settings_store.dart';
@@ -14,6 +15,7 @@ import 'package:ava/core/trace/command_trace.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/chat_providers.dart';
+import 'package:ava/presentation/providers/game_data_providers.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
 import 'package:ava/presentation/providers/lore_providers.dart';
 import 'package:ava/presentation/providers/profile_providers.dart';
@@ -60,6 +62,8 @@ Future<ProviderContainer> _boot(
       // Would otherwise touch path_provider (getApplicationSupportDirectory)
       // unmocked in this file; a real in-memory corpus opts in via [loreDb].
       universeDbProvider.overrideWith((ref) async => loreDb),
+      corpusStateProvider.overrideWith(
+          (ref) async => loreDb == null ? CorpusState.missing : CorpusState.ready),
       textEmbedderProvider.overrideWith((ref) async => null),
       // The LLM path probes disk through path_provider too; none of these
       // tests exercise it, so keep lore in template mode.
@@ -415,12 +419,16 @@ void main() {
     test('a question with no universe data installed: a note', () async {
       final c = await _boot(FakeInputInjector(), ConsoleLog());
       addTearDown(c.dispose);
+      await c.read(corpusStateProvider.future); // the overridden database skips it
 
       await c
           .read(commandRunnerProvider.notifier)
           .runLore('where do i buy a laser repeater');
 
-      expect(c.read(chatLogProvider).last, isA<LoreUnavailableNote>());
+      expect(
+          c.read(chatLogProvider).last,
+          isA<LoreUnavailableNote>()
+              .having((n) => n.cause, 'cause', isA<GameDataMissing>()));
     });
   });
 

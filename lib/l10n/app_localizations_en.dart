@@ -60,8 +60,40 @@ class AppL10nEn extends AppL10n {
       'Lore is off, so I only take commands. Start with a call word, like \"AVA, landing gear down\".';
 
   @override
-  String get chatLoreUnavailable =>
-      'I can\'t answer questions right now: lore is off or the universe data isn\'t installed. Check it in the game\'s configuration.';
+  String get chatLoreOff => 'Lore is off, so I can\'t answer questions.';
+
+  @override
+  String get chatLoreTurnOn => 'Turn on';
+
+  @override
+  String get chatGameDataMissing =>
+      'I don\'t have the game data yet, so I can\'t answer questions.';
+
+  @override
+  String get chatGameDataGet => 'Get the game data';
+
+  @override
+  String chatGameDataFailed(String problem) {
+    return 'I don\'t have the game data yet. I couldn\'t get it: $problem.';
+  }
+
+  @override
+  String get chatGameDataRetry => 'Try again';
+
+  @override
+  String get chatGameDataChecking => 'Looking for the game data…';
+
+  @override
+  String chatGameDataDownloading(String received, String total) {
+    return 'Getting the game data: $received of $total MB.';
+  }
+
+  @override
+  String get chatGameDataReady => 'I can answer questions now. Ask me again.';
+
+  @override
+  String get chatGameDataNeedsApp =>
+      'The game data needs a newer A.V.A. Update A.V.A first.';
 
   @override
   String get chatUndo => 'Undo';

@@ -8,6 +8,7 @@ import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/game/domain/profile/pilot_profile.dart';
 import 'package:ava/presentation/widgets/arrival.dart';
 import 'package:ava/presentation/providers/chat_providers.dart';
+import 'package:ava/presentation/providers/game_data_providers.dart';
 import 'package:ava/presentation/providers/profile_providers.dart';
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
 import 'package:ava/presentation/screens/tactical/chat_view.dart';
@@ -28,7 +29,10 @@ class _Chat extends ChatLog {
 }
 
 Widget _host(List<ChatMessage> chat) => ProviderScope(
-      overrides: [chatLogProvider.overrideWith(() => _Chat(chat))],
+      overrides: [
+        chatLogProvider.overrideWith(() => _Chat(chat)),
+        gameDataAvailabilityProvider.overrideWithValue(const LoreOff()),
+      ],
       child: MaterialApp(
         theme: AvaTheme.build(),
         localizationsDelegates: AppL10n.localizationsDelegates,
@@ -170,13 +174,15 @@ void main() {
 
   testWidgets('a note says what the pending ask still needs', (tester) async {
     const frame = QuestionFrame(rawText: 'where is iron', kind: QuestionKind.howToGet);
-    await tester.pumpWidget(_bubble(StillWaitingNote(AwaitingLocation(
-      frame: frame,
-      context: const LoreContext(frame: frame),
-      askedAt: DateTime(2026, 9, 26),
-      attempts: 1,
-      optional: false,
-    ))));
+    await tester.pumpWidget(ProviderScope(
+      child: _bubble(StillWaitingNote(AwaitingLocation(
+        frame: frame,
+        context: const LoreContext(frame: frame),
+        askedAt: DateTime(2026, 9, 26),
+        attempts: 1,
+        optional: false,
+      ))),
+    ));
 
     expect(find.textContaining('I still need an answer to my question.'),
         findsOneWidget);

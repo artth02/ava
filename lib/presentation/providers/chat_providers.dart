@@ -6,6 +6,7 @@ import '../../game/domain/entities/keybind.dart';
 import '../../game/domain/lore/lore_reply.dart';
 import '../../game/domain/lore/lore_session.dart';
 import '../../game/domain/utterance_outcome.dart';
+import 'game_data_providers.dart';
 
 /// Two identical utterances this close together are one utterance heard
 /// twice (the streaming path emits an early *and* an endpoint transcript):
@@ -118,9 +119,12 @@ class NeedsCallWordNote extends AvaNote {
   NeedsCallWordNote({super.at});
 }
 
-/// A question with lore off, or no universe data installed to answer from.
+/// A question A.V.A couldn't answer: [cause] says why, as it stood when it
+/// was asked. The newest one follows the present state and offers the fix.
 class LoreUnavailableNote extends AvaNote {
-  LoreUnavailableNote({super.at});
+  LoreUnavailableNote(this.cause, {super.at});
+
+  final GameDataAvailability cause;
 }
 
 /// The pilot's message didn't answer the pending ask ([pending]).

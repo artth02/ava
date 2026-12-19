@@ -933,12 +933,17 @@ void main() {
         'not raw terminal names', () async {
       expect(await ask('How much is the Avenger Titan?', PriceSide.buy),
           'You can buy it at Lorville in Stanton (1,290,370 aUEC) and Levski in Nyx (1,358,280 aUEC). '
-          'You can rent it at Levski in Nyx (27,166 aUEC) and Area18 in Stanton (27,166 aUEC).');
+          'You can rent it at Area18 in Stanton (27,166 aUEC) and Levski in Nyx (27,166 aUEC).');
+    });
+
+    test('equal prices: the same place first, whatever order the source lists them in', () async {
+      const q = 'How much is the Avenger Titan?';
+      expect(await ask(q, PriceSide.buy, at: listings.reversed.toList()), await ask(q, PriceSide.buy));
     });
 
     test('asked to rent: renting leads', () async {
       expect(await ask('Where can I rent an Avenger Titan?', PriceSide.rent),
-          startsWith('You can rent it at Levski in Nyx (27,166 aUEC)'));
+          startsWith('You can rent it at Area18 in Stanton (27,166 aUEC)'));
     });
 
     test('a terminal that only buys from the pilot is a place to sell — the old '
@@ -952,7 +957,7 @@ void main() {
         ShopListing(shopName: 'Canard View', path: PlacePath.named(['Canard View', 'Pyro']), priceSell: 170000),
       ]);
       expect(answer,
-          'You can sell it at Fallow Field in Pyro (170,000 aUEC), Canard View in Pyro (170,000 aUEC), '
+          'You can sell it at Canard View in Pyro (170,000 aUEC), Fallow Field in Pyro (170,000 aUEC), '
           'Levski in Nyx (140,000 aUEC), plus 1 more.');
     });
   });

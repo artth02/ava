@@ -752,11 +752,9 @@ class DriftLoreRepository implements LoreRepository {
   /// Best first on the asked side ([Ranking.side]); listings without a price
   /// on that side are dropped, and each place keeps only its best terminal.
   static List<ShopListing> _rankListings(List<ShopListing> all, Ranking ranking) {
-    double? price(ShopListing l) => l.priceOn(ranking.side!);
-    final priced = all.where((l) => price(l) != null).toList()
-      ..sort((a, b) => ranking.order == RankOrder.highest
-          ? price(b)!.compareTo(price(a)!)
-          : price(a)!.compareTo(price(b)!));
+    final side = ranking.side!;
+    final priced = all.where((l) => l.priceOn(side) != null).toList()
+      ..sort(ShopListing.byPrice(side, highestFirst: ranking.order == RankOrder.highest));
     final seen = <String>{};
     return [
       for (final l in priced)
