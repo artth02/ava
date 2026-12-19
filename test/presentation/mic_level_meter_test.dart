@@ -162,6 +162,30 @@ void main() {
     expect(fill(), greaterThan(before), reason: 'follows the replacement listener');
   });
 
+  testWidgets('thin bars, with the trigger line standing out of them',
+      (tester) async {
+    await pump(tester, probeFails: false);
+    final strip = find.byWidgetPredicate((w) =>
+        w is CustomPaint &&
+        w.painter.runtimeType.toString() == '_LevelBarsPainter');
+    expect(tester.getSize(strip).height, 12);
+
+    final bars = <RRect>[];
+    final lines = <Rect>[];
+    expect(
+        tester.renderObject(strip),
+        paints
+          ..everything((method, arguments) {
+            if (method == #drawRRect) bars.add(arguments.first as RRect);
+            if (method == #drawRect) lines.add(arguments.first as Rect);
+            return true;
+          }));
+    expect(bars, hasLength(28));
+    expect(bars.every((b) => b.top == 3 && b.height == 6), isTrue);
+    expect(lines.single.top, 0);
+    expect(lines.single.height, 12);
+  });
+
   testWidgets('shows the normal hint once capture starts', (tester) async {
     await pump(tester, probeFails: false);
     expect(

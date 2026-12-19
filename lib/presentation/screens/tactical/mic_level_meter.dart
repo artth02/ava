@@ -160,7 +160,10 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(height: 26, child: _LevelBars(fill: _scale(_display))),
+        SizedBox(
+          height: _LevelBarsPainter.height,
+          child: _LevelBars(fill: _scale(_display)),
+        ),
         const SizedBox(height: 6),
         Text(
           switch (_caption) {
@@ -208,6 +211,13 @@ class _LevelBarsPainter extends CustomPainter {
 
   static const _bars = 28;
   static const _gap = 2.0;
+  static const _barHeight = 6.0;
+
+  /// How far the trigger line sticks out over and under the bars: as tall as
+  /// bars this thin, it would be lost among them.
+  static const _lineOverhang = 3.0;
+
+  static const height = _barHeight + 2 * _lineOverhang;
 
   Color _barColor(double frac, bool on) {
     if (!on) return AvaTheme.surfaceHi;
@@ -227,7 +237,7 @@ class _LevelBarsPainter extends CustomPainter {
       final x = i * (barW + _gap);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, 0, barW, size.height),
+          Rect.fromLTWH(x, _lineOverhang, barW, _barHeight),
           const Radius.circular(3),
         ),
         paint,
