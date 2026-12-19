@@ -49,6 +49,8 @@ class SpokenReplyPlayer {
     required this.listener,
     this.log,
     this.interrupts,
+    this.cancelled,
+    this.onSound,
     this.tail = const Duration(milliseconds: 700),
     this.duckVolume = 0.2,
     this.hearWindow = const Duration(milliseconds: 2500),
@@ -61,6 +63,14 @@ class SpokenReplyPlayer {
   /// Whether what the pilot said over the reply should stop it. Null: any
   /// recognised words do (noise that never becomes words still doesn't).
   final bool Function(String transcript)? interrupts;
+
+  /// Asked right before the speaker is given the reply: true says it isn't
+  /// wanted any more. Getting here takes a while (closing the mic), and a
+  /// [TtsSpeaker.stop] in that time finds nothing to stop.
+  final bool Function()? cancelled;
+
+  /// The reply's sound started coming out.
+  final void Function()? onSound;
 
   /// After the reply: speaker decay and room reverb before normal listening.
   final Duration tail;
@@ -239,15 +249,21 @@ class SpokenReplyPlayer {
     TtsSpeaker speaker,
     ReplyLine line, {
     void Function()? onStart,
-  }) => speaker.speak(
-    line.text,
-    voiceId: line.voiceId,
-    languageTag: line.languageTag,
-    volume: line.volume,
-    speed: line.speed,
-    pitch: line.pitch,
-    onStart: onStart,
-  );
+  }) {
+    if (cancelled?.call() ?? false) return Future.value();
+    return speaker.speak(
+      line.text,
+      voiceId: line.voiceId,
+      languageTag: line.languageTag,
+      volume: line.volume,
+      speed: line.speed,
+      pitch: line.pitch,
+      onStart: () {
+        onStart?.call();
+        onSound?.call();
+      },
+    );
+  }
 }
 
 /// The listener's events in order, read one at a time with a way out: unlike

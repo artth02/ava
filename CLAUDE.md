@@ -352,6 +352,20 @@ Typed or spoken alike, while "Spoken replies" is on. `ConfirmationSpeaker`
 still speaking and waits for it to wind down; of several queued, only the
 newest is said.
 
+**Stop and Play** (`reply_control.dart`, `ReplyControl`): under each reply in
+the chat and on each command card, an icon-only Stop with four moving bars
+while it is said (they rest until sound comes out, and draw no frames once
+done), else Play to hear it again, also with "Spoken replies" off; no Play
+without the Kokoro model, nothing on a note or a command that didn't run.
+`spokenLineOf` (`chat_providers.dart`) is what a message says; a command card
+keeps its line in `CommandFeedback.reply`. `spokenReplyProvider` names the
+message being said. The dock's `ReplyToast` shows Stop only, and stays up
+while its line is being said; Esc stops too (`EscapeStopsReply`, the key is
+not taken). `ConfirmationSpeaker.stop` also drops a reply still waiting, and
+`SpokenReplyPlayer.cancelled` is asked right before the speaker gets a line:
+a `TtsSpeaker.stop` sent while the mic was still closing found nothing to
+stop, and the replaced reply played in full.
+
 **Sentences and pauses** (`speech_segments.dart`): Kokoro run on several
 sentences at once barely pauses at a full stop, so `splitForSpeech` cuts the
 text (not at "1.5", "Mk. II", "Dr." or initials), each sentence is

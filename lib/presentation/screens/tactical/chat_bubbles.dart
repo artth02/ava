@@ -20,6 +20,7 @@ import '../../theme/ava_theme.dart';
 import '../../widgets/key_cap.dart';
 import 'ask_field.dart' show pendingPromptText;
 import 'details_dialog.dart';
+import 'reply_control.dart';
 
 
 /// Widest a balloon grows, as a share of the chat's width.
@@ -69,6 +70,9 @@ String _clock(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
 const _captionStyle = TextStyle(fontSize: 10.5, letterSpacing: 0.3);
+
+Widget _separator() =>
+    Text('  ·  ', style: _captionStyle.copyWith(color: AvaTheme.textDim));
 
 class PilotBubble extends StatelessWidget {
   const PilotBubble({super.key, required this.message});
@@ -140,10 +144,15 @@ class _AvaFrame extends StatelessWidget {
     this.accent,
     this.onDetails,
     this.action,
+    this.message,
   });
 
   final DateTime at;
   final Widget child;
+
+  /// The reply shown, to stop or replay its voice from the caption; null for
+  /// a note, which is never said.
+  final ChatMessage? message;
 
   /// A second caption link after the time (a learned fact's Undo): its
   /// label, and what tapping it does (null: shown dim, not tappable).
@@ -230,11 +239,16 @@ class _AvaFrame extends StatelessWidget {
                       if (!timeline)
                         Text(_clock(at),
                             style: _captionStyle.copyWith(color: AvaTheme.textDim)),
+                      if (message case final said?)
+                        ReplyControl(
+                          message: said,
+                          leading: timeline ? null : _separator(),
+                          trailing: timeline && (onDetails != null || action != null)
+                              ? _separator()
+                              : null,
+                        ),
                       if (onDetails != null) ...[
-                        if (!timeline)
-                          Text('  ·  ',
-                              style:
-                                  _captionStyle.copyWith(color: AvaTheme.textDim)),
+                        if (!timeline) _separator(),
                         InkWell(
                           mouseCursor: AvaTheme.clickable,
                           onTap: onDetails,
@@ -246,10 +260,7 @@ class _AvaFrame extends StatelessWidget {
                         ),
                       ],
                       if (action case final a?) ...[
-                        if (!timeline || onDetails != null)
-                          Text('  ·  ',
-                              style:
-                                  _captionStyle.copyWith(color: AvaTheme.textDim)),
+                        if (!timeline || onDetails != null) _separator(),
                         InkWell(
                           mouseCursor:
                               a.onTap == null ? MouseCursor.defer : AvaTheme.clickable,
@@ -311,6 +322,7 @@ class AnswerBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return _AvaFrame(
       at: message.at,
+      message: message,
       onDetails: () => showLoreDetails(context,
           question: message.question, reply: message.reply, at: message.at),
       child: switch (message.reply.table) {
@@ -402,6 +414,7 @@ class LearnedFactBubble extends ConsumerWidget {
             .any((c) => c.id == id && c.undone);
     return _AvaFrame(
       at: message.at,
+      message: message,
       accent: id == null ? null : AvaTheme.ok,
       action: id == null
           ? null
@@ -424,6 +437,7 @@ class _ProfileAnswerBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _AvaFrame(
         at: message.at,
+        message: message,
         child: SelectableText(message.text, style: const TextStyle(fontSize: 13, height: 1.4)),
       );
 }
@@ -594,6 +608,7 @@ class CommandFeedbackBubble extends StatelessWidget {
 
     return _AvaFrame(
       at: m.at,
+      message: m,
       accent: color,
       onDetails: () => showCommandDetails(context,
           label: label,

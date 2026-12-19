@@ -13,6 +13,7 @@ import '../../widgets/smooth_scroll.dart';
 import '../../widgets/soft_scroll_edges.dart';
 import 'chat_bubbles.dart';
 import 'details_dialog.dart';
+import 'reply_control.dart';
 
 /// The Assistant's command lane, beside the conversation: every command
 /// attempt as a status-strip card ([CommandStripCard]), newest at the
@@ -224,6 +225,7 @@ class _CommandStripCardState extends State<CommandStripCard> {
               children: [
                 StageTrack(trace: m.trace, at: m.at),
                 const Spacer(),
+                ReplyControl(message: m, trailing: const SizedBox(width: 12)),
                 InkWell(
                   mouseCursor: AvaTheme.clickable,
                   onTap: () => showCommandDetails(context,

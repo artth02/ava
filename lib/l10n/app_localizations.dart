@@ -291,6 +291,18 @@ abstract class AppL10n {
   /// **'Undone'**
   String get chatUndone;
 
+  /// No description provided for @replyStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading'**
+  String get replyStop;
+
+  /// No description provided for @replyPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play reply'**
+  String get replyPlay;
+
   /// No description provided for @chatStillWaiting.
   ///
   /// In en, this message translates to:

@@ -7,10 +7,12 @@ import '../../../core/trace/command_trace.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/chat_providers.dart';
+import '../../providers/voice_providers.dart';
 import '../../theme/ava_theme.dart';
 import '../../widgets/arrival.dart';
 import 'chat_bubbles.dart' show gameDataNews, gameDataText;
 import 'chat_view.dart' show avaReplies;
+import 'reply_control.dart';
 
 /// How long A.V.A's line stays over the dock.
 const Duration kReplyToastTime = Duration(seconds: 6);
@@ -20,7 +22,8 @@ const Duration kReplyToastTime = Duration(seconds: 6);
 /// the whole conversation): the first sentence of an answer, what she said
 /// when a command ran, why one didn't. A reply arrives after her three dots,
 /// like in the chat; a "Noted: …" keeps its Undo. Only what arrives while it
-/// is on screen, for [kReplyToastTime]; a tap (off Undo) opens the Assistant.
+/// is on screen, for [kReplyToastTime] (longer while it is still being said,
+/// with its Stop); a tap (off the buttons) opens the Assistant.
 class ReplyToast extends ConsumerStatefulWidget {
   const ReplyToast({super.key});
 
@@ -43,6 +46,14 @@ class _ReplyToastState extends ConsumerState<ReplyToast> {
     if (mounted) setState(() => _shown = null);
   }
 
+  bool _isSaying(SpokenReply? reply, ChatMessage? m) =>
+      reply != null && m != null && identical(reply.message, m);
+
+  /// The time is up; a line still being said stays until it ends.
+  void _expire() {
+    if (!_isSaying(ref.read(spokenReplyProvider), _shown)) _hide();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
@@ -51,8 +62,14 @@ class _ReplyToastState extends ConsumerState<ReplyToast> {
       final last = next.last;
       if (last is PilotMessage || identical(last, _shown)) return;
       _timer?.cancel();
-      _timer = Timer(kReplyToastTime + (avaReplies(last) ? kThinkingTime : Duration.zero), _hide);
+      _timer = Timer(kReplyToastTime + (avaReplies(last) ? kThinkingTime : Duration.zero), _expire);
       setState(() => _shown = last);
+    });
+    // Said to the end (or stopped) after its time: gone a moment later.
+    ref.listen<SpokenReply?>(spokenReplyProvider, (previous, next) {
+      if (_isSaying(previous, _shown) && !_isSaying(next, _shown) && !(_timer?.isActive ?? false)) {
+        _timer = Timer(const Duration(seconds: 1), _hide);
+      }
     });
 
     final shown = _shown;
@@ -68,6 +85,7 @@ class _ReplyToastState extends ConsumerState<ReplyToast> {
               dotsAlignment: Alignment.bottomCenter,
               child: _Bubble(
                 line: line,
+                message: shown,
                 undo: _undoOf(shown),
                 onTap: () {
                   _hide();
@@ -122,9 +140,10 @@ String _firstSentence(String text) {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.line, required this.onTap, this.undo});
+  const _Bubble({required this.line, required this.message, required this.onTap, this.undo});
 
   final String line;
+  final ChatMessage message;
   final VoidCallback onTap;
   final VoidCallback? undo;
 
@@ -163,6 +182,8 @@ class _Bubble extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 13, height: 1.35)),
                     ),
+                    ReplyControl(
+                        message: message, stopOnly: true, leading: const SizedBox(width: 10)),
                     if (undo != null) ...[
                       const SizedBox(width: 8),
                       TextButton(onPressed: undo, child: Text(l10n.chatUndo)),

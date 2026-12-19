@@ -45,7 +45,6 @@ import '../../game/domain/command_address.dart';
 import '../../game/domain/entities/game_profile.dart';
 import '../../game/domain/entities/keybind.dart';
 import '../../game/domain/command_reply.dart';
-import '../../game/domain/spoken_form.dart';
 import '../../game/domain/intent_catalog.dart';
 import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/lore/lore_reply.dart';
@@ -915,11 +914,12 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     }
 
     final combinedReply = chainState.value?.combinedReply;
+    String? say;
     if (!ref.read(spokenRepliesProvider)) {
       if (lastResult != null) trace.disabled('Spoken reply', 'spoken replies turned off');
     } else if (executed && combinedReply != null) {
       trace.add('Spoken reply', TraceStepStatus.ok, detail: combinedReply);
-      unawaited(ref.read(confirmationSpeakerProvider).speak(combinedReply));
+      say = combinedReply;
     } else if (lastResult != null) {
       trace.skip('Spoken reply', 'command did not execute');
     }
@@ -945,7 +945,8 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
         .where((r) => r.outcome == CommandOutcome.gameNotFocused)
         .toList();
     final shown = injected.isNotEmpty ? injected : blocked;
-    _chat(CommandFeedback(
+    final feedback = CommandFeedback(
+      reply: executed ? combinedReply : null,
       status: injected.isNotEmpty
           ? CommandFeedbackStatus.executed
           : blocked.isNotEmpty
@@ -965,7 +966,11 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
         for (final r in results)
           if (!r.didExecute) ...r.wouldPress,
       ],
-    ));
+    );
+    _chat(feedback);
+    if (say != null) {
+      unawaited(ref.read(confirmationSpeakerProvider).speak(say, of: feedback));
+    }
 
     return executed;
   }
@@ -1067,8 +1072,9 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
           source: via == ChatInput.voice ? ChangeSource.voice : ChangeSource.typed,
           utterance: text);
       ref.read(consoleLogProvider).info('Profile: ${outcome.reply}');
-      _chat(LearnedFact(outcome.reply, changeId: outcome.change?.id));
-      _sayAnswer(outcome.reply);
+      final noted = LearnedFact(outcome.reply, changeId: outcome.change?.id);
+      _chat(noted);
+      _sayAnswer(noted);
       state = AsyncData(ProfileReplied(outcome.reply));
       return true;
     }
@@ -1080,8 +1086,9 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
         addressedShipId: await _addressedShipId(call));
     if (answer == null) return false;
     ref.read(consoleLogProvider).info('Profile: $answer');
-    _chat(ProfileAnswer(answer));
-    _sayAnswer(answer);
+    final told = ProfileAnswer(answer);
+    _chat(told);
+    _sayAnswer(told);
     state = AsyncData(ProfileReplied(answer));
     return true;
   }
@@ -1132,16 +1139,19 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   void _logLore(ConsoleLog console, String question, LoreReply reply) {
     console.loreReply(question, data: reply);
     if (reply.stages.isNotEmpty) console.info('Lore turn ${stageSummary(reply)}');
-    _chat(AvaAnswer(question: question, reply: reply));
-    _sayAnswer(reply.answer);
+    final answer = AvaAnswer(question: question, reply: reply);
+    _chat(answer);
+    _sayAnswer(answer);
   }
 
   /// An answer in the chat is also said aloud while spoken replies are on,
   /// in its spoken form (units as words, layout marks as pauses). A table
   /// under it stays on screen: [LoreReply.answer] is its spoken summary.
-  void _sayAnswer(String text) {
+  void _sayAnswer(ChatMessage message) {
     if (!ref.read(spokenRepliesProvider)) return;
-    unawaited(ref.read(confirmationSpeakerProvider).speak(spokenForm(text)));
+    final line = spokenLineOf(message);
+    if (line == null) return;
+    unawaited(ref.read(confirmationSpeakerProvider).speak(line, of: message));
   }
 
   /// A message that didn't answer the pending ask gets no reply of its own
