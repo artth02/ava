@@ -806,6 +806,14 @@ game's: Magazines (incl. the few `magAttach_N` pouches), Utility (utility
 and gadget slots, "Gadget N"), Throwables, Medical, each with a filled/total
 count; magazine and grenade tiles show just their number.
 
+**Settings and Configuration** open with `showSectionedDialog`
+(`sectioned_dialog.dart`): the app behind blurs (`kDialogBackdropSigma`) as the
+dialog fades in. The close button floats over the section, whose top MediaQuery
+padding is `kDialogHeaderHeight`, so a section pads its own content by it. A
+section that scrolls wraps its list in `SoftScrollEdges`
+(`soft_scroll_edges.dart`): a 28 px strip at each end, a growing blur under a
+light tint of the panel's colour, shown only while there is more that way.
+
 **Main page: sections over a dock.** `TacticalPanel` is the open section
 (`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`), a
 HUD rail floating over the section: a carousel of circles on a thin glowing

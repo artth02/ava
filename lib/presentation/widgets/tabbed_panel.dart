@@ -8,6 +8,9 @@ const double kPanelRadius = 18;
 /// Gap between the panel and the window/dialog edge (top, right, bottom).
 const double kPanelInset = 12;
 
+/// Height of the accent line along the panel's top edge.
+const double kPanelHighlight = 2;
+
 /// The content panel's outline as one closed path: a rounded rectangle whose
 /// left edge bulges out into a tab at [tabTop]..[tabTop] + [tabHeight], so the
 /// selected rail row and the panel read as a single shape. The tab's outer
@@ -103,7 +106,7 @@ class TabbedPanelPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipPath(path);
-    final glow = Rect.fromLTWH(panel.left, panel.top, panel.width, 2);
+    final glow = Rect.fromLTWH(panel.left, panel.top, panel.width, kPanelHighlight);
     canvas.drawRect(
       glow,
       Paint()

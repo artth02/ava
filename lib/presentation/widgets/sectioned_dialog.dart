@@ -158,7 +158,10 @@ class _SectionedDialogState extends State<SectionedDialog> {
         ),
         panel: Stack(
           children: [
+            // Below the accent line along the panel's top, so a soft edge
+            // never blurs it away.
             Positioned.fill(
+              top: kPanelHighlight,
               child: MediaQuery(
                 data: MediaQuery.of(context).copyWith(
                   padding: const EdgeInsets.only(top: kDialogHeaderHeight),
