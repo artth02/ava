@@ -165,4 +165,12 @@ void main() {
     expect(stoppedTitle(channel: 'live', gameVersion: _v3, sourceRevision: '997c6a2e22ffff'),
         'Game data build stopped: live $_v3 (997c6a2e22)');
   });
+
+  test('no workflow sets CHANNEL: flutter-action would take it for Flutter\'s own channel', () {
+    final workflows = Directory('.github/workflows').listSync().whereType<File>();
+    expect(workflows, isNotEmpty);
+    for (final file in workflows) {
+      expect(RegExp(r'^\s*CHANNEL:', multiLine: true).hasMatch(file.readAsStringSync()), isFalse, reason: file.path);
+    }
+  });
 }

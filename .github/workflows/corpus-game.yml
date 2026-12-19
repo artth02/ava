@@ -48,7 +48,8 @@ concurrency:
 env:
   FLUTTER_VERSION: 3.47.4
   GH_TOKEN: ${{ github.token }}
-  CHANNEL: ${{ inputs.channel }}
+  # Not CHANNEL: flutter-action takes its own channel from a variable of that name.
+  DATA_CHANNEL: ${{ inputs.channel }}
   GAME_VERSION: ${{ inputs.game_version }}
   SOURCE_REVISION: ${{ inputs.source_revision }}
   ACCEPT_SHRINK: ${{ inputs.accept_shrink }}
@@ -71,7 +72,7 @@ jobs:
       - id: last
         name: The last published build
         shell: bash
-        run: dart run tool/lore/fetch_published.dart --for game --channel "$CHANNEL"
+        run: dart run tool/lore/fetch_published.dart --for game --channel "$DATA_CHANNEL"
 
       # The wiki's answers for one version at one commit don't change, so a run
       # that stopped after fetching is repeated without asking for them twice.
@@ -80,7 +81,7 @@ jobs:
       - id: key
         shell: bash
         run: |
-          echo "key=wiki-$CHANNEL-${GAME_VERSION:-newest}-${SOURCE_REVISION:-$(date -u +%Y%m%d)}" >> "$GITHUB_OUTPUT"
+          echo "key=wiki-$DATA_CHANNEL-${GAME_VERSION:-newest}-${SOURCE_REVISION:-$(date -u +%Y%m%d)}" >> "$GITHUB_OUTPUT"
       - name: What an earlier run fetched
         if: ${{ !inputs.fresh }}
         uses: actions/cache/restore@v5
@@ -94,7 +95,7 @@ jobs:
         env:
           PART: ${{ steps.last.outputs.part }}
         run: |
-          ./tool/lore/refresh_corpus.ps1 -Part $env:PART -Channel $env:CHANNEL `
+          ./tool/lore/refresh_corpus.ps1 -Part $env:PART -Channel $env:DATA_CHANNEL `
             -GameVersion "$env:GAME_VERSION" -SourceRevision "$env:SOURCE_REVISION" `
             -ModelRoot "$env:RUNNER_TEMP\model" -AcceptShrink "$env:ACCEPT_SHRINK" -Cache build/wiki-cache
 
@@ -109,7 +110,7 @@ jobs:
         shell: bash
         env:
           PART: ${{ steps.last.outputs.part }}
-        run: dart run tool/lore/publish_corpus.dart --part "$PART" --channel "$CHANNEL"
+        run: dart run tool/lore/publish_corpus.dart --part "$PART" --channel "$DATA_CHANNEL"
 
       - name: Keep the report
         if: always()
