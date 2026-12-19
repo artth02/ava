@@ -82,11 +82,57 @@ class AppL10nEn extends AppL10n {
 
   @override
   String chatGameDataDownloading(String received, String total) {
-    return 'Getting the game data: $received of $total MB.';
+    return 'Getting the game data: $received of $total MB. I\'ll answer as soon as it\'s in.';
   }
 
   @override
   String get chatGameDataReady => 'I can answer questions now. Ask me again.';
+
+  @override
+  String get chatGameDataIn => 'I have the game data now.';
+
+  @override
+  String chatGameDataUpdated(String version) {
+    return 'Game data updated to $version.';
+  }
+
+  @override
+  String chatGameDataUpdatedWith(String version, String added) {
+    return 'Game data updated to $version: $added.';
+  }
+
+  @override
+  String chatNewShips(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new ships',
+      one: '1 new ship',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatNewItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new items',
+      one: '1 new item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatNewBlueprints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new blueprints',
+      one: '1 new blueprint',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get chatGameDataNeedsApp =>
@@ -654,7 +700,7 @@ class AppL10nEn extends AppL10n {
   String get loreDataMissing => 'No game data yet';
 
   @override
-  String get loreDataMissingHint => 'Check for updates to download it.';
+  String get loreDataMissingHint => 'Press Check now to download it.';
 
   @override
   String get loreDataOutdated =>
@@ -662,10 +708,66 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loreDataOutdatedHint =>
-      'It can\'t be used. Reinstall A.V.A to get a matching one.';
+      'It can\'t be used. Press Check now to get a matching one.';
 
   @override
-  String get loreUpdateCheck => 'Check for updates';
+  String get loreAutoUpdateTitle => 'Keep game data up to date';
+
+  @override
+  String get loreAutoUpdateSubtitle =>
+      'Gets new game versions and prices from A.V.A\'s site on its own. Nothing about you is sent.';
+
+  @override
+  String get lorePricesToday => 'Prices from today';
+
+  @override
+  String get lorePricesYesterday => 'Prices from yesterday';
+
+  @override
+  String lorePricesDaysAgo(int days) {
+    return 'Prices from $days days ago';
+  }
+
+  @override
+  String loreDataChecked(String ago) {
+    return 'checked $ago';
+  }
+
+  @override
+  String get agoJustNow => 'just now';
+
+  @override
+  String agoMinutes(int count) {
+    return '$count min ago';
+  }
+
+  @override
+  String agoHours(int count) {
+    return '$count h ago';
+  }
+
+  @override
+  String agoDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days ago',
+      one: '1 day ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get loreUpdatePrices => 'Newer prices are available';
+
+  @override
+  String get loreUpdateDownloadingPrices => 'Downloading newer prices';
+
+  @override
+  String get loreUpdateSwitching => 'Switching to the new data…';
+
+  @override
+  String get loreUpdateCheck => 'Check now';
 
   @override
   String get loreUpdateChecking => 'Checking for updates…';

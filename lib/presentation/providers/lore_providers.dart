@@ -5,7 +5,6 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/llm/chat_completion_client.dart';
@@ -17,10 +16,10 @@ import '../../domain/reply_language.dart';
 import '../../game/data/db/database.dart';
 import '../../game/data/db/universe_db_locator.dart';
 import '../../game/data/db/universe_open.dart';
-import '../../game/data/lore/corpus_update.dart';
 import '../../game/data/lore/drift_lore_repository.dart';
 import '../../game/data/lore/lazy_llm_synthesizer.dart';
 import '../../game/data/lore/llm_lore_polisher.dart';
+import '../../game/data/lore/sync/corpus_sync.dart';
 import '../../game/data/lore/template_lore_synthesizer.dart';
 import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/lore/lore_reply.dart';
@@ -29,8 +28,7 @@ import '../../game/domain/usecases/ask_lore.dart';
 import 'app_providers.dart';
 
 /// Ask-A.V.A-about-the-universe toggle (persisted). Defaults on — no
-/// injection, no network at runtime, just local retrieval once a corpus is
-/// placed.
+/// injection, just local retrieval once there is game data.
 final loreEnabledProvider =
     NotifierProvider<LoreEnabled, bool>(LoreEnabled.new);
 
@@ -44,31 +42,93 @@ class LoreEnabled extends Notifier<bool> {
   }
 }
 
-/// The game database files this app can open ([locateUniverse]): the two
-/// halves when installed, else the single file, the bundled seed placed
-/// first if it's needed.
-Future<({CorpusState state, UniverseFiles? files})> _locate() async => locateUniverse(
-      (await getApplicationSupportDirectory()).path,
-      gameSchema: UniverseDatabase.kGameSchemaVersion,
-      onlineSchema: UniverseDatabase.kOnlineSchemaVersion,
-      singleSchema: UniverseDatabase.kSchemaVersion,
-    );
+/// Finds, fetches and switches the game data files
+/// (`corpus_update_providers.dart` decides when).
+final corpusSyncProvider = FutureProvider<CorpusSync>((ref) async {
+  final sync = CorpusSync(appSupportDir: (await getApplicationSupportDirectory()).path, bundledDir: bundledDataDir());
+  ref.onDispose(sync.close);
+  return sync;
+});
+
+/// Whether somebody is being answered: new game data waits for that.
+final questionActivityProvider = Provider<QuestionActivity>((_) => QuestionActivity());
+
+class QuestionActivity {
+  int _running = 0;
+  DateTime? _last;
+
+  Future<T> during<T>(Future<T> Function() turn) async {
+    _running++;
+    try {
+      return await turn();
+    } finally {
+      _running--;
+      _last = DateTime.now();
+    }
+  }
+
+  bool isQuiet(DateTime now, {required Duration idle}) {
+    final last = _last;
+    return _running == 0 && (last == null || now.difference(last) >= idle);
+  }
+}
+
+/// Databases no longer in use. After a switch the old one stays open for a
+/// moment: a Hangar list still reading it finishes instead of failing.
+final retiredDatabasesProvider = Provider<RetiredDatabases>((_) => RetiredDatabases());
+
+class RetiredDatabases {
+  RetiredDatabases({this.grace = const Duration(seconds: 30)});
+
+  final Duration grace;
+
+  /// A switch is going on.
+  bool keepOpen = false;
+
+  void retire(UniverseDatabase db, {required void Function() thenCleanUp}) {
+    if (!keepOpen) {
+      unawaited(db.close());
+      return;
+    }
+    Timer(grace, () async {
+      await db.close();
+      thenCleanUp();
+    });
+  }
+}
+
+/// The game data as opened: its state, and the database when it is
+/// [CorpusState.ready]. Files that are there but don't open (a damaged disk)
+/// give way to the ones before, or to none, and are fetched again.
+final openedUniverseProvider = FutureProvider<({CorpusState state, UniverseDatabase? db})>((ref) async {
+  final sync = await ref.watch(corpusSyncProvider.future);
+  final retired = ref.watch(retiredDatabasesProvider);
+  var found = sync.locate();
+  for (var attempt = 0; found.files != null; attempt++) {
+    try {
+      final db = await openUniverse(found.files!);
+      ref.onDispose(() => retired.retire(db, thenCleanUp: sync.store.cleanUp));
+      return (state: found.state, db: db);
+    } on Exception catch (e) {
+      ref.read(consoleLogProvider).error('Game data: ${found.files} doesn\'t open ($e)');
+      if (attempt == 2) break;
+      sync.store.dropCurrent(sync.channel);
+      found = sync.locate();
+    }
+  }
+  return (state: found.files == null ? found.state : CorpusState.outdated, db: null);
+});
 
 /// Whether there is game data this app can open: `outdated` for data built
 /// for another schema.
-final corpusStateProvider = FutureProvider<CorpusState>((ref) async => (await _locate()).state);
+final corpusStateProvider =
+    FutureProvider<CorpusState>((ref) async => (await ref.watch(openedUniverseProvider.future)).state);
 
 /// The open corpus, or null when none is [CorpusState.ready] — missing
 /// or outdated is not an error, lore just reports it
 /// ([corpusStateProvider]).
-final universeDbProvider = FutureProvider<UniverseDatabase?>((ref) async {
-  if (await ref.watch(corpusStateProvider.future) != CorpusState.ready) return null;
-  final files = (await _locate()).files;
-  if (files == null) return null;
-  final db = await openUniverse(files);
-  ref.onDispose(db.close);
-  return db;
-});
+final universeDbProvider =
+    FutureProvider<UniverseDatabase?>((ref) async => (await ref.watch(openedUniverseProvider.future)).db);
 
 /// Null whenever lore is off or the corpus isn't installed — every consumer
 /// below degrades to "lore unavailable" rather than throwing. Warms up (entity
@@ -197,124 +257,6 @@ final corpusMetaProvider = FutureProvider<Map<String, String>?>((ref) async {
   final db = await ref.watch(universeDbProvider.future);
   return db?.corpusMeta();
 });
-
-/// Fetches newer game data from the site, only when asked
-/// ([CorpusUpdateController]); never checks on its own.
-final corpusUpdaterProvider = FutureProvider<CorpusUpdater>((ref) async {
-  final dir = (await getApplicationSupportDirectory()).path;
-  final updater = CorpusUpdater(
-    universeDir: p.dirname(universeDbPath(dir)),
-    appSchemaVersion: UniverseDatabase.kSchemaVersion,
-  );
-  ref.onDispose(updater.close);
-  return updater;
-});
-
-/// Where "Check for updates" stands.
-sealed class CorpusUpdateStatus {
-  const CorpusUpdateStatus();
-}
-
-class CorpusUpdateIdle extends CorpusUpdateStatus {
-  const CorpusUpdateIdle();
-}
-
-class CorpusUpdateChecking extends CorpusUpdateStatus {
-  const CorpusUpdateChecking();
-}
-
-/// The check's answer ([CorpusUpdateCheck]).
-class CorpusUpdateChecked extends CorpusUpdateStatus {
-  const CorpusUpdateChecked(this.result);
-  final CorpusUpdateCheck result;
-}
-
-class CorpusUpdateDownloading extends CorpusUpdateStatus {
-  const CorpusUpdateDownloading(this.received, this.total, this.gameVersion);
-  final int received;
-  final int total;
-  final String gameVersion;
-}
-
-/// Swapped in: [restored] when it was "Restore previous".
-class CorpusUpdateInstalled extends CorpusUpdateStatus {
-  const CorpusUpdateInstalled({this.version, this.restored = false});
-  final String? version;
-  final bool restored;
-}
-
-class CorpusUpdateFailed extends CorpusUpdateStatus {
-  const CorpusUpdateFailed(this.reason);
-  final String reason;
-}
-
-final corpusUpdateProvider =
-    NotifierProvider<CorpusUpdateController, CorpusUpdateStatus>(CorpusUpdateController.new);
-
-/// "Check for updates" in the Lore card: check, then on the pilot's word
-/// download, verify and swap in the new database (the old one kept for
-/// "Restore previous"). The open database is closed before its file moves
-/// (Windows won't move an open file) and every lore provider reloads after.
-class CorpusUpdateController extends Notifier<CorpusUpdateStatus> {
-  @override
-  CorpusUpdateStatus build() => const CorpusUpdateIdle();
-
-  bool get _busy => state is CorpusUpdateChecking || state is CorpusUpdateDownloading;
-
-  /// Check and install in one go: what the chat's button does when there is
-  /// no game data to answer from.
-  Future<void> getGameData() async {
-    if (_busy) return;
-    await check();
-    await install();
-  }
-
-  Future<void> check() async {
-    if (_busy) return;
-    state = const CorpusUpdateChecking();
-    final updater = await ref.read(corpusUpdaterProvider.future);
-    final db = await ref.read(universeDbProvider.future);
-    state = CorpusUpdateChecked(await updater.check(installed: await db?.corpusMeta()));
-  }
-
-  /// Installs what the last check found; does nothing otherwise.
-  Future<void> install() async {
-    final s = state;
-    if (s is! CorpusUpdateChecked || s.result is! CorpusUpdateAvailable) return;
-    final latest = (s.result as CorpusUpdateAvailable).latest;
-    final updater = await ref.read(corpusUpdaterProvider.future);
-    try {
-      state = CorpusUpdateDownloading(0, latest.bytes, latest.gameVersion);
-      var shown = 0;
-      final file = await updater.download(latest, onProgress: (got, total) {
-        // A redraw per percent, not per chunk.
-        if (got - shown >= total ~/ 100 || got == total) {
-          shown = got;
-          state = CorpusUpdateDownloading(got, total, latest.gameVersion);
-        }
-      });
-      await _closeDatabase();
-      updater.swapIn(file);
-      ref.invalidate(corpusStateProvider);
-      state = CorpusUpdateInstalled(version: latest.gameVersion);
-    } on Exception catch (e) {
-      state = CorpusUpdateFailed('$e');
-    } on StateError catch (e) {
-      state = CorpusUpdateFailed(e.message);
-    }
-  }
-
-  Future<void> restorePrevious() async {
-    final updater = await ref.read(corpusUpdaterProvider.future);
-    if (!updater.canRestore) return;
-    await _closeDatabase();
-    updater.restorePrevious();
-    ref.invalidate(corpusStateProvider);
-    state = const CorpusUpdateInstalled(restored: true);
-  }
-
-  Future<void> _closeDatabase() async => (await ref.read(universeDbProvider.future))?.close();
-}
 
 /// Call after every [AskLore.ask] / [AskLore.continueSession] — pushes the
 /// session's new state so the pending-clarification chip reacts. Both the

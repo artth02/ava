@@ -451,9 +451,7 @@ void _rotate(String path, String previous) {
 }
 
 /// Joins two built halves back into the single `universe.sqlite` and
-/// `corpus.json` that released installers bundle and "Check for updates"
-/// downloads, until the app fetches the halves itself (phase 4 of
-/// `docs/corpus-auto-update-plan.md`).
+/// `corpus.json` that A.V.A before 1.105 downloads with "Check for updates".
 Future<CorpusBuildManifest> combineCorpusParts(String outDir, {String channel = kDefaultChannel}) async {
   CorpusBuildManifest read(PartFiles f) => CorpusBuildManifest.parse(File(f.manifest).readAsStringSync());
   final game = PartFiles(outDir, UniversePart.game, channel: channel);
@@ -513,6 +511,54 @@ Future<CorpusBuildManifest> combineCorpusParts(String outDir, {String channel = 
   _rotate(path, p.join(outDir, 'corpus.previous.json'));
   File(path).writeAsStringSync(manifest.encode());
   return manifest;
+}
+
+/// [onlineDb] as the two files an app downloads: [prices] (everything but the
+/// articles) and [articles] (their text and embeddings, most of the size and
+/// new about once a month). Nothing in [articles] changes with the prices, so
+/// the same articles make the same file. Throws unless every row is in one of
+/// the two.
+void splitOnlineHalf(String onlineDb, {required String prices, required String articles}) {
+  for (final path in [prices, articles]) {
+    if (File(path).existsSync()) File(path).deleteSync();
+  }
+  File(onlineDb).copySync(prices);
+  int count(Database db, String table) => db.select('SELECT COUNT(*) AS n FROM $table').single['n'] as int;
+
+  final db = sqlite3.open(articles);
+  try {
+    db.execute('ATTACH DATABASE ? AS online', [onlineDb]);
+    for (final r in db.select("SELECT sql FROM online.sqlite_master WHERE sql IS NOT NULL "
+        "AND tbl_name IN ('lore_chunks', 'corpus_meta_table') ORDER BY type DESC, name")) {
+      db.execute(r['sql'] as String);
+    }
+    db
+      ..execute('INSERT INTO main.lore_chunks SELECT * FROM online.lore_chunks ORDER BY id')
+      ..execute('INSERT INTO main.corpus_meta_table SELECT * FROM online.corpus_meta_table WHERE key IN '
+          "('corpusVersion', 'embeddingModel', 'embeddingDimensions', 'byteOrder', 'textsAt', 'chunkCount') ORDER BY key")
+      ..execute("INSERT INTO main.corpus_meta_table (key, value) VALUES ('part', 'articles')");
+    final total = count(db, 'online.lore_chunks');
+    if (total == 0 || count(db, 'main.lore_chunks') != total) {
+      throw StateError('$onlineDb: $total articles, ${count(db, 'main.lore_chunks')} copied');
+    }
+    final version = db.select('PRAGMA online.user_version').single.values.single;
+    db
+      ..execute('DETACH DATABASE online')
+      ..execute('PRAGMA user_version = $version')
+      ..execute('VACUUM');
+  } finally {
+    db.close();
+  }
+
+  final rest = sqlite3.open(prices);
+  try {
+    rest
+      ..execute('DELETE FROM lore_chunks')
+      ..execute("UPDATE corpus_meta_table SET value = '0' WHERE key = 'chunkCount'")
+      ..execute('VACUUM');
+  } finally {
+    rest.close();
+  }
 }
 
 /// Whether two online halves say the same: every row but the build's own

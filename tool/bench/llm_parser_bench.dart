@@ -4,7 +4,7 @@
 // Not part of `flutter test` (it lives under tool/); run it from the project
 // root against the real corpus, with llama-server and a model installed:
 //
-//   $env:AVA_LORE_DB = "$env:APPDATA\com.ava\ava\universe\universe.sqlite"
+//   $env:AVA_LORE_DB = "$env:APPDATA\com.ava\ava\universe"
 //   flutter test tool/bench/llm_parser_bench.dart
 //
 // The questions: every turn of test/fixtures/lore_question_corpus.json that

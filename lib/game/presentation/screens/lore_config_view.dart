@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../presentation/providers/corpus_update_providers.dart';
 import '../../../presentation/providers/lore_providers.dart';
 import '../../../presentation/theme/ava_theme.dart';
 import '../../../presentation/widgets/settings_card.dart';
 import '../../../presentation/widgets/smooth_scroll.dart';
 import '../../../presentation/widgets/soft_scroll_edges.dart';
 import '../../data/db/universe_db_locator.dart' show CorpusState;
-import '../../data/lore/corpus_update.dart';
+import '../../data/lore/sync/sync_plan.dart';
+import '../../domain/lore/game_version.dart';
 
 /// Game-configuration Lore section: on/off toggle, questions to try, and the
 /// game data with its updates. This is Star-Citizen-specific (the placed
@@ -44,6 +46,13 @@ class LoreConfigView extends ConsumerWidget {
                   l10n.loreExampleFighter,
                   l10n.loreExampleSpeed,
                 ],
+              ),
+              SettingsToggleRow(
+                title: l10n.loreAutoUpdateTitle,
+                subtitle: l10n.loreAutoUpdateSubtitle,
+                value: ref.watch(corpusAutoUpdateProvider),
+                onChanged: (on) =>
+                    ref.read(corpusAutoUpdateProvider.notifier).set(on),
               ),
               const _GameData(),
             ],
@@ -85,13 +94,27 @@ class _Examples extends StatelessWidget {
       );
 }
 
-/// "4.10.3-LIVE.13165946" → "4.10.3"; a test channel stays named ("4.11.0
-/// PTU").
-String shortGameVersion(String version) {
-  final parts = version.split('-');
-  if (parts.length < 2) return version;
-  final channel = parts[1].split('.').first;
-  return channel == 'LIVE' ? parts.first : '${parts.first} $channel';
+/// "just now", "5 min ago", "3 h ago", "2 days ago".
+String agoText(AppL10n l10n, DateTime at, DateTime now) {
+  final ago = now.difference(at);
+  if (ago.inMinutes < 1) return l10n.agoJustNow;
+  if (ago.inHours < 1) return l10n.agoMinutes(ago.inMinutes);
+  if (ago.inDays < 1) return l10n.agoHours(ago.inHours);
+  return l10n.agoDays(ago.inDays);
+}
+
+/// "Prices from today", by the pilot's own calendar.
+String pricesText(AppL10n l10n, DateTime at, DateTime now) {
+  DateTime day(DateTime t) {
+    final local = t.toLocal();
+    return DateTime.utc(local.year, local.month, local.day);
+  }
+
+  return switch (day(now).difference(day(at)).inDays) {
+    <= 0 => l10n.lorePricesToday,
+    1 => l10n.lorePricesYesterday,
+    final days => l10n.lorePricesDaysAgo(days),
+  };
 }
 
 /// What the game data box says right now.
@@ -105,10 +128,9 @@ typedef _Box = ({
   bool install,
 });
 
-/// The installed game data and its updates in one box: what is there, what is
-/// new, and the one thing to do about it. "Check for updates" only runs when
-/// pressed (the app never checks on its own); "Restore previous version" waits
-/// behind the menu.
+/// The installed game data and its updates in one box: what is there and how
+/// old it is, what is new, and the one thing to do about it. "Restore previous
+/// version" waits behind the menu.
 class _GameData extends ConsumerWidget {
   const _GameData();
 
@@ -118,9 +140,8 @@ class _GameData extends ConsumerWidget {
     final status = ref.watch(corpusUpdateProvider);
     final controller = ref.read(corpusUpdateProvider.notifier);
     final canRestore =
-        ref.watch(corpusUpdaterProvider).value?.canRestore ?? false;
-    final busy = status is CorpusUpdateChecking ||
-        status is CorpusUpdateDownloading;
+        ref.watch(corpusPreviousVersionProvider).value != null;
+    final busy = status.busy;
     final box = _describe(l10n, ref, status);
 
     return DecoratedBox(
@@ -162,7 +183,7 @@ class _GameData extends ConsumerWidget {
                   )
                 else
                   OutlinedButton(
-                    onPressed: busy ? null : controller.check,
+                    onPressed: busy ? null : controller.checkNow,
                     child: Text(l10n.loreUpdateCheck),
                   ),
                 if (canRestore && !busy)
@@ -219,32 +240,37 @@ class _GameData extends ConsumerWidget {
         return box(
           Icons.download_rounded,
           AvaTheme.accent,
-          l10n.loreUpdateDownloading(shortGameVersion(gameVersion)),
+          gameVersion == null
+              ? l10n.loreUpdateDownloadingPrices
+              : l10n.loreUpdateDownloading(shortGameVersion(gameVersion)),
           null,
           total == 0 ? 0 : (received / total).clamp(0, 1).toDouble(),
         );
-      case CorpusUpdateChecked(result: CorpusUpdateAvailable(:final latest)):
-        final next = shortGameVersion(latest.gameVersion);
-        final size =
-            l10n.loreUpdateSize((latest.bytes / 1e6).toStringAsFixed(0));
+      case CorpusUpdateChecked(result: final CorpusUpdateAvailable update):
+        final game = update.game?.gameVersion;
+        final next = game == null ? null : shortGameVersion(game);
+        final size = l10n.loreUpdateSize(
+            (update.bytes / 1e6).clamp(1, double.infinity).toStringAsFixed(0));
         return box(
           Icons.download_rounded,
           AvaTheme.warn,
-          next == version
-              ? l10n.loreUpdateCorrected(next)
-              : l10n.loreUpdateAvailable(next),
+          next == null
+              ? l10n.loreUpdatePrices
+              : next == version
+                  ? l10n.loreUpdateCorrected(next)
+                  : l10n.loreUpdateAvailable(next),
           version == null
               ? size
               : '${l10n.loreUpdateYouHave(version)} · $size',
           null,
           true,
         );
-      case CorpusUpdateChecked(result: CorpusNeedsNewerApp(:final latest)):
+      case CorpusUpdateChecked(result: CorpusNeedsNewerApp(:final gameVersion)):
         return box(
           Icons.warning_amber_rounded,
           AvaTheme.warn,
           l10n.loreUpdateNeedsApp,
-          l10n.loreUpdateNeedsAppHint(shortGameVersion(latest.gameVersion)),
+          l10n.loreUpdateNeedsAppHint(shortGameVersion(gameVersion)),
         );
       case CorpusUpdateChecked(result: CorpusCheckFailed(:final reason)):
       case CorpusUpdateFailed(:final reason):
@@ -254,13 +280,17 @@ class _GameData extends ConsumerWidget {
         break;
     }
 
-    final checking = status is CorpusUpdateChecking;
+    final working = switch (status) {
+      CorpusUpdateChecking() => l10n.loreUpdateChecking,
+      CorpusUpdateSwitching() => l10n.loreUpdateSwitching,
+      _ => null,
+    };
     if (ref.watch(corpusStateProvider).value == CorpusState.outdated) {
       return box(
         Icons.warning_amber_rounded,
         AvaTheme.warn,
         l10n.loreDataOutdated,
-        checking ? l10n.loreUpdateChecking : l10n.loreDataOutdatedHint,
+        working ?? l10n.loreDataOutdatedHint,
       );
     }
     if (meta.isLoading && !meta.hasValue) {
@@ -271,11 +301,13 @@ class _GameData extends ConsumerWidget {
         Icons.download_rounded,
         AvaTheme.textDim,
         l10n.loreDataMissing,
-        checking ? l10n.loreUpdateChecking : l10n.loreDataMissingHint,
+        working ?? l10n.loreDataMissingHint,
       );
     }
 
-    final entries = int.tryParse(meta.value!['chunkCount'] ?? '');
+    final prices = DateTime.tryParse(meta.value!['pricesAt'] ?? '');
+    final checked = ref.watch(corpusLastCheckedProvider).value;
+    final now = DateTime.now();
     final note = switch (status) {
       CorpusUpdateChecked(result: CorpusUpToDate()) => l10n.loreDataUpToDate,
       CorpusUpdateInstalled(restored: true) => l10n.loreDataRestored,
@@ -287,10 +319,13 @@ class _GameData extends ConsumerWidget {
       upToDate ? Icons.check_circle_outline_rounded : Icons.storage_rounded,
       upToDate ? AvaTheme.ok : AvaTheme.accent,
       l10n.loreDataTitle(version ?? '?'),
-      checking
-          ? l10n.loreUpdateChecking
-          : [?note, if (entries != null) l10n.loreDataEntries(entries)]
-              .join(' · '),
+      working ??
+          [
+            ?note,
+            if (prices != null) pricesText(l10n, prices, now),
+            if (checked != null)
+              l10n.loreDataChecked(agoText(l10n, checked, now)),
+          ].join(' · '),
     );
   }
 }

@@ -9,9 +9,8 @@ Builds the game database end to end, with one command. It has two halves
     build/corpus/<half>.previous.*    the last build (embeddings reused)
     build/corpus/normalized-*.json    what was fetched; online-seed.json: what the game
                                       half's pages said that the online half needs
-    build/corpus/universe.sqlite      both halves in one file, with corpus.json: what the
-                                      installer bundles and "Check for updates" downloads
-                                      until the app fetches the halves itself (phase 4)
+    build/corpus/universe.sqlite      both halves in one file, with corpus.json: what A.V.A
+                                      before 1.105 downloads (goes in phase 6)
 
 Text that didn't change keeps its embedding from the last build, so a refresh
 after a small patch embeds only what changed, and a price refresh needs no
@@ -50,7 +49,7 @@ last build that passed. It writes <Out>/report.md and stops (exit 1) on
 anything that means a source changed shape; only a build that passed is
 combined or installed.
 
-tool/release.sh windows bundles <Out>/universe.sqlite when it's there.
+tool/release.sh windows bundles the two halves when they're there.
 #>
 param(
   [ValidateSet('game', 'online', 'both')][string]$Part = 'both',
@@ -144,7 +143,7 @@ if ($SkipChecks) {
   }
 }
 
-# The single file is the LIVE one: what released apps download.
+# The single file is the LIVE one: what A.V.A before 1.105 downloads.
 if ($Channel -eq 'live' -and (Test-Path $gameDb) -and (Test-Path $onlineDb)) {
   & dart run tool/lore/combine_corpus.dart --dir $Out
   if ($LASTEXITCODE -ne 0) { throw "combining the halves failed (exit $LASTEXITCODE)" }
@@ -156,6 +155,9 @@ if ($Install) {
   foreach ($file in @($gameDb, $onlineDb)) {
     if (Test-Path $file) { Copy-Item $file $target -Force }
   }
+  # What the app downloaded comes before files put there by hand: forget it, or
+  # this build would never be read. The app clears the files away itself.
+  Remove-Item (Join-Path $target 'installed.json') -ErrorAction SilentlyContinue
   Write-Host "==> installed into $target (restart A.V.A to use it)" -ForegroundColor Cyan
 }
 

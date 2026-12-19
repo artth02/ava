@@ -1,12 +1,13 @@
 /// Opens the game database: its two halves together (`game-<channel>.sqlite`,
 /// what the game's files describe, and `online.sqlite`, prices, mining spots
-/// and articles), or the single `universe.sqlite` that held both before.
+/// and articles, whose articles a download brings as a file of their own), or the
+/// single `universe.sqlite` that held it all before.
 ///
 /// The halves are one database to everything above this file. SQLite looks a
 /// table up in `temp`, then the main file (game), then attached ones
-/// (online), so a table in one half is found by its plain name, joins across
+/// (online, articles), so a table in one half is found by its plain name, joins across
 /// both included. The two tables in both, `locations` and `lore_chunks`, get a
-/// temporary view of the same name over the two. The files are opened
+/// temporary view of the same name over all of them. The files are opened
 /// read-only: nothing here can change them.
 library;
 
@@ -23,7 +24,7 @@ export 'universe_db_locator.dart' show UniverseFiles, copyUniverse, universeFile
 /// Online chunk ids start here, so the two halves' never meet.
 const int kOnlineChunkIdBase = 1000000;
 
-/// The tables both halves hold rows of.
+/// The tables more than one file holds rows of.
 const _kShared = ['locations', 'lore_chunks'];
 
 /// Opens [files]. With no online half its tables are there and empty, so
@@ -34,17 +35,32 @@ Future<UniverseDatabase> openUniverse(UniverseFiles files) async {
 
   final emptyOnline = files.online == null ? await _onlineTables() : const <String>[];
   final db = sqlite3.open(files.game!, mode: OpenMode.readOnly);
+  var articlesAttached = false;
   try {
     _expectSchema(db, 'main', files.game!, UniverseDatabase.kGameSchemaVersion);
     if (files.online case final online?) {
       db.execute('ATTACH DATABASE ? AS online', [online]);
       _expectSchema(db, 'online', online, UniverseDatabase.kOnlineSchemaVersion);
-      for (final t in _kShared) {
-        // Named columns: a view over `*` would pair them by position.
-        final columns = [for (final r in db.select('PRAGMA main.table_info($t)')) '"${r['name']}"'].join(', ');
-        db.execute('CREATE TEMP VIEW $t AS SELECT $columns FROM main.$t '
-            'UNION ALL SELECT $columns FROM online.$t');
-      }
+    }
+    // An online half straight from a build still holds its articles: the same
+    // ones twice would crowd every search.
+    final ownArticles = files.online != null && db.select('SELECT 1 FROM online.lore_chunks LIMIT 1').isNotEmpty;
+    if (files.articles case final articles? when !ownArticles) {
+      db.execute('ATTACH DATABASE ? AS articles', [articles]);
+      _expectSchema(db, 'articles', articles, UniverseDatabase.kOnlineSchemaVersion);
+      articlesAttached = true;
+    }
+    for (final t in _kShared) {
+      final schemas = [
+        'main',
+        if (files.online != null) 'online',
+        if (articlesAttached && t == 'lore_chunks') 'articles',
+      ];
+      if (schemas.length == 1) continue;
+      // Named columns: a view over `*` would pair them by position.
+      final columns = [for (final r in db.select('PRAGMA main.table_info($t)')) '"${r['name']}"'].join(', ');
+      db.execute('CREATE TEMP VIEW $t AS '
+          '${[for (final s in schemas) 'SELECT $columns FROM $s.$t'].join(' UNION ALL ')}');
     }
     for (final sql in emptyOnline) {
       db.execute(sql);
@@ -57,6 +73,7 @@ Future<UniverseDatabase> openUniverse(UniverseFiles files) async {
     // No migrations: each half was checked above, and neither is ours to change.
     NativeDatabase.opened(db, enableMigrations: false),
     onlineAttached: files.online != null,
+    articlesAttached: articlesAttached,
     hasOnlineData: files.hasOnline,
   );
 }

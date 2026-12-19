@@ -1,6 +1,6 @@
 # Plan: game data that updates itself
 
-Status: **phases 1 to 3 are built, the schedule isn't switched on yet; 4 onwards are a proposal** (first written
+Status: **phases 1 to 4 are built and the schedule is on; 5 onwards are a proposal** (first written
 2026-12-18, revised the same day after checking the sources). It replaces phases 3 and 4 of
 `docs/corpus-refresh-plan.md` (the CI build and the in-app updater, built in
 1.92.0/1.93.0 but never used) and keeps its phases 1 and 2 (one-command build,
@@ -672,10 +672,8 @@ The plan as written:
 
 ### Phase 3. The job runs itself
 
-**Built in 1.102.0, not switched on.** Left to do, in this order: run
-`corpus-game` once by hand (the first run publishes both halves), then
-`corpus-online`; send the messages in D2 and D9; set `CORPUS_AUTO` to `true`.
-What came out differently from the plan:
+**Built in 1.102.0, switched on 2026-12-19** (`CORPUS_AUTO`). Left to do: send
+the messages in D2 and D9. What came out differently from the plan:
 
 - **One schedule, not two.** `corpus-watch.yml` also decides the day's online
   build, so `CORPUS_AUTO` switches off one thing and prices never race a game
@@ -688,13 +686,10 @@ What came out differently from the plan:
 - **The wiki's answers are kept per version and commit**, not per day, so a
   failed build is repeated without asking again.
 - **The site still serves the single `universe.sqlite` too**, joined from the
-  halves, for today's "Check for updates" and the installer. It goes in phase 4.
+  halves, for today's "Check for updates" and the installer. It goes in phase 6.
 - **`online` is a list** in `index.json`, like `game`: the online half has a
   format of its own, and its last older one must stay listed as well.
-- **The articles stay in the online file.** Compressed, it is 4.1 MB, 2.9 of
-  them articles, over the 3 MB where §6.6 says to split. The game half is
-  14.5 MB, so a daily pilot downloads about 165 MB a month: room for about 600.
-  Splitting means a third file in the app; do it when the numbers call for it.
+- **The articles stayed in the online file** until phase 4 split them off.
 
 The plan as written:
 
@@ -707,6 +702,28 @@ The plan as written:
   nobody involved.
 
 ### Phase 4. The app updates itself
+
+**Built in 1.105.0.** What came out differently from the plan:
+
+- **Nothing is renamed.** Files are named by their content and
+  `installed.json` says which are in use, so switching is one small atomic
+  write. A crash, or Windows holding a file open, can't leave half a switch.
+- **The articles are a third file.** The site splits the online half
+  (`splitOnlineHalf`); builds and releases keep two halves. A day's update is
+  the prices alone: 1.2 MB instead of 4.1. With a new game file every few
+  weeks, a daily pilot downloads about 80 MB a month instead of 165.
+- **New data is tried before the switch**, not after: opened on an isolate as
+  the app does and asked a few things. So there is no roll back to do: a bad
+  file is never in use. What is in use and stops opening (a damaged disk) gives
+  way to the one before.
+- **The seed stays where the installer put it** and is read in place, not
+  copied: 68 MB less on disk.
+- **A question waiting for its first data skips the 45 quiet seconds.**
+- No `GameDataSource` seam yet: it comes with a second source (6.8).
+- Measured against the live site from an empty folder: first question to
+  answer in 5.3 s, 18.6 MB.
+
+The plan as written:
 
 - `lib/game/data/lore/sync/*`, read-only open, quiet swap, rollback, seed,
   settings, Lore card, the delayed answer, the update note. Remove

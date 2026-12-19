@@ -2,14 +2,20 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ava/game/data/db/database.dart';
+import 'package:ava/game/data/db/installed_data.dart';
 import 'package:ava/game/data/db/universe_db_locator.dart';
-import 'package:ava/game/data/lore/corpus_update.dart';
-import 'package:ava/game/data/lore/ingest/corpus_build.dart';
+import 'package:ava/game/data/lore/sync/corpus_index.dart';
+import 'package:ava/game/data/lore/sync/sync_plan.dart';
+import 'package:ava/game/domain/lore/game_version.dart';
 import 'package:ava/game/presentation/screens/lore_config_view.dart';
+import 'package:ava/l10n/app_localizations.dart';
+import 'package:ava/presentation/providers/corpus_update_providers.dart';
 import 'package:ava/presentation/providers/lore_providers.dart';
+import 'package:ava/presentation/widgets/settings_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 import '../../support/app_harness.dart';
 
@@ -41,35 +47,44 @@ class _Fixed extends CorpusUpdateController {
   CorpusUpdateStatus build() => status;
 
   @override
-  Future<void> check() async => checks++;
+  Future<void> checkNow() async => checks++;
 
   @override
-  Future<void> install() async => installs++;
+  Future<void> install({bool whenQuiet = false}) async => installs++;
 }
 
-const _installed = {'gameVersion': '4.10.3-LIVE.13165946', 'chunkCount': '6099'};
+final _installed = {
+  'gameVersion': '4.10.3-LIVE.13165946',
+  'chunkCount': '6099',
+  'pricesAt': DateTime.now().toUtc().toIso8601String(),
+};
 
-CorpusBuildManifest _manifest(String gameVersion) => CorpusBuildManifest(
-      corpusVersion: 11,
-      schemaVersion: UniverseDatabase.kSchemaVersion,
+PublishedFile _file(DataFile kind, String gameVersion, int bytes) => PublishedFile(
+      kind: kind,
+      channel: kind == DataFile.game ? 'live' : null,
       gameVersion: gameVersion,
-      sourceBuiltAt: DateTime.utc(2026, 12, 19),
-      dbBuiltAt: DateTime.utc(2026, 12, 19),
-      embeddingModel: 'test',
-      counts: const {},
-      bytes: 48000000,
+      schema: 1,
+      builtAt: DateTime.utc(2026, 12, 19),
+      path: 'files/${'0' * 64}.sqlite.gz',
       sha256: '0' * 64,
-      chunksEmbedded: 0,
-      chunksReused: 0,
+      bytes: bytes,
+      databaseSha256: '0' * 64,
+      databaseBytes: bytes * 4,
+      added: const {},
     );
+
+CorpusUpdateStatus _found(String gameVersion) =>
+    CorpusUpdateChecked(CorpusUpdateAvailable([_file(DataFile.game, gameVersion, 48000000)]));
 
 Future<(AppHarness, _Fixed)> _card(WidgetTester tester, CorpusUpdateStatus status) async {
   final controller = _Fixed(status);
   final app = await AppHarness.pump(tester, const LoreConfigView(), settle: false, overrides: [
     corpusMetaProvider.overrideWith((ref) async => _installed),
     corpusUpdateProvider.overrideWith(() => controller),
+    corpusLastCheckedProvider.overrideWith((ref) async => DateTime.now().subtract(const Duration(minutes: 5))),
   ]);
   // Not pumpAndSettle: a progress bar or the database never settles.
+  await tester.pump(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 100));
   return (app, controller);
 }
@@ -79,34 +94,64 @@ void main() {
     final (_, controller) = await _card(tester, const CorpusUpdateIdle());
 
     expect(find.text('Game data for Star Citizen 4.10.3'), findsOneWidget);
-    expect(find.text('6,099 entries'), findsOneWidget);
+    expect(find.text('Prices from today · checked 5 min ago'), findsOneWidget);
     expect(find.text('Where can I mine iron?'), findsOneWidget);
     expect(find.textContaining('13165946'), findsNothing);
-    await tester.tap(find.text('Check for updates'));
+    await tester.tap(find.text('Check now'));
     expect(controller.checks, 1);
   });
 
-  testWidgets('up to date says so beside the entries', (tester) async {
-    await _card(tester,
-        CorpusUpdateChecked(CorpusUpToDate(_manifest('4.10.3-LIVE.13165946'))));
+  testWidgets('the switch is on, and off is kept', (tester) async {
+    final (app, _) = await _card(tester, const CorpusUpdateIdle());
+    final toggle = find.descendant(
+        of: find.widgetWithText(SettingsToggleRow, 'Keep game data up to date'), matching: find.byType(Switch));
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await _settle(tester);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    expect((await app.reopenSettings()).corpusAutoUpdate, isFalse);
+  });
 
-    expect(find.text('Up to date · 6,099 entries'), findsOneWidget);
+  test('how long ago, in words', () {
+    final l10n = lookupAppL10n(const Locale('en'));
+    final now = DateTime(2026, 12, 19, 12);
+    expect([
+      for (final d in const [Duration(seconds: 20), Duration(minutes: 59), Duration(hours: 23), Duration(days: 1), Duration(days: 9)])
+        agoText(l10n, now.subtract(d), now),
+    ], ['just now', '59 min ago', '23 h ago', '1 day ago', '9 days ago']);
+    expect([
+      for (final d in const [Duration(hours: 11), Duration(hours: 13), Duration(days: 4), Duration(hours: -2)])
+        pricesText(l10n, now.subtract(d), now),
+    ], ['Prices from today', 'Prices from yesterday', 'Prices from 4 days ago', 'Prices from today']);
+  });
+
+  testWidgets('only new prices: says so, not a new version', (tester) async {
+    await _card(tester, CorpusUpdateChecked(CorpusUpdateAvailable([_file(DataFile.online, '4.10.3', 1170000)])));
+    expect(find.text('Newer prices are available'), findsOneWidget);
+    expect(find.text('You have 4.10.3 · 1 MB download'), findsOneWidget);
+  });
+
+  testWidgets('up to date says so beside the rest', (tester) async {
+    await _card(tester,
+        const CorpusUpdateChecked(CorpusUpToDate()));
+
+    expect(find.text('Up to date · Prices from today · checked 5 min ago'), findsOneWidget);
   });
 
   testWidgets('an update names both versions and its size, and Download installs', (tester) async {
     final (_, controller) = await _card(tester,
-        CorpusUpdateChecked(CorpusUpdateAvailable(_manifest('4.11.0-LIVE.14000000'))));
+        _found('4.11.0-LIVE.14000000'));
 
     expect(find.text('Star Citizen 4.11.0 data is available'), findsOneWidget);
     expect(find.text('You have 4.10.3 · 48 MB download'), findsOneWidget);
-    expect(find.text('Check for updates'), findsNothing);
+    expect(find.text('Check now'), findsNothing);
     await tester.tap(find.text('Download'));
     expect(controller.installs, 1);
   });
 
   testWidgets('a corrected build of the same version is not called a new one', (tester) async {
     await _card(tester,
-        CorpusUpdateChecked(CorpusUpdateAvailable(_manifest('4.10.3-LIVE.13200000'))));
+        _found('4.10.3-LIVE.13200000'));
 
     expect(find.text('Newer data for Star Citizen 4.10.3 is available'), findsOneWidget);
   });
@@ -125,7 +170,7 @@ void main() {
 
     expect(find.text("Couldn't update"), findsOneWidget);
     expect(find.text('no connection'), findsOneWidget);
-    await tester.tap(find.text('Check for updates'));
+    await tester.tap(find.text('Check now'));
     expect(controller.checks, 1);
   });
 
@@ -133,10 +178,12 @@ void main() {
     final (app, _) = await _card(tester, const CorpusUpdateIdle());
     expect(find.byIcon(Icons.more_vert), findsNothing);
 
-    File('${File(universeDbPath(app.tmp.path)).parent.path}/universe.previous.sqlite')
+    const before = InstalledFile(file: 'game-live-1.sqlite', sha256: '1', gameVersion: '4.10.2');
+    File(p.join(universeDir(app.tmp.path), before.file))
       ..parent.createSync(recursive: true)
       ..writeAsBytesSync([0]);
-    app.container.invalidate(corpusUpdaterProvider);
+    const InstalledData(previous: {'game-live': before}).write(universeDir(app.tmp.path));
+    app.container.invalidate(corpusPreviousVersionProvider);
     await _settle(tester);
     expect(find.text('Restore previous version'), findsNothing);
     await tester.tap(find.byIcon(Icons.more_vert));
@@ -161,7 +208,7 @@ void main() {
       'the old v3 corpus crashed on open before', (tester) async {
     final app = await AppHarness.pump(tester, const LoreConfigView(), settle: false);
     _placeCorpus(app.tmp, UniverseDatabase.kSchemaVersion - 1);
-    app.container.invalidate(corpusStateProvider);
+    app.container.invalidate(openedUniverseProvider);
     await _settle(tester);
 
     expect(find.textContaining('from a different A.V.A version'), findsOneWidget);

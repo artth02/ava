@@ -80,22 +80,17 @@ build_windows() {
   powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/tool/bundle_vc_runtime.ps1")" \
     -Target "$(cygpath -w "$src")"
 
-  # The game database — a loose file next to ava.exe, seeded into app-support on first run
-  # (universe_db_locator.dart). The build tool/lore/refresh_corpus.ps1 made (build/corpus, with
-  # its corpus.json saying which game version it holds) wins; else whatever this machine's app
-  # data holds. Missing is a warning, not a failure: the app then reports "no corpus installed".
-  local corpus_src="$ROOT/build/corpus/universe.sqlite"
-  if [[ -f "$corpus_src" && -f "$ROOT/build/corpus/corpus.json" ]]; then
-    log "bundling the corpus build ($(du -h "$corpus_src" | cut -f1), $(grep -o '"gameVersion": *"[^"]*"' "$ROOT/build/corpus/corpus.json"))"
-    cp "$corpus_src" "$src/universe.sqlite"
+  # The game data: the two halves as loose files next to ava.exe, which the app reads where they
+  # are (universe_db_locator.dart) until it has fetched newer ones. Missing is a warning, not a
+  # failure: the app then gets its data on the first start. Nothing from this machine's own app
+  # data is ever bundled.
+  local corpus="$ROOT/build/corpus"
+  rm -f "$src"/{universe,game-live,online}.sqlite
+  if [[ -f "$corpus/game-live.sqlite" && -f "$corpus/online.sqlite" ]]; then
+    log "bundling the game data ($(du -ch "$corpus/game-live.sqlite" "$corpus/online.sqlite" | tail -1 | cut -f1), $(grep -o '"gameVersion": *"[^"]*"' "$corpus/game-live.json"))"
+    cp "$corpus/game-live.sqlite" "$corpus/online.sqlite" "$src/"
   else
-    corpus_src="$(cygpath -u "$APPDATA")/com.ava/ava/universe/universe.sqlite"
-    if [[ -f "$corpus_src" ]]; then
-      warn "no corpus build in build/corpus: bundling this machine's app copy ($corpus_src), version unrecorded"
-      cp "$corpus_src" "$src/universe.sqlite"
-    else
-      warn "no lore corpus — run tool/lore/refresh_corpus.ps1 first to bundle one"
-    fi
+    warn "no game data in build/corpus: the app will download it. Run tool/lore/refresh_corpus.ps1 first to bundle it"
   fi
 
   zip="$dir/ava-$NAME-windows-x64.zip"; rm -f "$zip"

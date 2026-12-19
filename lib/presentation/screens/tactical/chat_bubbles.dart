@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/text/natural_join.dart';
 import '../../../core/trace/command_trace.dart';
 import '../../../game/domain/entities/keybind.dart';
+import '../../../game/domain/lore/game_version.dart';
 import '../../../game/domain/lore/lore_reply.dart' show LoreTable;
 import '../../../game/domain/utterance_outcome.dart';
 import '../../../game/presentation/widgets/key_labels.dart';
@@ -11,7 +13,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart' show commandRunnerProvider;
 import '../../providers/chat_providers.dart';
 import '../../providers/game_data_providers.dart';
-import '../../providers/lore_providers.dart' show corpusUpdateProvider, loreEnabledProvider;
+import '../../providers/corpus_update_providers.dart' show corpusUpdateProvider;
+import '../../providers/lore_providers.dart' show loreEnabledProvider;
 import '../../providers/profile_providers.dart' show profileHistoryProvider;
 import '../../theme/ava_theme.dart';
 import '../../widgets/key_cap.dart';
@@ -439,6 +442,19 @@ String gameDataText(AppL10n l10n, GameDataAvailability state) => switch (state) 
 
 String _megabytes(int bytes) => (bytes / 1e6).toStringAsFixed(0);
 
+/// "Game data updated to 4.11: 7 new ships and 16 new blueprints."
+String gameDataNews(AppL10n l10n, GameDataUpdatedNote note) {
+  final added = [
+    if (note.ships > 0) l10n.chatNewShips(note.ships),
+    if (note.items > 0) l10n.chatNewItems(note.items),
+    if (note.blueprints > 0) l10n.chatNewBlueprints(note.blueprints),
+  ];
+  final version = shortGameVersion(note.gameVersion);
+  return added.isEmpty
+      ? l10n.chatGameDataUpdated(version)
+      : l10n.chatGameDataUpdatedWith(version, naturalJoin(added));
+}
+
 /// A.V.A explaining why nothing happened, with a button where she can fix it.
 class NoteBubble extends ConsumerWidget {
   const NoteBubble({super.key, required this.message});
@@ -453,7 +469,9 @@ class NoteBubble extends ConsumerWidget {
       // Lore on since: what still stands in the way, or nothing.
       NeedsCallWordNote() =>
         gameData == null || gameData is LoreOff ? l10n.chatNeedsCallWord : gameDataText(l10n, gameData),
+      LoreUnavailableNote(answered: true) when gameData is GameDataReady => l10n.chatGameDataIn,
       LoreUnavailableNote(:final cause) => gameDataText(l10n, gameData ?? cause),
+      final GameDataUpdatedNote note => gameDataNews(l10n, note),
       StillWaitingNote(:final pending) =>
         l10n.chatStillWaiting(pendingPromptText(l10n, pending) ?? ''),
     };
@@ -494,7 +512,7 @@ class NoteBubble extends ConsumerWidget {
   /// The present state, for the newest note about it only: an older one keeps
   /// the cause it was posted with, and no button.
   GameDataAvailability? _gameData(WidgetRef ref) {
-    if (message is StillWaitingNote) return null;
+    if (message is StillWaitingNote || message is GameDataUpdatedNote) return null;
     final newest = ref.watch(chatLogProvider.select((chat) => chat.lastWhere(
         (m) => m is LoreUnavailableNote || m is NeedsCallWordNote,
         orElse: () => message)));

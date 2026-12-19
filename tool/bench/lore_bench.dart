@@ -2,7 +2,7 @@
 // before and after a change. Not part of `flutter test` (it lives under
 // tool/); run it explicitly, from the project root, against the real corpus:
 //
-//   $env:AVA_LORE_DB = "$env:APPDATA\com.ava\ava\universe\universe.sqlite"
+//   $env:AVA_LORE_DB = "$env:APPDATA\com.ava\ava\universe"
 //   flutter test tool/bench/lore_bench.dart
 //
 // Every question in test/fixtures/lore_question_corpus.json (follow-up turns

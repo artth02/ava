@@ -17,9 +17,9 @@ flutter run -d macos                 # or -d windows
 dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # try a model standalone
 dart run tool/kokoro_probe.dart      # one WAV per Kokoro voice + real-time factor (check voice ids by ear)
 
-powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 [-Part game|online|both] [-Install] [-SkipFetch] [-Cache dir] [-AcceptShrink items]   # the game database in one command, then the quality gate (tool/lore/check_corpus.dart -> build/corpus/report.md, exit 1 on a stop; -Install only installs a build that passed). Two halves in build/corpus/: game-live.sqlite (what the game files describe, pinned to one game version, ~620 wiki requests, ~6 min, plus git for the drop chances; -Cache reuses the answers per version) and online.sqlite (prices from UEX, mining spots, articles: -Part online takes about a minute and needs no model), each with a <half>.json saying what it is; only changed text re-embedded; building with the model is in profile mode (never overwrites the Release ava.exe). Also joins them into universe.sqlite + corpus.json, what released apps and tool/release.sh use until the app fetches halves itself (phase 4, docs/corpus-auto-update-plan.md)
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 [-Part game|online|both] [-Install] [-SkipFetch] [-Cache dir] [-AcceptShrink items]   # the game database in one command, then the quality gate (tool/lore/check_corpus.dart -> build/corpus/report.md, exit 1 on a stop; -Install only installs a build that passed). Two halves in build/corpus/: game-live.sqlite (what the game files describe, pinned to one game version, ~620 wiki requests, ~6 min, plus git for the drop chances; -Cache reuses the answers per version) and online.sqlite (prices from UEX, mining spots, articles: -Part online takes about a minute and needs no model), each with a <half>.json saying what it is; only changed text re-embedded; building with the model is in profile mode (never overwrites the Release ava.exe). Also joins them into universe.sqlite + corpus.json, which the site serves for A.V.A before 1.105
 dart run tool/lore/fetch_sources.dart --part game|online [--out build/corpus] [--channel live] [--game-version v] [--texts] [--cache dir]   # stage 1 alone (build-time only, see docs/lore-corpus-sources.md); then build_universe_db.dart (Flutter, embeds) or build_online_db.dart (plain Dart, reuses embeddings), then combine_corpus.dart
-$env:AVA_LORE_DB="build\corpus"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # (AVA_LORE_DB, here and below: a folder with the two halves, or one universe.sqlite) lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`; `AVA_LORE_VERBOSE=1` prints the fixture run too)
+$env:AVA_LORE_DB="build\corpus"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # (AVA_LORE_DB, here and below: a build folder, the app's own universe folder, or one universe.sqlite) lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`; `AVA_LORE_VERBOSE=1` prints the fixture run too)
 dart run tool/lore/audit_corpus.dart   # where the corpus is missing data or can't be understood: stat coverage per kind, spoken names that don't resolve, alias groups, listings (reads normalized-game.json + normalized-online.json; run after every refresh)
 dart run tool/lore/sim_check.dart [--ship AEGS_Gladius] [--misses "pilot DPS"]   # the loadout simulator on every ship's stock loadout vs the API's published totals (power, cooling, EM, IR, pilot DPS): per-stat match counts, worst misses, named ships in full (reads normalized-game.json; run after a refresh or a simulator change)
 flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus (follow-up turns too) through the FULL pipeline with the installed LLM tier: question -> draft -> polished (or which guard kept the draft), time by stage per turn and the mean per stage; `AVA_LORE_MODEL=quality` for the 1.7B tier, `AVA_LLAMA_THREADS=N` to compare llama-server thread counts, `AVA_LORE_MODEL_FILE=<abs .gguf>` to try any model, `AVA_LORE_LANG=<tag>` for another reply language (each read from the environment, else `--dart-define`, so one `flutter build windows --release -t tool/lore/eval_lore.dart` runs any number of comparisons from the project root). Writes reports/eval_lore.txt and reports/eval_lore.json (changed / identical / rejected polishes, polish ms, token rates, every turn). Runs its own llama-server on :8179 (a running app keeps :8178). Overwrites build/windows Release ava.exe, like build_universe_db
@@ -28,8 +28,8 @@ flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus (fo
 powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
 flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, game-term recall, intent accuracy, UI stall; AVA_BENCH_ENGINE=sherpa|whisper, AVA_BENCH_PROMPT=none|jargon|vocabulary (whisper's initial prompt), beam/audio-ctx/hotwords knobs (options: file header)
 flutter run -d windows --dart-define=AVA_SAVE_CLIPS=reports/real_wavs   # saves every heard utterance as a WAV + manifest.json entry (heard text, verified:false) for real-voice benching; fix "transcript"/"action", set "verified": true, then AVA_BENCH_WAVS=reports/real_wavs
-$env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
-$env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe\universe.sqlite"; flutter test tool/bench/llm_parser_bench.dart   # would a local LLM understand questions better than the rules? Every corpus question with an `about` plus rephrasings the rules' word list lacks, scored rules vs LLM on what each is about, LLM ms per question; AVA_LLM_MODEL=<abs .gguf> (default Qwen3-0.6B), AVA_LLAMA_THREADS; own llama-server on :8180 -> reports/llm_parser_bench.json
+$env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
+$env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/llm_parser_bench.dart   # would a local LLM understand questions better than the rules? Every corpus question with an `about` plus rephrasings the rules' word list lacks, scored rules vs LLM on what each is about, LLM ms per question; AVA_LLM_MODEL=<abs .gguf> (default Qwen3-0.6B), AVA_LLAMA_THREADS; own llama-server on :8180 -> reports/llm_parser_bench.json
 flutter run -d windows --release -t tool/bench/barge_in_probe.dart   # barge-in on the real mic/speakers: long Kokoro replies with nobody talking (must never fire), then a bench clip over a quieter reply (detect + stop ms) -> reports/barge_in_probe.json; uses the app's saved mic, AVA_MIC_DEVICE overrides; quiet room
 powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app and its whisper-server/llama-server children
 # accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
@@ -665,8 +665,9 @@ per-game Configuration dialog
 Star-Citizen-specific, not app-level): the on/off toggle, three questions to
 try (plain text, not buttons; `loreExample*` strings, each a question the
 corpus test asks) and one **game data box** that says what is installed or
-what is new, with one button: "Check for updates" (`CorpusUpdateController`,
-`lore_providers.dart`), "Download" when there is something newer, a progress
+what is new ("Prices from today · checked 5 min ago"), under the **"Keep game
+data up to date"** switch (on by default), with one button: "Check now",
+"Download" when the switch is off and there is something newer, a progress
 bar while it downloads; "Restore previous version" is in its menu, shown only
 when there is one. The version shows short (`shortGameVersion`: "4.10.3");
 `corpusMetaProvider` reads the database, so it shows with lore off too. The
@@ -1005,24 +1006,36 @@ polish is under ~15 ms a turn; the polish is ~0.6 s of llama-server, which
 is why `llamaThreads()` is capped at 4 (12 threads kept ~12 cores busy for
 ~5% less time).
 
-**Nothing here calls the network at runtime.** `api.star-citizen.wiki` is a
-corpus-*builder* dependency (`tool/lore/fetch_sources.dart`), never touched by
-the shipped app — see `docs/lore-corpus-sources.md`. The placed
-database in `<app-support>/universe/` (`universe_db_locator.dart`) is
-the only thing the running app reads; missing is not an error, just "corpus
-not installed." **The one exception is pilot-initiated:** the Lore card's
-**Check for updates** (`CorpusUpdater`, `lib/game/data/lore/corpus_update.dart`,
-1.93.0) reads `corpus.json` from the product site's `data/`
-(`kCorpusUpdateBase`, GitHub Pages: `pages.yml` runs
-`tool/lore/assemble_site_data.dart`, which joins the newest published halves
-into that single file and also writes `index.json` with each half compressed,
-for phase 4) and, on the pilot's
-word, downloads `universe.sqlite` beside the installed one, checks its size
-and SHA-256 against the manifest, closes the open database, keeps the old
-file as `universe.previous.sqlite` ("Restore previous" swaps them back) and
-reloads the lore providers. The chat's "Get the game data" button does the
-same in one press when nothing is installed. It never checks on its own
-(decided 2026-10-25). Pictures are the same: `EntityImages` stores each ship's,
+**Game data updates itself** (1.105.0; `lib/game/data/lore/sync/`, plan:
+`docs/corpus-auto-update-plan.md`). The app reads static files from the
+product site's `data/` (`kCorpusUpdateBase`) and nothing else; the wiki, UEX
+and the rest are corpus-*builder* dependencies (`tool/lore/fetch_sources.dart`)
+the shipped app never touches. `index.json` (written by
+`tool/lore/assemble_site_data.dart` in `pages.yml`) lists three files, each
+named by its own hash and compressed: the game half, the prices and the
+**articles** (`splitOnlineHalf`: the online half's texts in a file of their
+own, the same bytes until an article changes, so a day's update is the prices
+alone, ~1.2 MB). `planSync` picks what is newer and readable,
+`CorpusFetcher` downloads it (resumes, size cap, both hashes),
+`CorpusSync.verify` opens it the way the app does on an isolate and asks it
+something, and `CorpusStore.use` switches by one atomic write of
+`universe/installed.json`. **A file in use is never changed, moved or
+renamed**: names carry the content's hash, so a crash anywhere leaves the old
+set in use. One that doesn't open is `rejected`, never fetched again, and the
+rest of the update goes in without it. `CorpusUpdateController`
+(`corpus_update_providers.dart`) decides when: `start()` (from `main`, so
+never in a test or tool) checks at once with no data, else after 20 s, then
+every 6 h (`nextCheck` after failures); an update that came by itself waits for
+45 s without a question (`QuestionActivity`), a pressed one only for the turn
+that is running, and the old database stays open 30 s more
+(`RetiredDatabases`) for a list still reading it. A question asked with no data
+is kept for `kQuestionWaits` (2 min) and answered when it lands
+(`CommandRunner.gameDataArrived`); a new game version is one silent chat line
+(`GameDataUpdatedNote`), new prices none. The switch off means the site is
+asked only when a button is pressed. "Restore previous version" goes back to
+the game file before and rejects the one it left. `universeDbProvider`
+failing to open what is installed (a damaged disk) drops it and fetches again.
+Pictures come from links: `EntityImages` stores each ship's,
 item's and commodity's image **link** (starcitizen.tools, credit
 `kImageAttribution`), never the bytes (see "Images" in
 `docs/lore-corpus-sources.md`). **Pictures are off for good** (decided
@@ -1041,25 +1054,27 @@ Imperium's, used as non-commercial fan content. A reply's `sources` credit
 what it used (`corpus_manifest.dart`: game data, Galactapedia, in-game text,
 UEX prices, Strata), and `LoreChunks.license` says whether a chunk is our line
 (`game-data`) or Cloud Imperium's words (`cig-text`). **The Windows installer bundles a seed copy**: `tool/release.sh
-windows` copies whatever a maintainer built with
-`tool/lore/refresh_corpus.ps1` into the Release folder as a loose file next to
-`ava.exe`, and `placeCorpus` (`universe_db_locator.dart`, via
-`corpusStateProvider`) copies it into `<app-support>` when nothing is placed
-or the placed corpus has an older schema — a user-refreshed corpus of the same
-schema always wins. The schema version is read from the SQLite header
+windows` copies the two halves in `build/corpus` (the published ones in CI)
+into the Release folder next to `ava.exe`, where the app reads them **in
+place** until it has downloaded newer ones. `locateUniverse` looks for each
+file in that order: what `installed.json` names, a half put in
+`<app-support>/universe/` by hand (`refresh_corpus.ps1 -Install`, which deletes
+`installed.json` so its build is the one read), the one beside `ava.exe`. The schema version is read from the SQLite header
 (`user_version`) before opening; a mismatch is `CorpusState.outdated`, shown
 in the Lore card, never opened or migrated.
 
-**Two files, one database** (`universe_open.dart`, 1.101.0). The corpus is
+**Up to three files, one database** (`universe_open.dart`). The corpus is
 `game-<channel>.sqlite` (what the game's files describe) and `online.sqlite`
 (shops and prices, mining spots, picture links, articles), built, gated and
 versioned apart (`UniverseDatabase.tablesOf`, `kGameSchemaVersion`,
-`kOnlineSchemaVersion`). `locateUniverse` picks them when installed, else the
-single `universe.sqlite` (schema 9: what is published and bundled today);
-`openUniverse` opens the game half **read-only**, attaches the online one and
+`kOnlineSchemaVersion`); downloaded, the online half's texts are
+`articles.sqlite` apart. `locateUniverse` picks them when installed, else an
+earlier version's single `universe.sqlite` (schema 9; the site serves one until
+phase 6, for A.V.A before 1.105);
+`openUniverse` opens the game half **read-only**, attaches the others and
 puts a temporary view over the two tables both hold (`locations`,
 `lore_chunks`), so every query above it is unchanged: the question corpus
-answers word for word the same from two files as from one (tested). With no
+answers word for word the same from one, two or three files (tested). With no
 online half its tables are empty and a gap in prices or places says "yet"
 (`LoreContext.onlineData`). `GameIds` holds the game's own uuid and class name
 per entity: how outside data finds our rows. **Our ids never change**
