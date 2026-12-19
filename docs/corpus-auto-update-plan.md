@@ -350,10 +350,11 @@ online part never forces new game files.
 LIVE and PTU use this same command with a different `--channel`. Nothing in
 the builder, the gate or the app branches on which one it is.
 
-**Worth measuring once:** the extract repo holds everything stage 1 asks the
-API for, in a handful of files. Building from it would replace ~1,860 requests
-with one download, and its shape is close to what a local reader would produce
-(6.8). It has to be tried against the gate, and its license checked, first.
+**Partly done in 1.102.1:** drop chances and quality curves come from the
+extract, which took a build from 1,881 requests to about 620 with the same
+result. Ships stay on the API: it works out totals (DPS, power, signatures) the
+game files don't hold. Commodity pages (206) are the next ones to look at. The
+extract states no license; ask about it with D2.
 
 ### 6.3 Building the online part
 
@@ -586,8 +587,8 @@ The unavailable note says what is wrong and offers the fix:
 - The app requests static files from the product site only. Nothing about the
   pilot or their game is sent. This goes in the README and, with a yes, on the
   site.
-- Load on others, from CI only: the wiki gets ~1,860 requests per build (counted
-  2026-12-18), at most two a second and one at a time, plus
+- Load on others, from CI only: the wiki gets about 620 requests per build, at most
+  two a second and one at a time, and its extract on GitHub one 17 MB fetch, plus
   one a day and a monthly article refresh (~10 requests); UEX
   gets five a day. A build run again on the same day reuses what was
   fetched. Every request names the project and links the product site.
@@ -680,7 +681,9 @@ What came out differently from the plan:
   build they must be matched to: a LIVE game build starts the online one itself.
 - **The 12-hour wait is for new versions too**, not only for corrections.
 - **A stopped build isn't retried** while its issue is open: it would cost
-  another 1,900 requests to stop the same way.
+  another 620 requests to stop the same way.
+- **Corrections are built a week apart** (1.102.1). 4.10.3 had three in five
+  weeks, and each costs as much as a new version.
 - **The wiki's answers are kept per version and commit**, not per day, so a
   failed build is repeated without asking again.
 - **The site still serves the single `universe.sqlite` too**, joined from the

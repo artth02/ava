@@ -11,6 +11,11 @@ import 'extract_mining_source.dart';
 /// serves the same data, and needs time to catch up.
 const Duration kSettleTime = Duration(hours: 12);
 
+/// How long a published version stands before a correction to its data is
+/// built: a fix costs the API as much as a new version (about 620 requests),
+/// and 4.10.3 had three in five weeks. A new version never waits for this.
+const Duration kCorrectionInterval = Duration(days: 7);
+
 /// How old the articles may get before they are fetched again.
 const Duration kTextsMaxAge = Duration(days: 30);
 
@@ -33,7 +38,7 @@ class BuildPlan {
 
 /// The title of the issue a stopped build opens. While it is open, the same
 /// version and commit isn't built again: it would stop the same way, after
-/// another 1,900 requests.
+/// another 620 requests.
 String stoppedTitle({required String channel, required String gameVersion, required String sourceRevision}) =>
     'Game data build stopped: $channel $gameVersion (${shortRevision(sourceRevision)})';
 
@@ -73,6 +78,9 @@ BuildPlan planBuilds({
       notes.add('$channel: $version is listed, its data is still settling');
     } else if (have?.gameVersion == version && _holds(commits, have!.sourceRevision, revision)) {
       notes.add('$channel: $version (${shortRevision(have.sourceRevision!)}) is published');
+    } else if (have?.gameVersion == version && now.difference(have!.dbBuiltAt) < kCorrectionInterval) {
+      notes.add('$channel: $version was corrected (${shortRevision(revision)}), '
+          'built once the published one is ${kCorrectionInterval.inDays} days old');
     } else if (openIssues.contains(
         stoppedTitle(channel: channel, gameVersion: version, sourceRevision: revision))) {
       notes.add('$channel: $version (${shortRevision(revision)}) stopped before, and its issue is still open');

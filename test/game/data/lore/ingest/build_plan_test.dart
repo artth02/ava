@@ -19,12 +19,12 @@ Map<String, dynamic> _commit(String sha, String version, {required int hours}) =
       },
     };
 
-CorpusBuildManifest _game(String version, String revision, {String channel = 'live'}) => CorpusBuildManifest(
+CorpusBuildManifest _game(String version, String revision, {String channel = 'live', int daysOld = 8}) => CorpusBuildManifest(
       corpusVersion: 11,
       schemaVersion: 10,
       gameVersion: version,
-      sourceBuiltAt: _now,
-      dbBuiltAt: _now,
+      sourceBuiltAt: _now.subtract(Duration(days: daysOld)),
+      dbBuiltAt: _now.subtract(Duration(days: daysOld)),
       embeddingModel: 'm',
       counts: const {},
       bytes: 1,
@@ -90,6 +90,22 @@ void main() {
   test('a version whose data was corrected is built again', () {
     final plan = _plan(commits: [_commit('rev3b', _v3, hours: 13), _commit('rev3', _v3, hours: 200)]);
     expect(plan.games.single.sourceRevision, 'rev3b');
+  });
+
+  test('corrections are built a week apart; a new version never waits for that', () {
+    final corrected = [_commit('rev3b', _v3, hours: 13), _commit('rev3', _v3, hours: 200)];
+    final early = _plan(commits: corrected, published: {'live': _game(_v3, 'rev3', daysOld: 6)});
+    expect(early.games, isEmpty);
+    expect(early.online, OnlineBuild.prices, reason: 'prices go on every day');
+    expect(early.notes.first, contains('was corrected'));
+    expect(_plan(commits: corrected, published: {'live': _game(_v3, 'rev3', daysOld: 7)}).games, hasLength(1));
+
+    final next = _plan(
+      live: [_v4, _v3],
+      commits: [_commit('rev4', _v4, hours: 13), ...corrected],
+      published: {'live': _game(_v3, 'rev3', daysOld: 1)},
+    );
+    expect(next.games.single.gameVersion, _v4);
   });
 
   test('a commit under 12 hours old waits: the API may not serve it yet', () {

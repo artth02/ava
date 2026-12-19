@@ -76,9 +76,7 @@ time), but its terminals' places are: see `online-seed.json` below.
 | `GET /api/starsystems` | Official, multilingual system prose | Used directly from the list — no per-system detail call needed. |
 | `GET /api/galactapedia` | CIG's in-universe encyclopedia, multilingual, `translations` inline in the list | Filter out `"Pending review by the Ark research team..."` stub articles and anything under 30 characters — not every article has been written yet. |
 | `GET /api/blueprints` | Every crafting blueprint (1,606): `output_name`, `output_class`, `output.type_label`/`grade`, `craft_time_seconds`, `is_available_by_default`, `ingredients[{name, kind resource\|item, quantity_scu\|quantity}]` | Three rows have no `output_name` (named by `key`); 14 output names are shared by two blueprints. The list row has the ingredients. |
-| `GET /api/blueprints/{uuid}` | One blueprint: `tiers[0].requirements` (ingredient groups, nested) and each group's `modifiers[{key, quality_range, modifier_range, value_segments}]`: what material quality (0-1000) does to the part it makes | Fetched only for blueprints whose output is a ship part (`kQualityPartTypes`, ~250 calls) → `Measure.qualityModifiers` on the blueprint (`parseBlueprintQuality`): per group and stat, (quality, factor) points from `value_segments` when given, else the `quality_range` ends with `modifier_range`. Stage 1 logs properties nothing simulates. |
-| `GET /api/missions?filter[has_blueprints]=true` | The missions that can award a blueprint (786) | The list names the blueprints but not the odds. |
-| `GET /api/missions/{uuid}` (detail) | `blueprints[{drop_chance, pool_uuid, items[{name, blueprint_link}]}]`: reward pools, one drop chance per pool | One call per mission (786). A pool shares one chance across its N blueprints and the pick within it isn't stated, so answers say "can drop from" and show the pool's chance, never a per-blueprint odds. An entry's `uuid` is the **item** it makes; the blueprint is the tail of `blueprint_link`. `star_systems` is empty, so missions have no location. |
+| `GET /api/missions?filter[has_blueprints]=true` | The missions that can award a blueprint (794): `title`, `mission_giver`, `illegal` | The list names the blueprints but not the odds: those come from the extract (below). `star_systems` is empty, so missions have no location. |
 
 
 **Every item, and what is left out.** Of the 12,361 rows (2026-09-28): 8,148
@@ -126,10 +124,34 @@ listings, 20,924 of 20,941 item prices; the rest had simply moved since).
 
 ## Source: the game files' extract, build-time only
 
+`StarCitizenWiki/scunpacked-data` on GitHub, by the team behind the API, read
+at one commit (the newest titled with the game version). It states no license,
+like the API; the data is Cloud Imperium's. Three things come from it.
+
+**Drop chances and quality curves** (`extract_crafting_source.dart`, since
+1.102.1). The API only tells these one page at a time: 794 missions and 463
+blueprints, two thirds of a build's requests.
+
+- `blueprints.json`, one file: `Tiers[0].Requirements` (ingredient groups,
+  nested) and each group's `Modifiers`, what material quality (0-1000) does to
+  the part it makes. Read for blueprints whose output is a ship part
+  (`kQualityPartTypes`) → `Measure.qualityModifiers`: per group and stat,
+  (quality, factor) points. Stage 1 logs properties nothing simulates.
+- `contracts/`, one file per mission: `Blueprints[{Chance, PoolUUID,
+  PoolContents[]}]`. Git brings the whole folder in one go (about 17 MB), so
+  **a game build needs `git`**. A pool shares one chance across its blueprints
+  and the pick within it isn't stated, so answers say "can drop from" and show
+  the pool's chance, never a per-blueprint odds.
+
+Names, ingredients, titles and givers still come from the API's lists: the
+extract leaves nine missions untitled and lists a material used twice as two.
+A blueprint or mission the API lists and the extract lacks stops the build.
+Compared on 4.10.3: all 8,495 drops and 458 curves are the same either way.
+
+**Mining stats.**
 `extract_mining_source.dart` reads mining instability, resistance, scanner
-signature and rarity from `StarCitizenWiki/scunpacked-data` (two JSON files,
-at the newest commit titled with the game version). An ore's stats sit on what
-it refines into. Only rocks made for one ore count
+signature and rarity (two JSON files). An ore's stats sit on what it refines
+into. Only rocks made for one ore count
 (`MineableRock_AsteroidRare_…`), not the generic asteroid types. Rarity comes
 from the rock's class name: the record's own `Tier` contradicts it for two
 ores on 4.10.3. Strata's numbers are compared, and a difference is a line in
@@ -428,6 +450,8 @@ matches. A passing build becomes the last good one.
   the cause is fixed, or run `corpus-game.yml` by hand. Any other failure opens
   an issue too, and the next day tries again; what was fetched is reused.
 - **A commit under 12 hours old waits**, so the API has time to catch up.
+- **A correction waits until the published build is a week old**
+  (`kCorrectionInterval`); a new version doesn't.
 - **Builds use the newest released app's code**, so released apps can read the
   result; the default branch until 1.102.0 or later is released.
 - The last ten releases of each part and channel are kept, plus the newest of
@@ -451,17 +475,15 @@ game patch with the same schema still means re-running the refresh (or an
 in-app updater, not built yet).
 
 **Request budget** (counted 2026-12-18, SC 4.10.3-LIVE): the game half is
-**1,881 requests, ~16 minutes** at the client's pace: one at a time, at most
+**about 620 requests, ~6 minutes** at the client's pace (1,881 before the drop
+chances and quality curves moved to the extract): one at a time, at most
 two a second (`StarCitizenWikiClient.pacing`). Ship details (311), item pages
-(64), commodity details (206: where each terminal is), mission details (794:
-the drop chances) and blueprint details (463: quality curves) are the bulk of
-it. A busy answer (429/503) is retried three times (2 s, 4 s, 8 s) before the
+(64) and commodity details (206: where each terminal is) are the bulk of it. A busy answer (429/503) is retried three times (2 s, 4 s, 8 s) before the
 build fails; each one is logged. The online half is 8 requests, plus the
 articles' pages when they are fetched. `-Cache <dir>` keeps the game half's
 answers per game version and extract commit, so building the same version again
 asks only for what is missing, and a corrected version is asked for again. CI
-keeps that folder for the rest of the UTC day; its **fresh** input asks for
-everything again.
+keeps that folder too.
 
 **Last real run's numbers** (2026-09-25, corpus v3 / schema v5): 299 ships /
 6189 loadout rows (44 stub rows dropped by the integrity check, naming 9

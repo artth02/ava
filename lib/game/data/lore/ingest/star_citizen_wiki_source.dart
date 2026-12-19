@@ -1270,18 +1270,10 @@ class StarCitizenWikiClient {
   Future<List<Map<String, dynamic>>> fetchBlueprints() => _fetchAllPages('blueprints');
 
   /// The missions that can award a blueprint (786 on 2026-09-27). The list
-  /// names the blueprints but not the odds; [fetchMissionDetail] has those.
+  /// names the blueprints but not the odds: those come from the extract
+  /// (`extract_crafting_source.dart`).
   Future<List<Map<String, dynamic>>> fetchBlueprintMissions() =>
       _fetchAllPages('missions', query: const {'filter[has_blueprints]': 'true'});
-
-  /// One mission, with its blueprint reward pools (`blueprints[]`: one
-  /// `drop_chance` per pool, and the pool's blueprints).
-  Future<Map<String, dynamic>> fetchMissionDetail(String id) => _getData('missions/$id');
-
-  /// One blueprint, with what material quality does to what it makes
-  /// (`requirements`: ingredient groups and their modifiers). The list
-  /// rows don't carry it.
-  Future<Map<String, dynamic>> fetchBlueprintDetail(String id) => _getData('blueprints/$id');
 
   void close() => _client.close();
 }

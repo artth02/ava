@@ -12,8 +12,9 @@
 ///
 /// - **game**: ships, items, commodities, blueprints, missions, places and
 ///   mining stats, from `api.star-citizen.wiki` pinned to one game version and
-///   from the wiki team's extract of the game files at one commit. About 1,500
-///   requests, so only for a new version or a fix to its data. Writes
+///   from the wiki team's extract of the game files at one commit (needs
+///   `git`). About 620 requests, so only for a new version or a fix to its
+///   data. Writes
 ///   `normalized-game.json`, and `online-seed.json`: what those pages also said
 ///   that belongs to the online half (where each terminal is, the wiki's
 ///   found-at places, picture links), so the daily build needn't ask again.
@@ -41,6 +42,7 @@ import 'package:ava/game/data/lore/ingest/corpus_integrity.dart';
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
 import 'package:ava/game/data/lore/ingest/draft_json.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart';
+import 'package:ava/game/data/lore/ingest/extract_crafting_source.dart';
 import 'package:ava/game/data/lore/ingest/extract_mining_source.dart';
 import 'package:ava/game/data/lore/ingest/game_part_reader.dart';
 import 'package:ava/game/data/lore/ingest/online_seed.dart';
@@ -84,6 +86,44 @@ Future<Object?> _getJson(String url, {String? cache, String? as}) async {
     saved.writeAsStringSync(body);
   }
   return json;
+}
+
+/// The reward pools of [missions] at [revision] of the extract. Its missions
+/// are one file each, so git brings the folder in one go (about 17 MB) instead
+/// of a request per mission.
+Future<Map<String, dynamic>> _missionPools(String revision, Set<String> missions, {String? cache}) async {
+  final saved = cache == null ? null : File('$cache/extract_mission_pools.json');
+  if (saved != null && saved.existsSync()) {
+    return jsonDecode(saved.readAsStringSync()) as Map<String, dynamic>;
+  }
+  final clone = Directory.systemTemp.createTempSync('ava_extract_');
+  try {
+    Future<void> git(List<String> args) async {
+      final r = await Process.run('git', ['-C', clone.path, ...args]);
+      if (r.exitCode != 0) throw ProcessException('git', args, '${r.stderr}', r.exitCode);
+    }
+
+    await git(['init', '--quiet']);
+    await git(['remote', 'add', 'origin', 'https://github.com/$kExtractRepo']);
+    await git(['fetch', '--quiet', '--depth=1', '--filter=blob:none', 'origin', revision]);
+    await git(['sparse-checkout', 'set', '--no-cone', '/$kExtractMissions/']);
+    await git(['checkout', '--quiet', revision]);
+
+    final pools = <String, dynamic>{};
+    for (final id in missions) {
+      final file = File('${clone.path}/$kExtractMissions/$id.json');
+      if (!file.existsSync()) throw StateError('the extract has no mission $id, the API does');
+      pools[id] = missionPools(jsonDecode(file.readAsStringSync()) as Map<String, dynamic>);
+      if ((pools[id] as List).isEmpty) throw StateError('mission $id awards no blueprint in the extract, it does in the API');
+    }
+    if (saved != null) {
+      saved.parent.createSync(recursive: true);
+      saved.writeAsStringSync(jsonEncode(pools));
+    }
+    return pools;
+  } finally {
+    clone.deleteSync(recursive: true);
+  }
 }
 
 Future<Map<String, dynamic>> _strata(String? cache) async =>
@@ -291,43 +331,42 @@ Future<void> _fetchGame({required String out, required String channel, String? v
     _log('  ${draft.blueprints.length} blueprints (${join.joined} craft an item we know, '
         '${join.standAlone} stand alone), ${draft.blueprintIngredients.length} ingredients');
 
-    // What crafting quality does to a ship part is only on the single
-    // blueprint: fetched for the blueprints that make one (the Hangar
-    // simulates them).
+    // What crafting quality does to a ship part isn't in the API's list, only
+    // on each blueprint's own page: read from the extract, for the blueprints
+    // that make one (the Hangar simulates them).
+    final crafting = blueprintDetails(await _getJson(extractUrl(revision, kExtractBlueprints),
+        cache: cacheDir, as: 'extract_blueprints.json') as List);
     final itemType = {for (final i in draft.items) i.id: i.type};
     final shipParts = [
       for (final b in draft.blueprints)
         if (kQualityPartTypes.contains(itemType[b.outputItemId])) b,
     ];
-    _log('  fetching quality for ${shipParts.length} ship-part blueprints...');
     final unmapped = <String, int>{};
     var withQuality = 0;
-    for (var i = 0; i < shipParts.length; i++) {
-      final parsed = parseBlueprintQuality(await client.fetchBlueprintDetail(shipParts[i].id),
-          onProperty: (p) {
+    for (final blueprint in shipParts) {
+      final detail = crafting[blueprint.id] ??
+          (throw StateError('the extract has no blueprint ${blueprint.id} (${blueprint.name}), the API does'));
+      final parsed = parseBlueprintQuality(detail, onProperty: (p) {
         if (!kQualityProperties.containsKey(p)) unmapped[p] = (unmapped[p] ?? 0) + 1;
       });
-      if (parsed != null) {
-        draft.attributes.add(parsed);
-        withQuality++;
-      }
-      if (i % 50 == 0) _log('  ...${i + 1}/${shipParts.length}');
+      if (parsed == null) continue;
+      draft.attributes.add(parsed);
+      withQuality++;
     }
-    _log('  $withQuality with quality modifiers'
+    _log('  $withQuality of ${shipParts.length} ship-part blueprints with quality modifiers'
         '${unmapped.isEmpty ? '' : '; properties nothing simulates: $unmapped'}');
 
     _log('blueprint missions...');
     final missionRows = await client.fetchBlueprintMissions();
     expectGameVersion(code, missionRows, 'mission');
-    _log('  ${missionRows.length} missions; fetching each one\'s reward pools '
-        '(the drop chances are only on the single-mission endpoint)...');
-    for (var i = 0; i < missionRows.length; i++) {
-      final parsed = parseMissionDrops(
-          await client.fetchMissionDetail(missionRows[i]['uuid'] as String));
+    // The list names the blueprints but not the odds: those are in the extract.
+    final pools = await _missionPools(revision, {for (final m in missionRows) m['uuid'] as String}, cache: cacheDir);
+    for (final row in missionRows) {
+      final parsed = parseMissionDrops({...row, 'blueprints': pools[row['uuid']]});
       draft.missions.add(parsed.mission);
       draft.blueprintDrops.addAll(parsed.drops);
-      if (i % 50 == 0) _log('  ...${i + 1}/${missionRows.length}');
     }
+    _log('  ${missionRows.length} missions');
     _log('  ${draft.blueprintDrops.length} blueprint drops');
 
     _log('star systems...');
