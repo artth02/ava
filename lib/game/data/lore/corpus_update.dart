@@ -1,7 +1,7 @@
 /// "Check for updates" for the game database (phase 4 of
 /// `docs/corpus-refresh-plan.md`): only ever run when the pilot presses the
 /// button, never on its own (decided 2026-10-25, so nothing calls the network
-/// unasked). The corpus workflow publishes each passing build to the public
+/// unasked). The corpus workflows publish each passing build to the public
 /// site; this reads its `corpus.json`, downloads the matching
 /// `universe.sqlite` beside the installed one, checks its size and SHA-256,
 /// and swaps it in, keeping the old file to restore.
@@ -20,7 +20,7 @@ import 'ingest/corpus_build.dart';
 
 /// Where published builds are served: the product site (GitHub Pages), which
 /// is public even though the repository isn't. `.github/workflows/pages.yml`
-/// copies the latest `corpus-*` release there.
+/// puts the newest published build there (`tool/lore/assemble_site_data.dart`).
 final Uri kCorpusUpdateBase = Uri.parse('https://artth02.github.io/ava/data/');
 
 /// What a check found.

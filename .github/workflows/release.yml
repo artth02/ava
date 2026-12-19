@@ -72,24 +72,15 @@ jobs:
             choco install innosetup -y --no-progress
           }
 
-      # The game database the installer ships: the latest corpus the corpus
-      # workflow published (checked by its quality gate). tool/release.sh
+      # The game database the installer ships: the newest LIVE game data and
+      # prices the corpus workflows published, in one file. tool/release.sh
       # bundles build/corpus; none published yet only warns.
       - name: Latest published game data
         if: runner.os == 'Windows'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          tag=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName \
-            --jq '[.[].tagName | select(startswith("corpus-"))][0] // ""')
-          if [ -z "$tag" ]; then
-            echo "::warning::no corpus release published yet: this installer ships without game data"
-            exit 0
-          fi
-          mkdir -p build/corpus
-          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p universe.sqlite -p corpus.json -D build/corpus
-          echo "Bundling game data from **$tag**" >> "$GITHUB_STEP_SUMMARY"
+        run: dart run tool/lore/fetch_published.dart --for app
 
       - name: Build ${{ matrix.target }} bundle
         shell: bash

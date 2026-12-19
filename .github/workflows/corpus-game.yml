@@ -1,0 +1,131 @@
+name: corpus-game
+
+# Builds one channel's game half (ships, items, blueprints, places), checks it
+# and publishes it as a release, "game-live-<version>-<date>". corpus-watch.yml
+# starts it for a new or corrected version; by hand, leave the version empty
+# for the channel's newest. LIVE and PTU are the same job.
+#
+# The first run ever also builds the online half: the questions need both.
+# Windows, because the embedding model runs as a Flutter app.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Game channel
+        type: choice
+        options: [live, ptu]
+        default: live
+      game_version:
+        description: Game version (4.10.3-LIVE.13165946); empty for the newest
+        type: string
+        default: ''
+      source_revision:
+        description: Commit of the game files' extract; empty for that version's newest
+        type: string
+        default: ''
+      ref:
+        description: Code to build with (a release tag); empty for this branch
+        type: string
+        default: ''
+      accept_shrink:
+        description: Tables a patch really shrank past their limit (items,ships), or game_ids
+        type: string
+        default: ''
+      fresh:
+        description: Ask the wiki for everything again, even what an earlier run fetched
+        type: boolean
+        default: false
+
+permissions:
+  contents: write  # releases
+  issues: write
+  actions: write   # starts pages.yml and corpus-online.yml
+
+concurrency:
+  group: corpus-game-${{ inputs.channel }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.47.4
+  GH_TOKEN: ${{ github.token }}
+  CHANNEL: ${{ inputs.channel }}
+  GAME_VERSION: ${{ inputs.game_version }}
+  SOURCE_REVISION: ${{ inputs.source_revision }}
+  ACCEPT_SHRINK: ${{ inputs.accept_shrink }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: flutter config --enable-windows-desktop
+        shell: bash
+      - uses: ./.github/actions/embedding-model
+
+      - id: last
+        name: The last published build
+        shell: bash
+        run: dart run tool/lore/fetch_published.dart --for game --channel "$CHANNEL"
+
+      # The wiki's answers for one version at one commit don't change, so a run
+      # that stopped after fetching is repeated without asking for them twice.
+      # Raw answers: a parser fix in between still applies. A run by hand
+      # without a version keeps them for the (UTC) day.
+      - id: key
+        shell: bash
+        run: |
+          echo "key=wiki-$CHANNEL-${GAME_VERSION:-newest}-${SOURCE_REVISION:-$(date -u +%Y%m%d)}" >> "$GITHUB_OUTPUT"
+      - name: What an earlier run fetched
+        if: ${{ !inputs.fresh }}
+        uses: actions/cache/restore@v5
+        with:
+          path: build/wiki-cache
+          key: ${{ steps.key.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.key.outputs.key }}-
+
+      - name: Build and check
+        shell: pwsh
+        env:
+          PART: ${{ steps.last.outputs.part }}
+        run: |
+          ./tool/lore/refresh_corpus.ps1 -Part $env:PART -Channel $env:CHANNEL `
+            -GameVersion "$env:GAME_VERSION" -SourceRevision "$env:SOURCE_REVISION" `
+            -ModelRoot "$env:RUNNER_TEMP\model" -AcceptShrink "$env:ACCEPT_SHRINK" -Cache build/wiki-cache
+
+      - name: Keep what was fetched
+        if: always() && steps.key.outputs.key != ''
+        uses: actions/cache/save@v5
+        with:
+          path: build/wiki-cache
+          key: ${{ steps.key.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Publish
+        shell: bash
+        env:
+          PART: ${{ steps.last.outputs.part }}
+        run: dart run tool/lore/publish_corpus.dart --part "$PART" --channel "$CHANNEL"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: corpus-report
+          path: |
+            build/corpus/report.md
+            build/corpus/questions.txt
+            build/corpus/audit.txt
+            build/corpus/game-*.json
+            build/corpus/sim.json
+          if-no-files-found: ignore
+
+      - if: failure()
+        uses: ./.github/actions/corpus-issue
+        with:
+          half: game
+          channel: ${{ inputs.channel }}

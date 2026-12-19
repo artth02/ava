@@ -122,8 +122,20 @@ String extractUrl(String revision, String path) =>
 /// which data a build holds. Throws when none has it.
 String extractRevision(List<Map<String, dynamic>> commits, String gameVersion) {
   for (final c in commits) {
-    final title = ((c['commit'] as Map?)?['message'] as String? ?? '').split('\n').first.trim();
-    if (title == gameVersion) return c['sha'] as String;
+    if (_versionOf(c) == gameVersion) return c['sha'] as String;
   }
   throw StateError('$kExtractRepo has no commit for $gameVersion among its last ${commits.length}');
 }
+
+/// The same, among commits made [before] a moment; null when there is none.
+String? settledRevision(List<Map<String, dynamic>> commits, String gameVersion, {required DateTime before}) {
+  for (final c in commits) {
+    if (_versionOf(c) != gameVersion) continue;
+    final at = DateTime.parse((((c['commit'] as Map)['committer'] as Map)['date']) as String);
+    if (at.isBefore(before)) return c['sha'] as String;
+  }
+  return null;
+}
+
+String _versionOf(Map<String, dynamic> commit) =>
+    ((commit['commit'] as Map?)?['message'] as String? ?? '').split('\n').first.trim();

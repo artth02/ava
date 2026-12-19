@@ -1,6 +1,6 @@
 # Plan: game data that updates itself
 
-Status: **phases 1 and 2 are built; 3 onwards are a proposal** (first written
+Status: **phases 1 to 3 are built, the schedule isn't switched on yet; 4 onwards are a proposal** (first written
 2026-12-18, revised the same day after checking the sources). It replaces phases 3 and 4 of
 `docs/corpus-refresh-plan.md` (the CI build and the in-app updater, built in
 1.92.0/1.93.0 but never used) and keeps its phases 1 and 2 (one-command build,
@@ -450,25 +450,28 @@ pair a new index with an old file:
       "channel": "live",
       "schema": 10,
       "buildId": "game-live-4.10.3-LIVE.13165946-20261218-0623",
+      "builtAt": "2026-12-18T06:23:00Z",
       "gameVersion": "4.10.3-LIVE.13165946",
       "p4Change": 13165946,
-      "changelog": {"ships": 7, "items": 407, "blueprints": 16},
-      "file": {"path": "files/<sha>.sqlite.gz", "sha256": "…", "bytes": 18000000},
-      "database": {"sha256": "…", "bytes": 52000000}
+      "changelog": {"vehicle": {"added": 7, "removed": 6, "modified": 315}, "item": {…}},
+      "file": {"path": "files/<sha>.sqlite.gz", "sha256": "…", "bytes": 14486982},
+      "database": {"sha256": "…", "bytes": 57012224}
     }
   ],
-  "online": {
+  "online": [{
     "schema": 1,
     "buildId": "online-20261218-0552",
-    "pricesAt": "2026-12-18T05:52:00Z",
-    "pricesFor": "4.10.3",
-    "file": {"path": "files/<sha>.sqlite.gz", "sha256": "…", "bytes": 3000000},
-    "database": {"sha256": "…", "bytes": 9000000}
-  }
+    "builtAt": "2026-12-18T05:52:00Z",
+    "gameVersion": "4.10.3-LIVE.13165946",
+    "pricesAt": "2026-12-18T05:40:00Z",
+    "textsAt": "2026-12-01T05:52:00Z",
+    "file": {"path": "files/<sha>.sqlite.gz", "sha256": "…", "bytes": 4069361},
+    "database": {"sha256": "…", "bytes": 11341824}
+  }]
 }
 ```
 
-(The sizes are placeholders.) When a schema changes, the last build of the old
+When a schema changes, the last build of the old
 one stays listed, so apps that haven't updated keep working.
 
 **Bandwidth.** GitHub Pages has a soft limit of about 100 GB a month. If the
@@ -666,6 +669,30 @@ The plan as written:
   from them.
 
 ### Phase 3. The job runs itself
+
+**Built in 1.102.0, not switched on.** Left to do, in this order: run
+`corpus-game` once by hand (the first run publishes both halves), then
+`corpus-online`; send the messages in D2 and D9; set `CORPUS_AUTO` to `true`.
+What came out differently from the plan:
+
+- **One schedule, not two.** `corpus-watch.yml` also decides the day's online
+  build, so `CORPUS_AUTO` switches off one thing and prices never race a game
+  build they must be matched to: a LIVE game build starts the online one itself.
+- **The 12-hour wait is for new versions too**, not only for corrections.
+- **A stopped build isn't retried** while its issue is open: it would cost
+  another 1,900 requests to stop the same way.
+- **The wiki's answers are kept per version and commit**, not per day, so a
+  failed build is repeated without asking again.
+- **The site still serves the single `universe.sqlite` too**, joined from the
+  halves, for today's "Check for updates" and the installer. It goes in phase 4.
+- **`online` is a list** in `index.json`, like `game`: the online half has a
+  format of its own, and its last older one must stay listed as well.
+- **The articles stay in the online file.** Compressed, it is 4.1 MB, 2.9 of
+  them articles, over the 3 MB where §6.6 says to split. The game half is
+  14.5 MB, so a daily pilot downloads about 165 MB a month: room for about 600.
+  Splitting means a third file in the app; do it when the numbers call for it.
+
+The plan as written:
 
 - `corpus-watch.yml` with `plan_builds.dart`, `corpus-game.yml`,
   `corpus-online.yml`, `assemble_site_data.dart`, `pages.yml`, `release.yml`.

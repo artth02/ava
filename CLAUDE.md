@@ -38,8 +38,8 @@ flutter run -d windows --dart-define=AVA_FRAME_STATS=true   # prints frames/seco
 tool/release.sh [macos|windows|linux|all]   # → release/<platform>/ (host-only builds); windows = zip + Setup.exe (Inno Setup 6, installer/ava.iss)
 powershell -ExecutionPolicy Bypass -File tool/smoke_installer.ps1 -Setup <setup.exe> -Version x.y.z -KeepData   # install/uninstall check; the real uninstaller deletes %APPDATA%\com.ava\ava
 powershell -ExecutionPolicy Bypass -File tool/make_windows_icon.ps1   # app_icon.ico ← assets/branding/ava_logo.png
-# cross-platform bundles: push a vX.Y.Z tag → .github/workflows/release.yml (the Windows installer bundles the latest corpus-* release)
-# game database in CI: .github/workflows/corpus.yml, daily check of the game version the API serves, a new one builds + gates + publishes a corpus-<version>-<date> release (or opens an issue); scheduled runs need the repo variable CORPUS_AUTO=true, a manual run (force, accept_shrink, fresh) always works; a run repeated the same UTC day reuses what was fetched unless "fresh"
+# cross-platform bundles: push a vX.Y.Z tag → .github/workflows/release.yml (the Windows installer bundles the newest published LIVE game data and prices)
+# game database in CI: corpus-watch.yml (daily, `dart run tool/lore/plan_builds.dart [--start]`: new or corrected game version? articles a month old?) starts corpus-game.yml (Windows; publishes game-<channel>-<version>-<date>) and corpus-online.yml (daily prices, Linux; publishes online-<date> unless nothing changed); a stop opens an issue, and while it is open that version isn't built again. All three work by hand; the schedule needs the repo variable CORPUS_AUTO=true, the one off switch. Releases past the last 10 per part and channel are deleted
 # product site: site/ (static HTML, no build; index.html + how-it-works.html, fonts and screenshots in site/assets) → GitHub Pages via .github/workflows/pages.yml on a push to master (the default branch) that touches site/ (repo setting: Pages source = GitHub Actions); preview by opening site/index.html
 ```
 
@@ -976,8 +976,10 @@ the only thing the running app reads; missing is not an error, just "corpus
 not installed." **The one exception is pilot-initiated:** the Lore card's
 **Check for updates** (`CorpusUpdater`, `lib/game/data/lore/corpus_update.dart`,
 1.93.0) reads `corpus.json` from the product site's `data/`
-(`kCorpusUpdateBase`, GitHub Pages: `pages.yml` copies the latest `corpus-*`
-release there, `corpus.yml` starts it after publishing) and, on the pilot's
+(`kCorpusUpdateBase`, GitHub Pages: `pages.yml` runs
+`tool/lore/assemble_site_data.dart`, which joins the newest published halves
+into that single file and also writes `index.json` with each half compressed,
+for phase 4) and, on the pilot's
 word, downloads `universe.sqlite` beside the installed one, checks its size
 and SHA-256 against the manifest, closes the open database, keeps the old
 file as `universe.previous.sqlite` ("Restore previous" swaps them back) and

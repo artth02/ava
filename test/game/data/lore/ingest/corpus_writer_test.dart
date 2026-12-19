@@ -196,6 +196,32 @@ void main() {
     }
   });
 
+  test('joining the same halves again is not a newer build: the app would offer it as an update', () async {
+    final game = await build(_game());
+    final online = await build(_online());
+    final newer = game.dbBuiltAt.isAfter(online.dbBuiltAt) ? game.dbBuiltAt : online.dbBuiltAt;
+    expect((await combineCorpusParts(tmp.path)).dbBuiltAt, newer);
+    expect((await combineCorpusParts(tmp.path)).dbBuiltAt, newer);
+  });
+
+  test('an online half says when its articles and prices are from, and whether anything changed', () async {
+    await build(_game());
+    final first = await build(_online());
+    expect(first.textsAt, isNotNull);
+    expect(CorpusBuildManifest.parse(first.encode()).textsAt, first.textsAt);
+    final now = p.join(tmp.path, 'online.sqlite');
+    final before = p.join(tmp.path, 'online.previous.sqlite');
+
+    await build(_online()..['builtAt'] = '2026-12-19T10:00:00Z');
+    expect(sameOnlineData(now, before), isTrue, reason: 'only the build\'s own time differs');
+    final moved = _online();
+    (moved['shopInventory'] as List).first['priceBuy'] = 1;
+    await build(moved);
+    expect(sameOnlineData(now, before), isFalse);
+    await build(moved..['textsAt'] = '2027-01-19T10:00:00Z');
+    expect(sameOnlineData(now, before), isFalse, reason: 'or the articles would be fetched again every day');
+  });
+
   test('the online build reads the game half back: names, uuids, places', () async {
     await build(_game());
     final game = readGamePart(p.join(tmp.path, 'game-live.sqlite'));

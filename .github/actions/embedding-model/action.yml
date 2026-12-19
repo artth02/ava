@@ -1,0 +1,14 @@
+name: Embedding model
+description: The search model the app downloads (kManifest, kEmbeddingModelRepo), in <runner temp>/model/embedding.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        repo=$(sed -n "s/^const String kEmbeddingModelRepo = '\(.*\)';/\1/p" lib/domain/intent_engine.dart)
+        dir="$RUNNER_TEMP/model/embedding"
+        mkdir -p "$dir"
+        curl -sfL "https://huggingface.co/$repo/resolve/main/onnx/model_quantized.onnx" -o "$dir/model_quantized.onnx"
+        curl -sfL "https://huggingface.co/$repo/resolve/main/vocab.txt" -o "$dir/vocab.txt"

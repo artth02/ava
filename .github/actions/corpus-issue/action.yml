@@ -1,0 +1,43 @@
+name: Open an issue when a game data build fails
+description: >-
+  One open issue per problem. A build the quality gate stopped names its
+  version and commit: while that issue is open, plan_builds.dart doesn't build
+  the same one again (stoppedTitle in build_plan.dart writes the same title).
+
+inputs:
+  half:
+    description: game or online
+    required: true
+  channel:
+    description: The game half's channel
+    default: live
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        HALF: ${{ inputs.half }}
+        CHANNEL: ${{ inputs.channel }}
+      run: |
+        set -euo pipefail
+        body="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        report=build/corpus/report.md
+        if [ -f "$report" ] && head -1 "$report" | grep -q STOPPED; then
+          if [ "$HALF" = game ]; then
+            m="build/corpus/game-$CHANNEL.json"
+            title="Game data build stopped: $CHANNEL $(jq -r .gameVersion "$m") ($(jq -r '.sourceRevision[0:10]' "$m"))"
+            body="$body"$'\n\nThis version isn\'t built again on its own while this issue is open. Close it once the cause is fixed.'
+          else
+            title="Game data build stopped: online"
+          fi
+          body="$body"$'\n\n'"$(cat "$report")"
+        else
+          title="Game data build failed: online"
+          if [ "$HALF" = game ]; then title="Game data build failed: $CHANNEL"; fi
+          body="$body"$'\n\nIt failed outside the quality gate: see the run log. The next daily run tries again.'
+        fi
+        open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 1000 --json title \
+          | jq --arg t "$title" '[.[] | select(.title == $t)] | length')
+        if [ "$open" != 0 ]; then echo "Already open: $title"; exit 0; fi
+        gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"

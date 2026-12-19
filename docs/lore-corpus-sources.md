@@ -412,18 +412,29 @@ check): the report records it.
 last good one, the rows per table with the change, and the simulator's
 matches. A passing build becomes the last good one.
 
-**In CI** (`.github/workflows/corpus.yml`): a daily check compares the game
-version the API serves (`vehicles?page[size]=1`, `data[0].version`) with the
-latest `corpus-*` GitHub Release; a new version builds on a Windows runner
-with the last release as the baseline, and publishes a passing build as
-`corpus-<game version>-<date>` (`universe.sqlite`, `corpus.json`,
-`report.md`, `sim.json`) or opens an issue with the report. The schedule is
-off until the repository variable `CORPUS_AUTO` is `true`; a manual run
-(with "force", or `accept_shrink`) works any time. `release.yml` bundles the
-latest corpus release into the Windows installer.
+**In CI**, three workflows, none of which needs anyone
+(`docs/corpus-auto-update-plan.md` §6.5):
 
-CI runs `-Part both` and publishes the single file, until phase 3 gives each
-half its own job.
+| Workflow | When | What |
+|---|---|---|
+| `corpus-watch.yml` | daily, Linux | `plan_builds.dart`: compares the wiki's game versions and the extract's commits with what is published, says why in the run's summary, and starts the two below |
+| `corpus-game.yml` | a new version, or a correction to a built one | one channel's game half, on Windows. Published as `game-<channel>-<version>-<date>` with its seed, ids and simulator results. After a LIVE one, `corpus-online.yml` follows |
+| `corpus-online.yml` | daily on Linux; about monthly on Windows, with the articles | the online half, matched to the newest LIVE game half. Published as `online-<date>`, unless nothing changed |
+
+- **The off switch**: the schedule only runs while the repository variable
+  `CORPUS_AUTO` is `true`. Running any of them by hand always works.
+- **A build the gate stops** opens an issue with the report. While that issue
+  is open, the same version at the same commit isn't built again. Close it once
+  the cause is fixed, or run `corpus-game.yml` by hand. Any other failure opens
+  an issue too, and the next day tries again; what was fetched is reused.
+- **A commit under 12 hours old waits**, so the API has time to catch up.
+- **Builds use the newest released app's code**, so released apps can read the
+  result; the default branch until 1.102.0 or later is released.
+- The last ten releases of each part and channel are kept, plus the newest of
+  the format before.
+- `fetch_published.dart` gets what a build starts from, `publish_corpus.dart`
+  publishes, `assemble_site_data.dart` writes the site's `data/`. All three use
+  `gh`.
 
 **Ships in the installer.** `tool/release.sh windows` copies
 `build/corpus/universe.sqlite` (when `corpus.json` is next to it, naming the
