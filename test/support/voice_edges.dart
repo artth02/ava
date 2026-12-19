@@ -3,6 +3,7 @@ import 'package:ava/core/audio/fake_speech_transcriber.dart';
 import 'package:ava/core/audio/fake_tts_capability_service.dart';
 import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/core/audio/mic_level_probe.dart';
+import 'package:ava/core/platform/global_hotkey_hook_fake.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
 import 'package:ava/domain/tts_voice_catalog.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
@@ -21,6 +22,7 @@ List<Override> voiceEdges({
   FakeMicrophoneService? mic,
   FakeSpeechTranscriber? stt,
   FakeTtsCapabilityService? tts,
+  FakeGlobalHotkeyHook? hook,
 }) =>
     [
       microphoneServiceProvider.overrideWithValue(mic ?? FakeMicrophoneService()),
@@ -34,6 +36,8 @@ List<Override> voiceEdges({
       ttsSpeakerProvider.overrideWith(
         (ref) => FakeTtsSpeaker(voices: kTtsVoiceCatalog),
       ),
+      hotkeyHookProvider.overrideWithValue(hook ?? FakeGlobalHotkeyHook()),
+      pushToTalkSupportedProvider.overrideWithValue(true),
       inputInjectorProvider.overrideWithValue(FakeInputInjector()),
       testShipLexiconOverride,
       testFocusGuardOverride,

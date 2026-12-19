@@ -7,6 +7,7 @@ import '../../../core/setup/dependency.dart' show DependencyId;
 import '../../../core/setup/dependency_probe.dart' show sttDependency;
 import '../../../domain/entities/audio_input_device.dart';
 import '../../../domain/entities/tts_voice.dart';
+import '../../../domain/listen_mode.dart';
 import '../../../domain/tts_voice_catalog.dart' show voiceById;
 import '../../../domain/tts_voice_presets.dart';
 import '../../../l10n/app_localizations.dart';
@@ -21,6 +22,8 @@ import '../../widgets/settings_card.dart';
 import '../../widgets/smooth_scroll.dart';
 import '../../widgets/soft_scroll_edges.dart';
 import 'mic_level_meter.dart';
+import 'talk_key_card.dart';
+
 /// Voice configuration (spec §5), one card per concern. A.V.A is English-only;
 /// the reply voice sits under "Spoken replies", shown only while it is on.
 /// local weights).
@@ -264,6 +267,7 @@ class _InteractionCard extends ConsumerWidget {
     final l10n = AppL10n.of(context);
     final listening = ref.watch(continuousListeningProvider);
     final spoken = ref.watch(spokenRepliesProvider);
+    final mode = ref.watch(listenModeProvider);
 
     return SettingsCard(
       label: l10n.settingsVoiceInteraction,
@@ -276,6 +280,23 @@ class _InteractionCard extends ConsumerWidget {
           onChanged: (v) =>
               ref.read(continuousListeningProvider.notifier).set(v),
         ),
+        if (listening && ref.watch(pushToTalkSupportedProvider))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _ListenTiles(
+                  mode: mode,
+                  onPick: ref.read(listenModeProvider.notifier).set,
+                ),
+                if (mode == ListenMode.pushToTalk) ...const [
+                  SizedBox(height: 10),
+                  TalkKeyCard(),
+                ],
+              ],
+            ),
+          ),
         SettingsToggleRow(
           title: l10n.settingsSpokenReplies,
           subtitle: l10n.settingsSpokenRepliesHint,
@@ -285,8 +306,12 @@ class _InteractionCard extends ConsumerWidget {
         // The voice belongs to spoken replies: it is only there while they are on.
         if (spoken) const _ReplyVoicePanel(),
         // Only where capture survives playback (Windows), and only matters
-        // with both the mic and the voice on.
-        if (ref.watch(bargeInSupportedProvider) && listening && spoken)
+        // with both the mic and the voice on. With push to talk the key
+        // already cuts a reply off.
+        if (ref.watch(bargeInSupportedProvider) &&
+            listening &&
+            mode == ListenMode.alwaysOn &&
+            spoken)
           SettingsToggleRow(
             title: l10n.settingsBargeIn,
             subtitle: l10n.settingsBargeInHint,
@@ -515,6 +540,94 @@ class _StyleTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  Widget build(BuildContext context) => _ChoiceTile(
+        selected: selected,
+        onTap: onTap,
+        child: _TileText(
+          title: _styleLabel(AppL10n.of(context), preset.id),
+          subtitle: voiceById(preset.voiceId)?.label ?? preset.voiceId,
+        ),
+      );
+}
+
+/// Push to talk | Always on.
+class _ListenTiles extends StatelessWidget {
+  const _ListenTiles({required this.mode, required this.onPick});
+
+  final ListenMode mode;
+  final ValueChanged<ListenMode> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    Widget tile(ListenMode m, IconData icon, String title, String subtitle) =>
+        Expanded(
+          child: _ChoiceTile(
+            selected: m == mode,
+            onTap: () => onPick(m),
+            child: Row(
+              children: [
+                Icon(icon,
+                    size: 20,
+                    color: m == mode ? AvaTheme.accent : AvaTheme.textDim),
+                const SizedBox(width: 12),
+                Expanded(child: _TileText(title: title, subtitle: subtitle)),
+              ],
+            ),
+          ),
+        );
+    return Row(
+      children: [
+        tile(ListenMode.pushToTalk, Icons.keyboard_outlined,
+            l10n.listenPushToTalk, l10n.listenPushToTalkHint),
+        const SizedBox(width: 8),
+        tile(ListenMode.alwaysOn, Icons.mic_none, l10n.listenAlwaysOn,
+            l10n.listenAlwaysOnHint),
+      ],
+    );
+  }
+}
+
+class _TileText extends StatelessWidget {
+  const _TileText({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: AvaTheme.textDim, fontSize: 11),
+          ),
+        ],
+      );
+}
+
+/// One of a few choices side by side, the picked one lit.
+class _ChoiceTile extends StatelessWidget {
+  const _ChoiceTile({
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(10);
     return Semantics(
@@ -536,24 +649,7 @@ class _StyleTile extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _styleLabel(AppL10n.of(context), preset.id),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  voiceById(preset.voiceId)?.label ?? preset.voiceId,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: AvaTheme.textDim, fontSize: 11),
-                ),
-              ],
-            ),
+            child: child,
           ),
         ),
       ),

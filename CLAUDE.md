@@ -116,7 +116,8 @@ spoken yes/no/cancel); any other question in that window is tried quietly
 there's something to say, else nothing enters the chat. "That's all"
 (`SmallTalk.goodbye`, `lib/domain/small_talk.dart`) closes the window
 (`LoreSession.endConversation`). Anything else without a call word is
-ignored and never enters the chat; chatter that isn't question-shaped
+ignored and never enters the chat (**speech while the talk key is held needs
+no call word**, see "Push to talk"); chatter that isn't question-shaped
 outside a conversation doesn't even resolve names.
 **What is asked for decides, not the wording** (`analyzeRequest`,
 `lib/domain/request_frame.dart`): fillers and a polite frame ("can you",
@@ -244,6 +245,27 @@ can't trip the 3-strike restart counter. The settings meter's `MicLevelProbe`
 confirmations call `listener.pauseForPlayback()` / `resumeAfterPlayback()` —
 capture is fully closed during TTS (the macOS output would drop it anyway, and
 this kills the self-hearing path).
+
+**Push to talk** (1.103.0; Voice settings, under the "Listening" switch:
+`listenModeProvider`, `ListenMode.pushToTalk`/`alwaysOn`, Windows only:
+`pushToTalkSupportedProvider`). Listening is on, always on, for a new install;
+`SettingsStore.settleDefaults` writes an older install's "off" down so an
+update never opens a mic. `talkHeldProvider` watches the key
+(`talkKeyProvider`, a `HoldKey`: a `ScancodeMap` token or `mouse3`-`mouse5`,
+default `.`, free in the default keybindings) through
+`WindowsGlobalHotkeyHook`, which **polls `GetAsyncKeyState`** every 15 ms, only
+while push to talk is on: a `WH_KEYBOARD_LL` hook would put A.V.A in the path
+of every key the game gets. The key is never swallowed. Presses A.V.A injects
+(`SerialActionQueue.isBusy`) and typing in its own text fields don't count.
+The listener (`holdToTalk: true`) skips the VAD: the mic stays open so the
+first word isn't lost, `HoldCapture` keeps the last 240 ms and drops
+everything else until the press, and the utterance is what was said until
+200 ms after the release. It is sent as `VoiceTranscript.held`, and
+`CommandRunner.run(held: true)` takes it as addressed (a call said anyway is
+taken off on an exact match only). A reply plays with the mic open and stops
+the moment the key goes down, so "Talk over replies" shows for always on only.
+The key card (`talk_key_card.dart`) warns when the merged keymap uses the key
+(`bindingsUsing`, `lib/game/domain/key_conflicts.dart`).
 
 **Barge-in** (Voice settings "Talk over replies", `bargeInProvider`, **default
 off**, Windows only: `bargeInSupportedProvider`) keeps capture open instead.

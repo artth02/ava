@@ -40,6 +40,9 @@ class SerialActionQueue {
 
   int get pending => _jobs.length;
 
+  /// Keys are being pressed right now, or about to be.
+  bool get isBusy => _draining;
+
   /// Adds [task] to the tail. The returned future completes (or errors) when
   /// that specific job has run.
   Future<void> enqueue(String label, Future<void> Function() task) {

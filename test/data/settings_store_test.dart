@@ -32,6 +32,28 @@ void main() {
     expect(IntentEngine.fromId(b.intentEngine), IntentEngine.embedding);
   });
 
+  group('listening default', () {
+    test('a new install listens, always on, and still does next time', () async {
+      for (var i = 0; i < 2; i++) {
+        final s = await SettingsStore.open();
+        expect(s.continuousListening, isTrue);
+        expect(s.listenMode, isNull);
+        expect(s.sttModel, 'sherpaTransducer');
+      }
+    });
+
+    test('an install from before never set it: it stays off', () async {
+      SharedPreferences.setMockInitialValues({'tts.volume': 0.5});
+      expect((await SettingsStore.open()).continuousListening, isFalse);
+      expect((await SettingsStore.open()).continuousListening, isFalse);
+    });
+
+    test('an install that listened keeps listening', () async {
+      SharedPreferences.setMockInitialValues({'audio.input.continuousListening': true});
+      expect((await SettingsStore.open()).continuousListening, isTrue);
+    });
+  });
+
   group('speech model default', () {
     test('a new install gets the Zipformer', () async {
       final store = await SettingsStore.open();

@@ -35,9 +35,13 @@ const _sentenceOpeners = <String>{
 /// The call is the run of 1–3 leading words (or everything before an early
 /// comma) that [lexicon] recognises; longest match wins. A transcript with no
 /// recognised call returns [AddressParse.notAddressed] and must be ignored.
+///
+/// [exactOnly]: no near spellings. For words that don't need a call, where
+/// taking "gear" for a ship's name would cut the command short.
 AddressParse parseAddressedCommand(
   String transcript, {
   required ShipLexicon lexicon,
+  bool exactOnly = false,
 }) {
   final words = transcript
       .trim()
@@ -56,13 +60,13 @@ AddressParse parseAddressedCommand(
   // real ship name as the call); if that leaves no recognised call, retry
   // keeping the last filler — it may itself be the call ("ava, turn on ship").
   for (final drop in <int>{fillers, if (fillers > 0) fillers - 1}) {
-    final r = _parseFrom(words.sublist(drop), lexicon);
+    final r = _parseFrom(words.sublist(drop), lexicon, exactOnly);
     if (r.addressed) return r;
   }
   return AddressParse.notAddressed;
 }
 
-AddressParse _parseFrom(List<String> rest, ShipLexicon lexicon) {
+AddressParse _parseFrom(List<String> rest, ShipLexicon lexicon, bool exactOnly) {
   if (rest.length < 2) return AddressParse.notAddressed;
 
   final joined = rest.join(' ');
@@ -72,7 +76,7 @@ AddressParse _parseFrom(List<String> rest, ShipLexicon lexicon) {
   if (comma > 0) {
     final call = joined.substring(0, comma).trim();
     final command = joined.substring(comma + 1).replaceAll(',', ' ').trim();
-    if (command.isNotEmpty && lexicon.isCall(call)) {
+    if (command.isNotEmpty && (exactOnly ? lexicon.isExactCall(call) : lexicon.isCall(call))) {
       return AddressParse(addressed: true, call: call, command: command);
     }
     return AddressParse.notAddressed;
@@ -84,11 +88,11 @@ AddressParse _parseFrom(List<String> rest, ShipLexicon lexicon) {
   // "where can I …") isn't opening on a ship's name: such words only count
   // as an exact call, never as a near spelling of one ("can you turn"
   // once sounded like a three-word ship name).
-  final opensAsSentence = _sentenceOpeners.contains(_bareWord(rest.first));
+  final exact = exactOnly || _sentenceOpeners.contains(_bareWord(rest.first));
   final maxTake = rest.length - 1 < 3 ? rest.length - 1 : 3;
   for (var take = maxTake; take >= 1; take--) {
     final call = rest.sublist(0, take).join(' ');
-    if (opensAsSentence ? lexicon.isExactCall(call) : lexicon.isCall(call)) {
+    if (exact ? lexicon.isExactCall(call) : lexicon.isCall(call)) {
       return AddressParse(
         addressed: true,
         call: call,

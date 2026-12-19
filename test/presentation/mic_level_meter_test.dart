@@ -23,7 +23,7 @@ import '../support/test_voice_listener.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'audio.input.continuousListening': false}));
 
   Future<ProviderContainer> makeContainer({
     required bool probeFails,

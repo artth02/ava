@@ -23,7 +23,10 @@ typedef ReplyLine = ({
   double pitch,
 });
 
-/// Plays one spoken reply around the mic, in one of two ways:
+/// Plays one spoken reply around the mic. With push to talk
+/// (`VoiceListener.holdToTalk`) the mic hears nothing unless the key is held,
+/// so it stays open and the key going down cuts the reply off. Otherwise, in
+/// one of two ways:
 ///
 ///  - **closed capture** (the default): `pauseForPlayback`, speak, wait [tail]
 ///    for the room to go quiet, `resumeAfterPlayback`. A.V.A can never hear
@@ -79,6 +82,7 @@ class SpokenReplyPlayer {
     required bool bargeIn,
     void Function(bool speaking)? onSpeaking,
   }) async {
+    if (listener.holdToTalk) return _playUntilHeld(speaker, line, onSpeaking);
     if (bargeIn && await listener.guardPlayback()) {
       return _playGuarded(speaker, line, onSpeaking);
     }
@@ -92,6 +96,34 @@ class SpokenReplyPlayer {
       onSpeaking?.call(false);
     }
     return ReplyPlayback.finished;
+  }
+
+  Future<ReplyPlayback> _playUntilHeld(
+    TtsSpeaker speaker,
+    ReplyLine line,
+    void Function(bool speaking)? onSpeaking,
+  ) async {
+    // Already talking again: the reply would go over the pilot.
+    if (listener.isHeld) return ReplyPlayback.interrupted;
+    final pressed = Completer<bool>();
+    final sub = listener.events.listen((e) {
+      if (e is VoiceHoldStarted && !pressed.isCompleted) pressed.complete(true);
+    });
+    listener.replyPlaying(true);
+    onSpeaking?.call(true);
+    try {
+      final spoken = _speak(speaker, line);
+      final cut = await Future.any([spoken.then((_) => false), pressed.future]);
+      if (!cut) return ReplyPlayback.finished;
+      unawaited(spoken.catchError((_) {}));
+      log?.info('Voice: reply cut off by the talk key');
+      await speaker.stop();
+      return ReplyPlayback.interrupted;
+    } finally {
+      listener.replyPlaying(false);
+      onSpeaking?.call(false);
+      await sub.cancel();
+    }
   }
 
   Future<ReplyPlayback> _playGuarded(

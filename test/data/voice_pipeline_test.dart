@@ -9,7 +9,10 @@ import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/core/audio/speech_transcriber.dart';
 import 'package:ava/core/audio/stt_model.dart';
 import 'package:ava/core/logging/console_log.dart';
+import 'package:ava/core/platform/global_hotkey_hook_fake.dart';
+import 'package:ava/core/platform/hold_key.dart';
 import 'package:ava/core/platform/input_injector_fake.dart';
+import 'package:ava/domain/listen_mode.dart';
 import 'package:ava/game/data/intent/fake_intent_parser.dart';
 import 'package:ava/game/data/keybind/default_keymap_repository.dart';
 import 'package:ava/data/settings/settings_store.dart';
@@ -182,6 +185,100 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 500));
 
     expect(injector.events, ['+31', '-31']); // landing gear = N
+  });
+
+  group('push to talk', () {
+    Future<(ProviderContainer, FakeGlobalHotkeyHook, FakeMicrophoneService, FakeInputInjector)>
+        holding(List<String> says) async {
+      final hook = FakeGlobalHotkeyHook();
+      final mic = FakeMicrophoneService();
+      final injector = FakeInputInjector();
+      final c = await make(
+        mic: mic,
+        stt: FakeSpeechTranscriber(scripted: says),
+        injector: injector,
+        extra: [
+          hotkeyHookProvider.overrideWithValue(hook),
+          pushToTalkSupportedProvider.overrideWithValue(true),
+        ],
+      );
+      c.listen(voicePipelineProvider, (_, _) {});
+      await c.read(listenModeProvider.notifier).set(ListenMode.pushToTalk);
+      await c.read(continuousListeningProvider.notifier).set(true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return (c, hook, mic, injector);
+    }
+
+    Future<void> say(FakeGlobalHotkeyHook hook, FakeMicrophoneService mic) async {
+      hook.simulate(down: true);
+      mic.emit(_tone(700, amp: 0.3));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      hook.simulate(down: false);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    }
+
+    test('a command needs no call word while the key is held', () async {
+      final (c, hook, mic, injector) = await holding(['raise the landing gear']);
+      expect(hook.key, HoldKey.period);
+      expect(c.read(voicePipelineProvider).talkKey, HoldKey.period);
+      await say(hook, mic);
+      expect(injector.events, ['+31', '-31']);
+    });
+
+    test('a call word said anyway changes nothing', () async {
+      final (_, hook, mic, injector) = await holding(['ship, raise the landing gear']);
+      await say(hook, mic);
+      expect(injector.events, ['+31', '-31']);
+    });
+
+    test('speech without the key does nothing', () async {
+      final (_, _, mic, injector) = await holding(['ship, raise the landing gear']);
+      mic
+        ..emit(_tone(700, amp: 0.3))
+        ..emit(_tone(1000));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(injector.events, isEmpty);
+    });
+
+    test('a new key is watched instead; choosing one watches nothing', () async {
+      final (c, hook, _, _) = await holding([]);
+      final f9 = HoldKey(token: 'f9', label: 'F9');
+      c.read(choosingTalkKeyProvider.notifier).state = true;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(hook.isRunning, isFalse);
+      await c.read(talkKeyProvider.notifier).set(f9);
+      c.read(choosingTalkKeyProvider.notifier).state = false;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(hook.key, f9);
+      expect((await SettingsStore.open()).talkKey, f9.stored);
+    });
+
+    test('always on watches no key and still needs the call word', () async {
+      final (c, hook, mic, injector) = await holding(['raise the landing gear']);
+      await c.read(listenModeProvider.notifier).set(ListenMode.alwaysOn);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(hook.isRunning, isFalse);
+      expect(c.read(voicePipelineProvider).talkKey, isNull);
+      mic
+        ..emit(_tone(300))
+        ..emit(_tone(700, amp: 0.3))
+        ..emit(_tone(1000));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(injector.events, isEmpty);
+    });
+
+    test('keys A.V.A presses itself do not open the mic', () async {
+      final (c, hook, _, _) = await holding([]);
+      final pressing = Completer<void>();
+      unawaited(c.read(serialQueueProvider).enqueue('keys', () => pressing.future));
+      hook.simulate(down: true);
+      expect(c.read(talkHeldProvider), isFalse);
+      hook.simulate(down: false);
+      pressing.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      hook.simulate(down: true);
+      expect(c.read(talkHeldProvider), isTrue);
+    });
   });
 
   test('toggling off stops the stream', () async {

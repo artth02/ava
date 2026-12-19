@@ -52,6 +52,7 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
 
 - ✅ `text/voice → intent → keymap → FIFO queue → inject`, full vertical slice
 - ✅ Continuous listening (VAD, whisper.cpp/sherpa-onnx, command)
+- ✅ Push to talk: hold a key or a mouse side button, no "AVA" needed (Windows)
 - ✅ Spoken confirmations and answers (Kokoro), voice speed, pitch and style presets
 - ✅ Custom keybinds: auto-scans and watches your `actionmaps.xml`, merges over CIG defaults
 - ✅ On-device embedding classifier as the default intent engine, no cloud, no local LLM daemon

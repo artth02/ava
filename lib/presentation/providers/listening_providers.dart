@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../../core/audio/clip_recorder.dart';
 import '../../core/audio/fake_microphone_service.dart';
@@ -17,8 +19,11 @@ import '../../core/audio/voice_listener.dart';
 import '../../core/audio/whisper_cli_transcriber.dart';
 import '../../core/audio/whisper_server_manager.dart';
 import '../../core/audio/whisper_server_transcriber.dart';
+import '../../core/platform/hold_key.dart';
 import '../../core/trace/command_trace.dart';
+import '../../domain/listen_mode.dart';
 import '../../game/domain/intent_catalog.dart';
+import '../../game/domain/key_conflicts.dart';
 import '../../game/domain/stt_hotwords.dart';
 import 'app_providers.dart';
 import 'audio_providers.dart';
@@ -222,6 +227,101 @@ class ContinuousListening extends Notifier<bool> {
   }
 }
 
+/// Push to talk needs the system-wide key reader, which only Windows has.
+final pushToTalkSupportedProvider = Provider<bool>((ref) => Platform.isWindows);
+
+/// Push to talk or always on (persisted).
+final listenModeProvider =
+    NotifierProvider<ListenModeController, ListenMode>(ListenModeController.new);
+
+class ListenModeController extends Notifier<ListenMode> {
+  @override
+  ListenMode build() => ref.watch(pushToTalkSupportedProvider)
+      ? ListenMode.fromName(ref.watch(settingsStoreProvider).listenMode)
+      : ListenMode.alwaysOn;
+
+  Future<void> set(ListenMode mode) async {
+    await ref.read(settingsStoreProvider).setListenMode(mode.name);
+    state = mode;
+  }
+}
+
+/// The key held to talk (persisted).
+final talkKeyProvider =
+    NotifierProvider<TalkKeyController, HoldKey>(TalkKeyController.new);
+
+class TalkKeyController extends Notifier<HoldKey> {
+  @override
+  HoldKey build() {
+    final stored = ref.watch(settingsStoreProvider).talkKey;
+    return stored == null ? HoldKey.period : HoldKey.parse(stored);
+  }
+
+  Future<void> set(HoldKey key) async {
+    await ref.read(settingsStoreProvider).setTalkKey(key.stored);
+    state = key;
+  }
+}
+
+/// What the pilot's keybindings already use the talk key for.
+final talkKeyConflictsProvider = Provider<List<String>>((ref) {
+  final keymap = ref.watch(runtimeProvider).value;
+  return keymap == null ? const [] : bindingsUsing(ref.watch(talkKeyProvider), keymap.all());
+});
+
+/// True while the settings wait for the pilot to press a new talk key: the old
+/// one must not open the mic meanwhile.
+final choosingTalkKeyProvider = StateProvider<bool>((ref) => false);
+
+/// Whether the talk key is held and A.V.A is hearing it. Watches the key for as
+/// long as push to talk is on.
+final talkHeldProvider = NotifierProvider<TalkHeld, bool>(TalkHeld.new);
+
+class TalkHeld extends Notifier<bool> {
+  @override
+  bool build() {
+    final on = ref.watch(continuousListeningProvider) &&
+        ref.watch(listenModeProvider) == ListenMode.pushToTalk &&
+        !ref.watch(choosingTalkKeyProvider);
+    if (!on) return false;
+
+    final key = ref.watch(talkKeyProvider);
+    final hook = ref.watch(hotkeyHookProvider);
+    final listener = ref.watch(voiceListenerProvider);
+    final sub = hook.pressed.listen((down) => _onKey(down, key, listener));
+    unawaited(hook.start(key).catchError((Object e) {
+      ref.read(consoleLogProvider).error('The talk key ${key.label} can\'t be watched: $e');
+    }));
+    ref.onDispose(() {
+      sub.cancel();
+      listener.holdEnded();
+      unawaited(hook.stop());
+    });
+    return false;
+  }
+
+  void _onKey(bool down, HoldKey key, VoiceListener listener) {
+    if (!down) {
+      listener.holdEnded();
+      state = false;
+      return;
+    }
+    // A key A.V.A presses for a command, or one typed into its own fields, is
+    // not the pilot asking to talk.
+    if (ref.read(serialQueueProvider).isBusy) return;
+    if (key.isForTyping && _typingHere()) return;
+    listener.holdStarted();
+    state = listener.isHeld;
+  }
+
+  /// A text field of A.V.A's has the keyboard, with its window in front.
+  static bool _typingHere() =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+      FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<EditableText>() !=
+          null;
+}
+
 // ---------------------------------------------------------------------------
 // The listening loop
 // ---------------------------------------------------------------------------
@@ -232,6 +332,7 @@ final voiceListenerProvider = Provider<VoiceListener>((ref) {
     mic: ref.watch(microphoneServiceProvider),
     transcriber: ref.watch(speechTranscriberProvider),
     log: ref.watch(consoleLogProvider),
+    holdToTalk: ref.watch(listenModeProvider) == ListenMode.pushToTalk,
     clips: ClipRecorder.fromEnvironment(log: ref.watch(consoleLogProvider)),
     vadFactory: () => VoiceActivityDetector(
       silenceHangover: Duration(milliseconds: hangoverMs),
@@ -271,12 +372,16 @@ class VoicePipelineState {
     required this.running,
     required this.phase,
     this.blockedBy,
+    this.talkKey,
   });
 
   final bool enabled;
   final bool running;
   final VoiceListenerPhase phase;
   final VoiceBlock? blockedBy;
+
+  /// The key to hold, with push to talk; null when always on.
+  final HoldKey? talkKey;
 }
 
 /// Owns the capture→STT→command wiring. Something visible must `watch` this for
@@ -299,6 +404,9 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
       _sub?.cancel();
       _sub = null;
     });
+
+    // Keeps the talk key watched for as long as the pipeline lives.
+    ref.listen(talkHeldProvider, (_, _) {});
 
     final enabled = ref.watch(continuousListeningProvider);
     final permitted =
@@ -340,6 +448,9 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
       enabled: enabled,
       running: shouldRun,
       phase: _phase,
+      talkKey: ref.watch(listenModeProvider) == ListenMode.pushToTalk
+          ? ref.watch(talkKeyProvider)
+          : null,
       blockedBy: !enabled
           ? null
           : !permitted
@@ -409,21 +520,24 @@ class VoicePipeline extends Notifier<VoicePipelineState> {
           running: state.running,
           phase: phase,
           blockedBy: state.blockedBy,
+          talkKey: state.talkKey,
         );
-      case VoiceTranscript(:final text, :final trace):
-        unawaited(_dispatch(text, trace));
-      case VoiceBargeIn():
+      case VoiceTranscript(:final text, :final trace, :final held):
+        unawaited(_dispatch(text, trace, held: held));
+      case VoiceBargeIn() || VoiceHoldStarted():
         break; // the reply's own player stops the speaker
     }
   }
 
   /// A fired command means anything else the listener has queued or in flight is
   /// now stale — drop it so A.V.A doesn't run a backlog of chatter as further
-  /// commands.
-  Future<void> _dispatch(String text, TraceRecorder trace) async {
-    final fired =
-        await ref.read(commandRunnerProvider.notifier).run(text, trace: trace);
-    if (fired) {
+  /// commands. What was said with the talk key [held] is never chatter: all of
+  /// it runs.
+  Future<void> _dispatch(String text, TraceRecorder trace, {required bool held}) async {
+    final fired = await ref
+        .read(commandRunnerProvider.notifier)
+        .run(text, trace: trace, held: held);
+    if (fired && !held) {
       ref
           .read(voiceListenerProvider)
           .discardPending(reason: 'command executed');

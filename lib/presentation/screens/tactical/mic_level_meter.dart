@@ -129,6 +129,7 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
+    final talkKey = ref.watch(voicePipelineProvider.select((s) => s.talkKey));
     _probe = ref.watch(micLevelProbeProvider); // keep the autoDispose alive
     final listeningEnabled = ref.watch(continuousListeningProvider);
     final running = ref.watch(voicePipelineProvider.select((s) => s.running));
@@ -169,6 +170,8 @@ class _MicLevelMeterState extends ConsumerState<MicLevelMeter> {
           switch (_caption) {
             _MeterCaption.waiting => l10n.settingsMicLevelWaiting,
             _MeterCaption.error => l10n.settingsMicLevelError,
+            null when running && talkKey != null =>
+              l10n.settingsMicLevelHold(talkKey.label),
             null => l10n.settingsMicLevelHint,
           },
           style: TextStyle(

@@ -1,16 +1,20 @@
-/// ADR-03 Push-to-Talk contract: a system-wide key/button that gates the mic.
-///
-/// The Windows implementation (`WH_KEYBOARD_LL`) lands in a later increment;
-/// this build ships the interface plus [FakeGlobalHotkeyHook] so the PTT
-/// wiring in the UI has something to bind to.
+import 'hold_key.dart';
+
+/// ADR-03 Push-to-Talk contract: a system-wide key or mouse button that gates
+/// the mic, seen whichever window is in front. It only watches: the key still
+/// reaches the game.
 abstract interface class GlobalHotkeyHook {
-  /// Emits `true` on key-down of the bound hotkey, `false` on key-up.
+  /// Emits `true` when the watched key goes down, `false` when it comes up.
   Stream<bool> get pressed;
 
-  /// Begins listening. [virtualKey] is the Win32 VK code to watch.
-  Future<void> start({required int virtualKey});
+  /// Begins watching [key], replacing any key watched before. A key already
+  /// down counts only from its next press.
+  Future<void> start(HoldKey key);
 
+  /// Stops watching. A key still down is reported as released.
   Future<void> stop();
 
   bool get isRunning;
+
+  Future<void> dispose();
 }

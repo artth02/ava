@@ -5,6 +5,7 @@ import '../logging/console_log.dart';
 import '../trace/command_trace.dart';
 import 'barge_in_gate.dart';
 import 'clip_recorder.dart';
+import 'hold_capture.dart';
 import 'microphone_service.dart';
 import 'pcm.dart';
 import 'speech_transcriber.dart';
@@ -22,8 +23,11 @@ class VoicePhaseChanged extends VoiceEvent {
 }
 
 class VoiceTranscript extends VoiceEvent {
-  const VoiceTranscript(this.text, this.trace);
+  const VoiceTranscript(this.text, this.trace, {this.held = false});
   final String text;
+
+  /// Said while the talk key was held: meant for A.V.A, call word or not.
+  final bool held;
 
   /// Mic/VAD/STT steps already recorded — the command pipeline continues
   /// recording into this same trace.
@@ -41,15 +45,25 @@ class VoiceBargeIn extends VoiceEvent {
   final double threshold;
 }
 
+/// The talk key went down ([VoiceListener.holdStarted]): a reply being spoken
+/// makes way for the pilot.
+class VoiceHoldStarted extends VoiceEvent {
+  const VoiceHoldStarted();
+}
+
 /// One captured utterance awaiting transcription, tagged with the wall-clock
 /// time it was segmented so a stale backlog can be dropped instead of
 /// transcribed.
-typedef _Segment = ({Uint8List pcm, DateTime at});
+typedef _Segment = ({Uint8List pcm, DateTime at, bool held});
 
 /// Continuous listening loop (spec Layer 1): mic stream → [VoiceActivityDetector]
 /// → [SpeechTranscriber] → [VoiceTranscript] events. One utterance is
 /// transcribed at a time; audio captured meanwhile is still segmented and
 /// queued.
+///
+/// With [holdToTalk] the detector is out of it: an utterance is what was said
+/// between [holdStarted] and [holdEnded], and everything else the open mic
+/// hears is thrown away ([HoldCapture]).
 ///
 /// Every capture transition ([start], [stop], [pauseForPlayback],
 /// [resumeAfterPlayback], internal restarts) runs through a single serialized
@@ -63,6 +77,7 @@ class VoiceListener {
     required this.transcriber,
     this.log,
     this.clips,
+    this.holdToTalk = false,
     VoiceActivityDetector Function()? vadFactory,
     Duration maxSegmentAge = const Duration(milliseconds: 3500),
     int maxPendingDepth = 6,
@@ -80,6 +95,15 @@ class VoiceListener {
   /// Saves each utterance and what was heard for the bench
   /// (`AVA_SAVE_CLIPS`); null in normal use.
   final ClipRecorder? clips;
+
+  /// Push to talk: hear only what is said while the talk key is held.
+  final bool holdToTalk;
+  final _hold = HoldCapture();
+  Timer? _holdTail;
+  bool _replyPlaying = false;
+
+  /// The key often comes up with the last sound still on its way.
+  static const kHoldTail = Duration(milliseconds: 200);
   final VoiceActivityDetector Function() _vadFactory;
   final BargeInGate Function(double floorGate) _gateFactory;
 
@@ -130,6 +154,52 @@ class VoiceListener {
     _op = result.then<void>((_) {}, onError: (_) {});
     return result;
   }
+
+  bool get isHeld => _hold.isHeld;
+
+  /// The talk key went down. Pressed again before the last hold's tail is
+  /// over, it goes on with the same utterance.
+  void holdStarted() {
+    if (!holdToTalk || !_running || _paused) return;
+    final tail = _holdTail;
+    if (tail != null) {
+      tail.cancel();
+      _holdTail = null;
+      return;
+    }
+    if (_hold.isHeld) return;
+    // The moment before the press is A.V.A's own voice while it speaks.
+    _hold.press(keepPreRoll: !_replyPlaying);
+    _emit(const VoiceHoldStarted());
+    _emitPhase(VoiceListenerPhase.hearing);
+  }
+
+  /// The talk key came up: what was said is transcribed after [kHoldTail].
+  void holdEnded() {
+    if (!_hold.isHeld || _holdTail != null) return;
+    _holdTail = Timer(kHoldTail, () {
+      _holdTail = null;
+      final pcm = _hold.release();
+      _pushLevel(0);
+      if (pcm == null) {
+        log?.info('Voice: the talk key was held, nothing was said');
+        _emitPhase(VoiceListenerPhase.listening);
+        return;
+      }
+      _pending.add((pcm: pcm, at: DateTime.now(), held: true));
+      _trimPending();
+      unawaited(_drain());
+    });
+  }
+
+  void _clearHold() {
+    _holdTail?.cancel();
+    _holdTail = null;
+    _hold.clear();
+  }
+
+  /// A reply is being spoken with the mic left open ([holdToTalk]).
+  void replyPlaying(bool on) => _replyPlaying = on;
 
   /// Ignore captured audio until [unmute]. Used while A.V.A is speaking so its
   /// own TTS is not transcribed back into a command (feedback loop). Drops any
@@ -261,7 +331,9 @@ class VoiceListener {
           log?.error('Could not open microphone stream: $e');
           rethrow;
         }
-        log?.info('Voice trigger: listening');
+        log?.info(holdToTalk
+            ? 'Voice trigger: waiting for the talk key'
+            : 'Voice trigger: listening');
       });
 
   /// (Re)opens the `record` stream and wires it up. Caller owns `_running`.
@@ -324,8 +396,8 @@ class VoiceListener {
   }
 
   void _giveUp() {
-    log?.error('Mic capture keeps dropping — turn continuous listening off '
-        'and on to retry.');
+    log?.error('Mic capture keeps dropping — turn listening off and on to '
+        'retry.');
     unawaited(_serialized(_stopImpl));
   }
 
@@ -336,12 +408,13 @@ class VoiceListener {
     _running = false;
     _paused = false;
     _gate = null;
+    _clearHold();
     _streamGen++;
     await _sub?.cancel();
     _sub = null;
     final tail = _vad?.flush();
     _vad = null;
-    if (tail != null) _pending.add((pcm: tail, at: DateTime.now()));
+    if (tail != null) _pending.add((pcm: tail, at: DateTime.now(), held: false));
     await mic.stopStream();
     _pushLevel(0);
     _emitPhase(VoiceListenerPhase.stopped);
@@ -356,6 +429,11 @@ class VoiceListener {
 
   void _onAudio(Uint8List chunk) {
     if (_muted || _paused) return;
+    if (holdToTalk) {
+      _hold.add(chunk);
+      if (_hold.isHeld) _pushLevel(pcm16Rms(chunk));
+      return;
+    }
     _pushLevel(pcm16Rms(chunk));
     final gate = _gate;
     if (gate != null) {
@@ -385,7 +463,7 @@ class VoiceListener {
     if (utterances.isNotEmpty) {
       final now = DateTime.now();
       for (final u in utterances) {
-        _pending.add((pcm: u, at: now));
+        _pending.add((pcm: u, at: now, held: false));
       }
       _trimPending();
       unawaited(_drain());
@@ -429,10 +507,13 @@ class VoiceListener {
         _emitPhase(VoiceListenerPhase.transcribing);
 
         final trace = TraceRecorder();
-        trace.add('Mic', TraceStepStatus.ok, detail: 'Continuous capture');
+        trace.add('Mic', TraceStepStatus.ok,
+            detail: seg.held ? 'Talk key held' : 'Continuous capture');
         final segmentMs = (seg.pcm.lengthInBytes / 2 / _sampleRate * 1000).round();
         trace.add('VAD', TraceStepStatus.ok,
-            detail: '${segmentMs}ms of speech captured');
+            detail: seg.held
+                ? '${segmentMs}ms, from the key going down to its release'
+                : '${segmentMs}ms of speech captured');
 
         String text = '';
         try {
@@ -453,9 +534,9 @@ class VoiceListener {
             muteGen == _muteGen &&
             fireGen == _fireGen &&
             text.trim().isNotEmpty) {
-          _emit(VoiceTranscript(text.trim(), trace));
+          _emit(VoiceTranscript(text.trim(), trace, held: seg.held));
         }
-        _emitPhase(_running && (_vad?.isSpeaking ?? false)
+        _emitPhase(_running && (_hold.isHeld || (_vad?.isSpeaking ?? false))
             ? VoiceListenerPhase.hearing
             : (_running
                 ? VoiceListenerPhase.listening

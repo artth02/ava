@@ -19,6 +19,7 @@ import '../../core/platform/game_process_detector_fake.dart';
 import '../../core/platform/game_process_detector_windows.dart';
 import '../../core/platform/global_hotkey_hook.dart';
 import '../../core/platform/global_hotkey_hook_fake.dart';
+import '../../core/platform/global_hotkey_hook_windows.dart';
 import '../../core/platform/input_injector.dart';
 import '../../core/platform/input_injector_fake.dart';
 import '../../core/platform/input_injector_windows.dart';
@@ -103,8 +104,8 @@ final processJobProvider = Provider<ProcessJob>((ref) {
 });
 
 final hotkeyHookProvider = Provider<GlobalHotkeyHook>((ref) {
-  // Windows WH_KEYBOARD_LL impl lands with the mic/PTT increment.
-  final hook = FakeGlobalHotkeyHook();
+  final GlobalHotkeyHook hook =
+      Platform.isWindows ? WindowsGlobalHotkeyHook() : FakeGlobalHotkeyHook();
   ref.onDispose(hook.dispose);
   return hook;
 });
@@ -531,12 +532,13 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// an ignored utterance all resolve to `false`. [trace] carries Mic/VAD/STT
   /// steps already recorded by [VoiceListener]; typed input (no spoken
   /// utterance behind it) passes none, so those three stages are recorded as
-  /// skipped here.
-  Future<bool> run(String transcript, {TraceRecorder? trace}) {
+  /// skipped here. [held]: said while the talk key was held, so it is meant
+  /// for A.V.A and needs no call word.
+  Future<bool> run(String transcript, {TraceRecorder? trace, bool held = false}) {
     final via = trace == null ? ChatInput.typed : ChatInput.voice;
     if (via == ChatInput.typed) _chat(PilotMessage(transcript, via: via));
     final result =
-        _lock.then((_) => _run(transcript, trace ?? _typedTrace(), via: via));
+        _lock.then((_) => _run(transcript, trace ?? _typedTrace(), via: via, held: held));
     _lock = result.then<void>((_) {}, onError: (_) {});
     return result;
   }
@@ -604,7 +606,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// [via] typed: the caller already put the text in the chat. Spoken text
   /// only goes there once it's addressed (background speech never does).
   Future<bool> _run(String transcript, TraceRecorder trace,
-      {required ChatInput via}) async {
+      {required ChatInput via, bool held = false}) async {
     final console = ref.read(consoleLogProvider);
 
     // Always surface the raw input text, verbose or not.
@@ -612,8 +614,9 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
 
     // Require "[ship name / 'ship'] + [command or question]". An utterance
     // without a recognised call word is addressed to no one — do nothing,
-    // regardless of lore.
-    final address = await _parseAddress(transcript);
+    // regardless of lore. Holding the talk key is the address itself; a call
+    // said anyway is still taken off.
+    final address = await _parseAddress(transcript, held: held);
     if (!address.addressed) {
       if (via == ChatInput.voice && await _answerUnaddressed(transcript, console)) {
         return false;
@@ -1251,7 +1254,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// Splits [transcript] into `[call] + [rest]`, or [AddressParse.notAddressed]
   /// when there's no recognised call word. Degrades to "no gate" only if the
   /// lexicon asset fails to load.
-  Future<AddressParse> _parseAddress(String transcript) async {
+  Future<AddressParse> _parseAddress(String transcript, {bool held = false}) async {
     final ShipLexicon lexicon;
     try {
       lexicon = await ref.read(shipLexiconProvider.future);
@@ -1259,6 +1262,9 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       ref.read(consoleLogProvider).warning('Ship lexicon unavailable ($e)');
       return AddressParse(addressed: true, command: transcript);
     }
-    return parseAddressedCommand(transcript, lexicon: lexicon);
+    final address = parseAddressedCommand(transcript, lexicon: lexicon, exactOnly: held);
+    return held && !address.addressed
+        ? AddressParse(addressed: true, command: transcript)
+        : address;
   }
 }

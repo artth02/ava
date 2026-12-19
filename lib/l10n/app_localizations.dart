@@ -507,6 +507,12 @@ abstract class AppL10n {
   /// **'Mic idle'**
   String get micIdle;
 
+  /// No description provided for @micHoldToTalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold {key} to talk'**
+  String micHoldToTalk(String key);
+
   /// No description provided for @micListening.
   ///
   /// In en, this message translates to:
@@ -945,23 +951,107 @@ abstract class AppL10n {
   /// **'Couldn\'t open this microphone.'**
   String get settingsMicLevelError;
 
+  /// No description provided for @settingsMicLevelHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold {key} and talk to see your voice.'**
+  String settingsMicLevelHold(String key);
+
   /// No description provided for @settingsMicLevelWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Starts once continuous listening is running.'**
+  /// **'Starts once listening is running.'**
   String get settingsMicLevelWaiting;
 
   /// No description provided for @settingsContinuousListening.
   ///
   /// In en, this message translates to:
-  /// **'Continuous listening'**
+  /// **'Listening'**
   String get settingsContinuousListening;
 
   /// No description provided for @settingsContinuousListeningHint.
   ///
   /// In en, this message translates to:
-  /// **'Transcribe the mic and run every spoken phrase as a command'**
+  /// **'A.V.A hears you through the microphone'**
   String get settingsContinuousListeningHint;
+
+  /// No description provided for @listenPushToTalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Push to talk'**
+  String get listenPushToTalk;
+
+  /// No description provided for @listenPushToTalkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only while you hold a key'**
+  String get listenPushToTalkHint;
+
+  /// No description provided for @listenAlwaysOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Always on'**
+  String get listenAlwaysOn;
+
+  /// No description provided for @listenAlwaysOnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hands free, say “AVA” first'**
+  String get listenAlwaysOnHint;
+
+  /// No description provided for @talkKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to talk'**
+  String get talkKeyTitle;
+
+  /// No description provided for @talkKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No need to say “AVA” while you hold it'**
+  String get talkKeyHint;
+
+  /// No description provided for @talkKeyHeldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening…'**
+  String get talkKeyHeldTitle;
+
+  /// No description provided for @talkKeyHeldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Let go when you finish'**
+  String get talkKeyHeldHint;
+
+  /// No description provided for @talkKeyPressCap.
+  ///
+  /// In en, this message translates to:
+  /// **'Press a key'**
+  String get talkKeyPressCap;
+
+  /// No description provided for @talkKeyPressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Press the key you want'**
+  String get talkKeyPressTitle;
+
+  /// No description provided for @talkKeyPressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A mouse side button works too. Esc keeps the current one'**
+  String get talkKeyPressHint;
+
+  /// No description provided for @talkKeyCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get talkKeyCancel;
+
+  /// No description provided for @talkKeyConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Your keybindings use this key too: {names}{more, plural, =0{} other{ and {more} more}}. The game will react while you talk.'**
+  String talkKeyConflict(String names, int more);
 
   /// No description provided for @settingsSpeechProcessing.
   ///

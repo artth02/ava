@@ -24,6 +24,11 @@ import '../theme/ava_theme.dart';
             color: AvaTheme.accent,
             text: l10n.micTranscribing
           ),
+        VoiceListenerPhase.listening when state.talkKey != null => (
+            icon: Icons.mic_none,
+            color: AvaTheme.ok,
+            text: l10n.micHoldToTalk(state.talkKey!.label)
+          ),
         VoiceListenerPhase.listening =>
           (icon: Icons.mic, color: AvaTheme.ok, text: l10n.micListening),
         VoiceListenerPhase.stopped =>

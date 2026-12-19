@@ -243,6 +243,11 @@ class AppL10nEn extends AppL10n {
   String get micIdle => 'Mic idle';
 
   @override
+  String micHoldToTalk(String key) {
+    return 'Hold $key to talk';
+  }
+
+  @override
   String get micListening => 'Listening';
 
   @override
@@ -483,15 +488,67 @@ class AppL10nEn extends AppL10n {
   String get settingsMicLevelError => 'Couldn\'t open this microphone.';
 
   @override
-  String get settingsMicLevelWaiting =>
-      'Starts once continuous listening is running.';
+  String settingsMicLevelHold(String key) {
+    return 'Hold $key and talk to see your voice.';
+  }
 
   @override
-  String get settingsContinuousListening => 'Continuous listening';
+  String get settingsMicLevelWaiting => 'Starts once listening is running.';
+
+  @override
+  String get settingsContinuousListening => 'Listening';
 
   @override
   String get settingsContinuousListeningHint =>
-      'Transcribe the mic and run every spoken phrase as a command';
+      'A.V.A hears you through the microphone';
+
+  @override
+  String get listenPushToTalk => 'Push to talk';
+
+  @override
+  String get listenPushToTalkHint => 'Only while you hold a key';
+
+  @override
+  String get listenAlwaysOn => 'Always on';
+
+  @override
+  String get listenAlwaysOnHint => 'Hands free, say “AVA” first';
+
+  @override
+  String get talkKeyTitle => 'Hold to talk';
+
+  @override
+  String get talkKeyHint => 'No need to say “AVA” while you hold it';
+
+  @override
+  String get talkKeyHeldTitle => 'Listening…';
+
+  @override
+  String get talkKeyHeldHint => 'Let go when you finish';
+
+  @override
+  String get talkKeyPressCap => 'Press a key';
+
+  @override
+  String get talkKeyPressTitle => 'Press the key you want';
+
+  @override
+  String get talkKeyPressHint =>
+      'A mouse side button works too. Esc keeps the current one';
+
+  @override
+  String get talkKeyCancel => 'Cancel';
+
+  @override
+  String talkKeyConflict(String names, int more) {
+    String _temp0 = intl.Intl.pluralLogic(
+      more,
+      locale: localeName,
+      other: ' and $more more',
+      zero: '',
+    );
+    return 'Your keybindings use this key too: $names$_temp0. The game will react while you talk.';
+  }
 
   @override
   String get settingsSpeechProcessing => 'Speech processing';

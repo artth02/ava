@@ -18,8 +18,24 @@ class SettingsStore {
 
   static Future<SettingsStore> open() async {
     final store = SettingsStore(await SharedPreferences.getInstance());
-    await store.keepSpeechModelOfExistingInstall();
+    await store.settleDefaults();
     return store;
+  }
+
+  /// Writes down the defaults that changed since the first release, once: a
+  /// new install gets today's, one that already has settings keeps what it ran
+  /// on. Written down either way, so a new install isn't taken for an old one
+  /// the next time it opens.
+  Future<void> settleDefaults() async {
+    if (_prefs.getKeys().isEmpty) {
+      await setSttModel(sttModel);
+      await setContinuousListening(true);
+      return;
+    }
+    await keepSpeechModelOfExistingInstall();
+    // Listening was off until switched on (until 1.103.0): an update never
+    // opens a microphone the pilot hadn't turned on.
+    if (!_prefs.containsKey(_kContinuousListening)) await setContinuousListening(false);
   }
 
   /// The default speech model changed from whisper `base.en` to the
@@ -28,12 +44,14 @@ class SettingsStore {
   /// model ran on the old default: that is written down as its choice, so an
   /// update never swaps its engine. Only a new install gets the new default.
   Future<void> keepSpeechModelOfExistingInstall() async {
-    if (_prefs.containsKey(_kSttModel) || _prefs.getKeys().isEmpty) return;
+    if (_prefs.containsKey(_kSttModel)) return;
     await _prefs.setString(_kSttModel, 'whisperStandard');
   }
 
   static const _kMicDeviceId = 'audio.input.deviceId';
   static const _kContinuousListening = 'audio.input.continuousListening';
+  static const _kListenMode = 'audio.input.listenMode';
+  static const _kTalkKey = 'audio.input.talkKey';
   static const _kTtsVoice = 'tts.voice.kokoro';
   static const _kTtsVolume = 'tts.volume';
   static const _kTtsSpeed = 'tts.speed';
@@ -62,11 +80,22 @@ class SettingsStore {
 
   Future<void> setSelectedMicId(String? id) => _write(_kMicDeviceId, id);
 
-  /// Whether the continuous voice-trigger loop should run.
-  bool get continuousListening => _prefs.getBool(_kContinuousListening) ?? false;
+  /// Whether A.V.A listens at all, in either mode ([listenMode]). On for a new
+  /// install ([settleDefaults]).
+  bool get continuousListening => _prefs.getBool(_kContinuousListening) ?? true;
 
   Future<void> setContinuousListening(bool on) =>
       _prefs.setBool(_kContinuousListening, on);
+
+  /// How it listens (`ListenMode.name`), or null (never chosen).
+  String? get listenMode => _prefs.getString(_kListenMode);
+
+  Future<void> setListenMode(String mode) => _prefs.setString(_kListenMode, mode);
+
+  /// The push-to-talk key (`HoldKey.stored`), or null (never chosen).
+  String? get talkKey => _prefs.getString(_kTalkKey);
+
+  Future<void> setTalkKey(String key) => _prefs.setString(_kTalkKey, key);
 
   // ---- TTS voice --------------------------------------------------------
 

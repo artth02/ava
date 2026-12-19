@@ -3,7 +3,10 @@ import 'package:ava/core/audio/fake_speech_transcriber.dart';
 import 'package:ava/core/audio/fake_tts_capability_service.dart';
 import 'package:ava/core/audio/stt_model.dart';
 import 'package:ava/core/setup/artifact_manifest.dart' show TargetOs;
+import 'package:ava/core/platform/global_hotkey_hook_fake.dart';
+import 'package:ava/core/platform/hold_key.dart';
 import 'package:ava/core/setup/dependency.dart';
+import 'package:ava/domain/listen_mode.dart';
 import 'package:ava/domain/entities/tts_voice.dart';
 import 'package:ava/presentation/providers/audio_providers.dart';
 import 'package:ava/presentation/providers/dependency_install_provider.dart';
@@ -11,7 +14,9 @@ import 'package:ava/presentation/providers/listening_providers.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
 import 'package:ava/presentation/screens/tactical/voice_settings_view.dart';
 import 'package:ava/presentation/widgets/ava_slider.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_harness.dart';
@@ -28,6 +33,7 @@ void main() {
     FakeMicrophoneService? mic,
     FakeSpeechTranscriber? stt,
     FakeTtsCapabilityService? tts,
+    FakeGlobalHotkeyHook? hook,
     FakeDependencyInstaller? installer,
     FakeDependencyProbe? probe,
     bool fineTune = true,
@@ -43,6 +49,7 @@ void main() {
           ...voiceEdges(
               mic: mic,
               stt: stt,
+              hook: hook,
               tts: tts ?? FakeTtsCapabilityService(kokoroModel: true)),
           // Nothing touches the real disk or network: by default every download
           // counts as installed (no buttons), unless a test says otherwise.
@@ -140,7 +147,7 @@ void main() {
       (tester) async {
     final app = await open(tester);
     final row = find.ancestor(
-        of: find.text('Continuous listening'), matching: find.byType(SwitchListTile));
+        of: find.text('Listening'), matching: find.byType(SwitchListTile));
 
     await tester.tap(row);
     await tester.pumpAndSettle();
@@ -151,6 +158,146 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
     expect(app.container.read(continuousListeningProvider), isFalse);
+  });
+
+  group('push to talk', () {
+    const on = {'audio.input.continuousListening': true};
+    const ptt = {...on, 'audio.input.listenMode': 'pushToTalk'};
+
+    testWidgets('the tiles show only while listening, and the pick is kept',
+        (tester) async {
+      final app = await open(tester);
+      expect(find.text('Push to talk'), findsNothing);
+      await tester.tap(find.text('Listening'));
+      await tester.pumpAndSettle();
+      expect(find.text('Always on'), findsOneWidget);
+      expect(find.text('Hold to talk'), findsNothing);
+
+      await tester.tap(find.text('Push to talk'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hold to talk'), findsOneWidget);
+      expect(find.text('.'), findsOneWidget);
+      expect((await tester.runAsync(app.reopenSettings))!.listenMode, 'pushToTalk');
+    });
+
+    testWidgets('talking over replies is for always on', (tester) async {
+      final app = await open(tester, prefs: on);
+      final row = find.text('Talk over replies');
+      final had = row.evaluate().isNotEmpty; // Windows only
+      await tester.tap(find.text('Push to talk'));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+      await app.container.read(listenModeProvider.notifier).set(ListenMode.alwaysOn);
+      await tester.pumpAndSettle();
+      expect(row.evaluate().isNotEmpty, had);
+    });
+
+    Finder change() => find.text('CHANGE').first;
+
+    testWidgets('CHANGE takes the next key, and warns when the game uses it',
+        (tester) async {
+      final app = await open(tester, prefs: ptt);
+      expect(find.textContaining('keybindings use this key'), findsNothing);
+      await tester.tap(change());
+      await tester.pumpAndSettle();
+      expect(find.text('Press the key you want'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await tester.pumpAndSettle();
+      expect(app.container.read(talkKeyProvider), HoldKey(token: 'n', label: 'N'));
+      expect(app.container.read(choosingTalkKeyProvider), isFalse);
+      expect(find.textContaining('Toggle landing gear'), findsOneWidget);
+    });
+
+    testWidgets('a mouse side button works; a click does not count',
+        (tester) async {
+      final app = await open(tester, prefs: ptt);
+      await tester.tap(change());
+      await tester.pumpAndSettle();
+      final at = tester.getCenter(find.text('Press the key you want'));
+      await tester.tapAt(at);
+      await tester.pumpAndSettle();
+      expect(app.container.read(choosingTalkKeyProvider), isTrue);
+      await tester.tapAt(at, buttons: kBackMouseButton, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(app.container.read(talkKeyProvider).token, 'mouse4');
+      expect(find.text('Mouse 4'), findsOneWidget);
+    });
+
+    testWidgets('Esc and CANCEL keep the key', (tester) async {
+      final app = await open(tester, prefs: ptt);
+      await tester.tap(change());
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Hold to talk'), findsOneWidget);
+      await tester.tap(change());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('CANCEL'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hold to talk'), findsOneWidget);
+      expect(app.container.read(talkKeyProvider), HoldKey.period);
+    });
+
+    testWidgets('AltGr is AltGr, not the Ctrl Windows sends before it',
+        (tester) async {
+      final app = await open(tester, prefs: ptt);
+      await tester.tap(change());
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altRight);
+      await tester.pumpAndSettle();
+      expect(app.container.read(talkKeyProvider).token, 'ralt');
+
+      await tester.tap(change());
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(app.container.read(talkKeyProvider).label, 'Left Ctrl');
+    });
+
+    testWidgets('closing the settings while choosing lets go', (tester) async {
+      final app = await open(tester, prefs: ptt);
+      await tester.tap(change());
+      await tester.pumpAndSettle();
+      await app.container.read(continuousListeningProvider.notifier).set(false);
+      await tester.pumpAndSettle();
+      expect(find.text('CANCEL'), findsNothing);
+      expect(app.container.read(choosingTalkKeyProvider), isFalse);
+    });
+
+    testWidgets('the card follows the key, but not while typing in A.V.A',
+        (tester) async {
+      final hook = FakeGlobalHotkeyHook();
+      final app = await open(tester, prefs: ptt, hook: hook);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      hook.simulate(down: true);
+      await tester.pump();
+      expect(find.text('Let go when you finish'), findsOneWidget);
+      hook.simulate(down: false);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Hold to talk'), findsOneWidget);
+
+      final context = tester.element(find.byType(VoiceSettingsView));
+      showDialog<void>(
+          context: context,
+          builder: (_) => const Dialog(child: TextField(autofocus: true)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      hook.simulate(down: true);
+      expect(app.container.read(talkHeldProvider), isFalse);
+      hook.simulate(down: false);
+
+      // The field keeps its focus while the game is in front: that counts.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      hook.simulate(down: true);
+      expect(app.container.read(talkHeldProvider), isTrue);
+      hook.simulate(down: false);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 300));
+    });
   });
 
   testWidgets('listening with no speech engine installed explains why it is off',

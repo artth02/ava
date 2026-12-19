@@ -14,6 +14,7 @@ import '../../providers/game_data_providers.dart';
 import '../../providers/lore_providers.dart' show corpusUpdateProvider, loreEnabledProvider;
 import '../../providers/profile_providers.dart' show profileHistoryProvider;
 import '../../theme/ava_theme.dart';
+import '../../widgets/key_cap.dart';
 import 'ask_field.dart' show pendingPromptText;
 import 'details_dialog.dart';
 
@@ -710,7 +711,7 @@ class _Chord extends StatelessWidget {
                   style: TextStyle(
                       color: AvaTheme.textDim, fontSize: big ? 16 : 12)),
             ),
-          _KeyCap(label: labels[i], big: big, color: color),
+          KeyCap(label: labels[i], big: big, color: color),
         ],
         if (keybindIsHold(bind))
           Padding(
@@ -722,44 +723,6 @@ class _Chord extends StatelessWidget {
                     letterSpacing: 1.5)),
           ),
       ],
-    );
-  }
-}
-
-class _KeyCap extends StatelessWidget {
-  const _KeyCap({required this.label, required this.big, required this.color});
-
-  final String label;
-  final bool big;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(minWidth: big ? 42 : 30),
-      padding:
-          EdgeInsets.symmetric(horizontal: big ? 14 : 8, vertical: big ? 6 : 4),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(big ? 9 : 7),
-        border: Border.all(color: color.withValues(alpha: 0.55)),
-        // A solid offset shadow reads as the keycap's thickness.
-        boxShadow: [
-          BoxShadow(
-              color: color.withValues(alpha: 0.35),
-              offset: Offset(0, big ? 3 : 2)),
-        ],
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: big ? 20 : 13,
-          fontWeight: FontWeight.w700,
-          height: 1.1,
-        ),
-      ),
     );
   }
 }
