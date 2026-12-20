@@ -544,5 +544,7 @@ Neither source reports them.
    *(built 2026-12-20; reads the current armor from the real log, not yet
    watched live. Injuries, low fuel and the ship from the log are not done)*
    off shows on screen.
-4. Spoken questions about it (stage 3).
+4. Spoken questions about it (stage 3). *Built 2026-12-20, not yet tried by
+   voice. Spoken ones need the call word. The live place and ship do not yet
+   feed lore answers ("closest iron"), and credits are not answered.*
 5. Spoken warnings (9.3).

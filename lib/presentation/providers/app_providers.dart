@@ -8,6 +8,9 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/ml/text_embedder.dart';
+import '../../game/domain/telemetry/game_telemetry.dart';
+import '../../game/domain/telemetry/live_questions.dart';
+import '../../game/domain/telemetry/telemetry_link.dart';
 import '../../game/core/actionmaps_locator.dart';
 import '../../game/core/keymap_watcher.dart';
 import '../../core/logging/console_log.dart';
@@ -64,7 +67,10 @@ import 'ava_state_provider.dart';
 import 'chat_providers.dart';
 import 'corpus_update_providers.dart';
 import 'game_data_providers.dart';
+import 'last_ship_provider.dart';
 import 'lore_providers.dart';
+import 'telemetry_providers.dart';
+import 'wearing_providers.dart';
 import 'profile_providers.dart';
 import 'voice_providers.dart';
 
@@ -607,6 +613,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       await _run(text, _typedTrace(), via: ChatInput.typed);
       return;
     }
+    if (_handleLive(text)) return;
     // Typed text never needs a call word, a profile statement included.
     if (await _handleProfile(text, await _resolve(text), via: ChatInput.typed)) return;
     if (isHelpQuestion(text)) {
@@ -692,6 +699,8 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final questionShaped =
         asksForInfo(command, hits) || (loreHits != null && _pointsBack(command, hits, session));
     final lore = (hits: loreHits, trace: loreTrace);
+
+    if (_handleLive(command)) return false;
 
     // The pilot's own progress comes first: "I bought a Gladius" is neither
     // a command nor an answer to a pending ask, and "what's on my Gladius?"
@@ -1058,6 +1067,40 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     if (!ref.read(loreEnabledProvider)) return null;
     final repo = await ref.read(loreRepositoryProvider.future);
     return repo?.resolveEntities(text);
+  }
+
+  /// A question about right now, answered from the running game. False when it
+  /// isn't one, or "Live data" is off (the question then goes on as before).
+  bool _handleLive(String text) {
+    final topic = liveTopicOf(text);
+    if (topic == null || !ref.read(telemetryEnabledProvider)) return false;
+    final connection = ref.read(telemetryProvider).value;
+    final live = connection?.state;
+    // Armor comes from the log, so it needs no connection.
+    final worn = ref.read(wearingProvider).value;
+    final last = ref.read(lastShipProvider);
+    final known = (topic == LiveTopic.wearing && worn != null) || (last != null && asksAboutShip(topic));
+    final answer = live == null && !known
+        ? switch (connection?.status) {
+            TelemetryStatus.passphraseNeeded => 'I need the game\'s passphrase first. Add it under Live data.',
+            TelemetryStatus.passphraseRefused => 'The game refused the passphrase. Copy it again under Live data.',
+            TelemetryStatus.gameNotRunning => "Star Citizen isn't running.",
+            TelemetryStatus.notOffered => "The game isn't answering. Check that Game Telemetry is on.",
+            _ => "I'm still connecting to the game. Ask me again in a moment.",
+          }
+        : answerLive(topic, live ?? const LiveState(),
+            lastShip: last?.ship,
+            lastSeen: last == null ? Duration.zero : DateTime.now().difference(last.at),
+            worn: {
+            for (final MapEntry(:key, :value) in (worn?.pieces ?? const {}).entries) key: value?.name,
+          });
+    // The value is never logged.
+    ref.read(consoleLogProvider).info('Answered from live data: ${topic.name}');
+    final told = ProfileAnswer(answer);
+    _chat(told);
+    _sayAnswer(told);
+    state = AsyncData(ProfileReplied(answer));
+    return true;
   }
 
   /// A statement about the pilot's own progress is learned, a question about

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../presentation/providers/last_ship_provider.dart';
 import '../../../../presentation/providers/live_warnings_provider.dart';
 import '../../../../presentation/providers/telemetry_providers.dart';
 import '../../../../presentation/providers/wearing_providers.dart';
@@ -31,8 +32,11 @@ class LiveView extends ConsumerWidget {
       return _Offline(text: _offlineText(l10n, connection?.status));
     }
 
+    final last = state.ship == null ? ref.watch(lastShipProvider) : null;
+
     final cards = <Widget>[
       if (state.ship case final ship?) _shipCard(l10n, ship),
+      if (last != null) Opacity(opacity: 0.55, child: _lastShipCard(l10n, last)),
       if (state.place case final place?) _placeCard(l10n, place),
       if (state.pilot case final pilot?) _pilotCard(l10n, pilot),
       if (wearing != null) _wearingCard(l10n, wearing),
@@ -230,7 +234,13 @@ class _Line extends StatelessWidget {
 
 Widget _card(String label, List<Widget> lines) => SettingsCard(label: label, gap: 7, children: lines);
 
-Widget _shipCard(AppL10n l10n, LiveShip ship) => _card(l10n.liveShip, [
+Widget _lastShipCard(AppL10n l10n, LastShip last) {
+  final minutes = DateTime.now().difference(last.at).inMinutes;
+  return _shipCard(l10n, last.ship,
+      label: minutes == 0 ? l10n.liveLastShipNow(last.ship.name) : l10n.liveLastShip(last.ship.name, minutes));
+}
+
+Widget _shipCard(AppL10n l10n, LiveShip ship, {String? label}) => _card(label ?? l10n.liveShip, [
       _Line.percent(l10n.liveHull, ship.hull),
       if (ship.poweredOff)
         Text(l10n.livePoweredOffHint, style: TextStyle(color: AvaTheme.textDim, fontSize: 13))

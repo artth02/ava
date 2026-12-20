@@ -8,6 +8,7 @@ import '../../../game/presentation/screens/live/live_view.dart';
 import '../../../game/presentation/screens/loadout/loadout_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/chat_providers.dart';
+import '../../providers/live_link_provider.dart';
 import '../../widgets/ava_state_logo.dart';
 import '../../widgets/smooth_scroll.dart';
 import 'ask_field.dart';
@@ -28,6 +29,7 @@ class TacticalPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(liveLinkProvider);
     final section = ref.watch(homeSectionProvider);
     // The section runs on under the dock, which shows it through, blurred;
     // the Assistant's ask field stays clear of it.

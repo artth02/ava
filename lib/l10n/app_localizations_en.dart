@@ -783,6 +783,16 @@ class AppL10nEn extends AppL10n {
   String get liveShip => 'Ship';
 
   @override
+  String liveLastShip(String name, int minutes) {
+    return '$name · seen $minutes min ago';
+  }
+
+  @override
+  String liveLastShipNow(String name) {
+    return '$name · seen just now';
+  }
+
+  @override
   String get liveHull => 'Hull';
 
   @override

@@ -1205,7 +1205,12 @@ never after a refused passphrase. `GrpcGameTelemetry` calls `TelemetryStream`
 only: nothing in the app can trigger a game action. Worn armor isn't in the
 service: the **Wearing** card reads it from `Game.log` (`WornGearReader`,
 `watchWornGear`, `wearingProvider`; same switch), keeping only the matched
-facts. A variant the database lacks is named and rated as its base piece and
+facts. Spoken or typed questions about right now (`liveTopicOf`/`answerLive`,
+`live_questions.dart`: anchored on the pilot, their ship or "here", so data
+questions stay with lore) are answered before the profile and lore; spoken ones
+need the call word. The ship last been in (`lastShipProvider`, memory only)
+answers for it from outside, with its age, and shows dimmed on Live; and `liveLinkProvider` (watched by the main panel) keeps
+the connection open for them. A variant the database lacks is named and rated as its base piece and
 marked "new variant". **CIG's terms require
 their licence and notices with every copy** (`lib/game/data/telemetry/proto/`):
 not yet shown by the app or installer, so that comes before a release. Plan:

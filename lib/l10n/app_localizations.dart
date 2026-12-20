@@ -1443,6 +1443,18 @@ abstract class AppL10n {
   /// **'Ship'**
   String get liveShip;
 
+  /// No description provided for @liveLastShip.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · seen {minutes} min ago'**
+  String liveLastShip(String name, int minutes);
+
+  /// No description provided for @liveLastShipNow.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · seen just now'**
+  String liveLastShipNow(String name);
+
   /// No description provided for @liveHull.
   ///
   /// In en, this message translates to:
