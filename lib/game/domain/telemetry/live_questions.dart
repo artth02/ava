@@ -152,7 +152,10 @@ String answerLive(
 }) {
   if (state.ship == null && lastShip != null && asksAboutShip(topic)) {
     // No warnings: an old "incoming fire" would only mislead.
-    return 'Last seen ${_age(lastSeen)}. ${answerLive(topic, LiveState(ship: lastShip))}';
+    final answer = answerLive(topic, LiveState(ship: lastShip));
+    // A tank holds what it held while the pilot is out, so fuel is said as if
+    // seated; the rest says how old it is.
+    return topic == LiveTopic.fuel ? answer : 'Last seen ${_age(lastSeen)}. $answer';
   }
   final ship = state.ship;
   final pilot = state.pilot;

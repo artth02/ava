@@ -124,7 +124,11 @@ void main() {
   test('answers for the ship last been in, and says how old that is', () {
     expect(
       answerLive(LiveTopic.fuel, const LiveState(), lastShip: _ship, lastSeen: const Duration(minutes: 12)),
-      'Last seen 12 minutes ago. Hydrogen is at 62%, quantum at 40%.',
+      'Hydrogen is at 62%, quantum at 40%.',
+    );
+    expect(
+      answerLive(LiveTopic.shields, const LiveState(), lastShip: _ship, lastSeen: const Duration(minutes: 12)),
+      'Last seen 12 minutes ago. Shields are at 80%.',
     );
     expect(answerLive(LiveTopic.trip, const LiveState(), lastShip: _ship), 'No quantum destination is set.');
   });

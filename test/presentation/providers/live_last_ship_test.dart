@@ -57,6 +57,6 @@ void main() {
 
     await runner.ask('how much fuel do I have?');
 
-    expect(container.read(chatLogProvider).whereType<ProfileAnswer>().single.text, contains('Last seen'));
+    expect(container.read(chatLogProvider).whereType<ProfileAnswer>().single.text, 'Hydrogen is at 87%, quantum at 96%.');
   });
 }
