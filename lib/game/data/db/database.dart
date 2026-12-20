@@ -728,6 +728,17 @@ class UniverseDatabase extends _$UniverseDatabase {
           i.id,
       ];
 
+  /// Item id per game class name of [classNames], whatever their letter case
+  /// (the game's log writes some in lower case). Keys are lower case.
+  Future<Map<String, String>> itemIdsByClassName(Iterable<String> classNames) async {
+    final wanted = [for (final c in classNames) c.toLowerCase()];
+    final rows = await (select(gameIds)
+          ..where((t) =>
+              t.entityKind.equals('item') & t.idType.equals('className') & t.value.lower().isIn(wanted)))
+        .get();
+    return {for (final r in rows) r.value.toLowerCase(): r.entityId};
+  }
+
   Future<List<Item>> itemsByIds(Iterable<String> ids) =>
       (select(items)..where((t) => t.id.isIn(ids))).get();
 

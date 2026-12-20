@@ -1209,6 +1209,84 @@ abstract class AppL10n {
   /// **'Live data'**
   String get liveDataLabel;
 
+  /// No description provided for @liveWearing.
+  ///
+  /// In en, this message translates to:
+  /// **'Wearing'**
+  String get liveWearing;
+
+  /// No description provided for @liveUndersuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Undersuit'**
+  String get liveUndersuit;
+
+  /// No description provided for @liveHelmet.
+  ///
+  /// In en, this message translates to:
+  /// **'Helmet'**
+  String get liveHelmet;
+
+  /// No description provided for @liveCore.
+  ///
+  /// In en, this message translates to:
+  /// **'Core'**
+  String get liveCore;
+
+  /// No description provided for @liveArms.
+  ///
+  /// In en, this message translates to:
+  /// **'Arms'**
+  String get liveArms;
+
+  /// No description provided for @liveLegs.
+  ///
+  /// In en, this message translates to:
+  /// **'Legs'**
+  String get liveLegs;
+
+  /// No description provided for @liveBackpack.
+  ///
+  /// In en, this message translates to:
+  /// **'Backpack'**
+  String get liveBackpack;
+
+  /// No description provided for @liveNotWorn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not worn'**
+  String get liveNotWorn;
+
+  /// No description provided for @liveOtherVariant.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (new variant)'**
+  String liveOtherVariant(String name);
+
+  /// No description provided for @liveArmorTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Rated for'**
+  String get liveArmorTemperature;
+
+  /// No description provided for @liveDegrees.
+  ///
+  /// In en, this message translates to:
+  /// **'{min} to {max} °C'**
+  String liveDegrees(int min, int max);
+
+  /// No description provided for @liveArmorRadiation.
+  ///
+  /// In en, this message translates to:
+  /// **'Radiation capacity'**
+  String get liveArmorRadiation;
+
+  /// No description provided for @liveArmorDamage.
+  ///
+  /// In en, this message translates to:
+  /// **'Torso protection'**
+  String get liveArmorDamage;
+
   /// No description provided for @liveSection.
   ///
   /// In en, this message translates to:
@@ -1632,7 +1710,7 @@ abstract class AppL10n {
   /// No description provided for @liveDataSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Your ship and where you are. Read on this PC only, never saved or sent.'**
+  /// **'Your ship and where you are, and your armor from the game\'s log. Read on this PC only, never saved or sent.'**
   String get liveDataSubtitle;
 
   /// No description provided for @liveDataSetup.

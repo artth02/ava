@@ -4,14 +4,19 @@ import 'package:ava/game/presentation/screens/live/live_view.dart';
 import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/providers/live_warnings_provider.dart';
 import 'package:ava/presentation/providers/telemetry_providers.dart';
+import 'package:ava/presentation/providers/wearing_providers.dart';
+import 'package:ava/game/domain/loadout/personal_loadout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  Future<void> pump(WidgetTester tester, Stream<TelemetryConnection> connection) async {
+  Future<void> pump(WidgetTester tester, Stream<TelemetryConnection> connection, [Wearing? wearing]) async {
     await tester.pumpWidget(ProviderScope(
-      overrides: [telemetryProvider.overrideWith((ref) => connection)],
+      overrides: [
+        telemetryProvider.overrideWith((ref) => connection),
+        wearingProvider.overrideWith((ref) async => wearing),
+      ],
       child: const MaterialApp(
         localizationsDelegates: AppL10n.localizationsDelegates,
         supportedLocales: AppL10n.supportedLocales,
@@ -58,6 +63,18 @@ void main() {
     expect(find.text('Power it on to read shields and fuel.'), findsOneWidget);
     expect(find.text('Proximity'), findsOneWidget);
     expect(find.text('Shields'), findsNothing);
+  });
+
+  testWidgets('names what is worn, what was taken off and what is not known', (tester) async {
+    await pump(
+      tester,
+      Stream.value(connected),
+      const Wearing(pieces: {BodySlot.core: WornPiece('Palatino Core', otherVariant: true), BodySlot.helmet: null}),
+    );
+
+    expect(find.text('Palatino Core (new variant)'), findsOneWidget);
+    expect(find.text('Not worn'), findsOneWidget);
+    expect(find.text('Undersuit'), findsOneWidget);
   });
 
   testWidgets('says why there is nothing to show', (tester) async {

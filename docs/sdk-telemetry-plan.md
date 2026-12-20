@@ -481,7 +481,8 @@ code, not an LLM. Each warning has its own switch, hysteresis and a cooldown.
   new one's attach. Putting on writes a placeholder first
   (`Inventory_LocalAttach_Item`, `Status[local]`): read only
   `Status[persistent]`. Dropping a piece or dying: not tried.
-- Whether attach lines are only the pilot's own, or other players' too.
+- Attach and store lines name the player; the login line names the pilot's
+  character, and only those are read. A new undersuit starts the outfit over.
 - Log lines change between patches: an unreadable one means "unknown".
 - Warning **before** landing needs planet climate data, which the database
   doesn't have as far as we know.
@@ -540,6 +541,8 @@ Neither source reports them.
    *Built 2026-12-20, not yet tried on a flight. With five circles the dock's
    open section is now in the middle, two on each side.*
 3. The log reader and the Wearing card (9.6 A). *Done when* taking the helmet
+   *(built 2026-12-20; reads the current armor from the real log, not yet
+   watched live. Injuries, low fuel and the ship from the log are not done)*
    off shows on screen.
 4. Spoken questions about it (stage 3).
 5. Spoken warnings (9.3).

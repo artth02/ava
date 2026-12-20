@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../presentation/providers/live_warnings_provider.dart';
 import '../../../../presentation/providers/telemetry_providers.dart';
+import '../../../../presentation/providers/wearing_providers.dart';
 import '../../../../presentation/theme/ava_theme.dart';
 import '../../../../presentation/widgets/settings_card.dart';
 import '../../../../presentation/widgets/smooth_scroll.dart';
+import '../../../domain/loadout/personal_loadout.dart';
 import '../../../domain/telemetry/game_telemetry.dart';
 import '../../../domain/telemetry/telemetry_link.dart';
 
@@ -23,6 +25,7 @@ class LiveView extends ConsumerWidget {
     final connection = ref.watch(telemetryProvider).value;
     final warnings = ref.watch(liveWarningsProvider);
     final state = connection?.state;
+    final wearing = ref.watch(wearingProvider).value;
 
     if (connection == null || state == null) {
       return _Offline(text: _offlineText(l10n, connection?.status));
@@ -32,6 +35,7 @@ class LiveView extends ConsumerWidget {
       if (state.ship case final ship?) _shipCard(l10n, ship),
       if (state.place case final place?) _placeCard(l10n, place),
       if (state.pilot case final pilot?) _pilotCard(l10n, pilot),
+      if (wearing != null) _wearingCard(l10n, wearing),
       _tripCard(l10n, state),
     ];
 
@@ -273,6 +277,35 @@ Widget _pilotCard(AppL10n l10n, LivePilot pilot) => _card(l10n.liveYou, [
         },
       ),
     ]);
+
+Widget _wearingCard(AppL10n l10n, Wearing wearing) {
+  final stats = wearing.stats;
+  final temperature = stats?.temperature;
+  final core = stats?.protection[BodyArea.torso];
+  return _card(l10n.liveWearing, [
+    for (final slot in BodySlot.values)
+      _Line(
+        switch (slot) {
+          BodySlot.undersuit => l10n.liveUndersuit,
+          BodySlot.helmet => l10n.liveHelmet,
+          BodySlot.core => l10n.liveCore,
+          BodySlot.arms => l10n.liveArms,
+          BodySlot.legs => l10n.liveLegs,
+          BodySlot.backpack => l10n.liveBackpack,
+        },
+        !wearing.pieces.containsKey(slot)
+            ? null
+            : switch (wearing.pieces[slot]) {
+                null => l10n.liveNotWorn,
+                final piece => piece.otherVariant ? l10n.liveOtherVariant(piece.name) : piece.name,
+              },
+      ),
+    _Line(l10n.liveArmorTemperature,
+        temperature == null ? null : l10n.liveDegrees(temperature.min.round(), temperature.max.round())),
+    _Line(l10n.liveArmorRadiation, stats?.radiation?.capacity.round().toString()),
+    _Line(l10n.liveArmorDamage, core == null ? null : '${core.damage.round()}%'),
+  ]);
+}
 
 Widget _tripCard(AppL10n l10n, LiveState state) {
   final ship = state.ship;

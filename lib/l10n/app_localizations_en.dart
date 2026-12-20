@@ -661,6 +661,49 @@ class AppL10nEn extends AppL10n {
   String get liveDataLabel => 'Live data';
 
   @override
+  String get liveWearing => 'Wearing';
+
+  @override
+  String get liveUndersuit => 'Undersuit';
+
+  @override
+  String get liveHelmet => 'Helmet';
+
+  @override
+  String get liveCore => 'Core';
+
+  @override
+  String get liveArms => 'Arms';
+
+  @override
+  String get liveLegs => 'Legs';
+
+  @override
+  String get liveBackpack => 'Backpack';
+
+  @override
+  String get liveNotWorn => 'Not worn';
+
+  @override
+  String liveOtherVariant(String name) {
+    return '$name (new variant)';
+  }
+
+  @override
+  String get liveArmorTemperature => 'Rated for';
+
+  @override
+  String liveDegrees(int min, int max) {
+    return '$min to $max °C';
+  }
+
+  @override
+  String get liveArmorRadiation => 'Radiation capacity';
+
+  @override
+  String get liveArmorDamage => 'Torso protection';
+
+  @override
   String get liveSection => 'Live';
 
   @override
@@ -877,7 +920,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get liveDataSubtitle =>
-      'Your ship and where you are. Read on this PC only, never saved or sent.';
+      'Your ship and where you are, and your armor from the game\'s log. Read on this PC only, never saved or sent.';
 
   @override
   String get liveDataSetup =>

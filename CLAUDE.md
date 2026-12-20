@@ -1202,7 +1202,11 @@ contract, warnings held `kWarningHold`; or the settings page), the switch is on
 and the game runs; `keepConnected`
 (`lib/game/domain/telemetry/telemetry_link.dart`) retries with 1-30 s backoff,
 never after a refused passphrase. `GrpcGameTelemetry` calls `TelemetryStream`
-only: nothing in the app can trigger a game action. **CIG's terms require
+only: nothing in the app can trigger a game action. Worn armor isn't in the
+service: the **Wearing** card reads it from `Game.log` (`WornGearReader`,
+`watchWornGear`, `wearingProvider`; same switch), keeping only the matched
+facts. A variant the database lacks is named and rated as its base piece and
+marked "new variant". **CIG's terms require
 their licence and notices with every copy** (`lib/game/data/telemetry/proto/`):
 not yet shown by the app or installer, so that comes before a release. Plan:
 `docs/sdk-telemetry-plan.md`.
