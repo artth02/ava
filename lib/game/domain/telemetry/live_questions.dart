@@ -27,6 +27,9 @@ enum LiveTopic {
 const _my = r'(?:my|our|the)';
 const _have = r'(?:do i have|have i got|do we have|have we got|is left|left)';
 
+const _outfitWord = r'(?:armou?r(?: set)?|gear|set|loadout|outfit|kit|equipment)';
+const _worn = r'(?:wearing|using|equipp?ed(?: with)?)';
+
 /// In the order tried: the narrower first.
 final Map<LiveTopic, RegExp> _topics = {
   LiveTopic.fuel: RegExp('^(?:how much (?:(?:hydrogen|quantum) )?fuel (?:$_have)'
@@ -40,8 +43,8 @@ final Map<LiveTopic, RegExp> _topics = {
   LiveTopic.doors: RegExp('^are $_my doors (?:open|closed|shut|locked)'),
   LiveTopic.ship: RegExp('^(?:(?:how is|hows) $_my ship|(?:what is|whats) $_my ship status'
       '|ship status|status report)'),
-  LiveTopic.wearing: RegExp(r'^(?:what (?:(?:armor|armour|gear) )?(?:am i wearing|do i have on)(?: right now| now)?$'
-      r'|what (?:am i|have i got) (?:wearing|on)$)'),
+  LiveTopic.wearing: RegExp('^(?:what (?:$_outfitWord )?(?:am i $_worn|do i have (?:on|equipped)|have i got on)'
+      '|(?:what is|whats|what are) my (?:current )?$_outfitWord)(?: right now| now)?\$'),
   LiveTopic.air: RegExp(r'^(?:is (?:the air|it) breathable(?: here| out here| outside)?$'
       r'|can i breathe(?: here| out here| outside)?$|is there (?:any )?(?:air|oxygen) (?:here|out here|outside)$'
       r'|can i (?:take off|remove) my helmet|can i take my helmet off|is the air breathable (?:here|outside))'),
@@ -69,8 +72,7 @@ LiveTopic? liveTopicOf(String text) {
       .replaceFirst(_wrapper, '')
       .replaceFirst(RegExp(r' please$'), '')
       // "What I am wearing?" asks what "what am I wearing?" does.
-      .replaceFirstMapped(RegExp(r'^what (armor |armour |gear )?(?:i am|im) wearing'),
-          (m) => 'what ${m[1] ?? ''}am i wearing')
+      .replaceFirstMapped(RegExp('^what ($_outfitWord )?(?:i am|im) (?=$_worn)'), (m) => 'what ${m[1] ?? ''}am i ')
       .replaceFirst(RegExp(r'^where (?:i am|im)(?= now$| right now$|$)'), 'where am i')
       .replaceFirst(RegExp(r'^where we are(?= now$| right now$|$)'), 'where are we')
       .replaceFirstMapped(RegExp(r'^how much ((?:(?!do )[a-z]+ )*?)(?:i|we) have\b'), (m) => 'how much ${m[1]}do i have')
@@ -164,11 +166,12 @@ String answerLive(
 
   switch (topic) {
     case LiveTopic.fuel:
-      return powered(
-          'fuel',
-          (s) => s.hydrogen == null
-              ? null
-              : 'Hydrogen is at ${s.hydrogen}%${s.quantumFuel == null ? '' : ', quantum at ${s.quantumFuel}%'}.');
+      // A tank keeps what it held when the ship is switched off.
+      if (ship != null && ship.hydrogen != null) {
+        return 'Hydrogen is at ${ship.hydrogen}%'
+            '${ship.quantumFuel == null ? '' : ', quantum at ${ship.quantumFuel}%'}.';
+      }
+      return powered('fuel', (_) => null);
     case LiveTopic.shields:
       return powered('shields', (s) => s.shields == null ? null : 'Shields are at ${s.shields}%.');
     case LiveTopic.hull:
@@ -253,3 +256,38 @@ String answerLive(
       return '${contract.title}${contract.objective == null ? '' : ': ${contract.objective}'}.';
   }
 }
+
+/// Ways of asking each topic, for matching by meaning (`LiveTopicMatcher`).
+const Map<LiveTopic, List<String>> kLivePhrases = {
+  LiveTopic.ship: ['how is my ship', 'what state is my ship in', 'give me a status report on my ship', 'is my ship ok'],
+  LiveTopic.fuel: ['how much fuel do i have', 'what is my fuel level', 'am i running low on fuel', 'how is my tank'],
+  LiveTopic.shields: ['how are my shields', 'what is my shield strength', 'are my shields holding'],
+  LiveTopic.hull: ['how is my hull', 'is my ship damaged', 'how badly are we hit'],
+  LiveTopic.gear: ['is my landing gear down', 'are the landing skids out'],
+  LiveTopic.doors: ['are my doors open', 'did i leave the ship unlocked'],
+  LiveTopic.where: ['where am i', 'what is this place', 'which planet am i on'],
+  LiveTopic.air: ['is the air breathable here', 'can i take my helmet off', 'can i breathe here'],
+  LiveTopic.conditions: ['what are the conditions here', 'how cold is it outside', 'what is the gravity here'],
+  LiveTopic.wearing: ['what am i wearing', 'what armor do i have on', 'what is my loadout', 'what suit am i in'],
+  LiveTopic.vitals: ['how is my health', 'am i hurt', 'how much oxygen do i have', 'am i hungry'],
+  LiveTopic.trip: ['where are we heading', 'how long until we arrive', 'what is our destination'],
+  LiveTopic.contract: ['what is my objective', 'what am i supposed to do', 'what is my current mission'],
+};
+
+/// Close in wording, but about the game's data or the pilot's records.
+const List<String> kNotLivePhrases = [
+  'what ships do i own',
+  'how much cargo do i have',
+  'what is on my gladius',
+  'where can i sell my cargo',
+  'where can i buy fuel',
+  'what armor should i buy',
+  'what is the best loadout for me',
+  'what blueprints do i have',
+  'how much money is my gear worth',
+  'where can i mine iron',
+  'what is the closest station to me',
+  'how are you',
+  'can you hear me',
+  'what can i ask you',
+];

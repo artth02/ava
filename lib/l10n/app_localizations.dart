@@ -1713,6 +1713,90 @@ abstract class AppL10n {
   /// **'{minutes} min'**
   String liveMinutes(int minutes);
 
+  /// No description provided for @livePillQuantum.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum travel'**
+  String get livePillQuantum;
+
+  /// No description provided for @livePillInShip.
+  ///
+  /// In en, this message translates to:
+  /// **'In ship'**
+  String get livePillInShip;
+
+  /// No description provided for @liveOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside'**
+  String get liveOutside;
+
+  /// No description provided for @liveShieldsOffQuantum.
+  ///
+  /// In en, this message translates to:
+  /// **'Shields off in quantum'**
+  String get liveShieldsOffQuantum;
+
+  /// No description provided for @liveAlertNoAir.
+  ///
+  /// In en, this message translates to:
+  /// **'No breathable air'**
+  String get liveAlertNoAir;
+
+  /// No description provided for @liveAlertCold.
+  ///
+  /// In en, this message translates to:
+  /// **'Colder than your suit\'s rating'**
+  String get liveAlertCold;
+
+  /// No description provided for @liveAlertHot.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotter than your suit\'s rating'**
+  String get liveAlertHot;
+
+  /// No description provided for @liveAlertOxygen.
+  ///
+  /// In en, this message translates to:
+  /// **'Oxygen low'**
+  String get liveAlertOxygen;
+
+  /// No description provided for @liveAlertHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Health low'**
+  String get liveAlertHealth;
+
+  /// No description provided for @liveAlertRefuel.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuel before you leave'**
+  String get liveAlertRefuel;
+
+  /// No description provided for @liveSuitRated.
+  ///
+  /// In en, this message translates to:
+  /// **'Suit rated {min} to {max} °C'**
+  String liveSuitRated(int min, int max);
+
+  /// No description provided for @liveFaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Faces {faces}'**
+  String liveFaces(String faces);
+
+  /// No description provided for @liveWeaponsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Weapons {ready} of {total} ready'**
+  String liveWeaponsSub(int ready, int total);
+
+  /// No description provided for @liveAllReadings.
+  ///
+  /// In en, this message translates to:
+  /// **'All readings'**
+  String get liveAllReadings;
+
   /// No description provided for @liveDataTitle.
   ///
   /// In en, this message translates to:

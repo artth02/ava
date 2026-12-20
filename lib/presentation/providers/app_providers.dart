@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/ml/text_embedder.dart';
 import '../../game/domain/telemetry/game_telemetry.dart';
+import '../../game/data/intent/live_topic_matcher.dart';
 import '../../game/domain/telemetry/live_questions.dart';
 import '../../game/domain/telemetry/telemetry_link.dart';
 import '../../game/core/actionmaps_locator.dart';
@@ -68,6 +69,7 @@ import 'chat_providers.dart';
 import 'corpus_update_providers.dart';
 import 'game_data_providers.dart';
 import 'last_ship_provider.dart';
+import 'live_matcher_provider.dart';
 import 'lore_providers.dart';
 import 'telemetry_providers.dart';
 import 'wearing_providers.dart';
@@ -613,7 +615,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       await _run(text, _typedTrace(), via: ChatInput.typed);
       return;
     }
-    if (_handleLive(text)) return;
+    if (await _handleLive(text)) return;
     // Typed text never needs a call word, a profile statement included.
     if (await _handleProfile(text, await _resolve(text), via: ChatInput.typed)) return;
     if (isHelpQuestion(text)) {
@@ -700,7 +702,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
         asksForInfo(command, hits) || (loreHits != null && _pointsBack(command, hits, session));
     final lore = (hits: loreHits, trace: loreTrace);
 
-    if (_handleLive(command)) return false;
+    if (await _handleLive(command)) return false;
 
     // The pilot's own progress comes first: "I bought a Gladius" is neither
     // a command nor an answer to a pending ask, and "what's on my Gladius?"
@@ -1071,9 +1073,10 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
 
   /// A question about right now, answered from the running game. False when it
   /// isn't one, or "Live data" is off (the question then goes on as before).
-  bool _handleLive(String text) {
-    final topic = liveTopicOf(text);
-    if (topic == null || !ref.read(telemetryEnabledProvider)) return false;
+  Future<bool> _handleLive(String text) async {
+    if (!ref.read(telemetryEnabledProvider)) return false;
+    final topic = liveTopicOf(text) ?? await _liveTopicByMeaning(text);
+    if (topic == null) return false;
     final connection = ref.read(telemetryProvider).value;
     final live = connection?.state;
     // Armor comes from the log, so it needs no connection.
@@ -1101,6 +1104,16 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     _sayAnswer(told);
     state = AsyncData(ProfileReplied(answer));
     return true;
+  }
+
+  /// Wording the patterns don't know, matched by meaning. A question naming a
+  /// ship or a place is about the game's data, not about right now.
+  Future<LiveTopic?> _liveTopicByMeaning(String text) async {
+    final matcher = ref.read(liveTopicMatcherProvider).value;
+    if (matcher == null || !LiveTopicMatcher.mayBeLive(text)) return null;
+    final hits = await _resolve(text) ?? const <EntityHit>[];
+    if (hits.any((h) => h.ref.kind == EntityKind.ship || h.ref.kind == EntityKind.location)) return null;
+    return matcher.match(text);
   }
 
   /// A statement about the pilot's own progress is learned, a question about

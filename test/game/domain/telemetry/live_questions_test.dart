@@ -91,6 +91,22 @@ void main() {
     expect(liveTopicOf('where I am going to buy a Gladius'), isNull);
   });
 
+  test('knows the other ways of asking what is worn', () {
+    for (final said in [
+      'What am I using?',
+      'What am I equiped?',
+      "what's my set?",
+      'what am I equipped with',
+      'what do I have equipped',
+      "what's my armor set",
+      'what gear I am using',
+    ]) {
+      expect(liveTopicOf(said), LiveTopic.wearing, reason: said);
+    }
+    expect(liveTopicOf('what am I using to mine'), isNull);
+    expect(liveTopicOf("what's my gear worth"), isNull);
+  });
+
   test('names the pieces of one set together', () {
     expect(
       answerLive(LiveTopic.wearing, const LiveState(), worn: {
@@ -111,6 +127,32 @@ void main() {
       'Last seen 12 minutes ago. Hydrogen is at 62%, quantum at 40%.',
     );
     expect(answerLive(LiveTopic.trip, const LiveState(), lastShip: _ship), 'No quantum destination is set.');
+  });
+
+  test('gives the same fuel answer with the ship switched off', () {
+    const off = (
+      name: 'C8R Pisces',
+      className: 'ANVL_C8R_Pisces',
+      poweredOff: true,
+      landed: true,
+      gear: null,
+      doorsOpen: null,
+      doorsLocked: null,
+      lightsOn: false,
+      hull: 100,
+      shields: null,
+      shieldFaces: null,
+      hydrogen: 84,
+      quantumFuel: 96,
+      weaponsReady: null,
+      weapons: null,
+      flares: null,
+      noise: null,
+      quantum: null,
+      destination: null,
+      secondsToArrival: null,
+    );
+    expect(answerLive(LiveTopic.fuel, const LiveState(ship: off)), 'Hydrogen is at 84%, quantum at 96%.');
   });
 
   test('says what it cannot see rather than a zero', () {

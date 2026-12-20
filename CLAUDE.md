@@ -1197,9 +1197,15 @@ Configuration dialog → **Live data** (1.109.0): off by default; the pilot
 pastes the game's passphrase, stored with Windows data protection
 (`SecretProtector`, `lib/core/platform/`), never logged. `telemetryProvider`
 (`telemetry_providers.dart`) connects to `127.0.0.1:2942` only while something
-watches it (the **Live** section, `LiveView`: ship, place, pilot, trip and
-contract, warnings held `kWarningHold`; or the settings page), the switch is on
-and the game runs; `keepConnected`
+watches it (the **Live** section, `LiveView`, or the settings page), the switch
+is on and the game runs. **The section follows the situation** (1.114.0): a
+banner of problems (the game's lamps, held `kWarningHold`, plus `LiveAlert`),
+three big readings picked by `liveFocus`
+(`lib/game/domain/telemetry/live_focus.dart`: quantum travel, flying, landed,
+on foot, outside; a missile or incoming fire overrides them), one quiet line,
+and every card (ship, place, pilot, wearing, trip and contract) under "All
+readings". Those places don't move, amber and red mean trouble only, and the
+limits are ours, in that file; `keepConnected`
 (`lib/game/domain/telemetry/telemetry_link.dart`) retries with 1-30 s backoff,
 never after a refused passphrase. `GrpcGameTelemetry` calls `TelemetryStream`
 only: nothing in the app can trigger a game action. Worn armor isn't in the
@@ -1208,7 +1214,11 @@ service: the **Wearing** card reads it from `Game.log` (`WornGearReader`,
 facts. Spoken or typed questions about right now (`liveTopicOf`/`answerLive`,
 `live_questions.dart`: anchored on the pilot, their ship or "here", so data
 questions stay with lore) are answered before the profile and lore; spoken ones
-need the call word. The ship last been in (`lastShipProvider`, memory only)
+need the call word. Wording the patterns miss is matched by meaning
+(`LiveTopicMatcher`, the intent embedding model; only questions naming the
+pilot, their ship or "here" and no ship or place; cut-offs and a held-out set:
+`tool/bench/live_match_bench.dart`, 10 of 13 heard, 1 of 10 wrongly taken,
+2026-12-20). The ship last been in (`lastShipProvider`, memory only)
 answers for it from outside, with its age, and shows dimmed on Live; and `liveLinkProvider` (watched by the main panel) keeps
 the connection open for them. A variant the database lacks is named and rated as its base piece and
 marked "new variant". **CIG's terms require

@@ -43,6 +43,19 @@ void main() {
     expect((ship.shields, ship.hydrogen), (null, null));
   });
 
+  test('a ship switched off keeps the fuel levels from before', () {
+    final mapper = LiveStateMapper();
+    LiveShip read(VehicleFlightInstruments instruments) =>
+        mapper.map(_ship(VehicleState(flight: VehicleFlight(instruments: instruments)))).ship!;
+
+    read(VehicleFlightInstruments(hydrogenFuel: 0.87, quantumFuel: 0.96));
+    final off = read(VehicleFlightInstruments(hydrogenFuel: 0));
+    expect((off.poweredOff, off.hydrogen, off.quantumFuel), (true, 87, 96));
+
+    final dry = read(VehicleFlightInstruments(hydrogenFuel: 0, quantumFuel: 0.5));
+    expect((dry.poweredOff, dry.hydrogen), (false, 0));
+  });
+
   test('a lit or flashing lamp is a warning, a nominal or off one is not', () {
     final state = _map(_ship(VehicleState(
       annunciators: VehicleAnnunciator(

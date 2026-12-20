@@ -926,6 +926,54 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
+  String get livePillQuantum => 'Quantum travel';
+
+  @override
+  String get livePillInShip => 'In ship';
+
+  @override
+  String get liveOutside => 'Outside';
+
+  @override
+  String get liveShieldsOffQuantum => 'Shields off in quantum';
+
+  @override
+  String get liveAlertNoAir => 'No breathable air';
+
+  @override
+  String get liveAlertCold => 'Colder than your suit\'s rating';
+
+  @override
+  String get liveAlertHot => 'Hotter than your suit\'s rating';
+
+  @override
+  String get liveAlertOxygen => 'Oxygen low';
+
+  @override
+  String get liveAlertHealth => 'Health low';
+
+  @override
+  String get liveAlertRefuel => 'Refuel before you leave';
+
+  @override
+  String liveSuitRated(int min, int max) {
+    return 'Suit rated $min to $max °C';
+  }
+
+  @override
+  String liveFaces(String faces) {
+    return 'Faces $faces';
+  }
+
+  @override
+  String liveWeaponsSub(int ready, int total) {
+    return 'Weapons $ready of $total ready';
+  }
+
+  @override
+  String get liveAllReadings => 'All readings';
+
+  @override
   String get liveDataTitle => 'Read from the running game';
 
   @override

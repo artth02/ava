@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:ava/core/audio/fake_microphone_service.dart';
 import 'package:ava/core/audio/fake_tts_speaker.dart';
 import 'package:ava/core/platform/secret_protector_fake.dart';
 import 'package:ava/data/settings/settings_store.dart';
 import 'package:ava/game/domain/telemetry/game_telemetry.dart';
 import 'package:ava/presentation/providers/app_providers.dart';
 import 'package:ava/presentation/providers/chat_providers.dart';
+import 'package:ava/presentation/providers/audio_providers.dart';
 import 'package:ava/presentation/providers/live_link_provider.dart';
 import 'package:ava/presentation/providers/telemetry_providers.dart';
 import 'package:ava/presentation/providers/voice_providers.dart';
@@ -44,6 +46,8 @@ void main() {
       gameRunningProvider.overrideWith((ref) => Stream.value(true)),
       wearingProvider.overrideWith((ref) async => null),
       ttsSpeakerProvider.overrideWith((ref) => FakeTtsSpeaker()),
+      microphoneServiceProvider.overrideWithValue(FakeMicrophoneService()),
+      textEmbedderProvider.overrideWith((ref) async => null),
     ]);
     addTearDown(container.dispose);
     container.listen(liveLinkProvider, (_, _) {});

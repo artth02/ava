@@ -3,9 +3,11 @@ import 'proto/sc/game/telemetry/v1/api.pb.dart';
 import 'proto/sc/game/telemetry/v1/types.pb.dart';
 
 /// Turns frames into [LiveState]. One per connection: the game sends a
-/// contract's details once per revision, so the last ones are kept.
+/// contract's details once per revision, so the last ones are kept, and so are
+/// a ship's fuel levels, which it stops reporting when the ship is off.
 class LiveStateMapper {
   ContractDetails? _contract;
+  final _fuel = <String, ({int hydrogen, int? quantum})>{};
 
   LiveState map(TelemetryStreamResponse frame) {
     final actor = frame.hasActor() ? frame.actor : null;
@@ -20,9 +22,20 @@ class LiveStateMapper {
   }
 
   LiveShip _ship(VehicleState ship, TelemetryStreamResponse frame) {
-    final off = ship.hasPower() && !ship.power.powerplants;
     final flight = ship.hasFlight() ? ship.flight : null;
-    final instruments = flight != null && flight.hasInstruments() && !off ? flight.instruments : null;
+    final read = flight != null && flight.hasInstruments() ? flight.instruments : null;
+    // A ship switched off sends zero hydrogen and no quantum reading, whatever
+    // its power flags say. A tank really run dry still has the quantum one.
+    final dark = read != null && read.hydrogenFuel == 0 && !read.hasQuantumFuel();
+    final off = dark || (ship.hasPower() && !ship.power.powerplants);
+    final instruments = off ? null : read;
+    if (instruments != null) {
+      _fuel[ship.className] = (
+        hydrogen: _percent(instruments.hydrogenFuel),
+        quantum: instruments.hasQuantumFuel() ? _percent(instruments.quantumFuel) : null,
+      );
+    }
+    final fuel = off || instruments != null ? _fuel[ship.className] : null;
     final shields = ship.hasShields() && !off ? ship.shields : null;
     final weapons = frame.hasWeapons() && !off ? frame.weapons : null;
     final quantum = ship.hasQuantumTravel() ? ship.quantumTravel : null;
@@ -52,8 +65,8 @@ class LiveStateMapper {
       shields: shields == null ? null : _percent(shields.level),
       shieldFaces:
           shields == null || shields.faces.length < 2 ? null : shields.faces.map(_percent).join(' · '),
-      hydrogen: instruments == null ? null : _percent(instruments.hydrogenFuel),
-      quantumFuel: instruments != null && instruments.hasQuantumFuel() ? _percent(instruments.quantumFuel) : null,
+      hydrogen: fuel?.hydrogen,
+      quantumFuel: fuel?.quantum,
       weaponsReady: weapons?.weapons.where((w) => w.readyToFire).length,
       weapons: weapons?.weapons.length,
       flares: charges(Countermeasures_CountermeasureType.COUNTERMEASURE_TYPE_DECOY),
