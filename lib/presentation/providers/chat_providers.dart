@@ -198,8 +198,9 @@ class ChatLog extends Notifier<List<ChatMessage>> {
 
 /// The main page's sections, picked from the dock at its foot: the
 /// Assistant (the wordmark, the conversation and the ask field), the pilot's
-/// Hangar, their personal loadouts and the log stream.
-enum HomeSection { assistant, hangar, loadout, logs }
+/// Hangar, what the game reports right now, their personal loadouts and the log
+/// stream.
+enum HomeSection { assistant, hangar, live, loadout, logs }
 
 /// Which section fills the main page; starts on the Assistant every launch.
 final homeSectionProvider =

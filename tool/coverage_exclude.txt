@@ -13,6 +13,7 @@
 lib/**/*.g.dart                      # json_serializable / drift
 lib/**/*.freezed.dart                # freezed
 lib/l10n/**                          # gen-l10n output
+lib/game/data/telemetry/proto/**     # protoc output from CIG's .proto files
 
 # --- OS / plugin / network adapters that cannot run in CI ------------------------
 lib/core/platform/*_windows.dart     # Win32 FFI (focus guard, input injector, process probe)

@@ -1203,6 +1203,504 @@ abstract class AppL10n {
   /// **'Lore'**
   String get loreSectionLabel;
 
+  /// No description provided for @liveDataLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Live data'**
+  String get liveDataLabel;
+
+  /// No description provided for @liveSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get liveSection;
+
+  /// No description provided for @liveOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Live data in the game\'s configuration (the cog beside Star Citizen) and save the passphrase.'**
+  String get liveOff;
+
+  /// No description provided for @liveNoShip.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in a ship'**
+  String get liveNoShip;
+
+  /// No description provided for @livePoweredOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Powered off'**
+  String get livePoweredOff;
+
+  /// No description provided for @livePoweredOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Power it on to read shields and fuel.'**
+  String get livePoweredOffHint;
+
+  /// No description provided for @liveLanded.
+  ///
+  /// In en, this message translates to:
+  /// **'Landed'**
+  String get liveLanded;
+
+  /// No description provided for @liveFlying.
+  ///
+  /// In en, this message translates to:
+  /// **'Flying'**
+  String get liveFlying;
+
+  /// No description provided for @liveGearUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Gear up'**
+  String get liveGearUp;
+
+  /// No description provided for @liveGearDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Gear down'**
+  String get liveGearDown;
+
+  /// No description provided for @liveGearLowering.
+  ///
+  /// In en, this message translates to:
+  /// **'Gear coming down'**
+  String get liveGearLowering;
+
+  /// No description provided for @liveGearRaising.
+  ///
+  /// In en, this message translates to:
+  /// **'Gear going up'**
+  String get liveGearRaising;
+
+  /// No description provided for @liveDoorsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Doors open'**
+  String get liveDoorsOpen;
+
+  /// No description provided for @liveDoorsClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Doors closed'**
+  String get liveDoorsClosed;
+
+  /// No description provided for @liveDoorsLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get liveDoorsLocked;
+
+  /// No description provided for @liveLightsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Lights on'**
+  String get liveLightsOn;
+
+  /// No description provided for @liveWarnMissile.
+  ///
+  /// In en, this message translates to:
+  /// **'Missile'**
+  String get liveWarnMissile;
+
+  /// No description provided for @liveWarnFire.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming fire'**
+  String get liveWarnFire;
+
+  /// No description provided for @liveWarnProximity.
+  ///
+  /// In en, this message translates to:
+  /// **'Proximity'**
+  String get liveWarnProximity;
+
+  /// No description provided for @liveWarnShields.
+  ///
+  /// In en, this message translates to:
+  /// **'Shields'**
+  String get liveWarnShields;
+
+  /// No description provided for @liveWarnPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Power'**
+  String get liveWarnPower;
+
+  /// No description provided for @liveWarnWeapons.
+  ///
+  /// In en, this message translates to:
+  /// **'Weapons'**
+  String get liveWarnWeapons;
+
+  /// No description provided for @liveWarnThrusters.
+  ///
+  /// In en, this message translates to:
+  /// **'Thrusters'**
+  String get liveWarnThrusters;
+
+  /// No description provided for @liveWarnCooling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooling'**
+  String get liveWarnCooling;
+
+  /// No description provided for @liveWarnQuantum.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum drive'**
+  String get liveWarnQuantum;
+
+  /// No description provided for @liveWarnRadar.
+  ///
+  /// In en, this message translates to:
+  /// **'Radar'**
+  String get liveWarnRadar;
+
+  /// No description provided for @liveShip.
+  ///
+  /// In en, this message translates to:
+  /// **'Ship'**
+  String get liveShip;
+
+  /// No description provided for @liveHull.
+  ///
+  /// In en, this message translates to:
+  /// **'Hull'**
+  String get liveHull;
+
+  /// No description provided for @liveShields.
+  ///
+  /// In en, this message translates to:
+  /// **'Shields'**
+  String get liveShields;
+
+  /// No description provided for @liveShieldFaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Shield faces'**
+  String get liveShieldFaces;
+
+  /// No description provided for @liveHydrogen.
+  ///
+  /// In en, this message translates to:
+  /// **'Hydrogen'**
+  String get liveHydrogen;
+
+  /// No description provided for @liveQuantumFuel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum fuel'**
+  String get liveQuantumFuel;
+
+  /// No description provided for @liveWeaponsReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Weapons ready'**
+  String get liveWeaponsReady;
+
+  /// No description provided for @liveOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{ready} of {total}'**
+  String liveOf(int ready, int total);
+
+  /// No description provided for @liveCountermeasures.
+  ///
+  /// In en, this message translates to:
+  /// **'Flares · noise'**
+  String get liveCountermeasures;
+
+  /// No description provided for @liveWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Where'**
+  String get liveWhere;
+
+  /// No description provided for @livePlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Place'**
+  String get livePlace;
+
+  /// No description provided for @liveZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Zone'**
+  String get liveZone;
+
+  /// No description provided for @liveArmistice.
+  ///
+  /// In en, this message translates to:
+  /// **'Armistice'**
+  String get liveArmistice;
+
+  /// No description provided for @liveTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside suit'**
+  String get liveTemperature;
+
+  /// No description provided for @liveAir.
+  ///
+  /// In en, this message translates to:
+  /// **'Air'**
+  String get liveAir;
+
+  /// No description provided for @liveBreathable.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathable'**
+  String get liveBreathable;
+
+  /// No description provided for @liveNotBreathable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not breathable'**
+  String get liveNotBreathable;
+
+  /// No description provided for @livePressure.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressure'**
+  String get livePressure;
+
+  /// No description provided for @liveGravity.
+  ///
+  /// In en, this message translates to:
+  /// **'Gravity'**
+  String get liveGravity;
+
+  /// No description provided for @liveRadiation.
+  ///
+  /// In en, this message translates to:
+  /// **'Radiation'**
+  String get liveRadiation;
+
+  /// No description provided for @liveYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get liveYou;
+
+  /// No description provided for @liveHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Health'**
+  String get liveHealth;
+
+  /// No description provided for @liveOxygen.
+  ///
+  /// In en, this message translates to:
+  /// **'Oxygen'**
+  String get liveOxygen;
+
+  /// No description provided for @liveHunger.
+  ///
+  /// In en, this message translates to:
+  /// **'Hunger'**
+  String get liveHunger;
+
+  /// No description provided for @liveThirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Thirst'**
+  String get liveThirst;
+
+  /// No description provided for @livePosture.
+  ///
+  /// In en, this message translates to:
+  /// **'Position'**
+  String get livePosture;
+
+  /// No description provided for @liveOnFoot.
+  ///
+  /// In en, this message translates to:
+  /// **'On foot'**
+  String get liveOnFoot;
+
+  /// No description provided for @liveEva.
+  ///
+  /// In en, this message translates to:
+  /// **'EVA'**
+  String get liveEva;
+
+  /// No description provided for @liveSeated.
+  ///
+  /// In en, this message translates to:
+  /// **'Seated'**
+  String get liveSeated;
+
+  /// No description provided for @livePilotSeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot seat'**
+  String get livePilotSeat;
+
+  /// No description provided for @liveGunnerSeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Gunner seat'**
+  String get liveGunnerSeat;
+
+  /// No description provided for @liveTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip and contract'**
+  String get liveTrip;
+
+  /// No description provided for @liveQuantumDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum drive'**
+  String get liveQuantumDrive;
+
+  /// No description provided for @liveQuantumOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get liveQuantumOff;
+
+  /// No description provided for @liveQuantumIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get liveQuantumIdle;
+
+  /// No description provided for @liveQuantumAligning.
+  ///
+  /// In en, this message translates to:
+  /// **'Aligning'**
+  String get liveQuantumAligning;
+
+  /// No description provided for @liveQuantumTravelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Travelling'**
+  String get liveQuantumTravelling;
+
+  /// No description provided for @liveQuantumCooldown.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooling down'**
+  String get liveQuantumCooldown;
+
+  /// No description provided for @liveDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination'**
+  String get liveDestination;
+
+  /// No description provided for @liveArrivesIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrives in'**
+  String get liveArrivesIn;
+
+  /// No description provided for @liveContract.
+  ///
+  /// In en, this message translates to:
+  /// **'Contract'**
+  String get liveContract;
+
+  /// No description provided for @liveObjective.
+  ///
+  /// In en, this message translates to:
+  /// **'Objective'**
+  String get liveObjective;
+
+  /// No description provided for @liveTimeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Time left'**
+  String get liveTimeLeft;
+
+  /// No description provided for @liveMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String liveMinutes(int minutes);
+
+  /// No description provided for @liveDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read from the running game'**
+  String get liveDataTitle;
+
+  /// No description provided for @liveDataSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your ship and where you are. Read on this PC only, never saved or sent.'**
+  String get liveDataSubtitle;
+
+  /// No description provided for @liveDataSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'In Star Citizen, open Options > Comms, FOIP, VR & Head Tracking, turn on Game Telemetry and copy the passphrase shown there.'**
+  String get liveDataSetup;
+
+  /// No description provided for @liveDataPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase'**
+  String get liveDataPassphrase;
+
+  /// No description provided for @liveDataPassphraseSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved. Paste a new one to replace it.'**
+  String get liveDataPassphraseSaved;
+
+  /// No description provided for @liveDataSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get liveDataSave;
+
+  /// No description provided for @liveDataGameNotRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Star Citizen isn\'t running.'**
+  String get liveDataGameNotRunning;
+
+  /// No description provided for @liveDataPassphraseNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the game\'s passphrase to connect.'**
+  String get liveDataPassphraseNeeded;
+
+  /// No description provided for @liveDataConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get liveDataConnecting;
+
+  /// No description provided for @liveDataConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get liveDataConnected;
+
+  /// No description provided for @liveDataFrozen.
+  ///
+  /// In en, this message translates to:
+  /// **'The game stopped sending. Trying again…'**
+  String get liveDataFrozen;
+
+  /// No description provided for @liveDataRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The game refused the passphrase. Copy it again from the game\'s options.'**
+  String get liveDataRefused;
+
+  /// No description provided for @liveDataNotOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from the game. Check that Game Telemetry is on. Trying again…'**
+  String get liveDataNotOffered;
+
   /// No description provided for @loreEnabledTitle.
   ///
   /// In en, this message translates to:

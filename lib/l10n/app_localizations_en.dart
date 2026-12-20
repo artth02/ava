@@ -658,6 +658,265 @@ class AppL10nEn extends AppL10n {
   String get loreSectionLabel => 'Lore';
 
   @override
+  String get liveDataLabel => 'Live data';
+
+  @override
+  String get liveSection => 'Live';
+
+  @override
+  String get liveOff =>
+      'Turn on Live data in the game\'s configuration (the cog beside Star Citizen) and save the passphrase.';
+
+  @override
+  String get liveNoShip => 'Not in a ship';
+
+  @override
+  String get livePoweredOff => 'Powered off';
+
+  @override
+  String get livePoweredOffHint => 'Power it on to read shields and fuel.';
+
+  @override
+  String get liveLanded => 'Landed';
+
+  @override
+  String get liveFlying => 'Flying';
+
+  @override
+  String get liveGearUp => 'Gear up';
+
+  @override
+  String get liveGearDown => 'Gear down';
+
+  @override
+  String get liveGearLowering => 'Gear coming down';
+
+  @override
+  String get liveGearRaising => 'Gear going up';
+
+  @override
+  String get liveDoorsOpen => 'Doors open';
+
+  @override
+  String get liveDoorsClosed => 'Doors closed';
+
+  @override
+  String get liveDoorsLocked => 'Locked';
+
+  @override
+  String get liveLightsOn => 'Lights on';
+
+  @override
+  String get liveWarnMissile => 'Missile';
+
+  @override
+  String get liveWarnFire => 'Incoming fire';
+
+  @override
+  String get liveWarnProximity => 'Proximity';
+
+  @override
+  String get liveWarnShields => 'Shields';
+
+  @override
+  String get liveWarnPower => 'Power';
+
+  @override
+  String get liveWarnWeapons => 'Weapons';
+
+  @override
+  String get liveWarnThrusters => 'Thrusters';
+
+  @override
+  String get liveWarnCooling => 'Cooling';
+
+  @override
+  String get liveWarnQuantum => 'Quantum drive';
+
+  @override
+  String get liveWarnRadar => 'Radar';
+
+  @override
+  String get liveShip => 'Ship';
+
+  @override
+  String get liveHull => 'Hull';
+
+  @override
+  String get liveShields => 'Shields';
+
+  @override
+  String get liveShieldFaces => 'Shield faces';
+
+  @override
+  String get liveHydrogen => 'Hydrogen';
+
+  @override
+  String get liveQuantumFuel => 'Quantum fuel';
+
+  @override
+  String get liveWeaponsReady => 'Weapons ready';
+
+  @override
+  String liveOf(int ready, int total) {
+    return '$ready of $total';
+  }
+
+  @override
+  String get liveCountermeasures => 'Flares · noise';
+
+  @override
+  String get liveWhere => 'Where';
+
+  @override
+  String get livePlace => 'Place';
+
+  @override
+  String get liveZone => 'Zone';
+
+  @override
+  String get liveArmistice => 'Armistice';
+
+  @override
+  String get liveTemperature => 'Outside suit';
+
+  @override
+  String get liveAir => 'Air';
+
+  @override
+  String get liveBreathable => 'Breathable';
+
+  @override
+  String get liveNotBreathable => 'Not breathable';
+
+  @override
+  String get livePressure => 'Pressure';
+
+  @override
+  String get liveGravity => 'Gravity';
+
+  @override
+  String get liveRadiation => 'Radiation';
+
+  @override
+  String get liveYou => 'You';
+
+  @override
+  String get liveHealth => 'Health';
+
+  @override
+  String get liveOxygen => 'Oxygen';
+
+  @override
+  String get liveHunger => 'Hunger';
+
+  @override
+  String get liveThirst => 'Thirst';
+
+  @override
+  String get livePosture => 'Position';
+
+  @override
+  String get liveOnFoot => 'On foot';
+
+  @override
+  String get liveEva => 'EVA';
+
+  @override
+  String get liveSeated => 'Seated';
+
+  @override
+  String get livePilotSeat => 'Pilot seat';
+
+  @override
+  String get liveGunnerSeat => 'Gunner seat';
+
+  @override
+  String get liveTrip => 'Trip and contract';
+
+  @override
+  String get liveQuantumDrive => 'Quantum drive';
+
+  @override
+  String get liveQuantumOff => 'Off';
+
+  @override
+  String get liveQuantumIdle => 'Ready';
+
+  @override
+  String get liveQuantumAligning => 'Aligning';
+
+  @override
+  String get liveQuantumTravelling => 'Travelling';
+
+  @override
+  String get liveQuantumCooldown => 'Cooling down';
+
+  @override
+  String get liveDestination => 'Destination';
+
+  @override
+  String get liveArrivesIn => 'Arrives in';
+
+  @override
+  String get liveContract => 'Contract';
+
+  @override
+  String get liveObjective => 'Objective';
+
+  @override
+  String get liveTimeLeft => 'Time left';
+
+  @override
+  String liveMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get liveDataTitle => 'Read from the running game';
+
+  @override
+  String get liveDataSubtitle =>
+      'Your ship and where you are. Read on this PC only, never saved or sent.';
+
+  @override
+  String get liveDataSetup =>
+      'In Star Citizen, open Options > Comms, FOIP, VR & Head Tracking, turn on Game Telemetry and copy the passphrase shown there.';
+
+  @override
+  String get liveDataPassphrase => 'Passphrase';
+
+  @override
+  String get liveDataPassphraseSaved => 'Saved. Paste a new one to replace it.';
+
+  @override
+  String get liveDataSave => 'Save';
+
+  @override
+  String get liveDataGameNotRunning => 'Star Citizen isn\'t running.';
+
+  @override
+  String get liveDataPassphraseNeeded =>
+      'Save the game\'s passphrase to connect.';
+
+  @override
+  String get liveDataConnecting => 'Connecting…';
+
+  @override
+  String get liveDataConnected => 'Connected';
+
+  @override
+  String get liveDataFrozen => 'The game stopped sending. Trying again…';
+
+  @override
+  String get liveDataRefused =>
+      'The game refused the passphrase. Copy it again from the game\'s options.';
+
+  @override
+  String get liveDataNotOffered =>
+      'No answer from the game. Check that Game Telemetry is on. Trying again…';
+
+  @override
   String get loreEnabledTitle => 'Ask about the universe';
 
   @override

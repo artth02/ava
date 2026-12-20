@@ -16,6 +16,7 @@ flutter run -d macos                 # or -d windows
 
 dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # try a model standalone
 dart run tool/kokoro_probe.dart      # one WAV per Kokoro voice + real-time factor (check voice ids by ear)
+dart run tool/telemetry/probe.dart   # read-only: what the running game reports over CIG's telemetry service (Game Telemetry on in the game's options; asks for the passphrase) -> reports/telemetry_probe.json. Code in lib/game/data/telemetry/proto/ is generated from CIG's .proto files there (their LICENSE beside them), never hand-edited; plan: docs/sdk-telemetry-plan.md
 
 powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 [-Part game|online|both] [-Install] [-SkipFetch] [-Cache dir] [-AcceptShrink items]   # the game database in one command, then the quality gate (tool/lore/check_corpus.dart -> build/corpus/report.md, exit 1 on a stop; -Install only installs a build that passed). Two halves in build/corpus/: game-live.sqlite (what the game files describe, pinned to one game version, ~620 wiki requests, ~6 min, plus git for the drop chances; -Cache reuses the answers per version) and online.sqlite (prices from UEX, mining spots, articles: -Part online takes about a minute and needs no model), each with a <half>.json saying what it is; only changed text re-embedded; building with the model is in profile mode (never overwrites the Release ava.exe). Also joins them into universe.sqlite + corpus.json, which the site serves for A.V.A before 1.105
 dart run tool/lore/fetch_sources.dart --part game|online [--out build/corpus] [--channel live] [--game-version v] [--texts] [--cache dir]   # stage 1 alone (build-time only, see docs/lore-corpus-sources.md); then build_universe_db.dart (Flutter, embeds) or build_online_db.dart (plain Dart, reuses embeddings), then combine_corpus.dart
@@ -929,8 +930,8 @@ card always watches `voicePipelineProvider`: that keeps the pipeline alive.
 **Main page: sections over a dock.** `TacticalPanel` is the open section
 (`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`), a
 HUD rail floating over the section: a carousel of circles on a thin glowing
-line. The open section is always the big circle, second from the left, the others
-smaller beside it, one left and two right (`carouselSlot`: the order Hangar · Assistant · Loadout ·
+line. The open section is always the big circle, in the middle, the others
+smaller beside it, two on each side (`carouselSlot`: the order Hangar · Assistant · Live · Loadout ·
 Logs wraps round, so a click brings that section to the big circle); a hovered
 circle names itself under it, the open one never does (`_RailItem`). The
 Assistant has no border: it is `AvaVoiceBars.ring` (the voice bars round a
@@ -1189,6 +1190,22 @@ once, by its richest row, and keeps its other methods in `MineSite.alsoBy`,
 so "mined by ship or ROC", "can be harvested at", "found … Heading out to
 collect it?" all come from `MineSite.methods`. Creature drops have no place
 in any source: an honest "I don't have location data".
+
+## Live game data (CIG's telemetry service)
+
+Configuration dialog → **Live data** (1.109.0): off by default; the pilot
+pastes the game's passphrase, stored with Windows data protection
+(`SecretProtector`, `lib/core/platform/`), never logged. `telemetryProvider`
+(`telemetry_providers.dart`) connects to `127.0.0.1:2942` only while something
+watches it (the **Live** section, `LiveView`: ship, place, pilot, trip and
+contract, warnings held `kWarningHold`; or the settings page), the switch is on
+and the game runs; `keepConnected`
+(`lib/game/domain/telemetry/telemetry_link.dart`) retries with 1-30 s backoff,
+never after a refused passphrase. `GrpcGameTelemetry` calls `TelemetryStream`
+only: nothing in the app can trigger a game action. **CIG's terms require
+their licence and notices with every copy** (`lib/game/data/telemetry/proto/`):
+not yet shown by the app or installer, so that comes before a release. Plan:
+`docs/sdk-telemetry-plan.md`.
 
 ## Windows installer
 

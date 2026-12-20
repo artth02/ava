@@ -1,6 +1,7 @@
 # Plan: A.V.A on the official Star Citizen SDK
 
-Status: **proposal, nothing built** (2026-12-18). The game database has its own
+Status: **proposal; only stage 1's probe is built** (2026-12-18; updated
+2026-12-20, when 5.0 was found on LIVE). The game database has its own
 plan, `docs/corpus-auto-update-plan.md`. This one is about what is happening in
 the pilot's game **right now**: reading it, answering about it, and running
 commands through CIG's own service instead of key presses.
@@ -28,6 +29,7 @@ Contents:
 6. How it meets the database plan
 7. Risks
 8. Decisions and questions for CIG
+9. Active helper: state, conditions and warnings
 
 ---
 
@@ -70,9 +72,10 @@ What a frame carries that A.V.A can use:
 **Not in it:** ship stats, items, blueprints, prices, the ship's fitted parts
 (weapon names only), cargo, owned ships, the game's version or channel.
 
-**On this PC:** the PTU build is change 13441759. CIG copied its schemas from
-changes 13267051 and 13359035, so this PTU should have the service; not tried.
-LIVE is 4.10 and doesn't.
+**On this PC (2026-12-20):** LIVE is 5.0.205.33738 (change 13459838), and its
+`Game.log` of 2026-12-19 shows `GameTelemetryService` registered and its server
+running on `127.0.0.1:2942`. The probe connected to it (stage 1's results). The
+game database is still 4.10.3: the build planner sees no newer data.
 
 ---
 
@@ -276,23 +279,51 @@ the command card shows the action where it shows keycaps today.
 Each one ships on its own, bumps the version, keeps `flutter analyze` clean and
 the suite green.
 
-### Stage 1. Read-only test against your PTU
+### Stage 1. Read-only test against your game
 
 - `tool/telemetry/probe.dart`: connects, prints the ship, place, gear, fuel and
   session state as they change, and lists the actions the game accepts. **It
   never triggers one.** It leaves out the player's name and saves only
   structure and ids: place ids, ship class names, action names →
   `reports/telemetry_probe.json`.
-- You: accept CIG's terms, turn on **Game Telemetry** in the PTU's options, and
+- You: accept CIG's terms, turn on **Game Telemetry** in the game's options, and
   run the probe from your own terminal with the passphrase in an environment
   variable (not in the chat). Sit in a ship, visit two or three places, lower
   the gear.
-- **It answers:** does the PTU have it; do ship class names match ours; do place
+- **It answers:** does it accept us; do ship class names match ours; do place
   ids or names match; does the action list match section 3; what does decoding
   cost.
+- **Built 2026-12-20.** Schema files from `cig-oss/starcitizen-sdk` at
+  `6142464dc436`; the author accepted CIG's terms.
 - **Done when** those five answers are written into this document.
 
+**Results, 2026-12-20** (LIVE 5.0.205, Levski, a C8R Pisces Rescue, 6,443
+frames):
+
+| Question | Answer |
+|---|---|
+| Does it accept us? | yes |
+| Ship class names | `ANVL_C8R_Pisces` is our ship id as it is. One ship tried |
+| Place ids | **no match**: the game's `Nyx_Levski`, `NyxSolarSystem`, `NyxStar` are not in our data. The names "Levski" and "Nyx" are |
+| Action list | 191 actions, 34 emotes; all the names in section 3's table are there, the two quantum ones included |
+| Decoding cost | about 27 µs a frame of about 600 bytes |
+
+- A ship powered off reports hydrogen 0% and shields 0%. A value is only worth
+  reading once the ship is on.
+- The proximity warning goes on and off over and over near the ground: a spoken
+  warning needs a hold time.
+- Shields report every percent while they charge.
+- No game event arrived, though the pilot took a seat. To check.
+- Still open: whether the temperature is the cabin's when seated. Levski read
+  21 °C and breathable both ways; it takes a hostile place.
+
 ### Stage 2. A.V.A connects
+
+*Built 2026-12-20; the settings showed "Connected" with the author's ship and
+place. The idle 0 fps check is not done.* Differences from the list below:
+no Test button (the status line is live), tests use a scripted source instead
+of a fake server (the author's call), and the connection is open only while
+something on screen shows it.
 
 - The client, `LiveState`, settings, passphrase storage, connection states.
 - Tests, against a fake server in Dart: wrong, changed and missing passphrase;
@@ -306,12 +337,13 @@ the suite green.
 - `LiveQuestions`, live place and ship, spoken forms.
 - Tests: new cases in the routing and lore question corpora, with and without
   live data; every "not applicable" and "unknown".
-- **Done when** "where's the closest iron?" works on PTU without saying where
+- **Done when** "where's the closest iron?" works on LIVE without saying where
   you are. Needs the database plan's phase 1, or there are no facts to join.
 
 ### Stage 4. Commands through the service
 
-- **Waits for CIG's answers to questions 1 and 2.**
+- A spoken command is the player's own (decided 2026-12-20). **Waits for CIG's
+  answer to question 2** only for commands that run several actions.
 - Routes, on/off actions, statuses, confirmations, the details view.
 - Tests: every covered command's route; each status; no key press after a
   refusal; no trigger from telemetry; today's behaviour unchanged when not
@@ -323,7 +355,7 @@ the suite green.
 - The terms' list (section 2): licence and notices, independence line, data
   explanation, contact, icon check.
 - Guide and site text, with a yes for the site.
-- **Done when** 5.0 is on LIVE and it has run there for a week.
+- **Done when** it has run on LIVE for a week.
 
 ### Every new game patch
 
@@ -339,7 +371,7 @@ update for this patch". Commands fall back to keys.
 |---|---|---|
 | Tells A.V.A | facts about the game | what is happening now |
 | Works offline, or with the game closed | yes | no |
-| LIVE today | yes | no, from 5.0 |
+| LIVE today | yes, data from 4.10.3 | yes, 5.0 |
 
 - **Shared ids.** The database stores the game's own names for ships and
   places (its phase 2), so a live id finds its facts. Stage 1 runs first, to
@@ -356,7 +388,7 @@ update for this patch". Commands fall back to keys.
 | Risk | Answer |
 |---|---|
 | The API changes with a patch, as CIG warns | off with a clear message; keys keep working |
-| CIG says voice or chained commands aren't allowed | stage 4 stops. Reading and answering need neither |
+| CIG says chained commands aren't allowed | one command runs one action. Reading and answering are unaffected |
 | CIG says no to key presses for unlisted actions | one setting turns those 34 commands off. That reaches **today's A.V.A**, so it's a decision of its own |
 | Place ids don't match ours | match by name; failing that, the pilot says where they are, as today |
 | Pilots don't find the game's option | the guide, and A.V.A says so when a question needs it |
@@ -373,18 +405,141 @@ update for this patch". Commands fall back to keys.
 - **S2.** A refused action is never retried with a key.
 - **S3.** The game doesn't have to be the focused window for service actions.
   Key presses still need it: they would land in another program.
-- **S4.** A.V.A's own warnings ("shields are low") are left out for now. The
-  terms seem to allow them, since they aren't actions, but they need their own
-  design.
+- **S4.** *Replaced 2026-12-19:* A.V.A's own warnings ("shields are low") are
+  wanted. The terms seem to allow them, since they aren't actions. Design in
+  section 9.
 
 **Questions for CIG** (yours to send; get the answers in writing):
 
 1. Does a spoken command count as one the player "deliberately initiates"
-   under section 4 of the Developer Terms?
+   under section 4 of the Developer Terms? *Decided by the author on
+   2026-12-20: yes, it is the player sending it. Not asked of CIG.*
 2. Can a single command from the player trigger several listed actions in a
    row, such as raising the landing gear and turning off the lights?
 3. For actions that aren't on your list, may an app press the player's own
    assigned key when the player gives a command? Examples are launching
    countermeasures or changing targets.
 
+4. May an app warn the player by voice about what telemetry reports (low
+   shields, conditions past the armor's rating), when it takes no action in
+   the game?
+
 Send these with the game-file questions in the database plan (its D8).
+
+---
+
+## 9. Active helper: state, conditions and warnings
+
+Added 2026-12-19. A.V.A tells the pilot how their ship and armor are doing,
+what the conditions are where they land, and warns when they're at risk.
+
+### 9.1 Two sources
+
+| | `Game.log` (LIVE 5.0) | SDK (LIVE 5.0) |
+|---|---|---|
+| Worn armor | pieces attached, by class name and slot | not in it |
+| Ship | which one (the ship's chat channel join) | class, hull, shields, fuel, gear, doors, power |
+| Conditions | none seen | temperature, radiation, breathable air, pressure, gravity |
+| Pilot | injuries (body part, tier), incapacitation | health, oxygen, hunger, thirst |
+| Notifications | low fuel, armistice, jurisdiction, monitored space | armistice, jurisdiction |
+
+Seen in the author's LIVE logs: of 418 class names attached to an `Armor_*`
+port, 411 appear in the built game data (4.10.3). A text match, so an upper
+bound. The 5.0 log of 2026-12-19 still has armor attach, notification and
+channel join lines.
+
+### 9.2 What the pilot can ask
+
+| Question | Answer from | Needs the SDK |
+|---|---|---|
+| "What armor am I wearing?", "What can it take?" | log + armor ratings (`simulateGear`) | no |
+| "What ship am I in?", "What's on it?" | log + Hangar and database | no |
+| "How's my ship?" (hull, shields, fuel, gear) | SDK | yes |
+| "What are the conditions here?" | SDK | yes |
+| "Can I take my helmet off?" | SDK + worn armor | yes |
+
+On landing A.V.A can read the conditions out by itself, with its own switch.
+
+### 9.3 Warnings
+
+`source → what's true now → rules → warning (voice and toast)`. Rules are plain
+code, not an LLM. Each warning has its own switch, hysteresis and a cooldown.
+
+- From the log: injury, incapacitation, low fuel.
+- From the SDK: temperature or radiation past the armor's rating, no air and no
+  helmet, vitals dropping, incoming missile, shields or hull low.
+- A.V.A warns when something is wrong and **never says the pilot is safe**.
+- A value it doesn't know raises no warning, and a question about it says so.
+
+### 9.4 Not yet known
+
+- The SDK calls its temperature "outside the player's suit". Whether that is the
+  cabin's when the pilot sits in a ship is for stage 1 to show.
+- Armor taken off **is** recorded (tried 2026-12-20, a helmet): not as a
+  detach but as `<StoreItem>`, with the piece's class and instance id. A reader
+  needs both lines. A swap (arms) writes the store of the old piece, then the
+  new one's attach. Putting on writes a placeholder first
+  (`Inventory_LocalAttach_Item`, `Status[local]`): read only
+  `Status[persistent]`. Dropping a piece or dying: not tried.
+- Whether attach lines are only the pilot's own, or other players' too.
+- Log lines change between patches: an unreadable one means "unknown".
+- Warning **before** landing needs planet climate data, which the database
+  doesn't have as far as we know.
+- Whether RSI's rules say anything about reading `Game.log`.
+
+### 9.5 Privacy
+
+The log holds the player's name and other players' names. Only the matched
+facts are kept, in memory, as in 4.6. No line is stored or copied into A.V.A's
+logs.
+
+### 9.6 Stages
+
+- **A. Log reader:** worn armor, current ship, injuries, low fuel; the
+  questions and warnings built on them. Starts by settling 9.4's log questions.
+  **Done when** "what armor am I wearing?" is right after a suit change.
+- **B.** Stage 1's probe also records the environment values inside and outside
+  a ship.
+- **C.** Conditions and SDK warnings, after stage 3.
+
+---
+
+## 10. The Live section
+
+Proposed 2026-12-20, not built. A main page section (`HomeSection.live`), the
+fifth circle in the dock: Hangar · Assistant · **Live** · Loadout · Logs. The
+Hangar is what the pilot owns; Live is what is happening now.
+
+| Card | Shows | Source |
+|---|---|---|
+| Header | ship, landed, gear, doors, lights, connection state | SDK |
+| Warnings | missile, incoming fire, proximity, a failing system | SDK |
+| Ship | hull, shields by face, hydrogen, quantum fuel, weapons ready, flares and noise | SDK |
+| Where | place, jurisdiction, armistice, temperature, air, pressure, gravity, radiation | SDK |
+| You | health, oxygen, hunger, thirst, seat | SDK |
+| Wearing | each armor piece, and what the set can take (`simulateGear`) | `Game.log` |
+| Trip and contract | destination, time to arrival; current objective, time left | SDK |
+
+**Rules**
+
+- A ship powered off reads "Powered off", not 0% fuel and shields.
+- A warning stays at least 3 seconds; the strip is gone when there is none.
+- Unknown is a dash. Game closed or telemetry off: the section says which, and
+  how to turn it on.
+- Redraws only when a value on screen changes (4.3): idle stays at 0 fps.
+- Nothing is stored (4.6), and nothing here starts an action.
+
+**Not on it:** other players in the ship, fitted components, crafted quality.
+Neither source reports them.
+
+**Build order**
+
+1. The connection and its settings (stage 2). *Done when* the settings say
+   "Connected" with the ship and place.
+2. The section with the SDK cards. *Done when* it follows a short flight.
+   *Built 2026-12-20, not yet tried on a flight. With five circles the dock's
+   open section is now in the middle, two on each side.*
+3. The log reader and the Wearing card (9.6 A). *Done when* taking the helmet
+   off shows on screen.
+4. Spoken questions about it (stage 3).
+5. Spoken warnings (9.3).

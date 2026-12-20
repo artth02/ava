@@ -73,6 +73,21 @@ class SettingsStore {
   static const _kReplyLanguage = 'lore.replyLanguage';
   static const _kCorpusAutoUpdate = 'corpus.autoUpdate';
   static const _kShowPictures = 'hangar.showPictures';
+  static const _kTelemetryEnabled = 'telemetry.enabled';
+  static const _kTelemetryPassphrase = 'telemetry.passphrase';
+
+  // ---- live game data ------------------------------------------------------
+
+  /// Off until the pilot turns it on.
+  bool get telemetryEnabled => _prefs.getBool(_kTelemetryEnabled) ?? false;
+
+  Future<void> setTelemetryEnabled(bool on) => _prefs.setBool(_kTelemetryEnabled, on);
+
+  /// The game's passphrase, already protected (`SecretProtector`): never the
+  /// plain one.
+  String? get telemetryPassphrase => _prefs.getString(_kTelemetryPassphrase);
+
+  Future<void> setTelemetryPassphrase(String? protected) => _write(_kTelemetryPassphrase, protected);
 
   // ---- microphone ----------------------------------------------------------
 

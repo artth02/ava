@@ -89,7 +89,7 @@ void main() {
       (tester) async {
     await _pump(tester);
 
-    for (final label in ['HANGAR', 'LOADOUT', 'ASSISTANT', 'LOGS']) {
+    for (final label in ['HANGAR', 'LIVE', 'LOADOUT', 'ASSISTANT', 'LOGS']) {
       expect(find.descendant(of: find.byType(SectionDock), matching: find.text(label)),
           findsOneWidget, reason: label);
     }
@@ -98,10 +98,10 @@ void main() {
     expect(open.center.dx, closeTo(dock.center.dx, 1), reason: 'the open section is in the middle');
     expect(open.width, greaterThan(tester.getSize(_circle('HANGAR')).width),
         reason: 'and the biggest');
-    expect(tester.getCenter(_circle('LOADOUT')).dx, greaterThan(open.center.dx),
+    expect(tester.getCenter(_circle('LIVE')).dx, greaterThan(open.center.dx),
         reason: 'the next section sits on its right');
-    final xs = [for (final s in ['HANGAR', 'ASSISTANT', 'LOADOUT', 'LOGS']) tester.getCenter(_circle(s)).dx];
-    expect(xs, orderedEquals([...xs]..sort()), reason: 'Hangar, Assistant, Loadout, Logs: the Assistant open, second');
+    final xs = [for (final s in ['LOGS', 'HANGAR', 'ASSISTANT', 'LIVE', 'LOADOUT']) tester.getCenter(_circle(s)).dx];
+    expect(xs, orderedEquals([...xs]..sort()), reason: 'the order wraps round, the open one in the middle');
     expect(_labelOpacity(tester, 'ASSISTANT'), 0, reason: 'the open one is never named');
     expect(_labelOpacity(tester, 'HANGAR'), 0, reason: 'nor the others, until hovered');
     expect(find.byType(AvaStateLogo), findsOneWidget);
@@ -174,9 +174,10 @@ void main() {
     await _open(tester, 'LOADOUT');
     expect(tester.getCenter(_circle('LOADOUT')).dx, closeTo(middle, 1));
     expect(tester.getCenter(_circle('LOGS')).dx, greaterThan(middle));
-    expect(tester.getCenter(_circle('ASSISTANT')).dx, lessThan(middle));
+    expect(tester.getCenter(_circle('ASSISTANT')).dx, lessThan(tester.getCenter(_circle('LIVE')).dx));
+    expect(tester.getCenter(_circle('LIVE')).dx, lessThan(middle));
     expect(tester.getCenter(_circle('HANGAR')).dx, greaterThan(tester.getCenter(_circle('LOGS')).dx),
-        reason: 'the order wraps round: one left of the open circle, two right of it');
+        reason: 'the order wraps round: two on each side of the open circle');
     expect(tester.getSize(_circle('ASSISTANT')).width,
         lessThan(tester.getSize(_circle('LOADOUT')).width));
   });
