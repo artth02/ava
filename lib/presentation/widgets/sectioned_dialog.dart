@@ -90,18 +90,22 @@ double _rowTop(int i) => _titleBlock + i * (_rowHeight + _rowGap);
 /// the section, which clears it by the top MediaQuery padding
 /// ([kDialogHeaderHeight]). Shared by Settings and Configuration.
 class SectionedDialog extends StatefulWidget {
-  SectionedDialog({super.key, required this.title, required this.sections})
-    : assert(sections.isNotEmpty, 'SectionedDialog needs at least one section');
+  SectionedDialog({super.key, required this.title, required this.sections, this.initial = 0})
+    : assert(sections.isNotEmpty, 'SectionedDialog needs at least one section'),
+      assert(initial >= 0 && initial < sections.length, 'initial must be one of the sections');
 
   final String title;
   final List<DialogSection> sections;
+
+  /// The section shown when the dialog opens.
+  final int initial;
 
   @override
   State<SectionedDialog> createState() => _SectionedDialogState();
 }
 
 class _SectionedDialogState extends State<SectionedDialog> {
-  int _selected = 0;
+  late int _selected = widget.initial;
 
   @override
   Widget build(BuildContext context) {

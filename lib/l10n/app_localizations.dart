@@ -555,6 +555,54 @@ abstract class AppL10n {
   /// **'Not running'**
   String get gameNotRunning;
 
+  /// No description provided for @flyoutOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get flyoutOn;
+
+  /// No description provided for @flyoutOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get flyoutOff;
+
+  /// No description provided for @flyoutKeybindsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} on'**
+  String flyoutKeybindsOn(int count);
+
+  /// No description provided for @flyoutLiveWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the game'**
+  String get flyoutLiveWaiting;
+
+  /// No description provided for @flyoutLiveNeedsPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a passphrase'**
+  String get flyoutLiveNeedsPassphrase;
+
+  /// No description provided for @flyoutLiveRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase refused'**
+  String get flyoutLiveRefused;
+
+  /// No description provided for @flyoutLiveProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Not answering'**
+  String get flyoutLiveProblem;
+
+  /// No description provided for @flyoutAllConfiguration.
+  ///
+  /// In en, this message translates to:
+  /// **'All configuration'**
+  String get flyoutAllConfiguration;
+
   /// No description provided for @micOff.
   ///
   /// In en, this message translates to:

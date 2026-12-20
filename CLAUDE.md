@@ -918,8 +918,15 @@ button that opens a menu is an `OutlinedButton` calling `showMenu`, never a
 `InkWell`).
 
 **Sidebar** (`profile_sidebar.dart`, `voice_card.dart`): the collapse chevron,
-the game list (each tile says "Running" / "Not running"; collapsed, a badge and
-a tooltip do), the **voice card** and Settings. The card shows what the mic is
+the game list (each tile says "Running" / "Not running"; collapsed, a badge
+does, and hovering the tile opens a **flyout** beside it, `GameFlyoutTarget`,
+`game_flyout.dart`: the game's state, a row per configuration section with
+where it stands ("12 on", "On", "Connected"; `liveDataDetail`) that opens the
+configuration on that section (`showConfigurationDialog(section:)`,
+`ConfigSection`), and "All configuration"; an `OverlayPortal`, never a
+`Tooltip`, closing `kFlyoutCloseDelay` after the pointer leaves the tile and
+the flyout; a new configuration section needs a row there too), the **voice
+card** and Settings. The card shows what the mic is
 doing (`micStateOf`) beside a round button that turns listening on and off,
 and one health line ("All systems ready", or "Basic command matching" with Fix
 when the intent model didn't load). What stops A.V.A hearing (mic blocked, no

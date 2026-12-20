@@ -6,15 +6,23 @@ import 'commands_view.dart';
 import 'live_data_config_view.dart';
 import 'lore_config_view.dart';
 
-/// Game configuration modal, opened from the tactical panel header. Add new
-/// game-specific sections to the list below.
-Future<void> showConfigurationDialog(BuildContext context) {
+/// The sections of the game configuration, in the order the dialog lists them.
+enum ConfigSection { keybinds, lore, liveData }
+
+/// Game configuration modal, opened from the tactical panel header and from the
+/// collapsed sidebar's game flyout (which names [section]). Add new
+/// game-specific sections to the list below, and to [ConfigSection].
+Future<void> showConfigurationDialog(
+  BuildContext context, {
+  ConfigSection section = ConfigSection.keybinds,
+}) {
   return showSectionedDialog(
     context,
     builder: (context) {
       final l10n = AppL10n.of(context);
       return SectionedDialog(
         title: l10n.configurationTitle,
+        initial: section.index,
         sections: [
           DialogSection(
             icon: Icons.keyboard_alt_outlined,

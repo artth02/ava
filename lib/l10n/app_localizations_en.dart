@@ -295,6 +295,32 @@ class AppL10nEn extends AppL10n {
   String get gameNotRunning => 'Not running';
 
   @override
+  String get flyoutOn => 'On';
+
+  @override
+  String get flyoutOff => 'Off';
+
+  @override
+  String flyoutKeybindsOn(int count) {
+    return '$count on';
+  }
+
+  @override
+  String get flyoutLiveWaiting => 'Waiting for the game';
+
+  @override
+  String get flyoutLiveNeedsPassphrase => 'Needs a passphrase';
+
+  @override
+  String get flyoutLiveRefused => 'Passphrase refused';
+
+  @override
+  String get flyoutLiveProblem => 'Not answering';
+
+  @override
+  String get flyoutAllConfiguration => 'All configuration';
+
+  @override
   String get micOff => 'Mic off';
 
   @override

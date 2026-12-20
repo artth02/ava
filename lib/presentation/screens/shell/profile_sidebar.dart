@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../game/domain/entities/game_profile.dart';
+import '../../../game/presentation/widgets/game_flyout.dart';
 import '../../../game/presentation/widgets/game_icon.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
@@ -116,9 +117,6 @@ class _GameTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    final status = detected
-        ? l10n.gameDetected(profile.displayName)
-        : l10n.gameNotDetected(profile.displayName);
     // The selected tile has no fill of its own: the panel's curved tab is
     // painted behind it (see TabbedPanel), so it reads as part of the panel.
     Widget row(BuildContext context) {
@@ -199,8 +197,9 @@ class _GameTile extends StatelessWidget {
         ),
       ),
     );
-    // Collapsed: only the icon is left, so the whole tile says the state.
-    return collapsed ? Tooltip(message: status, child: tile) : tile;
+    // Collapsed: only the icon is left, so a flyout beside it carries the
+    // state and the way into the game's configuration.
+    return collapsed ? GameFlyoutTarget(profile: profile, detected: detected, child: tile) : tile;
   }
 }
 

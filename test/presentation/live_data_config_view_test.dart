@@ -79,7 +79,7 @@ void main() {
 
     // The first group is open, the others are folded.
     expect(find.text('Example: Hull at 55 percent.'), findsOneWidget);
-    expect(find.text('Oxygen at 45 percent.'), findsNothing);
+    expect(find.text('Example: Oxygen at 45 percent.'), findsNothing);
     expect(find.text('$total of $total warnings on'), findsOneWidget);
     expect(button(tester, 'Reset to default').onPressed, isNull);
 
@@ -93,7 +93,7 @@ void main() {
     await tester.tap(find.text('Self'));
     await tester.pump();
     expect(find.text('Example: Hull at 55 percent.'), findsNothing);
-    expect(find.text('Oxygen at 45 percent.'), findsOneWidget);
+    expect(find.text('Example: Oxygen at 45 percent.'), findsOneWidget);
     expect(find.textContaining('6 of 7 on · Hull off'), findsOneWidget);
 
     await tester.tap(find.text('Reset to default'));
