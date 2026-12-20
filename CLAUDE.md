@@ -1198,23 +1198,41 @@ pastes the game's passphrase, stored with Windows data protection
 (`SecretProtector`, `lib/core/platform/`), never logged. `telemetryProvider`
 (`telemetry_providers.dart`) connects to `127.0.0.1:2942` only while something
 watches it (the **Live** section, `LiveView`, or the settings page), the switch
-is on and the game runs. **The section follows the situation** (1.114.0): a
-banner of problems (the game's lamps, held `kWarningHold`, plus `LiveAlert`),
-three big readings picked by `liveFocus`
-(`lib/game/domain/telemetry/live_focus.dart`: quantum travel, flying, landed,
-on foot, outside; a missile or incoming fire overrides them), one quiet line,
-and every card (ship, place, pilot, wearing, trip and contract) under "All
-readings". Those places don't move, amber and red mean trouble only, and the
-limits are ours, in that file; `keepConnected`
+is on and the game runs. **The section is bars, all on screen** (1.115.0,
+no boxes, nothing to open): a header (name, what the pilot is doing from
+`liveFocus`, the contract, the arrival countdown, hidden under fire), a banner
+of problems (the game's lamps, held `kWarningHold`, plus `LiveAlert`), then
+Ship beside You and Surroundings, and the Suit below. A percentage is a bar
+with a mark where it turns amber; the rest are labelled values. Readings keep
+their place, amber and red mean trouble only, and the limits are ours, in
+`lib/game/domain/telemetry/live_focus.dart`. Flares and noise become bars
+under fire, against the most seen since boarding
+(`countermeasureLoadProvider`: the game never says what a ship takes).
+`keepConnected`
 (`lib/game/domain/telemetry/telemetry_link.dart`) retries with 1-30 s backoff,
 never after a refused passphrase. `GrpcGameTelemetry` calls `TelemetryStream`
 only: nothing in the app can trigger a game action. Worn armor isn't in the
-service: the **Wearing** card reads it from `Game.log` (`WornGearReader`,
+service: the **Suit** section reads it from `Game.log` (`WornGearReader`,
 `watchWornGear`, `wearingProvider`; same switch), keeping only the matched
 facts. Spoken or typed questions about right now (`liveTopicOf`/`answerLive`,
 `live_questions.dart`: anchored on the pilot, their ship or "here", so data
 questions stay with lore) are answered before the profile and lore; spoken ones
-need the call word. Wording the patterns miss is matched by meaning
+need the call word. **Spoken warnings** (Live data switch, off by default):
+`WarningWatch` (`spoken_warnings.dart`, pure: what is newly wrong, once until
+it has been gone a while) and `WarningAnnouncer` (urgent at once, the rest
+when nobody is talking), fed by `liveLinkProvider` through
+`spoken_warnings_provider.dart`; each is a `LiveWarningSaid` balloon. Lines
+and priorities: plan 9.7. **Each warning has its own switch** (1.117.0, Live
+data card, `SpokenWarningsSection`): `WarningKind` (`warning_kinds.dart`, 14
+kinds in the Ship / Self / Surroundings groups, each holding the
+`WarningKey`s said alike; every key must belong to one, tested) is on until
+switched off, `spokenWarningKindsProvider` keeps only the names that are off
+(`SettingsStore.spokenWarningsOff`, so a kind added later is on), and
+`watchForWarnings` drops a due warning whose kind is off but still feeds the
+watch, so switching it on later says only what has gone wrong since. One group
+is open at a time; a group's switch has a middle position for some on. Proximity,
+arrival and contract time (plan 9.7, off by default) have no switch yet: the
+watch doesn't raise them. Wording the patterns miss is matched by meaning
 (`LiveTopicMatcher`, the intent embedding model; only questions naming the
 pilot, their ship or "here" and no ship or place; cut-offs and a held-out set:
 `tool/bench/live_match_bench.dart`, 10 of 13 heard, 1 of 10 wrongly taken,

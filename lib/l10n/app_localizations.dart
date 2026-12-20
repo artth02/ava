@@ -1209,12 +1209,6 @@ abstract class AppL10n {
   /// **'Live data'**
   String get liveDataLabel;
 
-  /// No description provided for @liveWearing.
-  ///
-  /// In en, this message translates to:
-  /// **'Wearing'**
-  String get liveWearing;
-
   /// No description provided for @liveUndersuit.
   ///
   /// In en, this message translates to:
@@ -1263,30 +1257,6 @@ abstract class AppL10n {
   /// **'{name} (new variant)'**
   String liveOtherVariant(String name);
 
-  /// No description provided for @liveArmorTemperature.
-  ///
-  /// In en, this message translates to:
-  /// **'Rated for'**
-  String get liveArmorTemperature;
-
-  /// No description provided for @liveDegrees.
-  ///
-  /// In en, this message translates to:
-  /// **'{min} to {max} °C'**
-  String liveDegrees(int min, int max);
-
-  /// No description provided for @liveArmorRadiation.
-  ///
-  /// In en, this message translates to:
-  /// **'Radiation capacity'**
-  String get liveArmorRadiation;
-
-  /// No description provided for @liveArmorDamage.
-  ///
-  /// In en, this message translates to:
-  /// **'Torso protection'**
-  String get liveArmorDamage;
-
   /// No description provided for @liveSection.
   ///
   /// In en, this message translates to:
@@ -1304,12 +1274,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Not in a ship'**
   String get liveNoShip;
-
-  /// No description provided for @livePoweredOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Powered off'**
-  String get livePoweredOff;
 
   /// No description provided for @livePoweredOffHint.
   ///
@@ -1467,12 +1431,6 @@ abstract class AppL10n {
   /// **'Shields'**
   String get liveShields;
 
-  /// No description provided for @liveShieldFaces.
-  ///
-  /// In en, this message translates to:
-  /// **'Shield faces'**
-  String get liveShieldFaces;
-
   /// No description provided for @liveHydrogen.
   ///
   /// In en, this message translates to:
@@ -1485,29 +1443,11 @@ abstract class AppL10n {
   /// **'Quantum fuel'**
   String get liveQuantumFuel;
 
-  /// No description provided for @liveWeaponsReady.
-  ///
-  /// In en, this message translates to:
-  /// **'Weapons ready'**
-  String get liveWeaponsReady;
-
   /// No description provided for @liveOf.
   ///
   /// In en, this message translates to:
   /// **'{ready} of {total}'**
   String liveOf(int ready, int total);
-
-  /// No description provided for @liveCountermeasures.
-  ///
-  /// In en, this message translates to:
-  /// **'Flares · noise'**
-  String get liveCountermeasures;
-
-  /// No description provided for @liveWhere.
-  ///
-  /// In en, this message translates to:
-  /// **'Where'**
-  String get liveWhere;
 
   /// No description provided for @livePlace.
   ///
@@ -1526,12 +1466,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Armistice'**
   String get liveArmistice;
-
-  /// No description provided for @liveTemperature.
-  ///
-  /// In en, this message translates to:
-  /// **'Outside suit'**
-  String get liveTemperature;
 
   /// No description provided for @liveAir.
   ///
@@ -1572,7 +1506,7 @@ abstract class AppL10n {
   /// No description provided for @liveYou.
   ///
   /// In en, this message translates to:
-  /// **'You'**
+  /// **'Self'**
   String get liveYou;
 
   /// No description provided for @liveHealth.
@@ -1635,12 +1569,6 @@ abstract class AppL10n {
   /// **'Gunner seat'**
   String get liveGunnerSeat;
 
-  /// No description provided for @liveTrip.
-  ///
-  /// In en, this message translates to:
-  /// **'Trip and contract'**
-  String get liveTrip;
-
   /// No description provided for @liveQuantumDrive.
   ///
   /// In en, this message translates to:
@@ -1689,30 +1617,6 @@ abstract class AppL10n {
   /// **'Arrives in'**
   String get liveArrivesIn;
 
-  /// No description provided for @liveContract.
-  ///
-  /// In en, this message translates to:
-  /// **'Contract'**
-  String get liveContract;
-
-  /// No description provided for @liveObjective.
-  ///
-  /// In en, this message translates to:
-  /// **'Objective'**
-  String get liveObjective;
-
-  /// No description provided for @liveTimeLeft.
-  ///
-  /// In en, this message translates to:
-  /// **'Time left'**
-  String get liveTimeLeft;
-
-  /// No description provided for @liveMinutes.
-  ///
-  /// In en, this message translates to:
-  /// **'{minutes} min'**
-  String liveMinutes(int minutes);
-
   /// No description provided for @livePillQuantum.
   ///
   /// In en, this message translates to:
@@ -1730,12 +1634,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Outside'**
   String get liveOutside;
-
-  /// No description provided for @liveShieldsOffQuantum.
-  ///
-  /// In en, this message translates to:
-  /// **'Shields off in quantum'**
-  String get liveShieldsOffQuantum;
 
   /// No description provided for @liveAlertNoAir.
   ///
@@ -1773,29 +1671,95 @@ abstract class AppL10n {
   /// **'Refuel before you leave'**
   String get liveAlertRefuel;
 
-  /// No description provided for @liveSuitRated.
+  /// No description provided for @liveQuantumTo.
   ///
   /// In en, this message translates to:
-  /// **'Suit rated {min} to {max} °C'**
-  String liveSuitRated(int min, int max);
+  /// **'Quantum travel to {place}'**
+  String liveQuantumTo(String place);
 
-  /// No description provided for @liveFaces.
+  /// No description provided for @liveNoContract.
   ///
   /// In en, this message translates to:
-  /// **'Faces {faces}'**
-  String liveFaces(String faces);
+  /// **'No contract tracked'**
+  String get liveNoContract;
 
-  /// No description provided for @liveWeaponsSub.
+  /// No description provided for @liveMinutesLeft.
   ///
   /// In en, this message translates to:
-  /// **'Weapons {ready} of {total} ready'**
-  String liveWeaponsSub(int ready, int total);
+  /// **'{minutes} min left'**
+  String liveMinutesLeft(int minutes);
 
-  /// No description provided for @liveAllReadings.
+  /// No description provided for @liveShieldsOff.
   ///
   /// In en, this message translates to:
-  /// **'All readings'**
-  String get liveAllReadings;
+  /// **'off'**
+  String get liveShieldsOff;
+
+  /// No description provided for @liveFacesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Faces'**
+  String get liveFacesLabel;
+
+  /// No description provided for @liveWeapons.
+  ///
+  /// In en, this message translates to:
+  /// **'Weapons'**
+  String get liveWeapons;
+
+  /// No description provided for @liveFlares.
+  ///
+  /// In en, this message translates to:
+  /// **'Flares'**
+  String get liveFlares;
+
+  /// No description provided for @liveNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Noise'**
+  String get liveNoise;
+
+  /// No description provided for @liveStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get liveStatus;
+
+  /// No description provided for @liveSurroundings.
+  ///
+  /// In en, this message translates to:
+  /// **'Surroundings'**
+  String get liveSurroundings;
+
+  /// No description provided for @liveOutsideTemp.
+  ///
+  /// In en, this message translates to:
+  /// **'outside'**
+  String get liveOutsideTemp;
+
+  /// No description provided for @liveSuitRange.
+  ///
+  /// In en, this message translates to:
+  /// **'suit {min} to {max}'**
+  String liveSuitRange(int min, int max);
+
+  /// No description provided for @liveSuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Suit'**
+  String get liveSuit;
+
+  /// No description provided for @liveSuitTorso.
+  ///
+  /// In en, this message translates to:
+  /// **'torso protection {percent}%'**
+  String liveSuitTorso(int percent);
+
+  /// No description provided for @liveSuitRadiation.
+  ///
+  /// In en, this message translates to:
+  /// **'radiation capacity {capacity}'**
+  String liveSuitRadiation(int capacity);
 
   /// No description provided for @liveDataTitle.
   ///
@@ -1809,23 +1773,167 @@ abstract class AppL10n {
   /// **'Your ship and where you are, and your armor from the game\'s log. Read on this PC only, never saved or sent.'**
   String get liveDataSubtitle;
 
-  /// No description provided for @liveDataSetup.
+  /// No description provided for @liveDataStep1.
   ///
   /// In en, this message translates to:
-  /// **'In Star Citizen, open Options > Comms, FOIP, VR & Head Tracking, turn on Game Telemetry and copy the passphrase shown there.'**
-  String get liveDataSetup;
+  /// **'In the game, open Options > Comms, FOIP, VR & Head Tracking'**
+  String get liveDataStep1;
+
+  /// No description provided for @liveDataStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Game Telemetry'**
+  String get liveDataStep2;
+
+  /// No description provided for @liveDataStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the passphrase and paste it here'**
+  String get liveDataStep3;
+
+  /// No description provided for @liveDataSavedOnPc.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase saved on this PC'**
+  String get liveDataSavedOnPc;
+
+  /// No description provided for @liveDataChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get liveDataChange;
+
+  /// No description provided for @liveDataCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get liveDataCancel;
+
+  /// No description provided for @liveDataShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get liveDataShow;
+
+  /// No description provided for @liveDataHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get liveDataHide;
+
+  /// No description provided for @liveWarningsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken warnings'**
+  String get liveWarningsTitle;
+
+  /// No description provided for @liveWarningsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A.V.A speaks up on her own. Each one also shows in the chat.'**
+  String get liveWarningsSubtitle;
+
+  /// No description provided for @liveWarningsSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Hear a sample'**
+  String get liveWarningsSample;
+
+  /// No description provided for @liveWarningsHear.
+  ///
+  /// In en, this message translates to:
+  /// **'Hear this warning'**
+  String get liveWarningsHear;
+
+  /// No description provided for @liveWarningsExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: {line}'**
+  String liveWarningsExample(String line);
+
+  /// No description provided for @liveWarningsUrgent.
+  ///
+  /// In en, this message translates to:
+  /// **'urgent'**
+  String get liveWarningsUrgent;
+
+  /// No description provided for @liveWarningsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{on} of {total} warnings on'**
+  String liveWarningsCount(int on, int total);
+
+  /// No description provided for @liveWarningsGroupCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{on} of {total} on'**
+  String liveWarningsGroupCount(int on, int total);
+
+  /// No description provided for @liveWarningsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} off'**
+  String liveWarningsOff(String name);
+
+  /// No description provided for @liveWarningsReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get liveWarningsReset;
+
+  /// No description provided for @liveKindTakingFire.
+  ///
+  /// In en, this message translates to:
+  /// **'Taking fire'**
+  String get liveKindTakingFire;
+
+  /// No description provided for @liveKindCountermeasures.
+  ///
+  /// In en, this message translates to:
+  /// **'Flares and noise'**
+  String get liveKindCountermeasures;
+
+  /// No description provided for @liveKindFuel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fuel'**
+  String get liveKindFuel;
+
+  /// No description provided for @liveKindSystemFaults.
+  ///
+  /// In en, this message translates to:
+  /// **'System faults'**
+  String get liveKindSystemFaults;
+
+  /// No description provided for @liveKindNoAir.
+  ///
+  /// In en, this message translates to:
+  /// **'No air'**
+  String get liveKindNoAir;
+
+  /// No description provided for @liveKindNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Hunger and thirst'**
+  String get liveKindNeeds;
+
+  /// No description provided for @liveKindCrimeStat.
+  ///
+  /// In en, this message translates to:
+  /// **'CrimeStat'**
+  String get liveKindCrimeStat;
+
+  /// No description provided for @liveKindWeather.
+  ///
+  /// In en, this message translates to:
+  /// **'Armor and weather'**
+  String get liveKindWeather;
 
   /// No description provided for @liveDataPassphrase.
   ///
   /// In en, this message translates to:
   /// **'Passphrase'**
   String get liveDataPassphrase;
-
-  /// No description provided for @liveDataPassphraseSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved. Paste a new one to replace it.'**
-  String get liveDataPassphraseSaved;
 
   /// No description provided for @liveDataSave.
   ///

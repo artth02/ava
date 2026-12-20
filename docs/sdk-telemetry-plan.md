@@ -503,6 +503,66 @@ logs.
   a ship.
 - **C.** Conditions and SDK warnings, after stage 3.
 
+### 9.7 Spoken warnings: what she says
+
+Approved 2026-12-20. The first table is built (not yet tried in the game,
+speech delay not measured); the destination table is not. **Now** cuts in over anything, **Soon** waits
+for a quiet moment, **Off** is not said unless the pilot turns it on. One
+"Spoken warnings" switch, off by default; each warning also shows in the chat.
+A problem is said once, and again only after it cleared and came back; several
+at once are one line, worst first. The percentages are ours (`live_focus.dart`).
+
+**Around the pilot** (built first)
+
+| When | Line | Priority |
+|---|---|---|
+| Missile lamp | "Missile." | Now |
+| Incoming fire lamp | "Taking fire." (once per fight) | Now |
+| Shields under 25%, then 0 | "Shields at 20 percent." / "Shields down." | Now |
+| Hull under 60%, then 30% | "Hull at 55 percent." / "Hull critical." | Now |
+| Flares or noise at a quarter, then none | "Flares low." / "Out of flares." | Soon |
+| Unbreathable air and no helmet, on foot | "No air. Helmet." | Now |
+| Colder or hotter than the worn armor takes, on foot | "Too cold for your armor: minus 80." | Soon |
+| Radiation appears | "Radiation here." | Soon |
+| Oxygen under 50%, then 25% | "Oxygen at 45 percent." / "Oxygen critical." | Soon, then Now |
+| Health under 60%, then 30% | "Health at 55 percent." / "Health critical." | Soon, then Now |
+| Hunger or thirst under 30% | "You need water." | Soon |
+| Hydrogen or quantum under 25%, then 10% | "Hydrogen at 24 percent." | Soon |
+| A system lamp at a major fault | "Cooling fault." | Soon |
+| Minor faults, proximity, gravity, pressure | screen only | Off |
+| Arrived after quantum travel; contract under 5 minutes | | Off |
+| CrimeStat goes up (not read yet) | "CrimeStat 2." | Soon |
+| Intoxication (not read yet) | "You're intoxicated." | Off |
+
+Downed, died and respawned are not said: they reset all warnings. Armor and
+helmet rules need the worn gear from `Game.log`; unknown gear raises nothing.
+
+**About the destination** (built second; said while lining up the jump, in one
+sentence)
+
+| Destination | Line | Priority |
+|---|---|---|
+| Held by an outlaw gang | "Ruin Station is Rough & Ready territory." | Soon |
+| No local law | "No law at Monox." | Soon |
+| Policed, and the pilot has a CrimeStat | "You're wanted, and Lorville is policed." | Soon |
+| Another system | "That takes you into Pyro, unclaimed space." | Soon |
+| Bad air | "Monox air is deadly. Helmet on." | Soon |
+| Very hot or cold | "Calliope is cold. Check your armor." | Soon |
+| Storms or other dangers | "Pyro I has violent storms." | Soon |
+| Quantum fuel low | "Quantum fuel at 20 percent." | Now |
+| Damaged hull and no law there | "Hull at 50, and no law there." | Soon |
+| No hospital at or near it | "No hospital near there." | Off |
+
+- Law comes from the star map's `jurisdiction` (inherited from the parent
+  place), which the game database doesn't store yet. Hospitals:
+  `respawn_location_type`.
+- There is no climate data: hazards are a short hand-written list that travels
+  with the prices, like `sc_places.json`.
+- "Outlaw" is our judgment. The pilot's standing with a gang and other players
+  are unknown.
+- A destination the game doesn't name raises nothing. Not yet tried: whether
+  its names match the database's.
+
 ---
 
 ## 10. The Live section

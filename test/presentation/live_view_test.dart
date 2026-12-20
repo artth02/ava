@@ -70,15 +70,13 @@ void main() {
     expect(find.text('C8R Pisces'), findsOneWidget);
     expect(find.text('Landed'), findsOneWidget);
     expect(find.textContaining('Power it on to read shields and fuel.'), findsOneWidget);
-    expect(find.textContaining('Gear down · Doors closed'), findsOneWidget);
+    expect(find.text('Gear down · Doors closed'), findsOneWidget);
     expect(find.text('Proximity'), findsOneWidget);
     expect(find.text('Shields'), findsNothing);
-    // The cards wait under "All readings".
-    expect(find.text('WHERE'), findsNothing);
-    expect(find.text('TRIP AND CONTRACT'), findsNothing);
+    expect(find.text('No contract tracked'), findsOneWidget);
   });
 
-  LiveShip ship({QuantumStatus? quantum, int shields = 0}) => (
+  LiveShip ship({QuantumStatus? quantum, int shields = 0, int flares = 12}) => (
         name: 'Centaurus',
         className: 'RSI_Constellation',
         poweredOff: false,
@@ -94,14 +92,14 @@ void main() {
         quantumFuel: 96,
         weaponsReady: 3,
         weapons: 4,
-        flares: 12,
+        flares: flares,
         noise: 5,
         quantum: quantum,
         destination: 'Nyx I',
         secondsToArrival: 25,
       );
 
-  testWidgets('in quantum travel the arrival leads and shields are not alarmed', (tester) async {
+  testWidgets('in quantum travel the arrival shows and shields read off', (tester) async {
     await pump(
       tester,
       Stream.value(TelemetryConnection(
@@ -110,20 +108,21 @@ void main() {
       )),
     );
 
-    expect(find.text('Quantum travel'), findsOneWidget);
+    expect(find.text('Quantum travel to Nyx I'), findsOneWidget);
     expect(find.text('0:25'), findsOneWidget);
-    expect(find.text('Nyx I'), findsOneWidget);
-    expect(find.textContaining('Shields off in quantum'), findsOneWidget);
-    expect(find.text('Shields'), findsNothing);
+    expect(find.text('off'), findsOneWidget);
+    expect(find.text('Faces'), findsNothing);
+    expect(find.text('3 of 4'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
   });
 
-  testWidgets('under fire the shields, hull and flares lead', (tester) async {
+  testWidgets('under fire the troubled readings are coloured and the countdown gives way', (tester) async {
     await pump(
       tester,
       Stream.value(TelemetryConnection(
         TelemetryStatus.connected,
         LiveState(
-          ship: ship(quantum: QuantumStatus.travelling, shields: 22),
+          ship: ship(quantum: QuantumStatus.travelling, shields: 22, flares: 0),
           warnings: const {LiveWarning.missile},
         ),
       )),
@@ -132,12 +131,13 @@ void main() {
     expect(find.text('Missile'), findsOneWidget);
     expect(tester.widget<Text>(find.text('22%')).style?.color, AvaTheme.danger);
     expect(tester.widget<Text>(find.text('54%')).style?.color, AvaTheme.warn);
-    expect(find.text('12 · 5'), findsOneWidget);
-    expect(find.text('Weapons 3 of 4 ready'), findsOneWidget);
+    // No flares left, in the big figures (a shield face reads 0 too).
+    final flares = find.byWidgetPredicate((w) => w is Text && w.data == '0' && w.style?.fontSize == 19);
+    expect(tester.widget<Text>(flares).style?.color, AvaTheme.warn);
     expect(find.text('0:25'), findsNothing);
   });
 
-  testWidgets('outside, the air and the suit lead', (tester) async {
+  testWidgets('outside, the air and the suit are read', (tester) async {
     await pump(
       tester,
       Stream.value(const TelemetryConnection(
@@ -164,6 +164,7 @@ void main() {
     expect(find.text('No breathable air'), findsOneWidget);
     expect(find.text('31%'), findsOneWidget);
     expect(find.text('-48 °C'), findsOneWidget);
+    expect(find.text('Not in a ship'), findsOneWidget);
   });
 
   testWidgets('names what is worn, what was taken off and what is not known', (tester) async {
@@ -172,8 +173,6 @@ void main() {
       Stream.value(connected),
       const Wearing(pieces: {BodySlot.core: WornPiece('Palatino Core', otherVariant: true), BodySlot.helmet: null}),
     );
-    await tester.tap(find.text('All readings'));
-    await tester.pump();
 
     expect(find.text('Palatino Core (new variant)'), findsOneWidget);
     expect(find.text('Not worn'), findsOneWidget);

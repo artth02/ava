@@ -77,13 +77,27 @@ typedef LivePlace = ({
 typedef LiveContract = ({String title, String? objective, int? minutesLeft});
 
 class LiveState {
-  const LiveState({this.ship, this.pilot, this.place, this.contract, this.warnings = const {}});
+  const LiveState({
+    this.ship,
+    this.pilot,
+    this.place,
+    this.contract,
+    this.warnings = const {},
+    this.majorFaults = const {},
+    this.crimeStat,
+  });
 
   final LiveShip? ship;
   final LivePilot? pilot;
   final LivePlace? place;
   final LiveContract? contract;
   final Set<LiveWarning> warnings;
+
+  /// Those of [warnings] whose lamp shows a major fault, not a minor one.
+  final Set<LiveWarning> majorFaults;
+
+  /// As the HUD shows it where the pilot is; 0 when none.
+  final int? crimeStat;
 
   @override
   bool operator ==(Object other) =>
@@ -93,10 +107,14 @@ class LiveState {
       other.place == place &&
       other.contract == contract &&
       other.warnings.length == warnings.length &&
-      other.warnings.containsAll(warnings);
+      other.warnings.containsAll(warnings) &&
+      other.crimeStat == crimeStat &&
+      other.majorFaults.length == majorFaults.length &&
+      other.majorFaults.containsAll(majorFaults);
 
   @override
-  int get hashCode => Object.hash(ship, pilot, place, contract, Object.hashAllUnordered(warnings));
+  int get hashCode => Object.hash(ship, pilot, place, contract, Object.hashAllUnordered(warnings),
+      Object.hashAllUnordered(majorFaults), crimeStat);
 }
 
 enum TelemetryFailureKind {

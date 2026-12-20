@@ -17,7 +17,13 @@ class LiveStateMapper {
       pilot: actor == null ? null : _pilot(actor),
       place: actor == null ? null : _place(actor),
       contract: _mapContract(frame),
-      warnings: ship != null && ship.hasAnnunciators() ? _warnings(ship.annunciators) : const {},
+      warnings: ship != null && ship.hasAnnunciators()
+          ? _warnings(ship.annunciators, above: VehicleAnnunciator_AnnunciatorState.ANNUNCIATOR_STATE_OFF)
+          : const {},
+      majorFaults: ship != null && ship.hasAnnunciators()
+          ? _warnings(ship.annunciators, above: VehicleAnnunciator_AnnunciatorState.ANNUNCIATOR_STATE_MINOR_ON)
+          : const {},
+      crimeStat: actor != null && actor.hasState() ? actor.state.crimeStat : null,
     );
   }
 
@@ -161,8 +167,9 @@ class LiveStateMapper {
         _ => null,
       };
 
-  /// Every indicator that is flashing or lit, not nominal or off.
-  static Set<LiveWarning> _warnings(VehicleAnnunciator a) {
+  /// Every indicator past [above]: flashing or lit counts from "off" up, a
+  /// major fault from "minor on" up.
+  static Set<LiveWarning> _warnings(VehicleAnnunciator a, {required VehicleAnnunciator_AnnunciatorState above}) {
     final lamps = {
       LiveWarning.missile: a.misl,
       LiveWarning.incomingFire: a.hit,
@@ -177,7 +184,7 @@ class LiveStateMapper {
     };
     return {
       for (final lamp in lamps.entries)
-        if (lamp.value.value > VehicleAnnunciator_AnnunciatorState.ANNUNCIATOR_STATE_OFF.value) lamp.key,
+        if (lamp.value.value > above.value) lamp.key,
     };
   }
 }

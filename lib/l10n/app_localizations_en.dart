@@ -661,9 +661,6 @@ class AppL10nEn extends AppL10n {
   String get liveDataLabel => 'Live data';
 
   @override
-  String get liveWearing => 'Wearing';
-
-  @override
   String get liveUndersuit => 'Undersuit';
 
   @override
@@ -690,20 +687,6 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
-  String get liveArmorTemperature => 'Rated for';
-
-  @override
-  String liveDegrees(int min, int max) {
-    return '$min to $max °C';
-  }
-
-  @override
-  String get liveArmorRadiation => 'Radiation capacity';
-
-  @override
-  String get liveArmorDamage => 'Torso protection';
-
-  @override
   String get liveSection => 'Live';
 
   @override
@@ -712,9 +695,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get liveNoShip => 'Not in a ship';
-
-  @override
-  String get livePoweredOff => 'Powered off';
 
   @override
   String get livePoweredOffHint => 'Power it on to read shields and fuel.';
@@ -799,27 +779,15 @@ class AppL10nEn extends AppL10n {
   String get liveShields => 'Shields';
 
   @override
-  String get liveShieldFaces => 'Shield faces';
-
-  @override
   String get liveHydrogen => 'Hydrogen';
 
   @override
   String get liveQuantumFuel => 'Quantum fuel';
 
   @override
-  String get liveWeaponsReady => 'Weapons ready';
-
-  @override
   String liveOf(int ready, int total) {
     return '$ready of $total';
   }
-
-  @override
-  String get liveCountermeasures => 'Flares · noise';
-
-  @override
-  String get liveWhere => 'Where';
 
   @override
   String get livePlace => 'Place';
@@ -829,9 +797,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get liveArmistice => 'Armistice';
-
-  @override
-  String get liveTemperature => 'Outside suit';
 
   @override
   String get liveAir => 'Air';
@@ -852,7 +817,7 @@ class AppL10nEn extends AppL10n {
   String get liveRadiation => 'Radiation';
 
   @override
-  String get liveYou => 'You';
+  String get liveYou => 'Self';
 
   @override
   String get liveHealth => 'Health';
@@ -885,9 +850,6 @@ class AppL10nEn extends AppL10n {
   String get liveGunnerSeat => 'Gunner seat';
 
   @override
-  String get liveTrip => 'Trip and contract';
-
-  @override
   String get liveQuantumDrive => 'Quantum drive';
 
   @override
@@ -912,20 +874,6 @@ class AppL10nEn extends AppL10n {
   String get liveArrivesIn => 'Arrives in';
 
   @override
-  String get liveContract => 'Contract';
-
-  @override
-  String get liveObjective => 'Objective';
-
-  @override
-  String get liveTimeLeft => 'Time left';
-
-  @override
-  String liveMinutes(int minutes) {
-    return '$minutes min';
-  }
-
-  @override
   String get livePillQuantum => 'Quantum travel';
 
   @override
@@ -933,9 +881,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get liveOutside => 'Outside';
-
-  @override
-  String get liveShieldsOffQuantum => 'Shields off in quantum';
 
   @override
   String get liveAlertNoAir => 'No breathable air';
@@ -956,22 +901,63 @@ class AppL10nEn extends AppL10n {
   String get liveAlertRefuel => 'Refuel before you leave';
 
   @override
-  String liveSuitRated(int min, int max) {
-    return 'Suit rated $min to $max °C';
+  String liveQuantumTo(String place) {
+    return 'Quantum travel to $place';
   }
 
   @override
-  String liveFaces(String faces) {
-    return 'Faces $faces';
+  String get liveNoContract => 'No contract tracked';
+
+  @override
+  String liveMinutesLeft(int minutes) {
+    return '$minutes min left';
   }
 
   @override
-  String liveWeaponsSub(int ready, int total) {
-    return 'Weapons $ready of $total ready';
+  String get liveShieldsOff => 'off';
+
+  @override
+  String get liveFacesLabel => 'Faces';
+
+  @override
+  String get liveWeapons => 'Weapons';
+
+  @override
+  String get liveFlares => 'Flares';
+
+  @override
+  String get liveNoise => 'Noise';
+
+  @override
+  String get liveStatus => 'Status';
+
+  @override
+  String get liveSurroundings => 'Surroundings';
+
+  @override
+  String get liveOutsideTemp => 'outside';
+
+  @override
+  String liveSuitRange(int min, int max) {
+    return 'suit $min to $max';
   }
 
   @override
-  String get liveAllReadings => 'All readings';
+  String get liveSuit => 'Suit';
+
+  @override
+  String liveSuitTorso(int percent) {
+    return 'torso protection $percent%';
+  }
+
+  @override
+  String liveSuitRadiation(int capacity) {
+    final intl.NumberFormat capacityNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String capacityString = capacityNumberFormat.format(capacity);
+
+    return 'radiation capacity $capacityString';
+  }
 
   @override
   String get liveDataTitle => 'Read from the running game';
@@ -981,14 +967,95 @@ class AppL10nEn extends AppL10n {
       'Your ship and where you are, and your armor from the game\'s log. Read on this PC only, never saved or sent.';
 
   @override
-  String get liveDataSetup =>
-      'In Star Citizen, open Options > Comms, FOIP, VR & Head Tracking, turn on Game Telemetry and copy the passphrase shown there.';
+  String get liveDataStep1 =>
+      'In the game, open Options > Comms, FOIP, VR & Head Tracking';
+
+  @override
+  String get liveDataStep2 => 'Turn on Game Telemetry';
+
+  @override
+  String get liveDataStep3 => 'Copy the passphrase and paste it here';
+
+  @override
+  String get liveDataSavedOnPc => 'Passphrase saved on this PC';
+
+  @override
+  String get liveDataChange => 'Change';
+
+  @override
+  String get liveDataCancel => 'Cancel';
+
+  @override
+  String get liveDataShow => 'Show';
+
+  @override
+  String get liveDataHide => 'Hide';
+
+  @override
+  String get liveWarningsTitle => 'Spoken warnings';
+
+  @override
+  String get liveWarningsSubtitle =>
+      'A.V.A speaks up on her own. Each one also shows in the chat.';
+
+  @override
+  String get liveWarningsSample => 'Hear a sample';
+
+  @override
+  String get liveWarningsHear => 'Hear this warning';
+
+  @override
+  String liveWarningsExample(String line) {
+    return 'Example: $line';
+  }
+
+  @override
+  String get liveWarningsUrgent => 'urgent';
+
+  @override
+  String liveWarningsCount(int on, int total) {
+    return '$on of $total warnings on';
+  }
+
+  @override
+  String liveWarningsGroupCount(int on, int total) {
+    return '$on of $total on';
+  }
+
+  @override
+  String liveWarningsOff(String name) {
+    return '$name off';
+  }
+
+  @override
+  String get liveWarningsReset => 'Reset to default';
+
+  @override
+  String get liveKindTakingFire => 'Taking fire';
+
+  @override
+  String get liveKindCountermeasures => 'Flares and noise';
+
+  @override
+  String get liveKindFuel => 'Fuel';
+
+  @override
+  String get liveKindSystemFaults => 'System faults';
+
+  @override
+  String get liveKindNoAir => 'No air';
+
+  @override
+  String get liveKindNeeds => 'Hunger and thirst';
+
+  @override
+  String get liveKindCrimeStat => 'CrimeStat';
+
+  @override
+  String get liveKindWeather => 'Armor and weather';
 
   @override
   String get liveDataPassphrase => 'Passphrase';
-
-  @override
-  String get liveDataPassphraseSaved => 'Saved. Paste a new one to replace it.';
 
   @override
   String get liveDataSave => 'Save';

@@ -75,6 +75,8 @@ class SettingsStore {
   static const _kShowPictures = 'hangar.showPictures';
   static const _kTelemetryEnabled = 'telemetry.enabled';
   static const _kTelemetryPassphrase = 'telemetry.passphrase';
+  static const _kSpokenWarnings = 'telemetry.spokenWarnings';
+  static const _kSpokenWarningsOff = 'telemetry.spokenWarnings.off';
 
   // ---- live game data ------------------------------------------------------
 
@@ -82,6 +84,17 @@ class SettingsStore {
   bool get telemetryEnabled => _prefs.getBool(_kTelemetryEnabled) ?? false;
 
   Future<void> setTelemetryEnabled(bool on) => _prefs.setBool(_kTelemetryEnabled, on);
+
+  /// Off until the pilot turns it on.
+  bool get spokenWarnings => _prefs.getBool(_kSpokenWarnings) ?? false;
+
+  Future<void> setSpokenWarnings(bool on) => _prefs.setBool(_kSpokenWarnings, on);
+
+  /// The names of the warnings switched off; every other is said. A warning
+  /// added later is on, as a stored list of what is on would leave it out.
+  List<String> get spokenWarningsOff => _prefs.getStringList(_kSpokenWarningsOff) ?? const [];
+
+  Future<void> setSpokenWarningsOff(List<String> names) => _prefs.setStringList(_kSpokenWarningsOff, names);
 
   /// The game's passphrase, already protected (`SecretProtector`): never the
   /// plain one.

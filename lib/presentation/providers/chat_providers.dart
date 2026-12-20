@@ -113,6 +113,12 @@ class ProfileAnswer extends ChatMessage {
   final String text;
 }
 
+/// A warning about the running game, said unprompted. Shown and replayed as
+/// any line of A.V.A's.
+class LiveWarningSaid extends ProfileAnswer {
+  LiveWarningSaid(super.text, {super.at});
+}
+
 /// What A.V.A says aloud for [message]; null when it has nothing to say (the
 /// pilot's own words, a note, a command that didn't run).
 String? spokenLineOf(ChatMessage message) => switch (message) {
