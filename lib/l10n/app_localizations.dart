@@ -1893,6 +1893,12 @@ abstract class AppL10n {
   /// **'Hear this warning'**
   String get liveWarningsHear;
 
+  /// No description provided for @liveKindDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Where you are headed'**
+  String get liveKindDestination;
+
   /// No description provided for @liveWarningsExample.
   ///
   /// In en, this message translates to:

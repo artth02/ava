@@ -3,7 +3,7 @@ import 'package:ava/game/domain/telemetry/spoken_warnings.dart';
 import 'package:ava/game/domain/telemetry/warning_announcer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-LiveShip _ship({String className = 'A', int? hull = 100, int? shields = 100, int? hydrogen = 80, int? flares = 20}) => (
+LiveShip _ship({String className = 'A', int? hull = 100, int? shields = 100, int? hydrogen = 80, int? flares = 20, QuantumStatus? quantum}) => (
       name: className,
       className: className,
       poweredOff: false,
@@ -21,7 +21,7 @@ LiveShip _ship({String className = 'A', int? hull = 100, int? shields = 100, int
       weapons: null,
       flares: flares,
       noise: null,
-      quantum: null,
+      quantum: quantum,
       destination: null,
       secondsToArrival: null,
     );
@@ -105,5 +105,17 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(said, ['Missile.', 'Hydrogen at 20 percent.']);
     announcer.reset();
+  });
+  test('the thruster lamp is not a fault while the drive aligns, travels or cools down', () {
+    LiveState jump(QuantumStatus q) => LiveState(
+          ship: _ship(quantum: q),
+          majorFaults: const {LiveWarning.thrusters},
+        );
+    for (final q in [QuantumStatus.aligning, QuantumStatus.travelling, QuantumStatus.cooldown]) {
+      expect(lines(jump(q)), isEmpty, reason: '$q');
+    }
+    // Still lit once the drive is idle: a real fault, said once.
+    expect(lines(jump(QuantumStatus.idle)), ['Thruster fault.']);
+    expect(lines(jump(QuantumStatus.idle)), isEmpty);
   });
 }

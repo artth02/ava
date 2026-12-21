@@ -1031,6 +1031,9 @@ class AppL10nEn extends AppL10n {
   String get liveWarningsHear => 'Hear this warning';
 
   @override
+  String get liveKindDestination => 'Where you are headed';
+
+  @override
   String liveWarningsExample(String line) {
     return 'Example: $line';
   }

@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/audio/voice_listener.dart';
 import '../../game/domain/loadout/personal_loadout.dart';
+import '../../game/domain/telemetry/destination_guide.dart';
 import '../../game/domain/telemetry/game_telemetry.dart';
 import '../../game/domain/telemetry/spoken_warnings.dart';
 import '../../game/domain/telemetry/warning_announcer.dart';
@@ -53,6 +55,10 @@ final warningAnnouncerProvider = Provider<WarningAnnouncer?>((ref) {
   return announcer;
 });
 
+/// What is known about the places the pilot may head for.
+final destinationGuideProvider = FutureProvider<DestinationGuide>((ref) async =>
+    DestinationGuide.fromJson(await rootBundle.loadString('assets/game/data/sc_destinations.json')));
+
 /// Checks a new frame for something to say.
 void watchForWarnings(Ref ref, LiveState state) {
   final announcer = ref.read(warningAnnouncerProvider);
@@ -69,6 +75,7 @@ void watchForWarnings(Ref ref, LiveState state) {
         wearing.pieces[BodySlot.helmet] == null,
     fullFlares: load?.flares ?? 0,
     fullNoise: load?.noise ?? 0,
+    destinations: ref.read(destinationGuideProvider).value,
   );
   // A warning switched off is still watched, so switching it on later says
   // only what has gone wrong since.

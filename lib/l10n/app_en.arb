@@ -536,6 +536,7 @@
   "liveWarningsSubtitle": "A.V.A speaks up on her own. Each one also shows in the chat.",
   "liveWarningsSample": "Hear a sample",
   "liveWarningsHear": "Hear this warning",
+  "liveKindDestination": "Where you are headed",
   "liveWarningsExample": "Example: {line}",
   "@liveWarningsExample": {"placeholders": {"line": {"type": "String"}}},
   "liveWarningsUrgent": "urgent",

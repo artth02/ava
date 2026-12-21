@@ -1230,14 +1230,20 @@ it has been gone a while) and `WarningAnnouncer` (urgent at once, the rest
 when nobody is talking), fed by `liveLinkProvider` through
 `spoken_warnings_provider.dart`; each is a `LiveWarningSaid` balloon. Lines
 and priorities: plan 9.7. **Each warning has its own switch** (1.117.0, Live
-data card, `SpokenWarningsSection`): `WarningKind` (`warning_kinds.dart`, 14
+data card, `SpokenWarningsSection`): `WarningKind` (`warning_kinds.dart`, 15
 kinds in the Ship / Self / Surroundings groups, each holding the
 `WarningKey`s said alike; every key must belong to one, tested) is on until
 switched off, `spokenWarningKindsProvider` keeps only the names that are off
 (`SettingsStore.spokenWarningsOff`, so a kind added later is on), and
 `watchForWarnings` drops a due warning whose kind is off but still feeds the
 watch, so switching it on later says only what has gone wrong since. One group
-is open at a time; a group's switch has a middle position for some on. Proximity,
+is open at a time; a group's switch has a middle position for some on. **About where the pilot is
+heading** (1.119.0, the "Where you are headed" kind): `DestinationGuide`
+(`destination_guide.dart`, `assets/game/data/sc_destinations.json`, written by
+`tool/lore/build_destinations.dart`) turns the quantum destination's name into
+at most three sentences (another system, gang holder or no law or wanted in a
+policed place, bad air, storms, heat or cold), said once per destination while
+aligning or travelling; a name the file lacks says nothing. Proximity,
 arrival and contract time (plan 9.7, off by default) have no switch yet: the
 watch doesn't raise them. Wording the patterns miss is matched by meaning
 (`LiveTopicMatcher`, the intent embedding model; only questions naming the

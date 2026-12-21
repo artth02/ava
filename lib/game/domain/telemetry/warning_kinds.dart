@@ -36,7 +36,12 @@ enum WarningKind {
     {WarningKey.tooCold, WarningKey.tooHot},
     'Too cold for your armor: minus 80.',
   ),
-  radiation(WarningGroup.surroundings, {WarningKey.radiation}, 'Radiation here.');
+  radiation(WarningGroup.surroundings, {WarningKey.radiation}, 'Radiation here.'),
+  destination(
+    WarningGroup.surroundings,
+    {WarningKey.destination},
+    'Ruin Station is Rough & Ready territory.',
+  );
 
   const WarningKind(this.group, this.keys, this.sample, {this.urgent = false});
 

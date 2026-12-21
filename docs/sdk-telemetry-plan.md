@@ -537,8 +537,9 @@ at once are one line, worst first. The percentages are ours (`live_focus.dart`).
 Downed, died and respawned are not said: they reset all warnings. Armor and
 helmet rules need the worn gear from `Game.log`; unknown gear raises nothing.
 
-**About the destination** (built second; said while lining up the jump, in one
-sentence)
+**About the destination** (built, 1.119.0, not tried in game; said while lining up the jump
+— or once under way if that was missed — as one message of at most three short sentences,
+once per destination. All Soon: it waits for a quiet moment)
 
 | Destination | Line | Priority |
 |---|---|---|
@@ -560,8 +561,19 @@ sentence)
   with the prices, like `sc_places.json`.
 - "Outlaw" is our judgment. The pilot's standing with a gang and other players
   are unknown.
-- A destination the game doesn't name raises nothing. Not yet tried: whether
-  its names match the database's.
+- A destination the game doesn't name, or the file doesn't know, raises nothing.
+  Not yet tried: whether the game's names match the file's.
+- **What was built differs from the table:** the facts are in
+  `assets/game/data/sc_destinations.json` (`tool/lore/build_destinations.dart`:
+  the star map's `jurisdiction` joined to a hand-written hazard list taken only
+  from `sc_places.json`'s own lines), bundled with the app, not in the game
+  database and not yet travelling with the prices. Only the star map's places
+  and the guide's named bodies are known (~110); an outpost of Stanton or an
+  unlisted Pyro place says nothing. "Quantum fuel low" is not repeated here (the
+  fuel warning already says it) and "No hospital" (Off) is not built. Bad air
+  reads "has bad air" for every such place, deadly or not. Citizens For
+  Prosperity, People's Alliance and similar hold "local law": nothing is said.
+  Stanton counts as policed; Pyro and Nyx as no law unless a place says otherwise.
 
 ---
 

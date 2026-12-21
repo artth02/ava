@@ -114,6 +114,7 @@ String _kindName(AppL10n l10n, WarningKind kind) => switch (kind) {
       WarningKind.crimeStat => l10n.liveKindCrimeStat,
       WarningKind.weather => l10n.liveKindWeather,
       WarningKind.radiation => l10n.liveRadiation,
+      WarningKind.destination => l10n.liveKindDestination,
     };
 
 class _Group extends StatelessWidget {

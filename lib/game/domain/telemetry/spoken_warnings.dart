@@ -5,6 +5,7 @@
 library;
 
 import '../loadout/gear_stats.dart';
+import 'destination_guide.dart';
 import 'game_telemetry.dart';
 import 'live_focus.dart';
 
@@ -34,6 +35,7 @@ enum WarningKey {
   hunger,
   thirst,
   crimeStat,
+  destination,
 }
 
 /// [urgent] cuts in over anything; the rest waits for a quiet moment.
@@ -78,6 +80,7 @@ class WarningWatch {
   final Map<WarningKey, DateTime> _clearedAt = {};
   final Set<WarningKey> _active = {};
   String? _ship;
+  String? _destination;
 
   /// Shields charge up from zero when a ship is switched on: they are watched
   /// once they have been up.
@@ -88,6 +91,7 @@ class WarningWatch {
     _clearedAt.clear();
     _active.clear();
     _ship = null;
+    _destination = null;
     _shieldsWereUp = false;
   }
 
@@ -103,7 +107,16 @@ class WarningWatch {
     bool helmetOff = false,
     int fullFlares = 0,
     int fullNoise = 0,
+    DestinationGuide? destinations,
   }) {
+    // A new destination is news again, whatever was said about the last.
+    final destination = state.ship?.destination;
+    if (destination != _destination) {
+      _said.remove(WarningKey.destination);
+      _clearedAt.remove(WarningKey.destination);
+      _active.remove(WarningKey.destination);
+      _destination = destination;
+    }
     final ship = state.ship?.className;
     if (ship != null && ship != _ship) {
       for (final key in _shipKeys) {
@@ -114,7 +127,7 @@ class WarningWatch {
       _shieldsWereUp = false;
       _ship = ship;
     }
-    final readings = _read(state, rated, helmetOff, fullFlares, fullNoise);
+    final readings = _read(state, rated, helmetOff, fullFlares, fullNoise, destinations);
     final due = <SpokenWarning>[];
     final now = _now();
     for (final key in WarningKey.values) {
@@ -137,8 +150,11 @@ class WarningWatch {
     return due;
   }
 
+  static bool _driveBusy(QuantumStatus? q) =>
+      q == QuantumStatus.aligning || q == QuantumStatus.travelling || q == QuantumStatus.cooldown;
+
   Map<WarningKey, _Reading> _read(
-      LiveState state, GearRange? rated, bool helmetOff, int fullFlares, int fullNoise) {
+      LiveState state, GearRange? rated, bool helmetOff, int fullFlares, int fullNoise, DestinationGuide? destinations) {
     final out = <WarningKey, _Reading>{};
     void add(WarningKey key, int level, String line, {bool urgent = false}) =>
         out[key] = (level: level, line: line, urgent: urgent);
@@ -178,7 +194,17 @@ class WarningWatch {
         add(WarningKey.quantumFuel, below(fuel, kFuelWarn, 10), 'Quantum fuel at $fuel percent.');
       }
       for (final MapEntry(key: key, value: (lamp, line)) in _systemFaults.entries) {
+        // The thruster lamp goes major as the drive takes over and again on
+        // exit (seen in game, 2026-12-20): not a fault, so unreported until idle.
+        if (key == WarningKey.thrusterFault && _driveBusy(ship.quantum)) continue;
         add(key, state.majorFaults.contains(lamp) ? 1 : 0, line);
+      }
+      // Said while lining up the jump, or once under way if that was missed.
+      if (destinations != null && ship.destination != null) {
+        final lining = ship.quantum == QuantumStatus.aligning || ship.quantum == QuantumStatus.travelling;
+        final said = destinations.lines(ship.destination!,
+            fromSystem: place?.system, crimeStat: state.crimeStat, hull: ship.hull);
+        add(WarningKey.destination, lining && said.isNotEmpty ? 1 : 0, said.join(' '));
       }
     }
 
