@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/audio/voice_listener.dart';
 import '../../game/domain/loadout/personal_loadout.dart';
+import '../../game/domain/spoken_form.dart';
 import '../../game/domain/telemetry/destination_guide.dart';
 import '../../game/domain/telemetry/game_telemetry.dart';
 import '../../game/domain/telemetry/spoken_warnings.dart';
@@ -14,6 +15,7 @@ import 'app_providers.dart';
 import 'chat_providers.dart';
 import 'countermeasure_load_provider.dart';
 import 'listening_providers.dart';
+import 'persona_providers.dart';
 import 'spoken_warning_kinds_provider.dart';
 import 'voice_providers.dart';
 import 'wearing_providers.dart';
@@ -38,10 +40,13 @@ final warningAnnouncerProvider = Provider<WarningAnnouncer?>((ref) {
   if (!ref.watch(spokenWarningsEnabledProvider)) return null;
   final announcer = WarningAnnouncer(
     watch: WarningWatch(),
+    // Read when a warning is said, so switching the persona applies at once.
+    themed: (warning) => ref.read(personaProvider)?.warning(warning),
     say: (line) {
       final said = LiveWarningSaid(line);
       ref.read(chatLogProvider.notifier).add(said);
-      unawaited(ref.read(confirmationSpeakerProvider).speak(line, of: said));
+      // Said as the Play button says it (letters for "ETA", units as words).
+      unawaited(ref.read(confirmationSpeakerProvider).speak(spokenForm(line), of: said));
     },
     busy: () =>
         ref.read(spokenReplyProvider) != null ||

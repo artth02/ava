@@ -87,14 +87,14 @@ void main() {
     await tester.pump();
     expect(container.read(spokenWarningKindsProvider), isNot(contains(WarningKind.hull)));
     expect(find.text('${total - 1} of $total warnings on'), findsOneWidget);
-    expect(find.text('6 of 7 on'), findsOneWidget);
+    expect(find.text('7 of 8 on'), findsOneWidget);
 
     // Opening another group folds this one, and still says what is off.
     await tester.tap(find.text('Self'));
     await tester.pump();
     expect(find.text('Example: Hull at 55 percent.'), findsNothing);
     expect(find.text('Example: Oxygen at 45 percent.'), findsOneWidget);
-    expect(find.textContaining('6 of 7 on · Hull off'), findsOneWidget);
+    expect(find.textContaining('7 of 8 on · Hull off'), findsOneWidget);
 
     await tester.tap(find.text('Reset to default'));
     await tester.pump();

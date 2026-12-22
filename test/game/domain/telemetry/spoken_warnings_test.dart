@@ -3,7 +3,7 @@ import 'package:ava/game/domain/telemetry/spoken_warnings.dart';
 import 'package:ava/game/domain/telemetry/warning_announcer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-LiveShip _ship({String className = 'A', int? hull = 100, int? shields = 100, int? hydrogen = 80, int? flares = 20, QuantumStatus? quantum}) => (
+LiveShip _ship({String className = 'A', int? hull = 100, int? shields = 100, int? hydrogen = 80, int? flares = 20, QuantumStatus? quantum, String? destination, int? eta}) => (
       name: className,
       className: className,
       poweredOff: false,
@@ -22,8 +22,8 @@ LiveShip _ship({String className = 'A', int? hull = 100, int? shields = 100, int
       flares: flares,
       noise: null,
       quantum: quantum,
-      destination: null,
-      secondsToArrival: null,
+      destination: destination,
+      secondsToArrival: eta,
     );
 
 const LivePlace _vacuum = (
@@ -117,5 +117,113 @@ void main() {
     // Still lit once the drive is idle: a real fault, said once.
     expect(lines(jump(QuantumStatus.idle)), ['Thruster fault.']);
     expect(lines(jump(QuantumStatus.idle)), isEmpty);
+  });
+
+  group('how a warning should sound', () {
+    List<SpokenWarning> due(LiveState state) => watch.update(state, fullFlares: 20);
+
+    LiveShip parkedWith({int? hull = 100, int? hydrogen = 80}) => (
+          name: 'A', className: 'A', poweredOff: false, landed: true, gear: null, doorsOpen: null,
+          doorsLocked: null, lightsOn: false, hull: hull, shields: 100, shieldFaces: null, hydrogen: hydrogen,
+          quantumFuel: null, weaponsReady: null, weapons: null, flares: 20, noise: null, quantum: null,
+          destination: null, secondsToArrival: null,
+        );
+
+    LiveShip parked({int? hull = 100}) => parkedWith(hull: hull);
+
+    test('calm when parked, concerned when flying, sharp when urgent', () {
+      expect(due(LiveState(ship: parked(hull: 55))).single.tone, WarningTone.calm);
+      watch.reset();
+      expect(due(LiveState(ship: _ship(hull: 55))).single.tone, WarningTone.concerned);
+      watch.reset();
+      final critical = due(LiveState(ship: _ship(hull: 20))).single;
+      expect(critical.tone, WarningTone.sharp);
+      expect(critical.level, 2);
+    });
+
+    test('everything is sharp for a while after a missile or fire', () {
+      expect(due(LiveState(ship: parked(), warnings: const {LiveWarning.incomingFire})).single.tone, WarningTone.sharp);
+      later(10);
+      final hydrogen = due(LiveState(ship: parkedWith(hydrogen: 20)));
+      expect(hydrogen.single.tone, WarningTone.sharp);
+      later(30);
+      watch.reset();
+      expect(due(LiveState(ship: parkedWith(hydrogen: 20))).single.tone, WarningTone.calm);
+    });
+
+    test('carries what a line may mention, the same facts as the standard line', () {
+      final hull = due(LiveState(ship: _ship(hull: 55))).single;
+      expect(hull.args, {'n': '55'});
+      expect(hull.line, 'Hull at 55 percent.');
+      final fault = due(LiveState(ship: _ship(), warnings: const {LiveWarning.cooling}, majorFaults: const {LiveWarning.cooling}))
+          .single;
+      expect(fault.args, {'system': 'cooling'});
+    });
+
+    test('the standard line is untouched by any of it', () {
+      expect(lines(LiveState(ship: parked(hull: 55))), ['Hull at 55 percent.']);
+    });
+
+    test('the announcer says a persona\'s wording when it has one, else the standard line', () async {
+      final said = <String>[];
+      final announcer = WarningAnnouncer(
+          watch: watch,
+          say: said.add,
+          busy: () => false,
+          retry: const Duration(milliseconds: 1),
+          themed: (w) => w.key == WarningKey.hull ? 'Hull, ${w.args['n']}, ${w.tone.name}.' : null);
+      announcer.announce(watch.update(LiveState(ship: _ship(hull: 55, hydrogen: 20)), fullFlares: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(said, ['Hull, 55, concerned.', 'Hydrogen at 20 percent.']);
+      announcer.reset();
+    });
+  });
+
+  group('a quantum trip', () {
+    LiveState travelling(int eta, {String? to = 'Crusader'}) =>
+        LiveState(ship: _ship(quantum: QuantumStatus.travelling, destination: to, eta: eta));
+    List<String> said(LiveState s) => [for (final w in watch.update(s)) w.line];
+
+    test('under 30 seconds says nothing', () {
+      expect(said(travelling(25)), isEmpty);
+      expect(said(travelling(5)), isEmpty);
+    });
+
+    test('30 to 60 seconds says its length once, and no arrival call', () {
+      expect(said(travelling(45)), ['ETA 45 seconds to Crusader.']);
+      expect(said(travelling(40)), isEmpty);
+      expect(said(travelling(8)), isEmpty);
+    });
+
+    test('over a minute says its length, then how long is left when nearly there', () {
+      expect(said(travelling(150)), ['ETA 3 minutes to Crusader.']);
+      expect(said(travelling(60)), isEmpty);
+      expect(said(travelling(11)), isEmpty);
+      expect(said(travelling(10)), ['Arriving in 10 seconds.']);
+      expect(said(travelling(6)), isEmpty);
+    });
+
+    test('the call cuts in, the length does not, and both are calm', () {
+      final start = watch.update(travelling(150)).single;
+      expect((start.urgent, start.tone), (false, WarningTone.calm));
+      final end = watch.update(travelling(9)).single;
+      expect((end.urgent, end.tone, end.args['time']), (true, WarningTone.calm, '9 seconds'));
+    });
+
+    test('without a destination it still says the time', () {
+      expect(said(travelling(90, to: null)), ['ETA 2 minutes.']);
+    });
+
+    test('the next jump is a new trip', () {
+      said(travelling(90));
+      said(travelling(9));
+      said(LiveState(ship: _ship(quantum: QuantumStatus.cooldown)));
+      later(2);
+      expect(said(travelling(120)), ['ETA 2 minutes to Crusader.']);
+    });
+
+    test('a trip seen only near its end is judged on what it first shows', () {
+      expect(said(travelling(8)), isEmpty);
+    });
   });
 }

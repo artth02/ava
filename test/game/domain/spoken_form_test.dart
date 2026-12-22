@@ -46,6 +46,7 @@ void main() {
     test('the game\'s units and short forms are spelled as pilots say them', () {
       expect(spokenForm('Noted: 32 SCU of Quantainium, 64 SCU in total.'),
           'Noted: 32 S C U of Quantainium, 64 S C U in total.');
+      expect(spokenForm('ETA 45 seconds to Crusader.'), 'E T A 45 seconds to Crusader.');
       expect(spokenForm('It deals 1,240 DPS (980 sustained DPS).'),
           'It deals 1240 D P S, 980 sustained D P S.');
       expect(spokenForm('Shields 5,000 HP, regen 120 HP/s.'),

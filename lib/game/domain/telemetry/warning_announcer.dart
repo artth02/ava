@@ -5,7 +5,16 @@ import 'spoken_warnings.dart';
 /// Says what [WarningWatch] raises: urgent lines at once, the rest once nobody
 /// is talking. Several together are one line, worst first.
 class WarningAnnouncer {
-  WarningAnnouncer({required this.watch, required this.say, required this.busy, this.retry = _retry});
+  WarningAnnouncer({
+    required this.watch,
+    required this.say,
+    required this.busy,
+    this.retry = _retry,
+    this.themed,
+  });
+
+  /// A persona's wording of a warning, or null to say the standard line.
+  final String? Function(SpokenWarning warning)? themed;
 
   static const _retry = Duration(milliseconds: 500);
 
@@ -60,6 +69,7 @@ class WarningAnnouncer {
     if (_waiting.isNotEmpty) _timer ??= Timer(retry, _flush);
   }
 
-  static String _line(List<SpokenWarning> warnings) =>
-      ([...warnings]..sort((a, b) => a.key.index - b.key.index)).map((w) => w.line).join(' ');
+  String _line(List<SpokenWarning> warnings) => ([...warnings]..sort((a, b) => a.key.index - b.key.index))
+      .map((w) => themed?.call(w) ?? w.line)
+      .join(' ');
 }

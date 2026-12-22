@@ -26,6 +26,7 @@ enum WarningKind {
     },
     'Cooling fault.',
   ),
+  trip(WarningGroup.ship, {WarningKey.tripLength, WarningKey.arriving}, 'ETA 2 minutes to Crusader.'),
   noAir(WarningGroup.pilot, {WarningKey.noAir}, 'No air. Helmet.', urgent: true),
   oxygen(WarningGroup.pilot, {WarningKey.oxygen}, 'Oxygen at 45 percent.'),
   health(WarningGroup.pilot, {WarningKey.health}, 'Health at 55 percent.'),

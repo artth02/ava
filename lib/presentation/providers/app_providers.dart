@@ -66,6 +66,7 @@ import '../../game/domain/usecases/execute_voice_command.dart';
 import '../../game/domain/utterance_outcome.dart';
 import 'ava_state_provider.dart';
 import 'chat_providers.dart';
+import 'persona_providers.dart';
 import 'corpus_update_providers.dart';
 import 'game_data_providers.dart';
 import 'last_ship_provider.dart';
@@ -362,7 +363,8 @@ final runtimeProvider = FutureProvider<KeybindRepository>((ref) async {
 
 /// Picks each spoken confirmation. Watches nothing, so it outlives
 /// [executeVoiceCommandProvider]'s rebuilds and keeps what it said last.
-final replyPickerProvider = Provider<ReplyPicker>((ref) => ReplyPicker());
+final replyPickerProvider =
+    Provider<ReplyPicker>((ref) => ReplyPicker(persona: () => ref.read(personaProvider)));
 
 final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
   final keybinds = ref.watch(runtimeProvider).requireValue;
@@ -401,7 +403,8 @@ final executeCommandChainProvider = Provider<ExecuteCommandChain>((ref) {
 /// Ship-name / generic call-word lexicon for the address grammar. Bundled asset.
 final shipLexiconProvider = FutureProvider<ShipLexicon>((ref) async {
   final json = await rootBundle.loadString('assets/game/data/sc_ships.json');
-  return ShipLexicon.fromJson(json);
+  // A persona's name is a call word too, while the persona is on.
+  return ShipLexicon.fromJson(json).withCallWords(ref.watch(personaCallWordsProvider));
 });
 
 /// Semantic action ids enabled as voice commands. Empty by default — the user
@@ -1128,7 +1131,8 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
           source: via == ChatInput.voice ? ChangeSource.voice : ChangeSource.typed,
           utterance: text);
       ref.read(consoleLogProvider).info('Profile: ${outcome.reply}');
-      final noted = LearnedFact(outcome.reply, changeId: outcome.change?.id);
+      final noted = LearnedFact(ref.read(personaProvider)?.noted(outcome.reply) ?? outcome.reply,
+          changeId: outcome.change?.id);
       _chat(noted);
       _sayAnswer(noted);
       state = AsyncData(ProfileReplied(outcome.reply));
@@ -1193,11 +1197,30 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// a slow or CPU-heavy turn shows in the log without opening anything; and
   /// the reply's balloon in the chat.
   void _logLore(ConsoleLog console, String question, LoreReply reply) {
+    reply = _inPersona(reply);
     console.loreReply(question, data: reply);
     if (reply.stages.isNotEmpty) console.info('Lore turn ${stageSummary(reply)}');
     final answer = AvaAnswer(question: question, reply: reply);
     _chat(answer);
     _sayAnswer(answer);
+  }
+
+  /// A short plain answer from the game's data, with the persona's frame
+  /// when one is on and the dice say so. The facts are never touched; a
+  /// hedge, an ask, an offer, a table, A.V.A's own help and small talk are
+  /// left as they are.
+  LoreReply _inPersona(LoreReply reply) {
+    final persona = ref.read(personaProvider);
+    if (persona == null ||
+        reply.outcome != LoreOutcome.answered ||
+        reply.hedged ||
+        reply.followUp != null ||
+        reply.table != null ||
+        reply.sources.contains('A.V.A')) {
+      return reply;
+    }
+    final framed = persona.frameLore(reply.answer);
+    return framed == null ? reply : reply.copyWith(answer: framed);
   }
 
   /// An answer in the chat is also said aloud while spoken replies are on,
@@ -1335,7 +1358,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final kind = smallTalkOf(text)!;
     if (kind.endsConversation) ref.read(loreSessionProvider).endConversation();
     final reply = LoreReply(
-      answer: smallTalkReply(kind, _smallTalkCount++),
+      answer: ref.read(personaProvider)?.smallTalk(kind.name) ?? smallTalkReply(kind, _smallTalkCount++),
       sources: const ['A.V.A'],
       languageTag: ref.read(replyLanguageProvider),
       mode: LoreReplyMode.template,

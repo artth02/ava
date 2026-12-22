@@ -93,6 +93,9 @@ class DestinationGuide {
     ]);
   }
 
+  /// A system's name without a trailing "System", as [normalizeName] writes it.
+  static String _bare(String name) => normalizeName(name).replaceFirst(RegExp(r'\s+system$'), '');
+
   /// No notes: nothing is said about any destination.
   DestinationGuide.none() : _systems = const {};
 
@@ -114,8 +117,13 @@ class DestinationGuide {
     final name = note.name;
     final out = <String>[];
 
-    if (fromSystem != null && normalizeName(fromSystem) != normalizeName(system.name)) {
-      out.add('That takes you into ${system.name}, ${system.space}.');
+    // The game calls the pilot's system "Nyx System" (`NyxSolarSystem`), the file "Nyx".
+    if (fromSystem != null && _bare(fromSystem) != _bare(system.name)) {
+      // Said with the place: "into Nyx" alone never told the pilot which place it was.
+      final isSystem = normalizeName(name) == normalizeName(system.name);
+      out.add(isSystem
+          ? 'That takes you into ${system.name}, ${system.space}.'
+          : 'That takes you to $name, in ${system.name}, ${system.space}.');
     }
     final damaged = hull != null && hull < kHullWarn;
     if (note.holder != null) {

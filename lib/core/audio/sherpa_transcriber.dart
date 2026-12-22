@@ -246,7 +246,10 @@ class _SherpaJob implements PcmJob {
     if (canBias && hotwords.trim().isNotEmpty) {
       hotwordsFile = File(p.join(
         Directory.systemTemp.path,
-        'ava-hotwords-${model.name}.txt',
+        // One file per load: the word list changes while the app runs (a
+        // persona's call word), and the old recogniser's dispose deletes its
+        // file after the new one has written the same name.
+        'ava-hotwords-${model.name}-${DateTime.now().microsecondsSinceEpoch}.txt',
       ))
         ..writeAsStringSync(hotwords);
       hotwordsPath = hotwordsFile.path;

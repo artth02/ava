@@ -1,7 +1,11 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:ava/game/domain/command_reply.dart';
 import 'package:ava/game/domain/intent_catalog.dart';
+import 'package:ava/game/domain/persona/persona.dart';
+import 'package:ava/game/domain/persona/persona_catalog.dart';
+import 'package:ava/game/domain/persona/persona_pack.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 IntentSpec _spec(String action) => kIntentByAction[action]!;
@@ -116,4 +120,31 @@ void main() {
       expect(() => ReplyPicker().pick(empty, 'empty'), throwsStateError);
     });
   });
-}
+
+  group('ReplyPicker with a persona', () {
+    final pack = PersonaPack.fromJson(File(kPersonaCatalog.first.asset).readAsStringSync());
+
+    test('says the persona\'s read-back line for what was asked', () {
+      final persona = Persona(pack, address: '', random: Random(1));
+      final picker = ReplyPicker(random: Random(1), persona: () => persona);
+      final said = {for (var i = 0; i < 60; i++) picker.pick(_spec('toggle_lights'), 'lights off')};
+      expect(said, containsAll(['Going dark.', 'Lights off. Very stealthy.']));
+      expect(said.any((l) => l == 'Lights on.'), isFalse);
+    });
+
+    test('with no persona (off) the catalogue\'s lines are said, exactly as before', () {
+      final picker = ReplyPicker(random: Random(7), persona: () => null);
+      final spec = _spec('space_brake');
+      final said = {for (var i = 0; i < 60; i++) picker.pick(spec, 'brake')};
+      expect(said, spec.replies.toSet());
+    });
+
+    test('a command the persona does not word keeps its catalogue line', () {
+      final empty = PersonaPack.fromJson(
+          '{"id":"e","label":"E","summary":"s","address":"x","commands":{"flight_ready":["A.","B."]},'
+          '"smallTalk":{"thanks":["A.","B."]},"warnings":{"hull":{"calm":["A {n}.","B {n}."]}},'
+          '"noted":["A.","B."],"lore":{"leadIns":["A.","B."],"tags":[", a.",", b."]}}');
+      final picker = ReplyPicker(persona: () => Persona(empty));
+      expect(picker.pick(_spec('self_destruct'), 'self destruct'), 'Self-destruct armed.');
+    });
+  });}

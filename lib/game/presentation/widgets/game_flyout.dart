@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../presentation/providers/app_providers.dart';
 import '../../../presentation/providers/lore_providers.dart';
+import '../../../presentation/providers/persona_providers.dart';
 import '../../../presentation/providers/telemetry_providers.dart';
 import '../../../presentation/theme/ava_theme.dart';
 import '../../domain/entities/game_profile.dart';
@@ -252,6 +253,15 @@ class GameFlyout extends ConsumerWidget {
                   label: l10n.liveDataLabel,
                   detail: live,
                   onTap: () => onOpen(ConfigSection.liveData),
+                ),
+                _Item(
+                  icon: Icons.theater_comedy_outlined,
+                  label: l10n.personaSectionLabel,
+                  detail: (
+                    text: ref.watch(personaEnabledProvider) ? l10n.flyoutOn : l10n.flyoutOff,
+                    color: null,
+                  ),
+                  onTap: () => onOpen(ConfigSection.persona),
                 ),
                 const SizedBox(height: 4),
                 Divider(height: 1, color: AvaTheme.fieldBorder),

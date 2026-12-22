@@ -1034,6 +1034,9 @@ class AppL10nEn extends AppL10n {
   String get liveKindDestination => 'Where you are headed';
 
   @override
+  String get liveKindTrip => 'Quantum trip time and arrival';
+
+  @override
   String liveWarningsExample(String line) {
     return 'Example: $line';
   }
@@ -2056,4 +2059,36 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get loadoutBeltMedical => 'Medical';
+
+  @override
+  String get personaSectionLabel => 'Persona';
+
+  @override
+  String get personaTitle => 'Give A.V.A a personality';
+
+  @override
+  String get personaSubtitle =>
+      'Changes how she words her replies, spoken and written: confirmations, small talk and warnings. Facts in answers are never changed. Off, she keeps her plain wording.';
+
+  @override
+  String get personaWhich => 'Personality';
+
+  @override
+  String get personaAddressTitle => 'Call me by a name now and then';
+
+  @override
+  String get personaAddressSubtitle =>
+      'Used in about one reply in four, never twice in a row.';
+
+  @override
+  String get personaAddressName => 'What to call you';
+
+  @override
+  String get personaAddressSave => 'Save';
+
+  @override
+  String get personaHear => 'Hear a few lines';
+
+  @override
+  String get personaHearing => 'Say it again';
 }

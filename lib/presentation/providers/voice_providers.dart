@@ -17,7 +17,9 @@ import '../../domain/tts_voice_catalog.dart';
 import 'app_providers.dart';
 import 'ava_state_provider.dart';
 import 'chat_providers.dart';
+import '../../game/domain/persona/persona_pack.dart' show PersonaVoiceTuning;
 import 'listening_providers.dart';
+import 'persona_providers.dart';
 
 /// A.V.A speaks English only.
 const String kSpeechLanguageTag = 'en-US';
@@ -267,8 +269,11 @@ class ConfirmationSpeaker {
     }
     final voice = _ref.read(selectedVoiceProvider);
     final volume = _ref.read(ttsVolumeProvider);
-    final speed = _ref.read(ttsSpeedProvider);
-    final pitch = _ref.read(ttsPitchProvider);
+    // A persona tunes the voice a little on top of the pilot's own settings
+    // (the voice itself stays the pilot's pick).
+    final tuning = _ref.read(personaProvider)?.pack.voice ?? const PersonaVoiceTuning();
+    final speed = (_ref.read(ttsSpeedProvider) * tuning.speed).clamp(kTtsSpeedMin, kTtsSpeedMax).toDouble();
+    final pitch = (_ref.read(ttsPitchProvider) + tuning.pitch).clamp(kTtsPitchMin, kTtsPitchMax).toDouble();
 
     // By default capture closes entirely while we talk: on macOS the audio
     // output would drop the `record` stream anyway, and this also removes the

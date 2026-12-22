@@ -537,6 +537,7 @@
   "liveWarningsSample": "Hear a sample",
   "liveWarningsHear": "Hear this warning",
   "liveKindDestination": "Where you are headed",
+  "liveKindTrip": "Quantum trip time and arrival",
   "liveWarningsExample": "Example: {line}",
   "@liveWarningsExample": {"placeholders": {"line": {"type": "String"}}},
   "liveWarningsUrgent": "urgent",
@@ -1182,5 +1183,16 @@
   "loadoutBeltThrowables": "Throwables",
   "@loadoutBeltThrowables": {"description": "Belt group: grenade slots."},
   "loadoutBeltMedical": "Medical",
-  "@loadoutBeltMedical": {"description": "Belt group: med pen and oxygen pen slots."}
+  "@loadoutBeltMedical": {"description": "Belt group: med pen and oxygen pen slots."},
+  "personaSectionLabel": "Persona",
+  "@personaSectionLabel": {"description": "Game configuration section: how A.V.A words her own replies."},
+  "personaTitle": "Give A.V.A a personality",
+  "personaSubtitle": "Changes how she words her replies, spoken and written: confirmations, small talk and warnings. Facts in answers are never changed. Off, she keeps her plain wording.",
+  "personaWhich": "Personality",
+  "personaAddressTitle": "Call me by a name now and then",
+  "personaAddressSubtitle": "Used in about one reply in four, never twice in a row.",
+  "personaAddressName": "What to call you",
+  "personaAddressSave": "Save",
+  "personaHear": "Hear a few lines",
+  "personaHearing": "Say it again"
 }

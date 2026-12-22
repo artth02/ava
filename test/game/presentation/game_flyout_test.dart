@@ -48,13 +48,13 @@ void main() {
     await hoverTile(tester);
     expect(find.byType(GameFlyout), findsOneWidget);
     expect(find.text('Running'), findsOneWidget);
-    for (final label in ['Keybinds', 'Lore', 'Live data', 'All configuration']) {
+    for (final label in ['Keybinds', 'Lore', 'Live data', 'Persona', 'All configuration']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
-    // Commands are all off by default, lore is on, live data is off.
+    // Commands are all off by default, lore is on, live data and the persona are off.
     expect(find.text('0 on'), findsOneWidget);
     expect(find.text('On'), findsOneWidget);
-    expect(find.text('Off'), findsOneWidget);
+    expect(find.text('Off'), findsNWidgets(2));
   });
 
   testWidgets('it stays while the pointer crosses to it and goes when it leaves', (tester) async {

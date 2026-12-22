@@ -73,10 +73,31 @@ class SettingsStore {
   static const _kReplyLanguage = 'lore.replyLanguage';
   static const _kCorpusAutoUpdate = 'corpus.autoUpdate';
   static const _kShowPictures = 'hangar.showPictures';
+  static const _kPersonaEnabled = 'persona.enabled';
+  static const _kPersonaId = 'persona.id';
+  static const _kPersonaAddress = 'persona.address';
   static const _kTelemetryEnabled = 'telemetry.enabled';
   static const _kTelemetryPassphrase = 'telemetry.passphrase';
   static const _kSpokenWarnings = 'telemetry.spokenWarnings';
   static const _kSpokenWarningsOff = 'telemetry.spokenWarnings.off';
+
+  // ---- persona -------------------------------------------------------------
+
+  /// Off until the pilot turns it on: replies are the standard lines.
+  bool get personaEnabled => _prefs.getBool(_kPersonaEnabled) ?? false;
+
+  Future<void> setPersonaEnabled(bool on) => _prefs.setBool(_kPersonaEnabled, on);
+
+  /// The chosen persona's id; null means the first one offered.
+  String? get personaId => _prefs.getString(_kPersonaId);
+
+  Future<void> setPersonaId(String id) => _prefs.setString(_kPersonaId, id);
+
+  /// What the persona calls the pilot. Null: the persona's own default;
+  /// empty: never addressed.
+  String? get personaAddress => _prefs.getString(_kPersonaAddress);
+
+  Future<void> setPersonaAddress(String? address) => _write(_kPersonaAddress, address);
 
   // ---- live game data ------------------------------------------------------
 

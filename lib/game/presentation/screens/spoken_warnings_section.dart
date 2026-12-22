@@ -107,6 +107,7 @@ String _kindName(AppL10n l10n, WarningKind kind) => switch (kind) {
       WarningKind.countermeasures => l10n.liveKindCountermeasures,
       WarningKind.fuel => l10n.liveKindFuel,
       WarningKind.systemFaults => l10n.liveKindSystemFaults,
+      WarningKind.trip => l10n.liveKindTrip,
       WarningKind.noAir => l10n.liveKindNoAir,
       WarningKind.oxygen => l10n.liveOxygen,
       WarningKind.health => l10n.liveHealth,

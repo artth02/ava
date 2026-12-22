@@ -1243,8 +1243,8 @@ heading** (1.119.0, the "Where you are headed" kind): `DestinationGuide`
 `tool/lore/build_destinations.dart`) turns the quantum destination's name into
 at most three sentences (another system, gang holder or no law or wanted in a
 policed place, bad air, storms, heat or cold), said once per destination while
-aligning or travelling; a name the file lacks says nothing. Proximity,
-arrival and contract time (plan 9.7, off by default) have no switch yet: the
+aligning or travelling; a name the file lacks says nothing. **Quantum trips** (1.123.0, the "Quantum trip time and arrival" kind): a trip showing over 30 s says "ETA 2 minutes to Crusader." as it starts (spoken through `spokenForm`, "ETA" letter by letter); one over 60 s also says "Arriving in 10 seconds." at 10 s left (urgent; `_readTrip`, `kTripAnnounceSeconds`, `kTripArrivalCallSeconds`, `kArrivalCallAt`). Proximity,
+contract time (plan 9.7, off by default) have no switch yet: the
 watch doesn't raise them. Wording the patterns miss is matched by meaning
 (`LiveTopicMatcher`, the intent embedding model; only questions naming the
 pilot, their ship or "here" and no ship or place; cut-offs and a held-out set:
@@ -1256,6 +1256,40 @@ marked "new variant". **CIG's terms require
 their licence and notices with every copy** (`lib/game/data/telemetry/proto/`):
 not yet shown by the app or installer, so that comes before a release. Plan:
 `docs/sdk-telemetry-plan.md`.
+
+## Persona (a voice of character for A.V.A's own replies)
+
+Configuration dialog → **Persona** (1.120.0; its name a call word, 1.121.0): **off by default** (`personaEnabledProvider`,
+`persona.enabled`), so an install behaves exactly as before until the pilot turns it on;
+Thursday is the first one (`assets/game/data/persona_thursday.json`, offered by
+`kPersonaCatalog`; a new persona is a new pack file and a line there, nothing else). The
+draft the lines came from, with the tone rules, is `docs/persona-thursday-lines.md`.
+`PersonaPack` (`lib/game/domain/persona/persona_pack.dart`) parses and validates a pack
+strictly (**every slot needs 2+ plain lines**, an `@` line is *addressed* and must hold
+`{address}`, a sharp warning never addresses; a bad file throws `FormatException`);
+`Persona` (`persona.dart`) picks: never the line said last for a slot, the address ("boss",
+the pilot can rename it or turn it off, `personaAddressProvider`: null = the pack's, empty =
+never) about one in `kAddressOneIn` (4) and never twice in a row, and a line with a
+placeholder it can't fill is null, so the standard line is said. **A persona only words
+what A.V.A says for herself; facts are never touched.** Where it hooks in, each falling back
+to the standard text on null: command confirmations (`ReplyPicker(persona:)`; a pack's
+read-backs are keyed by the first phrase of the catalogue's read-back, `readBackKeyFor`),
+small talk (`_answerSmallTalk`), the pilot profile's "Noted:" lead (`Persona.noted`), spoken
+warnings (`WarningAnnouncer(themed:)`), and a short one-sentence lore answer
+(`CommandRunner._inPersona` → `Persona.frameLore`: a lead-in sentence or a tag in place of
+the final stop, about one in three, never twice in a row; never a hedge, ask, offer, table,
+list, help or small talk). **A warning's tone follows what is going on**
+(`WarningTone`, `WarningWatch._toneOf`): *sharp* for a missile, incoming fire or no air,
+anything within `kThreatWindow` (20 s) of fire, and a critical level in flight; *concerned*
+when busy (a ship flying) or serious; *calm* parked or on foot. `urgent` is delivery (cuts
+in), not tone. `SpokenWarning` carries `level`, `tone` and `args` (the same facts as `line`).
+The pack can tune the voice (`voice.speed` multiplier, `voice.pitch` semitones, applied in
+`ConfirmationSpeaker` on top of the pilot's own sliders; the voice stays the pilot's pick;
+Thursday's 1.06 / +0.4 are a first guess, to set by ear). **The persona's name is a call word while it is on** (callWords in the pack,
+personaCallWordsProvider, ShipLexicon.withCallWords in shipLexiconProvider, so parseAddressedCommand,
+the near-spelling match and the speech engine's hotwords all take it; off, or a pilot renaming
+what it calls them, changes nothing). Not worded yet: the destination
+guide's lines, "I don't have …" and undo.
 
 ## Windows installer
 

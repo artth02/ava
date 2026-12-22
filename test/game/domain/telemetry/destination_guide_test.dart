@@ -41,8 +41,11 @@ LivePlace _in(String system) => (
 const _file = '''
 {"systems": [
   {"name": "Stanton", "space": "UEE space", "policed": true},
-  {"name": "Pyro", "space": "unclaimed space", "policed": false}],
+  {"name": "Pyro", "space": "unclaimed space", "policed": false},
+  {"name": "Nyx", "space": "unclaimed space", "policed": false}],
  "places": [
+  {"name": "Levski", "system": "Nyx", "law": "local"},
+  {"name": "Nyx", "system": "Nyx"},
   {"name": "Ruin Station", "system": "Pyro", "holder": "Rough & Ready"},
   {"name": "Checkmate", "system": "Pyro", "law": "local"},
   {"name": "Monox", "aliases": ["Pyro II"], "system": "Pyro", "air": "bad"},
@@ -60,10 +63,26 @@ void main() {
 
   test('no law, bad air and the way into another system, most important first', () {
     expect(guide.lines('Monox', fromSystem: 'Stanton'), [
-      'That takes you into Pyro, unclaimed space.',
+      'That takes you to Monox, in Pyro, unclaimed space.',
       'No law at Monox.',
       'Monox has bad air. Helmet on.',
     ]);
+  });
+
+  test('another system names the place, not only the system', () {
+    // A local authority keeps law out of it: the way in is all that is said.
+    expect(guide.lines('Levski', fromSystem: 'Stanton'), ['That takes you to Levski, in Nyx, unclaimed space.']);
+    // Said as the pilot spoke it, the place is still named as the file has it.
+    expect(guide.lines('pyro ii', fromSystem: 'Stanton').first, 'That takes you to Monox, in Pyro, unclaimed space.');
+    // A place that is the system itself has no "in".
+    expect(guide.lines('Nyx', fromSystem: 'Stanton').first, 'That takes you into Nyx, unclaimed space.');
+  });
+
+  test('the game\'s "Nyx System" is the pilot already being in Nyx: no way-in line', () {
+    // The place's system arrives as "<name> System" (`NyxSolarSystem` is "Nyx System").
+    expect(guide.lines('Monox', fromSystem: 'Pyro System'), ['No law at Monox.', 'Monox has bad air. Helmet on.']);
+    expect(guide.lines('Levski', fromSystem: 'Nyx System'), isEmpty);
+    expect(guide.lines('Monox', fromSystem: 'Stanton System').first, 'That takes you to Monox, in Pyro, unclaimed space.');
   });
 
   test('a damaged hull is said with the missing law', () {

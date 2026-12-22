@@ -530,7 +530,9 @@ at once are one line, worst first. The percentages are ours (`live_focus.dart`).
 | Hydrogen or quantum under 25%, then 10% | "Hydrogen at 24 percent." | Soon |
 | A system lamp at a major fault | "Cooling fault." | Soon |
 | Minor faults, proximity, gravity, pressure | screen only | Off |
-| Arrived after quantum travel; contract under 5 minutes | | Off |
+| Quantum trip over 30 s starts (1.123.0) | "ETA 2 minutes to Crusader." | Soon |
+| Quantum trip over 60 s, 10 s left (1.123.0) | "Arriving in 10 seconds." | Now |
+| Contract under 5 minutes | | Off |
 | CrimeStat goes up (not read yet) | "CrimeStat 2." | Soon |
 | Intoxication (not read yet) | "You're intoxicated." | Off |
 
@@ -546,7 +548,7 @@ once per destination. All Soon: it waits for a quiet moment)
 | Held by an outlaw gang | "Ruin Station is Rough & Ready territory." | Soon |
 | No local law | "No law at Monox." | Soon |
 | Policed, and the pilot has a CrimeStat | "You're wanted, and Lorville is policed." | Soon |
-| Another system | "That takes you into Pyro, unclaimed space." | Soon |
+| Another system | "That takes you to Monox, in Pyro, unclaimed space." (a system itself: "That takes you into Pyro, unclaimed space.") | Soon |
 | Bad air | "Monox air is deadly. Helmet on." | Soon |
 | Very hot or cold | "Calliope is cold. Check your armor." | Soon |
 | Storms or other dangers | "Pyro I has violent storms." | Soon |

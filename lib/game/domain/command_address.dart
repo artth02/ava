@@ -63,6 +63,24 @@ AddressParse parseAddressedCommand(
     final r = _parseFrom(words.sublist(drop), lexicon, exactOnly);
     if (r.addressed) return r;
   }
+  return _parseTrailing(words, lexicon, exactOnly);
+}
+
+/// "Gear down, Thursday": a call said last counts only after a comma, so a
+/// sentence that merely ends on "ship" or "computer" is never a command.
+AddressParse _parseTrailing(List<String> words, ShipLexicon lexicon, bool exactOnly) {
+  final text = words.join(' ');
+  final comma = text.lastIndexOf(',');
+  if (comma <= 0) return AddressParse.notAddressed;
+  final call = text.substring(comma + 1).replaceAll(RegExp(r'[.!?]+$'), '').trim();
+  final command =
+      text.substring(0, comma).replaceAll(',', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (command.isEmpty || call.isEmpty || call.split(' ').length > 3) {
+    return AddressParse.notAddressed;
+  }
+  if (exactOnly ? lexicon.isExactCall(call) : lexicon.isCall(call)) {
+    return AddressParse(addressed: true, call: call, command: command);
+  }
   return AddressParse.notAddressed;
 }
 

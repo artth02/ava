@@ -1899,6 +1899,12 @@ abstract class AppL10n {
   /// **'Where you are headed'**
   String get liveKindDestination;
 
+  /// No description provided for @liveKindTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum trip time and arrival'**
+  String get liveKindTrip;
+
   /// No description provided for @liveWarningsExample.
   ///
   /// In en, this message translates to:
@@ -3578,6 +3584,66 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Medical'**
   String get loadoutBeltMedical;
+
+  /// Game configuration section: how A.V.A words her own replies.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona'**
+  String get personaSectionLabel;
+
+  /// No description provided for @personaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Give A.V.A a personality'**
+  String get personaTitle;
+
+  /// No description provided for @personaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes how she words her replies, spoken and written: confirmations, small talk and warnings. Facts in answers are never changed. Off, she keeps her plain wording.'**
+  String get personaSubtitle;
+
+  /// No description provided for @personaWhich.
+  ///
+  /// In en, this message translates to:
+  /// **'Personality'**
+  String get personaWhich;
+
+  /// No description provided for @personaAddressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Call me by a name now and then'**
+  String get personaAddressTitle;
+
+  /// No description provided for @personaAddressSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Used in about one reply in four, never twice in a row.'**
+  String get personaAddressSubtitle;
+
+  /// No description provided for @personaAddressName.
+  ///
+  /// In en, this message translates to:
+  /// **'What to call you'**
+  String get personaAddressName;
+
+  /// No description provided for @personaAddressSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get personaAddressSave;
+
+  /// No description provided for @personaHear.
+  ///
+  /// In en, this message translates to:
+  /// **'Hear a few lines'**
+  String get personaHear;
+
+  /// No description provided for @personaHearing.
+  ///
+  /// In en, this message translates to:
+  /// **'Say it again'**
+  String get personaHearing;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
