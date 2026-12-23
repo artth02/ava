@@ -276,8 +276,16 @@ class WarningWatch {
       add(WarningKey.missile, state.warnings.contains(LiveWarning.missile) ? 1 : 0, 'Missile.', urgent: true);
       add(WarningKey.incomingFire, state.warnings.contains(LiveWarning.incomingFire) ? 1 : 0, 'Taking fire.',
           urgent: true);
+      // Switched off, they start again from zero.
+      if (ship.poweredOff) _shieldsWereUp = false;
       if (ship.shields case final shields?) {
-        if (shields >= 25) _shieldsWereUp = true;
+        // The drive takes the shields down for the trip: not damage, and
+        // they are charging from nothing on the way out.
+        if (ship.quantum == QuantumStatus.travelling) {
+          _shieldsWereUp = false;
+        } else if (shields >= 25) {
+          _shieldsWereUp = true;
+        }
         if (_shieldsWereUp) {
           add(WarningKey.shields, shields == 0 ? 2 : (shields < 25 ? 1 : 0),
               shields == 0 ? 'Shields down.' : 'Shields at $shields percent.',
@@ -331,7 +339,7 @@ class WarningWatch {
       }
       if (place.temperature case final temperature? when rated != null) {
         final degrees = temperature < 0 ? 'minus ${-temperature}' : '$temperature';
-        add(WarningKey.tooCold, exposed && temperature < rated.min ? 1 : 0, 'Too cold for your armor: $degrees.',
+        add(WarningKey.tooCold, exposed && temperature > kVacuumCelsius && temperature < rated.min ? 1 : 0, 'Too cold for your armor: $degrees.',
             args: {'n': degrees, 'word': 'cold'});
         add(WarningKey.tooHot, exposed && temperature > rated.max ? 1 : 0, 'Too hot for your armor: $degrees.',
             args: {'n': degrees, 'word': 'hot'});

@@ -5,10 +5,12 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:ava/game/data/telemetry/proto/sc/game/telemetry/v1/api.pbgrpc.dart';
 import 'package:ava/game/data/telemetry/proto/sc/game/telemetry/v1/types.pb.dart';
 import 'package:grpc/grpc.dart';
+import 'package:protobuf/protobuf.dart' show GeneratedMessage;
 
 const int kTelemetryPort = 2942;
 
@@ -34,6 +36,13 @@ class ProbeSession {
 
   int get frames => _frames;
 
+  /// The last few of everything the game sends, for later.
+  final RecentEmissions recent = RecentEmissions();
+
+  /// Where each change goes as it happens, one JSON line at a time.
+  void Function(String line)? record;
+  final ChangeLog _changes = ChangeLog();
+
   void actions(Iterable<TriggerableAction> actions) {
     _actions = [
       for (final a in actions) {'name': a.actionName, 'category': a.category, 'holdable': a.holdable},
@@ -43,6 +52,11 @@ class ProbeSession {
   /// The lines to print for [frame]: only what changed since the last one.
   List<String> onFrame(TelemetryStreamResponse frame) {
     _measure(frame);
+    recent.add(frame);
+    if (record case final record?) {
+      final line = _changes.add(frame);
+      if (line != null) record(line);
+    }
     final now = _describe(frame);
     _collect(frame, now);
     final lines = <String>[
@@ -280,3 +294,139 @@ String explain(GrpcError error) => switch (error.code) {
         'Telemetry on in Options > Comms, FOIP, VR & Head Tracking, and a passphrase shown there?',
   _ => 'The game answered ${error.codeName}: ${error.message}',
 };
+
+/// How many of each kind are kept.
+const int kRecentPerType = 5;
+
+/// The last [kRecentPerType] things the game emitted of each kind: every game
+/// event type, and each part of a frame (game, actor, vehicle, weapons,
+/// turret, force feedback) whenever its content changed. Raw, as the game
+/// sent it, **except what identifies the pilot**: the player handle, the
+/// credits balance, the tracked contract and the debug/network statistics are
+/// cleared before anything is kept. For `reports/` (not committed), to read
+/// later; nothing here feeds the app.
+class RecentEmissions {
+  final Map<String, List<Map<String, Object?>>> _kept = {};
+  final Map<String, String> _last = {};
+  int _events = 0;
+
+  void add(TelemetryStreamResponse frame) {
+    final at = {
+      'sequence': frame.header.sequence.toString(),
+      'game_time_unix_ms': frame.header.gameTimeUnixMs.toString(),
+    };
+    void section(String name, bool present, GeneratedMessage Function() copy) {
+      if (!present) return;
+      final json = jsonEncode(copy().toProto3Json());
+      if (_last[name] == json) return;
+      _last[name] = json;
+      _keep(name, {...at, 'data': jsonDecode(json)});
+    }
+
+    section('game', frame.hasGame(), () => frame.game.deepCopy()..clearDebug());
+    section('actor', frame.hasActor(), () => _withoutIdentity(frame.actor));
+    section('vehicle', frame.hasVehicle(), () => frame.vehicle.deepCopy());
+    section('weapons', frame.hasWeapons(), () => frame.weapons.deepCopy());
+    section('turret', frame.hasTurret(), () => frame.turret.deepCopy());
+    section('force_feedback', frame.hasForceFeedback(), () => frame.forceFeedback.deepCopy());
+
+    for (final event in frame.events.events) {
+      _events++;
+      _keep('event:${event.type.name}', {
+        ...at,
+        'data': event.toProto3Json(),
+        'around': {
+          if (frame.hasActor()) ...{
+            'locomotion': frame.actor.state.locomotion.name,
+            'place': [for (final p in frame.actor.state.location.hierarchy) p.id],
+          },
+          if (frame.hasVehicle()) 'ship': frame.vehicle.state.className,
+        },
+      });
+    }
+  }
+
+  void _keep(String name, Map<String, Object?> sample) {
+    final list = _kept.putIfAbsent(name, () => []);
+    list.add(sample);
+    if (list.length > kRecentPerType) list.removeAt(0);
+  }
+
+  bool get isEmpty => _kept.isEmpty;
+
+  Map<String, Object?> report() => {
+    'schema': 'sc.game.telemetry.v1',
+    'captured_at': DateTime.now().toIso8601String(),
+    'kept_per_type': kRecentPerType,
+    'events_seen': _events,
+    'left_out': 'player handle, credits, tracked contract, debug/network statistics',
+    'types': {for (final k in _kept.keys.toList()..sort()) k: _kept[k]},
+  };
+}
+ActorFrame _withoutIdentity(ActorFrame actor) {
+  final copy = actor.deepCopy();
+  copy.state
+    ..clearPlayerName()
+    ..clearUecBalance()
+    ..clearTrackedContract();
+  return copy;
+}
+
+/// Every change the game sends, as it happens: one JSON line per frame that
+/// changed something, holding only the fields that did, by path
+/// (`vehicle.state.shields.faces.1`). The first line is the whole state. A
+/// `null` is a field the game stopped sending, which in proto3 also means
+/// false or zero. Numbers are rounded (2 decimals under 10, whole above) so
+/// that noise is not a change. The pilot's identity is left out as in
+/// [RecentEmissions].
+class ChangeLog {
+  Map<String, Object?> _state = {};
+
+  String? add(TelemetryStreamResponse frame) {
+    final now = <String, Object?>{};
+    void section(String name, bool present, GeneratedMessage Function() copy) {
+      if (present) _flatten(name, copy().toProto3Json(), now);
+    }
+
+    section('game', frame.hasGame(), () => frame.game.deepCopy()..clearDebug());
+    section('actor', frame.hasActor(), () => _withoutIdentity(frame.actor));
+    section('vehicle', frame.hasVehicle(), () => frame.vehicle);
+    section('weapons', frame.hasWeapons(), () => frame.weapons);
+    section('turret', frame.hasTurret(), () => frame.turret);
+    section('force_feedback', frame.hasForceFeedback(), () => frame.forceFeedback);
+
+    final changed = <String, Object?>{
+      for (final e in now.entries)
+        if (_state[e.key] != e.value) e.key: e.value,
+      for (final key in _state.keys)
+        if (!now.containsKey(key)) key: null,
+    };
+    _state = now;
+    final events = [for (final e in frame.events.events) e.type.name];
+    if (changed.isEmpty && events.isEmpty) return null;
+    return jsonEncode({
+      'at': DateTime.now().toIso8601String(),
+      'sequence': frame.header.sequence.toInt(),
+      if (events.isNotEmpty) 'events': events,
+      if (changed.isNotEmpty) 'changed': changed,
+    });
+  }
+
+  static void _flatten(String path, Object? value, Map<String, Object?> into) {
+    switch (value) {
+      case Map():
+        for (final e in value.entries) {
+          _flatten('$path.${e.key}', e.value, into);
+        }
+      case List():
+        for (var i = 0; i < value.length; i++) {
+          _flatten('$path.$i', value[i], into);
+        }
+      // 3.4e38 is the game's "no reading"; kept as sent.
+      case double() when value.isFinite && value.abs() < 1e15:
+        into[path] = value.abs() < 10 ? (value * 100).round() / 100 : value.round();
+      default:
+        into[path] = value;
+    }
+  }
+}

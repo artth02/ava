@@ -2,9 +2,12 @@
 /// Game Telemetry in its options, then:
 ///
 ///   dart run tool/telemetry/probe.dart [--seconds=600] [--out=reports/telemetry_probe.json]
+///       [--recent=reports/telemetry_recent_<time>.json]
 ///
 /// It asks for the passphrase (hidden), or reads `AVA_SC_PASSPHRASE`. Ctrl+C
-/// stops it and saves the report. It never triggers an action.
+/// stops it and saves the report. Every change is also written, as it happens,
+/// to `reports/telemetry_log_<time>.jsonl` (`--log=`). It never triggers an
+/// action.
 library;
 
 import 'dart:async';
@@ -35,7 +38,19 @@ Future<void> main(List<String> args) async {
   final interrupt = ProcessSignal.sigint.watch().listen((_) => finish());
   final timer = seconds == null ? null : Timer(Duration(seconds: seconds), finish);
 
-  final session = ProbeSession();
+  final stamp = DateTime.now().toIso8601String().replaceAll(RegExp(r'[-:]'), '').substring(0, 15);
+  final log = File(option('log') ?? 'reports/telemetry_log_$stamp.jsonl');
+  RandomAccessFile? changes;
+  final session = ProbeSession()
+    ..record = (line) {
+      if (changes == null) {
+        log.parent.createSync(recursive: true);
+        changes = log.openSync(mode: FileMode.append);
+        stdout.writeln('Saving every change to ${log.path}');
+      }
+      // Straight to the system, so a closed window loses nothing.
+      changes!.writeStringSync('$line\n');
+    };
   var code = 0;
   try {
     await runProbe(passphrase: passphrase, session: session, log: stdout.writeln, stop: stop.future);
@@ -45,11 +60,18 @@ Future<void> main(List<String> args) async {
   } finally {
     timer?.cancel();
     await interrupt.cancel();
+    changes?.closeSync();
   }
   if (session.frames > 0) {
     out.parent.createSync(recursive: true);
     out.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(session.report()));
     stdout.writeln('${session.frames} frames. Report: ${out.path}');
+    if (!session.recent.isEmpty) {
+      final recent = File(option('recent') ?? 'reports/telemetry_recent_$stamp.json');
+      recent.parent.createSync(recursive: true);
+      recent.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(session.recent.report()));
+      stdout.writeln('The last $kRecentPerType of each thing the game sent: ${recent.path}');
+    }
   }
   exitCode = code;
 }

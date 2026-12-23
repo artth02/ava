@@ -1,12 +1,13 @@
+import 'package:ava/game/domain/loadout/gear_stats.dart';
 import 'package:ava/game/domain/telemetry/game_telemetry.dart';
 import 'package:ava/game/domain/telemetry/spoken_warnings.dart';
 import 'package:ava/game/domain/telemetry/warning_announcer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-LiveShip _ship({String className = 'A', int? hull = 100, int? shields = 100, int? hydrogen = 80, int? flares = 20, QuantumStatus? quantum, String? destination, int? eta}) => (
+LiveShip _ship({bool off = false, String className = 'A', int? hull = 100, int? shields = 100, int? hydrogen = 80, int? flares = 20, QuantumStatus? quantum, String? destination, int? eta}) => (
       name: className,
       className: className,
-      poweredOff: false,
+      poweredOff: off,
       landed: false,
       gear: null,
       doorsOpen: null,
@@ -66,6 +67,43 @@ void main() {
     expect(lines(LiveState(ship: _ship(shields: 90))), isEmpty);
     expect(lines(LiveState(ship: _ship(shields: 20))), ['Shields at 20 percent.']);
     expect(lines(LiveState(ship: _ship(shields: 0))), ['Shields down.']);
+  });
+
+  test('shields dropped for a quantum trip are not "shields down"', () {
+    LiveState at(int shields, QuantumStatus quantum) => LiveState(ship: _ship(shields: shields, quantum: quantum));
+
+    expect(lines(at(100, QuantumStatus.idle)), isEmpty);
+    expect(lines(at(0, QuantumStatus.travelling)), isEmpty);
+    expect(lines(at(0, QuantumStatus.cooldown)), isEmpty);
+    expect(lines(at(10, QuantumStatus.idle)), isEmpty, reason: 'still charging');
+    expect(lines(at(90, QuantumStatus.idle)), isEmpty);
+    expect(lines(at(0, QuantumStatus.idle)), ['Shields down.']);
+  });
+
+  test('shields charging after the ship is powered back on are not "shields down"', () {
+    expect(lines(LiveState(ship: _ship(shields: 100))), isEmpty);
+    expect(lines(LiveState(ship: _ship(off: true, shields: null))), isEmpty);
+    expect(lines(LiveState(ship: _ship(shields: 0))), isEmpty);
+    expect(lines(LiveState(ship: _ship(shields: 90))), isEmpty);
+    expect(lines(LiveState(ship: _ship(shields: 0))), ['Shields down.']);
+  });
+
+  test('the vacuum reading is not a cold to rate the armor against', () {
+    const space = (
+      name: null,
+      system: null,
+      jurisdiction: null,
+      armistice: false,
+      temperature: -273,
+      radiation: 0.0,
+      breathable: false,
+      pressure: null,
+      gravity: null,
+    );
+    const rated = GearRange(min: -60, max: 80);
+    expect(watch.update(const LiveState(place: space), rated: rated), isEmpty);
+    expect([for (final w in watch.update(const LiveState(place: _vacuum), rated: rated)) w.key],
+        [WarningKey.tooCold]);
   });
 
   test('another ship starts over', () {

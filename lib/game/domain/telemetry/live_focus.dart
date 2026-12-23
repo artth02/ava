@@ -37,6 +37,10 @@ LiveLevel _below(int? percent, {required int warn, required int danger}) => swit
 /// Under these a reading turns amber; each bar on the screen marks its own.
 const kHullWarn = 60;
 const kShieldWarn = 50;
+
+/// What the game reports in vacuum (seen on foot, 2026-12-22): absolute zero,
+/// standing for "no temperature", not a cold to rate armor against.
+const kVacuumCelsius = -273;
 const kOxygenWarn = 50;
 const kHealthWarn = 60;
 const kFuelWarn = 25;
@@ -85,7 +89,7 @@ LiveFocus liveFocus(LiveState state, Set<LiveWarning> warnings, {GearRange? rate
     alerts: [
       if (noAir) LiveAlert.noAir,
       if (exposed && rated != null && temperature != null) ...[
-        if (temperature < rated.min) LiveAlert.tooCold,
+        if (temperature > kVacuumCelsius && temperature < rated.min) LiveAlert.tooCold,
         if (temperature > rated.max) LiveAlert.tooHot,
       ],
       if (oxygenLevel(pilot?.oxygen) == LiveLevel.danger) LiveAlert.oxygenLow,
