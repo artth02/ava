@@ -74,7 +74,7 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   Quantainium" or "I put two Panther Repeaters on my Arrow" and it remembers (with Undo),
   then answers "what ships do I own?", "what's on my Gladius?" or "where can I sell my
   Quantainium?" with your own numbers. Kept across updates; the uninstaller asks first
-- ✅ Hangar tab beside the chat and logs: your ships with an Erkul-style loadout editor (every swappable port,
+- ✅ Hangar section: your ships with an Erkul-style loadout editor (every swappable port,
   mounts included, a picker of the parts that fit with stats and prices), cargo with what
   it sells for, items, blueprints with their mission drops, and a history with Undo.
   What you say aloud shows up there at once. Every item shows an icon of its type (a sniper
@@ -92,9 +92,8 @@ diagrammed in [docs/architecture.md](docs/architecture.md).
   protection per body area, g-force tolerance, temperature
   and radiation, pockets, weight and each weapon's DPS, spread, recoil and zoom as its
   attachments change them (see [docs/personal-loadout.md](docs/personal-loadout.md))
-- ✅ Logs tab beside the chat: per-command trace and the keys a recognised-but-disabled
-  command *would* have pressed; a compact view keeps just the voice bars and the latest
-  exchange
+- ✅ Logs section: per-command trace and the keys a recognised-but-disabled
+  command *would* have pressed
 - ✅ Game detection and a voice card in the sidebar, and a focus guard that still recognises
   Star Citizen when EAC hides its process details
 - ✅ Per-game Configuration modal (keybinds) and a card-based Settings modal, both with a

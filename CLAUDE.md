@@ -1263,8 +1263,12 @@ not yet shown by the app or installer, so that comes before a release. Plan:
 Configuration dialog → **Persona** (1.120.0; its name a call word, 1.121.0): **off by default** (`personaEnabledProvider`,
 `persona.enabled`), so an install behaves exactly as before until the pilot turns it on;
 Thursday is the first one (`assets/game/data/persona_thursday.json`, offered by
-`kPersonaCatalog`; a new persona is a new pack file and a line there, nothing else). The
-draft the lines came from, with the tone rules, is `docs/persona-thursday-lines.md`.
+`kPersonaCatalog`; a new persona is a new pack file and a line there, nothing else). **Thursday's tone,
+for any new line:** warm, quick, confident, a touch cheeky, calm under pressure,
+understated when things go wrong, and short. A plain line holds no address term
+and has the same tone as an addressed one; an urgent warning is clipped (one to
+three words, an order or a plain fact, no joke); a lore answer's facts are never
+reworded; the written and spoken line are the same.
 `PersonaPack` (`lib/game/domain/persona/persona_pack.dart`) parses and validates a pack
 strictly (**every slot needs 2+ plain lines**, an `@` line is *addressed* and must hold
 `{address}`, a sharp warning never addresses; a bad file throws `FormatException`);

@@ -1,7 +1,11 @@
 # Plan: A.V.A on the official Star Citizen SDK
 
-Status: **proposal; only stage 1's probe is built** (2026-12-18; updated
-2026-12-20, when 5.0 was found on LIVE). The game database has its own
+Status: **partly built** (written 2026-12-18; status updated 2026-12-27).
+Built: the probe (stage 1), the connection (stage 2), the Live section,
+spoken questions about it, and spoken warnings including those about the
+destination. Not built: commands through the service (stage 4), live place
+and ship in lore answers, and the release work (stage 5, CIG's licence and
+notices among it). The game database has its own
 plan, `docs/corpus-auto-update-plan.md`. This one is about what is happening in
 the pilot's game **right now**: reading it, answering about it, and running
 commands through CIG's own service instead of key presses.
@@ -506,7 +510,8 @@ logs.
 ### 9.7 Spoken warnings: what she says
 
 Approved 2026-12-20. The first table is built (not yet tried in the game,
-speech delay not measured); the destination table is not. **Now** cuts in over anything, **Soon** waits
+speech delay not measured); the destination table was built later, in
+1.119.0. **Now** cuts in over anything, **Soon** waits
 for a quiet moment, **Off** is not said unless the pilot turns it on. One
 "Spoken warnings" switch, off by default; each warning also shows in the chat.
 A problem is said once, and again only after it cleared and came back; several
@@ -581,7 +586,8 @@ once per destination. All Soon: it waits for a quiet moment)
 
 ## 10. The Live section
 
-Proposed 2026-12-20, not built. A main page section (`HomeSection.live`), the
+Proposed 2026-12-20 and built since; the screen is now bars rather than
+the cards below (`CLAUDE.md`, "Live game data"). A main page section (`HomeSection.live`), the
 fifth circle in the dock: Hangar · Assistant · **Live** · Loadout · Logs. The
 Hangar is what the pilot owns; Live is what is happening now.
 

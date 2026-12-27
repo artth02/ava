@@ -28,17 +28,16 @@ Each folder also gets a `checksums.txt` (SHA-256). The script runs
 
 ## What's in a bundle / what isn't
 
-The local engines are **not** packaged (they're large and licensed separately):
+Windows gets two files: a portable zip and `…-setup.exe` (Inno Setup 6, per-user,
+no admin; skipped with a warning when Inno Setup isn't installed). Both carry
+the Visual C++ runtime, and the game data when `build/corpus/` holds a build
+(run `tool/lore/refresh_corpus.ps1` first; otherwise the app downloads it on
+first start).
 
-- **whisper.cpp** — put `whisper-server` + `whisper-cli` next to the executable
-  or on `PATH`, and a ggml model in
-  `<app-support>/com.ava.ava/models/` (`ggml-tiny.bin` / `ggml-base.bin`).
-- **Embedding classifier** (intent parsing) — drop `model_quantized.onnx` +
-  `vocab.txt` (`Xenova/all-MiniLM-L6-v2`) into `<app-support>/embedding/`.
-
-Voice trigger stays off until whisper.cpp is found; intent parsing degrades to
-keyword-only until the embedding model is found; the dev command field works
-regardless.
+Speech, voice and intent models are **not** packaged (they're large and licensed
+separately). A.V.A downloads them from its Voice settings. The whisper.cpp and
+llama.cpp programs download that way on Windows only; on macOS and Linux put
+`whisper-server` + `whisper-cli` next to the executable or on `PATH`.
 
 ## macOS Gatekeeper
 

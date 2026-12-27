@@ -93,12 +93,6 @@ abstract class AppL10n {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('en')];
 
-  /// No description provided for @appTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'A.V.A'**
-  String get appTitle;
-
   /// No description provided for @sidebarSettings.
   ///
   /// In en, this message translates to:
@@ -405,12 +399,6 @@ abstract class AppL10n {
   /// **'Total'**
   String get traceTotal;
 
-  /// No description provided for @traceHide.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide'**
-  String get traceHide;
-
   /// No description provided for @commandLaneTitle.
   ///
   /// In en, this message translates to:
@@ -446,18 +434,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{enabled} of {total} enabled'**
   String cmdEnabledCount(int enabled, int total);
-
-  /// No description provided for @cmdEnableAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable all'**
-  String get cmdEnableAll;
-
-  /// No description provided for @cmdDisableAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Disable all'**
-  String get cmdDisableAll;
 
   /// No description provided for @cmdCatFlight.
   ///
@@ -819,12 +795,6 @@ abstract class AppL10n {
   /// **'checking…'**
   String get statusChecking;
 
-  /// No description provided for @settingsTtsEngine.
-  ///
-  /// In en, this message translates to:
-  /// **'TTS engine'**
-  String get settingsTtsEngine;
-
   /// No description provided for @settingsMicrophone.
   ///
   /// In en, this message translates to:
@@ -1028,18 +998,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'not downloaded'**
   String get voiceNeedsModel;
-
-  /// No description provided for @voiceEngineOnline.
-  ///
-  /// In en, this message translates to:
-  /// **'online'**
-  String get voiceEngineOnline;
-
-  /// No description provided for @voiceEngineOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'offline'**
-  String get voiceEngineOffline;
 
   /// No description provided for @micHearing.
   ///
@@ -2091,12 +2049,6 @@ abstract class AppL10n {
   /// **'Game data for Star Citizen {version}'**
   String loreDataTitle(String version);
 
-  /// No description provided for @loreDataEntries.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} entries'**
-  String loreDataEntries(int count);
-
   /// No description provided for @loreDataUpToDate.
   ///
   /// In en, this message translates to:
@@ -2517,18 +2469,6 @@ abstract class AppL10n {
   /// **'Nothing recorded yet.'**
   String get hangarNoHistory;
 
-  /// No description provided for @hangarPickShip.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick a ship to see its loadout.'**
-  String get hangarPickShip;
-
-  /// No description provided for @hangarNickname.
-  ///
-  /// In en, this message translates to:
-  /// **'Nickname'**
-  String get hangarNickname;
-
   /// Hint in the banner's inline nickname field.
   ///
   /// In en, this message translates to:
@@ -2715,12 +2655,6 @@ abstract class AppL10n {
   /// **'Amount (SCU)'**
   String get hangarAmountScu;
 
-  /// No description provided for @hangarQuantity.
-  ///
-  /// In en, this message translates to:
-  /// **'Quantity'**
-  String get hangarQuantity;
-
   /// No description provided for @hangarAllKinds.
   ///
   /// In en, this message translates to:
@@ -2793,12 +2727,6 @@ abstract class AppL10n {
   /// **'Quantum travel'**
   String get hangarModeQuantum;
 
-  /// No description provided for @hangarStatPower.
-  ///
-  /// In en, this message translates to:
-  /// **'Power'**
-  String get hangarStatPower;
-
   /// No description provided for @hangarStatCooling.
   ///
   /// In en, this message translates to:
@@ -2816,12 +2744,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'IR'**
   String get hangarStatIr;
-
-  /// No description provided for @hangarStatAlpha.
-  ///
-  /// In en, this message translates to:
-  /// **'Alpha'**
-  String get hangarStatAlpha;
 
   /// No description provided for @hangarStatShields.
   ///
@@ -2960,24 +2882,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Aim assist'**
   String get hangarStatAimAssist;
-
-  /// No description provided for @hangarSigEm.
-  ///
-  /// In en, this message translates to:
-  /// **'electromagnetic'**
-  String get hangarSigEm;
-
-  /// No description provided for @hangarSigIr.
-  ///
-  /// In en, this message translates to:
-  /// **'infrared'**
-  String get hangarSigIr;
-
-  /// No description provided for @hangarSigCs.
-  ///
-  /// In en, this message translates to:
-  /// **'cross-section'**
-  String get hangarSigCs;
 
   /// No description provided for @hangarAimAssistFrom.
   ///
@@ -3638,12 +3542,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Hear a few lines'**
   String get personaHear;
-
-  /// No description provided for @personaHearing.
-  ///
-  /// In en, this message translates to:
-  /// **'Say it again'**
-  String get personaHearing;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

@@ -1,5 +1,5 @@
-/// The quality gate a corpus build must pass before anyone uses it (phase 2
-/// of `docs/corpus-refresh-plan.md`): its rules, and the report a person
+/// The quality gate a corpus build must pass before anyone uses it
+/// (`docs/lore-corpus-sources.md`): its rules, and the report a person
 /// reads. `tool/lore/check_corpus.dart` runs the checks and calls these.
 ///
 /// Pure Dart, no I/O.

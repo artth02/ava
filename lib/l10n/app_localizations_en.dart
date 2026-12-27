@@ -9,9 +9,6 @@ class AppL10nEn extends AppL10n {
   AppL10nEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'A.V.A';
-
-  @override
   String get sidebarSettings => 'Settings';
 
   @override
@@ -209,9 +206,6 @@ class AppL10nEn extends AppL10n {
   String get traceTotal => 'Total';
 
   @override
-  String get traceHide => 'Hide';
-
-  @override
   String get commandLaneTitle => 'Commands';
 
   @override
@@ -230,12 +224,6 @@ class AppL10nEn extends AppL10n {
   String cmdEnabledCount(int enabled, int total) {
     return '$enabled of $total enabled';
   }
-
-  @override
-  String get cmdEnableAll => 'Enable all';
-
-  @override
-  String get cmdDisableAll => 'Disable all';
 
   @override
   String get cmdCatFlight => 'Flight';
@@ -434,9 +422,6 @@ class AppL10nEn extends AppL10n {
   String get statusChecking => 'checking…';
 
   @override
-  String get settingsTtsEngine => 'TTS engine';
-
-  @override
   String get settingsMicrophone => 'Voice input';
 
   @override
@@ -553,12 +538,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get voiceNeedsModel => 'not downloaded';
-
-  @override
-  String get voiceEngineOnline => 'online';
-
-  @override
-  String get voiceEngineOffline => 'offline';
 
   @override
   String get micHearing => 'Hearing…';
@@ -1144,15 +1123,6 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
-  String loreDataEntries(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString entries';
-  }
-
-  @override
   String get loreDataUpToDate => 'Up to date';
 
   @override
@@ -1404,12 +1374,6 @@ class AppL10nEn extends AppL10n {
   String get hangarNoHistory => 'Nothing recorded yet.';
 
   @override
-  String get hangarPickShip => 'Pick a ship to see its loadout.';
-
-  @override
-  String get hangarNickname => 'Nickname';
-
-  @override
   String get hangarNicknameAdd => '+ nickname';
 
   @override
@@ -1559,9 +1523,6 @@ class AppL10nEn extends AppL10n {
   String get hangarAmountScu => 'Amount (SCU)';
 
   @override
-  String get hangarQuantity => 'Quantity';
-
-  @override
   String get hangarAllKinds => 'All';
 
   @override
@@ -1599,9 +1560,6 @@ class AppL10nEn extends AppL10n {
   String get hangarModeQuantum => 'Quantum travel';
 
   @override
-  String get hangarStatPower => 'Power';
-
-  @override
   String get hangarStatCooling => 'Cooling';
 
   @override
@@ -1609,9 +1567,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get hangarStatIr => 'IR';
-
-  @override
-  String get hangarStatAlpha => 'Alpha';
 
   @override
   String get hangarStatShields => 'Shields';
@@ -1707,15 +1662,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get hangarStatAimAssist => 'Aim assist';
-
-  @override
-  String get hangarSigEm => 'electromagnetic';
-
-  @override
-  String get hangarSigIr => 'infrared';
-
-  @override
-  String get hangarSigCs => 'cross-section';
 
   @override
   String hangarAimAssistFrom(String min) {
@@ -2088,7 +2034,4 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get personaHear => 'Hear a few lines';
-
-  @override
-  String get personaHearing => 'Say it again';
 }
