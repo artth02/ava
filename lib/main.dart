@@ -12,6 +12,7 @@ import 'presentation/providers/app_providers.dart';
 import 'presentation/providers/corpus_update_providers.dart';
 import 'presentation/providers/listening_providers.dart';
 import 'presentation/providers/lore_providers.dart';
+import 'presentation/providers/voice_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,6 +63,7 @@ Future<void> _killEngines(ProviderContainer container) async {
     await Future.wait<void>([
       container.read(whisperServerManagerProvider).dispose(),
       container.read(llamaServerManagerProvider).dispose(),
+      container.read(qwenServerManagerProvider).dispose(),
     ]);
   } catch (_) {/* best effort */}
 }

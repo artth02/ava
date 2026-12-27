@@ -32,6 +32,11 @@ flutter run -d windows --dart-define=AVA_SAVE_CLIPS=reports/real_wavs   # saves 
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/llm_parser_bench.dart   # would a local LLM understand questions better than the rules? Every corpus question with an `about` plus rephrasings the rules' word list lacks, scored rules vs LLM on what each is about, LLM ms per question; AVA_LLM_MODEL=<abs .gguf> (default Qwen3-0.6B), AVA_LLAMA_THREADS; own llama-server on :8180 -> reports/llm_parser_bench.json
 flutter run -d windows --release -t tool/bench/barge_in_probe.dart   # barge-in on the real mic/speakers: long Kokoro replies with nobody talking (must never fire), then a bench clip over a quieter reply (detect + stop ms) -> reports/barge_in_probe.json; uses the app's saved mic, AVA_MIC_DEVICE overrides; quiet room
+flutter run -d windows --release -t tool/bench/neutts_probe.dart   # NeuTTS-2E (Neuphonic, not in the app yet) on this machine: llama-server runs its GGUF backbone, the NeuCodec ONNX decoder makes the audio; one WAV per case in reports/neutts/ to listen to, first token / tokens per second / real-time factor / time to first sound -> reports/neutts_probe.json. Needs build/neutts/ (gitignored): the GGUF and decoder model.onnx (both Hugging Face repos are gated: accept the terms, download by hand), the speakers .codes/.txt and llama/llama-server.exe (header of the file)
+flutter test tool/bench/qwen_speaker_probe.dart   # (needs AVA_QWEN_APP=<an app-support dir holding bin/qwen/ and qwen/>) the Qwen reply voice's own speaker on the real tts-server: four lines as the app would say them, what it would play in reports/qwen/app-N.wav, first sound and total ms -> reports/qwen_speaker_probe.json
+dart run tool/bench/qwen_tts_probe.dart   # Qwen3-TTS through its CLI (AVA_QWEN_SET: voices|styles|seeds|vivian|design|design2|design3|expr|clone|clone2|moods, header of the file): the takes the Thursday voice was chosen from, WAVs in reports/qwen/. Needs build/qwentts/ (gitignored): qwen-tts.exe built from qwentts.cpp (MIT; Visual Studio Build Tools, CMake + Ninja, `cmd /c` with a full path to a script that runs vcvars64) and the GGUF models from huggingface.co/Serveurperso/Qwen3-TTS-GGUF (Apache 2.0, not gated)
+dart run tool/bench/pitch_down_probe.dart   # reports/qwen takes lowered by AVA_DOWN semitones (shiftPitch), to hear a deeper voice
+powershell -ExecutionPolicy Bypass -File tool/package_qwen_engine.ps1 -Build <AVX2 build>\Release -Source <qwentts.cpp>   # the zip the app downloads for the Qwen program (tts-server.exe + DLLs + the VC runtime + the licence); prints its size and SHA-256 to pin in artifact_manifest.dart, publish it as the asset of release kQwenEngineTag
 powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app and its whisper-server/llama-server children
 # accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
 flutter run -d windows --dart-define=AVA_FRAME_STATS=true   # prints frames/second; an idle window must read 0 fps
@@ -406,6 +411,40 @@ card's Fine-tune drawer, closed by default, holds the styles as tiles
 (`_StyleTiles`, each naming the voice it switches to; none lit and "Custom"
 shown once tuned away) and the sliders.
 "Talk over replies" follows it.
+
+**A second reply voice: Qwen3-TTS** (1.124.0; Voice settings, Change: **Thursday ·
+British, deep**, `TtsEngine.qwen`, Windows only). `TtsVoice.engine` says which engine
+speaks a voice, and `ttsSpeakerProvider` is an `EngineTtsSpeaker`
+(`engine_tts_speaker.dart`) sending each line to Kokoro or to `QwenTtsSpeaker`
+(`qwen_tts_speaker.dart`), so the app keeps one `TtsSpeaker` and one voice list;
+`canSpeakWith` asks the engine behind the voice (`isAvailable` alone would ask
+Kokoro). Qwen3-TTS (Alibaba, Apache 2.0, GGUF through `qwentts.cpp`, MIT) is **the
+Base model cloning one reference clip**: `assets/game/voices/thursday_ref.wav`
+(`kQwenReferenceAsset`, its words `kQwenReferenceText`), a take of the VoiceDesign
+voice "velvet" picked by ear. VoiceDesign itself invents a new woman on every run,
+so the voice is kept by cloning, never re-designed. `QwenServerManager` spawns
+`tts-server` (`<app-support>/bin/qwen/`, models in `<app-support>/qwen/`,
+`QwenFiles`) on the first line to say (Job Object, `_killEngines`, port 8190), waits
+for `/health`, registers the clip (`POST /v1/audio/voices`, `wav_b64` + `ref_text`)
+and keeps the 2 GB model loaded. Each sentence is one `POST /v1/audio/speech` (WAV,
+24 kHz, a fresh random seed per line, temperature 0.9: 1.2 was judged worse), played
+as it is ready with our own pause after it. **A clone takes no instruction, so mood
+is the wording**: "Shields down! Move! Now!" is sharp and "Fuel at twenty percent,
+boss... that is not good. We need to land. Now." is worried, at the same voice
+(judged by ear, tool/bench/qwen_tts_probe.dart set `moods`); a persona's lines for
+the sharp and concerned tones should be written that way. The speed setting only
+scales the pauses (no pace control), the pitch setting resamples, and the persona's
+`voice` tuning (set by ear on Kokoro) is not applied. Measured here (i9-12900K, CPU,
+AVX2 build): first sound 2.4-5 s after the line is asked, 6 s when the server has to
+start first (about 3 s of that is loading), 0.4-0.7 of real time while generating.
+An occasional take is much longer than its line (a breath, a throat clear): kept on
+purpose, the pilot likes them. Two downloads: `qwenEngine` (1.4 MB zip, built for
+AVX2, never `-DGGML_NATIVE=ON`, which would crash an older CPU: **its URL is the
+project's own release `kQwenEngineTag`, which does not exist until the zip is
+published**; until then the download fails loud, and the program works put in
+`bin/qwen/` by hand) and `qwenVoice` (2.37 GB from Hugging Face, which brings the
+program with it, `missingFor`). NeuTTS-2E (`tool/bench/neutts_probe.dart`) is not in
+the app.
 
 ## Downloads (models and engines)
 

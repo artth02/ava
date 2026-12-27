@@ -4,6 +4,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../audio/kokoro_synth.dart' show KokoroModelFiles;
+import '../../domain/entities/tts_voice.dart';
+import '../audio/qwen_files.dart';
 import '../audio/stt_model.dart';
 import '../audio/whisper_model.dart';
 import '../ml/text_embedder.dart' show OnnxTextEmbedder;
@@ -23,6 +25,13 @@ DependencyId sttDependency(SttModel model) => switch (model) {
       SttModel.whisperAccurate => DependencyId.whisperModelAccurate,
       SttModel.sherpaMoonshine => DependencyId.sherpaMoonshine,
       SttModel.sherpaTransducer => DependencyId.sherpaTransducer,
+    };
+
+/// The download behind a reply voice: Kokoro's model pack, or the Qwen
+/// voice's models (which also bring the program, see [missingFor]).
+DependencyId ttsDependency(TtsVoice voice) => switch (voice.engine) {
+      TtsEngine.kokoro => DependencyId.kokoroVoices,
+      TtsEngine.qwen => DependencyId.qwenVoice,
     };
 
 /// The current OS as the manifest names it.
@@ -46,6 +55,9 @@ Future<List<DependencyId>> missingFor(
     if (_needsWhisperProgram(id) &&
         kManifest[DependencyId.whisperBinary]!.platforms.contains(target))
       DependencyId.whisperBinary,
+    if (id == DependencyId.qwenVoice &&
+        kManifest[DependencyId.qwenEngine]!.platforms.contains(target))
+      DependencyId.qwenEngine,
     if (_needsLlamaProgram(id) &&
         kManifest[DependencyId.llamaBinary]!.platforms.contains(target))
       DependencyId.llamaBinary,
@@ -114,6 +126,10 @@ class DiskDependencyProbe implements DependencyProbe {
       // or an older install's `model.onnx`).
       case DependencyId.embeddingModel:
         return OnnxTextEmbedder.isInstalled(await _appSupport());
+      case DependencyId.qwenEngine:
+        return QwenFiles.locateServer(await _appSupport()) != null;
+      case DependencyId.qwenVoice:
+        return QwenFiles.locateModels(await _appSupport()) != null;
       case DependencyId.llamaBinary:
       case DependencyId.loreModelFast:
       case DependencyId.loreModelQuality:

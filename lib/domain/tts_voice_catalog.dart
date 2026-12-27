@@ -106,7 +106,18 @@ const List<TtsVoice> kTtsVoiceCatalog = <TtsVoice>[
     languageTag: 'en-GB',
     gender: VoiceGender.male,
   ),
+  // ---- Qwen3-TTS (a cloned voice; the heavier, more expressive engine) ----
+  TtsVoice(
+    id: kQwenThursdayVoiceId,
+    label: 'Thursday · British, deep',
+    languageTag: 'en-GB',
+    gender: VoiceGender.female,
+    engine: TtsEngine.qwen,
+  ),
 ];
+
+/// The id of the Qwen voice (also the name the server registers it under).
+const String kQwenThursdayVoiceId = 'thursday';
 
 TtsVoice defaultVoice() => kTtsVoiceCatalog.firstWhere(
       (v) => v.isDefault,

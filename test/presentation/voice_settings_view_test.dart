@@ -434,14 +434,15 @@ void main() {
         expect(download, findsWidgets);
         expect(find.text('not downloaded'), findsWidgets);
         // In front of the name, not behind it.
-        final button = tester.getTopLeft(download.last).dx;
+        final button = tester.getTopLeft(download.at(1)).dx;
         final name = tester.getTopLeft(find.text('Emma · British').last).dx;
         expect(button, lessThan(name));
       });
 
       testWidgets('once the model is installed the button is gone',
           (tester) async {
-        await kokoro(tester, tts: FakeTtsCapabilityService(kokoroModel: true));
+        await kokoro(tester,
+            tts: FakeTtsCapabilityService(kokoroModel: true, qwenVoice: true));
         await openVoiceMenu(tester);
         expect(download, findsNothing);
         expect(find.text('ready'), findsWidgets);
@@ -453,7 +454,7 @@ void main() {
         final (:installer, :app) = await kokoro(tester);
         await openVoiceMenu(tester);
 
-        await tester.tap(download.last);
+        await tester.tap(download.at(1));
         await let(tester);
 
         expect(installer.installs, [DependencyId.kokoroVoices]);
@@ -479,10 +480,24 @@ void main() {
             reason: 'unpacking cannot be stopped');
       });
 
+      testWidgets('Thursday has her own download, which brings the Qwen program first',
+          (tester) async {
+        final (:installer, :app) = await kokoro(tester,
+            tts: FakeTtsCapabilityService(kokoroModel: true, qwenVoice: false));
+        await openVoiceMenu(tester);
+        expect(download, findsOneWidget, reason: 'only Thursday is missing her files');
+
+        await tester.tap(download);
+        await let(tester);
+
+        expect(installer.installs, [DependencyId.qwenEngine]);
+        expect(find.text('Downloading Voice engine · Qwen3-TTS server…'), findsOneWidget);
+      });
+
       testWidgets('the bar fills as the download advances', (tester) async {
         final (:installer, :app) = await kokoro(tester);
         await openVoiceMenu(tester);
-        await tester.tap(download.last);
+        await tester.tap(download.at(1));
         await let(tester);
 
         double value() => tester
@@ -506,11 +521,11 @@ void main() {
           (tester) async {
         await kokoro(tester);
         await openVoiceMenu(tester);
-        await tester.tap(download.last);
+        await tester.tap(download.at(1));
         await let(tester);
 
         await openVoiceMenu(tester);
-        expect(download, findsNothing);
+        expect(download, findsOneWidget, reason: 'only Thursday still has a button');
         expect(find.byType(CircularProgressIndicator), findsWidgets);
       });
 
@@ -518,7 +533,7 @@ void main() {
           (tester) async {
         final (:installer, :app) = await kokoro(tester);
         await openVoiceMenu(tester);
-        await tester.tap(download.last);
+        await tester.tap(download.at(1));
         await let(tester);
         installer.tick(DownloadPhase.downloading,
             received: 10 * 1048576, total: 334 * 1048576);
@@ -535,7 +550,7 @@ void main() {
       testWidgets('a failure says why and Retry tries again', (tester) async {
         final (:installer, :app) = await kokoro(tester);
         await openVoiceMenu(tester);
-        await tester.tap(download.last);
+        await tester.tap(download.at(1));
         await let(tester);
 
         await installer.fail(StateError('the download was cut short'));
@@ -555,7 +570,7 @@ void main() {
         final caps = FakeTtsCapabilityService();
         final (:installer, :app) = await kokoro(tester, tts: caps);
         await openVoiceMenu(tester);
-        await tester.tap(download.last);
+        await tester.tap(download.at(1));
         await let(tester);
 
         caps.kokoroModel = true; // the files are on disk
@@ -565,7 +580,7 @@ void main() {
 
         expect(find.textContaining('Downloading'), findsNothing);
         await openVoiceMenu(tester);
-        expect(download, findsNothing);
+        expect(download, findsOneWidget, reason: 'only Thursday still has a button');
         expect(find.text('ready'), findsWidgets);
       });
     });

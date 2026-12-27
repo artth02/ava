@@ -9,10 +9,12 @@ void main() {
     expect(defaultVoice().id, 'bf_emma');
   });
 
-  test('every voice is a Kokoro voicepack (no online or OS voices)', () {
-    for (final v in kTtsVoiceCatalog) {
+  test('every voice is a Kokoro voicepack (no online or OS voices), but Thursday', () {
+    for (final v in kTtsVoiceCatalog.where((v) => v.engine == TtsEngine.kokoro)) {
       expect(v.id, matches(RegExp(r'^[ab][fm]_[a-z]+$')), reason: v.id);
     }
+    expect(kTtsVoiceCatalog.where((v) => v.engine == TtsEngine.qwen).map((v) => v.id),
+        [kQwenThursdayVoiceId]);
   });
 
   test('labels read "Name · note" — a middle dot, never a long dash', () {
