@@ -47,8 +47,15 @@ retrieval chapters do.
   Precision@5 is low because a hit often brings 2-4 neighbours (the Vanduul Kingship plus
   four other Vanduul articles): a relevance cut-off relative to the top score (#7) would
   trim them.
-- Next: #5 (gate on this and the entity scores), then the two title-check fixes above,
-  measured against this baseline; #6-#12 only where the numbers say so.
+- Done in 1.125.2: the two title-check fixes (alias in brackets and apostrophes ignored in
+  `passageAnswers`; `passageShortName` for a long title's last word). Measured on the
+  real corpus, 24 questions: **recall@5 0.864 → 0.955, precision@5 0.563 → 0.654, MRR
+  0.795 → 0.886**; 5 of 5 lookalikes get no passage. A first version of the short-name
+  rule let "What are the trials?" return "Messer Era War Crimes Trials" (similarity
+  0.42, against 0.60 for the Imperator), so it needs a similarity of 0.5. One miss
+  remains on purpose (the described, unnamed era question).
+- Next: #5 (gate on these scores and the entity ones), then #7 (a cut-off relative to the
+  top score, for precision); #6, #8-#12 only where the numbers say so.
 
 ## Already done (keep)
 

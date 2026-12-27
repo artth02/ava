@@ -452,7 +452,10 @@ chunks doesn't need one. When nothing in a question resolves, a passage is
 the whole answer, so it must name what was asked: `passageAnswers`
 (`passage_relevance.dart`) keeps it only when half its title's words (and two
 of them, for a title of two or more) are in
-the question. Similarity alone once answered "what are my blueprints?" with the
+the question; a title's bracketed alias ("(SaoXy'an)") is no part of its name, an
+apostrophe joins ("Xi'an" is one word), and `passageShortName` also lets a title of
+three words or more answer to its last word said alone ("Who is the Imperator?")
+when no other article found has it and the similarity is 0.5 or more. Similarity alone once answered "what are my blueprints?" with the
 Code Blue Apparel article ("blueprints" tokenizes as "blue" + "print"), and no
 score separates real hits from lookalikes (measured 2026-09-27: named 0.63-0.74,
 lookalikes up to 0.50, described-not-named 0.43-0.56 and often the wrong

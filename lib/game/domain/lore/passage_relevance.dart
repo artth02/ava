@@ -23,14 +23,51 @@ import '../../../core/text/normalize.dart';
 bool passageAnswers({required String title, required String question}) {
   final words = _contentWords(title);
   if (words.isEmpty) return false;
-  final asked = normalizeName(question).split(' ').toSet();
+  final asked = _plain(question).split(' ').toSet();
   final covered = words.where(asked.contains).length;
   return covered >= (words.length < 2 ? 1 : 2) && covered * 2 >= words.length;
 }
 
+/// The least similarity a short-name match needs: measured on the real corpus,
+/// "Who is the Imperator?" scores 0.60 against its article, "What are the
+/// trials?" 0.42 against "Messer Era War Crimes Trials" (2026-12-27).
+const kShortNameMinScore = 0.5;
+
+/// Whether a long title's last word, said alone, is what [question] asks about:
+/// "Who is the Imperator?" → "United Empire of Earth Imperator". A title of
+/// three or more words usually ends on the short name people use; one of two
+/// does not ("who polices the empire?" is not about the "Xi'an Empire"). It
+/// holds only when no other of [others] (the titles found alongside) has the
+/// word, so a word several articles share names none of them, and only at a
+/// similarity [score] of [kShortNameMinScore] or more.
+bool passageShortName({
+  required String title,
+  required String question,
+  required Iterable<String> others,
+  required double score,
+}) {
+  final words = _contentWords(title);
+  if (words.length < 3 || score < kShortNameMinScore) return false;
+  final last = words.last;
+  if (!_plain(question).split(' ').contains(last)) return false;
+  return !others.any((t) => _contentWords(t).contains(last));
+}
+
 const _kFillerWords = {'the', 'and', 'for', 'of', 'in', 'on', 'at', 'to'};
 
-List<String> _contentWords(String title) => [
-      for (final w in normalizeName(title).split(' '))
+/// A title's words as people say them: an alias in brackets ("Xi'an Empire
+/// (SaoXy'an)") is no part of the name, unless it is all there is.
+List<String> _contentWords(String title) {
+  final plain = title.replaceAll(RegExp(r'\([^)]*\)'), ' ');
+  final words = _wordsOf(plain);
+  return words.isNotEmpty ? words : _wordsOf(title);
+}
+
+List<String> _wordsOf(String text) => [
+      for (final w in _plain(text).split(' '))
         if (w.length >= 3 && !_kFillerWords.contains(w)) w,
     ];
+
+/// [text] as words, an apostrophe joining rather than splitting ("Xi'an" is
+/// "xian", not "xi" and "an", which are too short to count).
+String _plain(String text) => normalizeName(text.replaceAll(RegExp(r"['’]"), ''));

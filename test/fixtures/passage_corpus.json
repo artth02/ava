@@ -23,6 +23,8 @@
     { "ask": "Who are Klaus and Werner?", "relevant": ["Klaus & Werner"] },
     { "ask": "What was the era when humans spread to new systems?", "relevant": ["Human Colonial Expansion Era"] },
     { "ask": "Which alien empire did humans have a cold war with?", "relevant": ["Xi'an-Human Cold War"] },
+    { "ask": "Who polices the empire?", "expectNone": true },
+    { "ask": "What are the trials?", "expectNone": true },
     { "ask": "What are my blueprints?", "expectNone": true },
     { "ask": "How do I make money?", "expectNone": true },
     { "ask": "Tell me about the Zorg Flibbertigibbet Corporation", "expectNone": true }
