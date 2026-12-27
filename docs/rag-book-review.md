@@ -31,8 +31,24 @@ retrieval chapters do.
 - Done in 1.125.0: #1 for entities (`retrieves` in the corpus, scored in the corpus test;
   passages still unmeasured, they need the embedder), #2 (`tool/lore/turn_report.dart
   --promote`), #3 (opt-in `turns.jsonl`), #4 ("Not right" link).
-- Next: #1 for passages through `tool/lore/eval_lore.dart`, then #5, then #6-#12 only where
-  the numbers say so.
+- Done in 1.125.1: #1 for passages, `tool/lore/passage_eval.dart` on the real corpus and
+  embedder (cases: `test/fixtures/passage_corpus.json`). **Baseline (2026-12-27, 22
+  questions): recall@5 0.864, precision@5 0.563, MRR 0.795; 3 of 3 lookalike questions
+  correctly get no passage.** The 3 misses are all the `passageAnswers` title-word check
+  dropping a passage the vector search had, not the search itself:
+  - "What is the Xi'an Empire?": the title's parenthetical alias "(SaoXy'an)" counts as
+    words nobody says, so half the title is never covered. Fix: score the title without
+    its parenthetical.
+  - "Who is the Imperator?": one word of "United Empire of Earth Imperator". A title's
+    last word could count as its short name.
+  - "What was the era when humans spread to new systems?": described, not named; the check
+    refuses these on purpose (see its comment). Only a better rerank (#7) could win these
+    back safely.
+  Precision@5 is low because a hit often brings 2-4 neighbours (the Vanduul Kingship plus
+  four other Vanduul articles): a relevance cut-off relative to the top score (#7) would
+  trim them.
+- Next: #5 (gate on this and the entity scores), then the two title-check fixes above,
+  measured against this baseline; #6-#12 only where the numbers say so.
 
 ## Already done (keep)
 

@@ -1,0 +1,30 @@
+{
+  "_comment": "Scored by tool/lore/passage_eval.dart on the real corpus with the real embedder (not by `flutter test`: the ONNX embedder is a platform channel). `relevant` = exact article titles (any case) a good search puts in its top k (default 5), found with AVA_PASSAGE_FIND, never copied from what the search returned; `expectNone` = a question that names no article, which must get no passage. Add a case for every real prose question A.V.A answers badly (tool/lore/turn_report.dart lists them).",
+  "cases": [
+    { "ask": "Who are the Banu?", "relevant": ["Banu"] },
+    { "ask": "Tell me about the Banu Protectorate", "relevant": ["Banu Protectorate"] },
+    { "ask": "Tell me about the Tevarin", "relevant": ["Tevarin"] },
+    { "ask": "What was the Tevarin Purge?", "relevant": ["Tevarin Purge"] },
+    { "ask": "What happened in the first Tevarin war?", "relevant": ["First Tevarin War"] },
+    { "ask": "What is the Xi'an Empire?", "relevant": ["Xi'an Empire (SaoXy'an)", "Xi'an"] },
+    { "ask": "What was the Xi'an-Human cold war?", "relevant": ["Xi'an-Human Cold War"] },
+    { "ask": "What is the Vanduul Kingship?", "relevant": ["Vanduul Kingship"] },
+    { "ask": "When did humans first meet the Vanduul?", "relevant": ["Vanduul-Human First Contact"] },
+    { "ask": "Who is the Imperator?", "relevant": ["United Empire of Earth Imperator"] },
+    { "ask": "What is Imperator's Day?", "relevant": ["Imperator's Day"] },
+    { "ask": "What is the Advocacy?", "relevant": ["Advocacy"] },
+    { "ask": "What are the Nine Tails?", "relevant": ["Nine Tails"] },
+    { "ask": "Tell me about the Messer Era", "relevant": ["Messer Era"] },
+    { "ask": "What was the Anti-Messer Revolution?", "relevant": ["Anti-Messer Revolution"] },
+    { "ask": "What is Pax Humana?", "relevant": ["Pax Humana"] },
+    { "ask": "Tell me about the Kilian system", "relevant": ["Kilian System"] },
+    { "ask": "What is terraforming?", "relevant": ["Terraforming"] },
+    { "ask": "What is a jump point?", "relevant": ["Jump Point"] },
+    { "ask": "Who are Klaus and Werner?", "relevant": ["Klaus & Werner"] },
+    { "ask": "What was the era when humans spread to new systems?", "relevant": ["Human Colonial Expansion Era"] },
+    { "ask": "Which alien empire did humans have a cold war with?", "relevant": ["Xi'an-Human Cold War"] },
+    { "ask": "What are my blueprints?", "expectNone": true },
+    { "ask": "How do I make money?", "expectNone": true },
+    { "ask": "Tell me about the Zorg Flibbertigibbet Corporation", "expectNone": true }
+  ]
+}
