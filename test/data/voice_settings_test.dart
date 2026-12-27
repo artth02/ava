@@ -67,18 +67,7 @@ void main() {
     final c = await make(caps: FakeTtsCapabilityService(kokoroModel: true));
     final opts = await c.read(voiceOptionsProvider.future);
     expect(opts.map((o) => o.voice.id), containsAll(['bf_emma', 'am_michael']));
-    final kokoro = opts.where((o) => o.voice.engine == TtsEngine.kokoro);
-    expect(kokoro.every((o) => o.availability == VoiceAvailability.ready), isTrue);
-    // Thursday waits for her own download, whatever Kokoro has.
-    expect(opts.singleWhere((o) => o.voice.id == kQwenThursdayVoiceId).availability,
-        VoiceAvailability.needsModel);
-  });
-
-  test('Thursday is ready once her engine and models are installed', () async {
-    final c = await make(caps: FakeTtsCapabilityService(kokoroModel: false, qwenVoice: true));
-    final opts = await c.read(voiceOptionsProvider.future);
-    expect(opts.singleWhere((o) => o.voice.id == kQwenThursdayVoiceId).availability,
-        VoiceAvailability.ready);
+    expect(opts.every((o) => o.availability == VoiceAvailability.ready), isTrue);
   });
 
   test('voices ask for the model until it is downloaded', () async {

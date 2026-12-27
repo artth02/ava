@@ -41,15 +41,7 @@ enum DependencyId {
 
   /// sherpa-onnx `kokoro-multi-lang-v1_0` folder — the offline Kokoro reply
   /// voices (`TtsEngine.kokoro`).
-  kokoroVoices,
-
-  /// `tts-server` (qwentts.cpp, MIT) with its DLLs — the program the Qwen
-  /// reply voice runs on (`TtsEngine.qwen`). Windows only.
-  qwenEngine,
-
-  /// The Qwen3-TTS Base model and its codec (two GGUF files, ~2.4 GB) — the
-  /// Qwen reply voice.
-  qwenVoice;
+  kokoroVoices;
 }
 
 /// Result of probing one [DependencyId] on disk.
