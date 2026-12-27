@@ -1,8 +1,8 @@
 # Plan: game data that updates itself
 
 Status: **phases 1 to 4 are built and the schedule is on; 5 onwards are a proposal** (first written
-2026-12-18, revised the same day after checking the sources). It replaces phases 3 and 4 of
-`docs/corpus-refresh-plan.md` (the CI build and the in-app updater, built in
+2026-12-18, revised the same day after checking the sources). It replaced phases 3 and 4 of
+an earlier refresh plan (the CI build and the in-app updater, built in
 1.92.0/1.93.0 but never used) and keeps its phases 1 and 2 (one-command build,
 quality gate). How the corpus is built today is in
 `docs/lore-corpus-sources.md`. What is happening in the pilot's game right now
@@ -749,8 +749,7 @@ The plan as written:
 ### Phase 6. Clean up
 
 - Rewrite CLAUDE.md's Lore network paragraph and Commands, and
-  `docs/lore-corpus-sources.md`. Mark `docs/corpus-refresh-plan.md` phases 3
-  and 4 as replaced. Offer a site update.
+  `docs/lore-corpus-sources.md`. Offer a site update.
 
 ### Phase 7. Optional, each on its own trigger
 

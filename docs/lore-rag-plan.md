@@ -1,9 +1,9 @@
 # A.V.A: Universe lore RAG (ask A.V.A about ships, items, where to find things)
 
-> Planning document only. Nothing in this file has been implemented yet; it
-> is the approved design for a future increment of work. See the Status
-> section of [README.md](../README.md) for the current, short version of
-> this roadmap item.
+> **Built.** This began as the design, written before the work, and is kept
+> for its reasoning. Parts have changed since: where it differs from the code
+> or `CLAUDE.md` ("Lore"), those are right. English replies use no LLM, and
+> the corpus workflow is in `docs/lore-corpus-sources.md`.
 
 ## Context
 
@@ -15,7 +15,7 @@ is ambiguous and teaching when the pilot doesn't know the answer to that
 question. Priorities, in order: accuracy, speed, non-robotic phrasing,
 configurable reply language. TTS for lore replies is deferred to the end.
 
-State of the repo today: `LoreChunk`/`LoreStore` (ObjectBox HNSW) and
+State of the repo when this was written: `LoreChunk`/`LoreStore` (ObjectBox HNSW) and
 `UniverseDatabase` (Drift, one 5-column table) are compile-only scaffolds with
 zero callers; no ingest, no retrieval, no generation backend (`IntentEngine.llama`
 is an enum value and a stale manifest entry); the README's "Erkul-derived data"

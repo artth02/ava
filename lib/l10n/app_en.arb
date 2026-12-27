@@ -1,7 +1,5 @@
 {
   "@@locale": "en",
-  "appTitle": "A.V.A",
-  "@appTitle": {},
   "sidebarSettings": "Settings",
   "@sidebarSettings": {},
   "tacticalConsole": "Logs",
@@ -127,8 +125,6 @@
   "@loreHowAnswered": {},
   "traceTotal": "Total",
   "@traceTotal": {},
-  "traceHide": "Hide",
-  "@traceHide": {},
   "commandLaneTitle": "Commands",
   "@commandLaneTitle": {},
   "commandLaneEmpty": "The commands you give show here.",
@@ -143,10 +139,6 @@
   "@cmdEnabledCount": {
     "placeholders": { "enabled": { "type": "int" }, "total": { "type": "int" } }
   },
-  "cmdEnableAll": "Enable all",
-  "@cmdEnableAll": {},
-  "cmdDisableAll": "Disable all",
-  "@cmdDisableAll": {},
   "cmdCatFlight": "Flight",
   "@cmdCatFlight": {},
   "cmdCatPower": "Power",
@@ -264,8 +256,6 @@
   "@keybindUnrecognized": {},
   "statusChecking": "checking…",
   "@statusChecking": {},
-  "settingsTtsEngine": "TTS engine",
-  "@settingsTtsEngine": {},
   "settingsMicrophone": "Voice input",
   "@settingsMicrophone": {},
   "settingsMicRefresh": "Refresh device list",
@@ -342,10 +332,6 @@
   "@voiceReady": {},
   "voiceNeedsModel": "not downloaded",
   "@voiceNeedsModel": {},
-  "voiceEngineOnline": "online",
-  "@voiceEngineOnline": {},
-  "voiceEngineOffline": "offline",
-  "@voiceEngineOffline": {},
   "micHearing": "Hearing…",
   "@micHearing": {},
   "micTranscribing": "Transcribing…",
@@ -583,10 +569,6 @@
   "@loreDataTitle": {
     "placeholders": { "version": { "type": "String" } }
   },
-  "loreDataEntries": "{count} entries",
-  "@loreDataEntries": {
-    "placeholders": { "count": { "type": "int", "format": "decimalPattern" } }
-  },
   "loreDataUpToDate": "Up to date",
   "@loreDataUpToDate": {},
   "loreDataUpdated": "Updated",
@@ -756,9 +738,6 @@
   "@hangarNoBlueprints": {},
   "hangarNoHistory": "Nothing recorded yet.",
   "@hangarNoHistory": {},
-  "hangarPickShip": "Pick a ship to see its loadout.",
-  "@hangarPickShip": {},
-  "hangarNickname": "Nickname",
   "hangarNicknameAdd": "+ nickname",
   "@hangarNicknameAdd": {"description": "Hint in the banner's inline nickname field."},
   "hangarAllPlaces": "All locations",
@@ -811,7 +790,6 @@
   "@hangarSpecHull": {},
   "hangarSpecInsurance": "Insurance",
   "@hangarSpecInsurance": {},
-  "@hangarNickname": {},
   "hangarResetStock": "Reset to stock",
   "@hangarResetStock": {},
   "hangarRemoveShip": "Remove ship",
@@ -846,8 +824,6 @@
   "@hangarNoBuyer": {},
   "hangarAmountScu": "Amount (SCU)",
   "@hangarAmountScu": {},
-  "hangarQuantity": "Quantity",
-  "@hangarQuantity": {},
   "hangarAllKinds": "All",
   "@hangarAllKinds": {},
   "hangarOwned": "OWNED",
@@ -872,16 +848,12 @@
   "@hangarModeShields": {"description": "Power mode: shields on, quantum drive off."},
   "hangarModeQuantum": "Quantum travel",
   "@hangarModeQuantum": {"description": "Power mode: quantum drive on, shields off."},
-  "hangarStatPower": "Power",
-  "@hangarStatPower": {},
   "hangarStatCooling": "Cooling",
   "@hangarStatCooling": {},
   "hangarStatEm": "EM",
   "@hangarStatEm": {},
   "hangarStatIr": "IR",
   "@hangarStatIr": {},
-  "hangarStatAlpha": "Alpha",
-  "@hangarStatAlpha": {},
   "hangarStatShields": "Shields",
   "@hangarStatShields": {},
   "hangarStatQuantum": "Quantum",
@@ -942,12 +914,6 @@
   "@hangarStatCs": {"description": "Cross-section signature."},
   "hangarStatAimAssist": "Aim assist",
   "@hangarStatAimAssist": {"description": "How far the radar's aim assist reaches."},
-  "hangarSigEm": "electromagnetic",
-  "@hangarSigEm": {},
-  "hangarSigIr": "infrared",
-  "@hangarSigIr": {},
-  "hangarSigCs": "cross-section",
-  "@hangarSigCs": {},
   "hangarAimAssistFrom": "from {min} m",
   "@hangarAimAssistFrom": {
     "placeholders": { "min": { "type": "String" } }
@@ -1193,6 +1159,5 @@
   "personaAddressSubtitle": "Used in about one reply in four, never twice in a row.",
   "personaAddressName": "What to call you",
   "personaAddressSave": "Save",
-  "personaHear": "Hear a few lines",
-  "personaHearing": "Say it again"
+  "personaHear": "Hear a few lines"
 }

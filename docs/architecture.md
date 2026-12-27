@@ -1,5 +1,9 @@
 # A.V.A architecture
 
+> **Not drawn here yet:** lore (the game database and its updates), the pilot
+> profile, Hangar and Loadout, live game data and the persona. `CLAUDE.md`
+> describes them.
+
 Diagrams of how A.V.A is put together. They are written in Mermaid, so GitHub renders
 them and they change in the same pull request as the code. Names in the diagrams are
 the real class, provider and file names; when you rename one, update the diagram.

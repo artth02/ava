@@ -2,7 +2,7 @@
 /// hash of the file, written as `corpus.json` next to `universe.sqlite` by
 /// stage 2 (`tool/lore/build_universe_db.dart`). The refresh script, the
 /// release script and (later) the app's "Check for updates" read it, so no one
-/// has to remember what's in a file (`docs/corpus-refresh-plan.md`).
+/// has to remember what's in a file (`docs/lore-corpus-sources.md`).
 ///
 /// Pure Dart: stage 1 (`dart run`) and stage 2 both use it.
 library;
