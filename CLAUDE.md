@@ -433,7 +433,8 @@ restarts). `tool/` scripts cannot import this: `dart run` cannot load `path_prov
 
 ## Lore (ask A.V.A about the universe)
 
-Full design in `docs/lore-rag-plan.md`; the corpus-refresh workflow (what's
+Full design in `docs/lore-rag-plan.md`; what to improve next in retrieval, and what
+to skip, from a book review: `docs/rag-book-review.md`; the corpus-refresh workflow (what's
 sourced from where, the two-stage build, troubleshooting) is
 `docs/lore-corpus-sources.md` — read that before touching the ingest layer.
 `lib/game/domain/lore/` + `lib/game/data/lore/` hold the feature; `lib/core/llm/`

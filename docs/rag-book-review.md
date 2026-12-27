@@ -1,0 +1,52 @@
+# RAG patterns review (from "Hands-On RAG for Production", Mendelevitch and Bao, O'Reilly, 2026)
+
+Our own notes and judgements, written in our words. The book itself is not in the repo
+(it is copyrighted; buy or borrow it if you want the detail). Chapter numbers point to where
+each idea is covered.
+
+A.V.A is mostly structured lookups (SQL over `UniverseDatabase`) worded by templates, plus a
+small brute-force cosine search over ~15k chunks for prose. The LLM never answers. So the
+book's scale, vendor, security and multimodal chapters do not apply; its measurement and
+retrieval chapters do.
+
+## Do (in this order)
+
+| # | Pattern (chapter) | A.V.A today | Why it pays |
+|---|---|---|---|
+| 1 | Evaluate retrieval apart from generation: precision@k, recall@k, MRR (6) | `lore_question_corpus.json` checks final reply text only; the real-corpus run has no embedder, so the passage path (`_retrievePassages`) is unmeasured | Tells a wrong entity from a wrong passage from a wrong template |
+| 2 | Promote real failures into the golden set (6) | Cases added by hand; `ConsoleLog` is a 500-entry memory buffer | Every live miss becomes a regression case |
+| 3 | Log each interaction: question, retrieved context, answer, outcome (6) | `LoreReply` holds stages, "Understood as", `usedFacts`; nothing stored | Opt-in local miss log; rollup report in `tool/` |
+| 4 | Human feedback, one tap (3, 6) | None | Cheapest accuracy signal; feeds #3 |
+| 5 | Evaluation gate in CI, no-regression thresholds, versioned benchmark (6, 10) | `eval_lore` / `lore_bench` are manual | Retrieval hit rate and p95 cannot regress silently |
+| 6 | Hybrid search: vector + lexical (BM25), fused by RRF or weighted score (3) | Vector only for passages; no FTS5/BM25 anywhere | SQLite FTS5 needs no new dependency; fixes named-thing-not-in-top-5 |
+| 7 | Rerank chain: relevance, then diversity (MMR), then custom rules (3) | Fixed floor 0.35, +0.15 boost for resolved refs, `passageAnswers` title check | Replaces one hand-tuned cutoff with something measured by #1 |
+| 8 | Metadata pre-filtering before vector search (2, 3) | `identifyShip` filters by kind; `boostRefs` | Filter by kind from the question frame: less noise |
+| 9 | Chunk enrichment: attach known structured facts to a hit chunk (9) | Passage and candidate facts are separate | No-LLM, low-risk, data already here |
+| 10 | Keep chunks inside the embedder's token window (2) | Not checked | Over-long input is silently truncated |
+| 11 | Pre-publish retrieval smoke test through the real embedder (4, 6) | `check_corpus` gate is structural | Catches a bad embedding build before users get it |
+| 12 | "Did you mean" from the near-miss entity or passage (3) | `notFound` says so, no suggestion | Better dead ends |
+
+## Already done (keep)
+
+Query rewriting to the subject words; stage timing with p95; atomic, hash-named corpus
+updates with rollback and rejection memory; stable entity ids and pinned game versions;
+groundedness guard on any polish; tables as real grids; local-first small models.
+
+## Skip, with reasons
+
+- GraphRAG and a graph DB: we already have the relations as tables; GraphRAG needs an LLM to
+  build and suits slow-changing text, not daily prices. Add query types for any multi-hop
+  question that actually fails.
+- Agentic multi-step retrieval: latency and loop risk against a voice-reply budget.
+- Late interaction rerankers, vector DBs, ANN, sharding, microservices, RBAC, GDPR, HIPAA,
+  PII redaction, OCR, video and audio, LLM-as-judge, response caching (turns are ~15 ms).
+- Revisit caching only if #1/#5 timings show a hot spot.
+
+## Watch-outs
+
+- If an LLM ever answers again, wiki and article text becomes an indirect prompt-injection
+  source: sanitise at ingest first (3).
+- Judge "faithful but wrong" (stale or bad data) separately from "unfaithful" (pipeline
+  fault) when reading the miss log (6).
+- Do not adopt a graph, a reranker model or an agent without numbers from #1 showing the
+  failures need it (6, 9, 10).
