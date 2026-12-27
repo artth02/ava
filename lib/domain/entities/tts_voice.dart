@@ -5,8 +5,19 @@ enum VoiceAvailability {
   /// Ready to use.
   ready,
 
-  /// The Kokoro model is not installed yet (download it from Voice settings).
+  /// The voice's model (and engine) is not installed yet: download it from
+  /// Voice settings.
   needsModel,
+}
+
+/// Which synthesiser speaks a voice.
+enum TtsEngine {
+  /// Kokoro through sherpa-onnx, in-process: every voice but Thursday's.
+  kokoro,
+
+  /// Qwen3-TTS through `tts-server` (qwentts.cpp): a cloned voice, heavier
+  /// (a 2 GB model, a resident process) and richer in delivery.
+  qwen,
 }
 
 /// Range of the reply-speed multiplier (1 = the voice's natural pace).
@@ -28,8 +39,8 @@ bool sameLanguage(String a, String b) =>
 String _primary(String tag) =>
     tag.toLowerCase().replaceAll('_', '-').split('-').first;
 
-/// One selectable A.V.A voice: a Kokoro speaker. Kokoro is the only reply
-/// voice (offline, in-process); it needs its model on disk.
+/// One selectable A.V.A voice: a Kokoro speaker or a Qwen3-TTS cloned voice.
+/// Both are offline and need their model on disk ([engine] says which).
 class TtsVoice {
   const TtsVoice({
     required this.id,
@@ -37,10 +48,14 @@ class TtsVoice {
     required this.languageTag,
     required this.gender,
     this.isDefault = false,
+    this.engine = TtsEngine.kokoro,
   });
 
-  /// The Kokoro speaker name, e.g. `bf_emma`.
+  /// The Kokoro speaker name, e.g. `bf_emma`; a Qwen voice's own id.
   final String id;
+
+  /// What speaks it.
+  final TtsEngine engine;
 
   /// Short human label, e.g. `Emma`.
   final String label;

@@ -43,4 +43,18 @@ void main() {
     expect(lex.isCall('engine'), isFalse);
     expect(lex.isCall('the'), isFalse);
   });
-}
+
+  test('withCallWords adds a name that answers to the call, and changes nothing without one', () {
+    final base = ShipLexicon.fromJson('{"generic":["ship"],"assistant":["ava"],"ships":[{"name":"Gladius"}]}');
+    expect(base.isCall('thursday'), isFalse);
+    expect(identical(base.withCallWords(const []), base), isTrue);
+
+    final themed = base.withCallWords(const ['Thursday']);
+    expect(themed.isCall('thursday'), isTrue);
+    expect(themed.isExactCall('Thursday'), isTrue);
+    expect(themed.isCall('thursdey'), isTrue, reason: 'a near spelling, like every name');
+    expect(themed.isCall('ava'), isTrue);
+    expect(themed.callWords, contains('thursday'), reason: 'the speech engine is biased towards it');
+    // The original is not changed.
+    expect(base.isCall('thursday'), isFalse);
+  });}

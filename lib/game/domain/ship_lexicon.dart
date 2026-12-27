@@ -63,6 +63,20 @@ class ShipLexicon {
     );
   }
 
+  /// This lexicon with [words] also answering to the assistant's call (a
+  /// persona's name). The words are matched like every other name: exactly,
+  /// then by near spelling and sound when four letters or more. Nothing
+  /// changes when [words] is empty.
+  ShipLexicon withCallWords(Iterable<String> words) {
+    final extra = {
+      for (final w in words)
+        if (normalizeName(w).isNotEmpty) normalizeName(w),
+    };
+    if (extra.isEmpty) return this;
+    final names = {..._names, ...extra};
+    return ShipLexicon._(_generic, names, names.where((s) => s.length >= 4).toList(growable: false));
+  }
+
   /// Whether [phrase] is a call word exactly as listed (no near spelling).
   bool isExactCall(String phrase) {
     final n = normalizeName(phrase);

@@ -113,6 +113,12 @@ class ProfileAnswer extends ChatMessage {
   final String text;
 }
 
+/// A warning about the running game, said unprompted. Shown and replayed as
+/// any line of A.V.A's.
+class LiveWarningSaid extends ProfileAnswer {
+  LiveWarningSaid(super.text, {super.at});
+}
+
 /// What A.V.A says aloud for [message]; null when it has nothing to say (the
 /// pilot's own words, a note, a command that didn't run).
 String? spokenLineOf(ChatMessage message) => switch (message) {
@@ -198,8 +204,9 @@ class ChatLog extends Notifier<List<ChatMessage>> {
 
 /// The main page's sections, picked from the dock at its foot: the
 /// Assistant (the wordmark, the conversation and the ask field), the pilot's
-/// Hangar, their personal loadouts and the log stream.
-enum HomeSection { assistant, hangar, loadout, logs }
+/// Hangar, what the game reports right now, their personal loadouts and the log
+/// stream.
+enum HomeSection { assistant, hangar, live, loadout, logs }
 
 /// Which section fills the main page; starts on the Assistant every launch.
 final homeSectionProvider =

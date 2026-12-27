@@ -104,4 +104,26 @@ void main() {
           reason: 'a near spelling of a name still counts');
     });
   });
-}
+
+  test('a persona\'s name opens a command like the assistant\'s name does', () {
+    final themed = _lex.withCallWords(const ['thursday']);
+    final r = parseAddressedCommand('Thursday, gear down', lexicon: themed);
+    expect(r.addressed, isTrue);
+    expect(r.command, 'gear down');
+    expect(parseAddressedCommand('hey thursday lights off', lexicon: themed).command, 'lights off');
+    // Without the persona it is not a call.
+    expect(parseAddressedCommand('Thursday, gear down', lexicon: _lex).addressed, isFalse);
+    // A weekday inside a sentence that is no command is still no command.
+    expect(parseAddressedCommand('see you on Thursday', lexicon: themed).addressed, isFalse);
+  });
+
+  test('a call said last counts only after a comma', () {
+    final themed = _lex.withCallWords(const ['thursday']);
+    final r = parseAddressedCommand('Gear down, Thursday.', lexicon: themed);
+    expect(r.addressed, isTrue);
+    expect(r.command, 'Gear down');
+    expect(parseAddressedCommand('lights off, thrusday', lexicon: themed).command, 'lights off');
+    expect(parseAddressedCommand('gear down Thursday', lexicon: themed).addressed, isFalse);
+    expect(parseAddressedCommand('gear down, Thursday', lexicon: _lex).addressed, isFalse);
+    expect(parseAddressedCommand('gear down, banana', lexicon: themed).addressed, isFalse);
+  });}

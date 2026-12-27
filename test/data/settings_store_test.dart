@@ -138,4 +138,19 @@ void main() {
     final s = await SettingsStore.open();
     expect(s.replyLanguage, 'en-US');
   });
-}
+
+  test('a persona is off by default and what the pilot picks is kept', () async {
+    final a = await SettingsStore.open();
+    expect(a.personaEnabled, isFalse);
+    expect(a.personaId, isNull);
+    expect(a.personaAddress, isNull);
+    await a.setPersonaEnabled(true);
+    await a.setPersonaId('thursday');
+    await a.setPersonaAddress('');
+    final b = await SettingsStore.open();
+    expect(b.personaEnabled, isTrue);
+    expect(b.personaId, 'thursday');
+    expect(b.personaAddress, '', reason: 'empty means never addressed, not the default');
+    await b.setPersonaAddress(null);
+    expect((await SettingsStore.open()).personaAddress, isNull);
+  });}

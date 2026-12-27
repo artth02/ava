@@ -8,6 +8,10 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/ml/text_embedder.dart';
+import '../../game/domain/telemetry/game_telemetry.dart';
+import '../../game/data/intent/live_topic_matcher.dart';
+import '../../game/domain/telemetry/live_questions.dart';
+import '../../game/domain/telemetry/telemetry_link.dart';
 import '../../game/core/actionmaps_locator.dart';
 import '../../game/core/keymap_watcher.dart';
 import '../../core/logging/console_log.dart';
@@ -62,9 +66,14 @@ import '../../game/domain/usecases/execute_voice_command.dart';
 import '../../game/domain/utterance_outcome.dart';
 import 'ava_state_provider.dart';
 import 'chat_providers.dart';
+import 'persona_providers.dart';
 import 'corpus_update_providers.dart';
 import 'game_data_providers.dart';
+import 'last_ship_provider.dart';
+import 'live_matcher_provider.dart';
 import 'lore_providers.dart';
+import 'telemetry_providers.dart';
+import 'wearing_providers.dart';
 import 'profile_providers.dart';
 import 'voice_providers.dart';
 
@@ -354,7 +363,8 @@ final runtimeProvider = FutureProvider<KeybindRepository>((ref) async {
 
 /// Picks each spoken confirmation. Watches nothing, so it outlives
 /// [executeVoiceCommandProvider]'s rebuilds and keeps what it said last.
-final replyPickerProvider = Provider<ReplyPicker>((ref) => ReplyPicker());
+final replyPickerProvider =
+    Provider<ReplyPicker>((ref) => ReplyPicker(persona: () => ref.read(personaProvider)));
 
 final executeVoiceCommandProvider = Provider<ExecuteVoiceCommand>((ref) {
   final keybinds = ref.watch(runtimeProvider).requireValue;
@@ -393,7 +403,8 @@ final executeCommandChainProvider = Provider<ExecuteCommandChain>((ref) {
 /// Ship-name / generic call-word lexicon for the address grammar. Bundled asset.
 final shipLexiconProvider = FutureProvider<ShipLexicon>((ref) async {
   final json = await rootBundle.loadString('assets/game/data/sc_ships.json');
-  return ShipLexicon.fromJson(json);
+  // A persona's name is a call word too, while the persona is on.
+  return ShipLexicon.fromJson(json).withCallWords(ref.watch(personaCallWordsProvider));
 });
 
 /// Semantic action ids enabled as voice commands. Empty by default — the user
@@ -607,6 +618,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       await _run(text, _typedTrace(), via: ChatInput.typed);
       return;
     }
+    if (await _handleLive(text)) return;
     // Typed text never needs a call word, a profile statement included.
     if (await _handleProfile(text, await _resolve(text), via: ChatInput.typed)) return;
     if (isHelpQuestion(text)) {
@@ -692,6 +704,8 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final questionShaped =
         asksForInfo(command, hits) || (loreHits != null && _pointsBack(command, hits, session));
     final lore = (hits: loreHits, trace: loreTrace);
+
+    if (await _handleLive(command)) return false;
 
     // The pilot's own progress comes first: "I bought a Gladius" is neither
     // a command nor an answer to a pending ask, and "what's on my Gladius?"
@@ -1060,6 +1074,51 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     return repo?.resolveEntities(text);
   }
 
+  /// A question about right now, answered from the running game. False when it
+  /// isn't one, or "Live data" is off (the question then goes on as before).
+  Future<bool> _handleLive(String text) async {
+    if (!ref.read(telemetryEnabledProvider)) return false;
+    final topic = liveTopicOf(text) ?? await _liveTopicByMeaning(text);
+    if (topic == null) return false;
+    final connection = ref.read(telemetryProvider).value;
+    final live = connection?.state;
+    // Armor comes from the log, so it needs no connection.
+    final worn = ref.read(wearingProvider).value;
+    final last = ref.read(lastShipProvider);
+    final known = (topic == LiveTopic.wearing && worn != null) || (last != null && asksAboutShip(topic));
+    final answer = live == null && !known
+        ? switch (connection?.status) {
+            TelemetryStatus.passphraseNeeded => 'I need the game\'s passphrase first. Add it under Live data.',
+            TelemetryStatus.passphraseRefused => 'The game refused the passphrase. Copy it again under Live data.',
+            TelemetryStatus.gameNotRunning => "Star Citizen isn't running.",
+            TelemetryStatus.notOffered => "The game isn't answering. Check that Game Telemetry is on.",
+            _ => "I'm still connecting to the game. Ask me again in a moment.",
+          }
+        : answerLive(topic, live ?? const LiveState(),
+            lastShip: last?.ship,
+            lastSeen: last == null ? Duration.zero : DateTime.now().difference(last.at),
+            worn: {
+            for (final MapEntry(:key, :value) in (worn?.pieces ?? const {}).entries) key: value?.name,
+          });
+    // The value is never logged.
+    ref.read(consoleLogProvider).info('Answered from live data: ${topic.name}');
+    final told = ProfileAnswer(answer);
+    _chat(told);
+    _sayAnswer(told);
+    state = AsyncData(ProfileReplied(answer));
+    return true;
+  }
+
+  /// Wording the patterns don't know, matched by meaning. A question naming a
+  /// ship or a place is about the game's data, not about right now.
+  Future<LiveTopic?> _liveTopicByMeaning(String text) async {
+    final matcher = ref.read(liveTopicMatcherProvider).value;
+    if (matcher == null || !LiveTopicMatcher.mayBeLive(text)) return null;
+    final hits = await _resolve(text) ?? const <EntityHit>[];
+    if (hits.any((h) => h.ref.kind == EntityKind.ship || h.ref.kind == EntityKind.location)) return null;
+    return matcher.match(text);
+  }
+
   /// A statement about the pilot's own progress is learned, a question about
   /// it answered from their profile. True when the profile took [text].
   /// [hits] null (no names to go on) still lets "scratch that" undo.
@@ -1072,7 +1131,8 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
           source: via == ChatInput.voice ? ChangeSource.voice : ChangeSource.typed,
           utterance: text);
       ref.read(consoleLogProvider).info('Profile: ${outcome.reply}');
-      final noted = LearnedFact(outcome.reply, changeId: outcome.change?.id);
+      final noted = LearnedFact(ref.read(personaProvider)?.noted(outcome.reply) ?? outcome.reply,
+          changeId: outcome.change?.id);
       _chat(noted);
       _sayAnswer(noted);
       state = AsyncData(ProfileReplied(outcome.reply));
@@ -1137,11 +1197,30 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
   /// a slow or CPU-heavy turn shows in the log without opening anything; and
   /// the reply's balloon in the chat.
   void _logLore(ConsoleLog console, String question, LoreReply reply) {
+    reply = _inPersona(reply);
     console.loreReply(question, data: reply);
     if (reply.stages.isNotEmpty) console.info('Lore turn ${stageSummary(reply)}');
     final answer = AvaAnswer(question: question, reply: reply);
     _chat(answer);
     _sayAnswer(answer);
+  }
+
+  /// A short plain answer from the game's data, with the persona's frame
+  /// when one is on and the dice say so. The facts are never touched; a
+  /// hedge, an ask, an offer, a table, A.V.A's own help and small talk are
+  /// left as they are.
+  LoreReply _inPersona(LoreReply reply) {
+    final persona = ref.read(personaProvider);
+    if (persona == null ||
+        reply.outcome != LoreOutcome.answered ||
+        reply.hedged ||
+        reply.followUp != null ||
+        reply.table != null ||
+        reply.sources.contains('A.V.A')) {
+      return reply;
+    }
+    final framed = persona.frameLore(reply.answer);
+    return framed == null ? reply : reply.copyWith(answer: framed);
   }
 
   /// An answer in the chat is also said aloud while spoken replies are on,
@@ -1279,7 +1358,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final kind = smallTalkOf(text)!;
     if (kind.endsConversation) ref.read(loreSessionProvider).endConversation();
     final reply = LoreReply(
-      answer: smallTalkReply(kind, _smallTalkCount++),
+      answer: ref.read(personaProvider)?.smallTalk(kind.name) ?? smallTalkReply(kind, _smallTalkCount++),
       sources: const ['A.V.A'],
       languageTag: ref.read(replyLanguageProvider),
       mode: LoreReplyMode.template,

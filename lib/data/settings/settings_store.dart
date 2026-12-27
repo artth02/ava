@@ -73,6 +73,55 @@ class SettingsStore {
   static const _kReplyLanguage = 'lore.replyLanguage';
   static const _kCorpusAutoUpdate = 'corpus.autoUpdate';
   static const _kShowPictures = 'hangar.showPictures';
+  static const _kPersonaEnabled = 'persona.enabled';
+  static const _kPersonaId = 'persona.id';
+  static const _kPersonaAddress = 'persona.address';
+  static const _kTelemetryEnabled = 'telemetry.enabled';
+  static const _kTelemetryPassphrase = 'telemetry.passphrase';
+  static const _kSpokenWarnings = 'telemetry.spokenWarnings';
+  static const _kSpokenWarningsOff = 'telemetry.spokenWarnings.off';
+
+  // ---- persona -------------------------------------------------------------
+
+  /// Off until the pilot turns it on: replies are the standard lines.
+  bool get personaEnabled => _prefs.getBool(_kPersonaEnabled) ?? false;
+
+  Future<void> setPersonaEnabled(bool on) => _prefs.setBool(_kPersonaEnabled, on);
+
+  /// The chosen persona's id; null means the first one offered.
+  String? get personaId => _prefs.getString(_kPersonaId);
+
+  Future<void> setPersonaId(String id) => _prefs.setString(_kPersonaId, id);
+
+  /// What the persona calls the pilot. Null: the persona's own default;
+  /// empty: never addressed.
+  String? get personaAddress => _prefs.getString(_kPersonaAddress);
+
+  Future<void> setPersonaAddress(String? address) => _write(_kPersonaAddress, address);
+
+  // ---- live game data ------------------------------------------------------
+
+  /// Off until the pilot turns it on.
+  bool get telemetryEnabled => _prefs.getBool(_kTelemetryEnabled) ?? false;
+
+  Future<void> setTelemetryEnabled(bool on) => _prefs.setBool(_kTelemetryEnabled, on);
+
+  /// Off until the pilot turns it on.
+  bool get spokenWarnings => _prefs.getBool(_kSpokenWarnings) ?? false;
+
+  Future<void> setSpokenWarnings(bool on) => _prefs.setBool(_kSpokenWarnings, on);
+
+  /// The names of the warnings switched off; every other is said. A warning
+  /// added later is on, as a stored list of what is on would leave it out.
+  List<String> get spokenWarningsOff => _prefs.getStringList(_kSpokenWarningsOff) ?? const [];
+
+  Future<void> setSpokenWarningsOff(List<String> names) => _prefs.setStringList(_kSpokenWarningsOff, names);
+
+  /// The game's passphrase, already protected (`SecretProtector`): never the
+  /// plain one.
+  String? get telemetryPassphrase => _prefs.getString(_kTelemetryPassphrase);
+
+  Future<void> setTelemetryPassphrase(String? protected) => _write(_kTelemetryPassphrase, protected);
 
   // ---- microphone ----------------------------------------------------------
 

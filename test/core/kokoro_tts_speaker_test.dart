@@ -483,7 +483,7 @@ void main() {
 
   group('the speaker-id table', () {
     test('every Kokoro voice in the catalogue has an id', () {
-      for (final v in kTtsVoiceCatalog) {
+      for (final v in kTtsVoiceCatalog.where((v) => v.engine == TtsEngine.kokoro)) {
         expect(kKokoroSpeakerIds, contains(v.id), reason: v.id);
       }
     });
@@ -495,7 +495,7 @@ void main() {
     });
 
     test('British voices are the b* names, American the a* ones', () {
-      for (final v in kTtsVoiceCatalog) {
+      for (final v in kTtsVoiceCatalog.where((v) => v.engine == TtsEngine.kokoro)) {
         final accent = v.id[0]; // a = American, b = British
         expect(v.languageTag, accent == 'b' ? 'en-GB' : 'en-US', reason: v.id);
       }

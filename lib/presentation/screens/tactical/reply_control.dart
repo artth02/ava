@@ -43,7 +43,8 @@ class ReplyControl extends ConsumerWidget {
         .select((s) => s != null && identical(s.message, message) ? s.sounding : null));
     final speaking = sounding != null;
     if (!speaking &&
-        (stopOnly || !(ref.watch(ttsCapabilitiesProvider).value?.kokoroModel ?? false))) {
+        (stopOnly ||
+            !(ref.watch(ttsCapabilitiesProvider).value?.canSpeak(ref.watch(selectedVoiceProvider)) ?? false))) {
       return const SizedBox.shrink();
     }
     final l10n = AppL10n.of(context);

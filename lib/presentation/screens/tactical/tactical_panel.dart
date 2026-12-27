@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../game/presentation/screens/hangar/hangar_screen.dart';
+import '../../../game/presentation/screens/live/live_view.dart';
 import '../../../game/presentation/screens/loadout/loadout_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/chat_providers.dart';
+import '../../providers/live_link_provider.dart';
 import '../../widgets/ava_state_logo.dart';
 import '../../widgets/smooth_scroll.dart';
 import 'ask_field.dart';
@@ -18,7 +20,7 @@ import 'reply_toast.dart';
 import 'section_dock.dart';
 
 /// Right-hand host panel for the active profile (spec §5): the open section
-/// over the dock that picks it (Hangar · Loadout · Assistant · Logs, see
+/// over the dock that picks it (Hangar · Assistant · Live · Loadout · Logs, see
 /// [SectionDock]). Every section gets the full height above the dock; the
 /// wordmark belongs to the Assistant. Game configuration opens from the
 /// game's row in the sidebar; voice settings from the sidebar's Settings row.
@@ -27,6 +29,7 @@ class TacticalPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(liveLinkProvider);
     final section = ref.watch(homeSectionProvider);
     // The section runs on under the dock, which shows it through, blurred;
     // the Assistant's ask field stays clear of it.
@@ -39,6 +42,7 @@ class TacticalPanel extends ConsumerWidget {
                 child: AssistantSection(),
               ),
             HomeSection.hangar => const _Inset(child: HangarView()),
+            HomeSection.live => const _Inset(child: LiveView()),
             HomeSection.loadout => const _Inset(child: LoadoutView()),
             HomeSection.logs => const _Inset(child: ConsoleLogView()),
           },

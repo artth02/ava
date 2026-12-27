@@ -31,7 +31,7 @@ String spokenForm(String text) {
 
   // The same short forms with no number before them ("sustained DPS",
   // "the cargo in SCU"), letter by letter as pilots say them.
-  s = s.replaceAllMapped(RegExp(r'\b(SCU|DPS|HP|EM|IR|CS|RPM|rpm)\b'),
+  s = s.replaceAllMapped(RegExp(r'\b(SCU|DPS|HP|EM|IR|CS|ETA|RPM|rpm)\b'),
       (m) => m[1]!.toUpperCase().split('').join(' '));
   s = s.replaceAll(RegExp(r'\baUEC\b'), 'A U E C');
 

@@ -101,10 +101,23 @@ const _hfWhisper = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main';
 const _hfEmbed = 'https://huggingface.co/$kEmbeddingModelRepo/resolve/main';
 const _hfQwen3_0_6b = 'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main';
 const _hfQwen3_1_7b = 'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main';
+const _hfQwenTts = 'https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/resolve/main';
 const _hfSherpaTransducer =
     'https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-en-2023-04-01/resolve/main';
 const _hfSherpaMoonshine =
     'https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/main';
+
+/// The Qwen voice server: `tts-server.exe` and its DLLs from `qwentts.cpp`
+/// (MIT; its notice is in the zip), built for AVX2 CPUs (not for the build
+/// machine's own, which would crash older ones) and published as an asset of
+/// this project's own release `qwen-engine-1`. **Not published until the
+/// asset exists at this URL** (`tool/package_qwen_engine.ps1` makes the zip,
+/// prints its size and hash): until then the download fails loud, and the
+/// program can be put in `<app-support>/bin/qwen/` by hand.
+const String kQwenEngineTag = 'qwen-engine-1';
+const String kQwenEngineZip = 'qwen-engine-win-x64.zip';
+const String kQwenEngineUrl = 'https://github.com/artth02/ava/releases/download/'
+    '$kQwenEngineTag/$kQwenEngineZip';
 
 /// The Kokoro model pack (sherpa-onnx `tts-models` release). If it 404s the asset
 /// was renamed: check github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models.
@@ -303,6 +316,55 @@ const Map<DependencyId, ManifestEntry> kManifest = {
         sizeBytes: 349906910,
       ),
     ],
+  ),
+
+  DependencyId.qwenEngine: ManifestEntry(
+    spec: DependencySpec(
+      id: DependencyId.qwenEngine,
+      title: 'Voice engine · Qwen3-TTS server',
+      downloadBytes: 1419332,
+      installBytes: 6 * 1024 * 1024,
+    ),
+    kind: InstallKind.unzip,
+    installSubdir: 'bin/qwen',
+    platforms: {TargetOs.windows},
+    perOs: {
+      TargetOs.windows: [
+        RemoteArtifact(
+          url: kQwenEngineUrl,
+          destName: kQwenEngineZip,
+          sizeBytes: 1419332,
+          sha256: '3c970ca5457852b36b00377ca659ddd74dfa4da926a4bd1cbd7b58920dfd9516',
+        ),
+      ],
+    },
+  ),
+  // The two models. The codec goes last: nothing counts as installed until
+  // both files are there.
+  DependencyId.qwenVoice: ManifestEntry(
+    spec: DependencySpec(
+      id: DependencyId.qwenVoice,
+      title: 'Reply voice · Qwen3-TTS (Thursday)',
+      downloadBytes: 2079448256 + 291150624,
+      installBytes: 2079448256 + 291150624,
+    ),
+    kind: InstallKind.looseFiles,
+    installSubdir: 'qwen',
+    platforms: {TargetOs.windows},
+    perOs: {
+      TargetOs.windows: [
+        RemoteArtifact(
+          url: '$_hfQwenTts/qwen-talker-1.7b-base-Q8_0.gguf',
+          destName: 'qwen-talker-1.7b-base-Q8_0.gguf',
+          sizeBytes: 2079448256,
+        ),
+        RemoteArtifact(
+          url: '$_hfQwenTts/qwen-tokenizer-12hz-Q8_0.gguf',
+          destName: 'qwen-tokenizer-12hz-Q8_0.gguf',
+          sizeBytes: 291150624,
+        ),
+      ],
+    },
   ),
 
   // Windows-only: llama is CPU-build-first here (no verified macOS asset

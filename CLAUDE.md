@@ -16,6 +16,7 @@ flutter run -d macos                 # or -d windows
 
 dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # try a model standalone
 dart run tool/kokoro_probe.dart      # one WAV per Kokoro voice + real-time factor (check voice ids by ear)
+dart run tool/telemetry/probe.dart   # read-only: what the running game reports over CIG's telemetry service (Game Telemetry on in the game's options; asks for the passphrase) -> reports/telemetry_probe.json, and the last 5 of each event type and frame part the game sent (pilot handle, credits, contract left out) -> reports/telemetry_recent_<time>.json; every change, as it happens, -> reports/telemetry_log_<time>.jsonl. Code in lib/game/data/telemetry/proto/ is generated from CIG's .proto files there (their LICENSE beside them), never hand-edited; plan: docs/sdk-telemetry-plan.md
 
 powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 [-Part game|online|both] [-Install] [-SkipFetch] [-Cache dir] [-AcceptShrink items]   # the game database in one command, then the quality gate (tool/lore/check_corpus.dart -> build/corpus/report.md, exit 1 on a stop; -Install only installs a build that passed). Two halves in build/corpus/: game-live.sqlite (what the game files describe, pinned to one game version, ~620 wiki requests, ~6 min, plus git for the drop chances; -Cache reuses the answers per version) and online.sqlite (prices from UEX, mining spots, articles: -Part online takes about a minute and needs no model), each with a <half>.json saying what it is; only changed text re-embedded; building with the model is in profile mode (never overwrites the Release ava.exe). Also joins them into universe.sqlite + corpus.json, which the site serves for A.V.A before 1.105
 dart run tool/lore/fetch_sources.dart --part game|online [--out build/corpus] [--channel live] [--game-version v] [--texts] [--cache dir]   # stage 1 alone (build-time only, see docs/lore-corpus-sources.md); then build_universe_db.dart (Flutter, embeds) or build_online_db.dart (plain Dart, reuses embeddings), then combine_corpus.dart
@@ -31,6 +32,11 @@ flutter run -d windows --dart-define=AVA_SAVE_CLIPS=reports/real_wavs   # saves 
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/llm_parser_bench.dart   # would a local LLM understand questions better than the rules? Every corpus question with an `about` plus rephrasings the rules' word list lacks, scored rules vs LLM on what each is about, LLM ms per question; AVA_LLM_MODEL=<abs .gguf> (default Qwen3-0.6B), AVA_LLAMA_THREADS; own llama-server on :8180 -> reports/llm_parser_bench.json
 flutter run -d windows --release -t tool/bench/barge_in_probe.dart   # barge-in on the real mic/speakers: long Kokoro replies with nobody talking (must never fire), then a bench clip over a quieter reply (detect + stop ms) -> reports/barge_in_probe.json; uses the app's saved mic, AVA_MIC_DEVICE overrides; quiet room
+flutter run -d windows --release -t tool/bench/neutts_probe.dart   # NeuTTS-2E (Neuphonic, not in the app yet) on this machine: llama-server runs its GGUF backbone, the NeuCodec ONNX decoder makes the audio; one WAV per case in reports/neutts/ to listen to, first token / tokens per second / real-time factor / time to first sound -> reports/neutts_probe.json. Needs build/neutts/ (gitignored): the GGUF and decoder model.onnx (both Hugging Face repos are gated: accept the terms, download by hand), the speakers .codes/.txt and llama/llama-server.exe (header of the file)
+flutter test tool/bench/qwen_speaker_probe.dart   # (needs AVA_QWEN_APP=<an app-support dir holding bin/qwen/ and qwen/>) the Qwen reply voice's own speaker on the real tts-server: four lines as the app would say them, what it would play in reports/qwen/app-N.wav, first sound and total ms -> reports/qwen_speaker_probe.json
+dart run tool/bench/qwen_tts_probe.dart   # Qwen3-TTS through its CLI (AVA_QWEN_SET: voices|styles|seeds|vivian|design|design2|design3|expr|clone|clone2|moods, header of the file): the takes the Thursday voice was chosen from, WAVs in reports/qwen/. Needs build/qwentts/ (gitignored): qwen-tts.exe built from qwentts.cpp (MIT; Visual Studio Build Tools, CMake + Ninja, `cmd /c` with a full path to a script that runs vcvars64) and the GGUF models from huggingface.co/Serveurperso/Qwen3-TTS-GGUF (Apache 2.0, not gated)
+dart run tool/bench/pitch_down_probe.dart   # reports/qwen takes lowered by AVA_DOWN semitones (shiftPitch), to hear a deeper voice
+powershell -ExecutionPolicy Bypass -File tool/package_qwen_engine.ps1 -Build <AVX2 build>\Release -Source <qwentts.cpp>   # the zip the app downloads for the Qwen program (tts-server.exe + DLLs + the VC runtime + the licence); prints its size and SHA-256 to pin in artifact_manifest.dart, publish it as the asset of release kQwenEngineTag
 powershell -ExecutionPolicy Bypass -File tool/measure_footprint.ps1 -Seconds 60   # CPU/RAM of the running app and its whisper-server/llama-server children
 # accuracy corpus (runs in `flutter test`): test/fixtures/intent_corpus.json
 flutter run -d windows --dart-define=AVA_FRAME_STATS=true   # prints frames/second; an idle window must read 0 fps
@@ -405,6 +411,40 @@ card's Fine-tune drawer, closed by default, holds the styles as tiles
 (`_StyleTiles`, each naming the voice it switches to; none lit and "Custom"
 shown once tuned away) and the sliders.
 "Talk over replies" follows it.
+
+**A second reply voice: Qwen3-TTS** (1.124.0; Voice settings, Change: **Thursday ·
+British, deep**, `TtsEngine.qwen`, Windows only). `TtsVoice.engine` says which engine
+speaks a voice, and `ttsSpeakerProvider` is an `EngineTtsSpeaker`
+(`engine_tts_speaker.dart`) sending each line to Kokoro or to `QwenTtsSpeaker`
+(`qwen_tts_speaker.dart`), so the app keeps one `TtsSpeaker` and one voice list;
+`canSpeakWith` asks the engine behind the voice (`isAvailable` alone would ask
+Kokoro). Qwen3-TTS (Alibaba, Apache 2.0, GGUF through `qwentts.cpp`, MIT) is **the
+Base model cloning one reference clip**: `assets/game/voices/thursday_ref.wav`
+(`kQwenReferenceAsset`, its words `kQwenReferenceText`), a take of the VoiceDesign
+voice "velvet" picked by ear. VoiceDesign itself invents a new woman on every run,
+so the voice is kept by cloning, never re-designed. `QwenServerManager` spawns
+`tts-server` (`<app-support>/bin/qwen/`, models in `<app-support>/qwen/`,
+`QwenFiles`) on the first line to say (Job Object, `_killEngines`, port 8190), waits
+for `/health`, registers the clip (`POST /v1/audio/voices`, `wav_b64` + `ref_text`)
+and keeps the 2 GB model loaded. Each sentence is one `POST /v1/audio/speech` (WAV,
+24 kHz, a fresh random seed per line, temperature 0.9: 1.2 was judged worse), played
+as it is ready with our own pause after it. **A clone takes no instruction, so mood
+is the wording**: "Shields down! Move! Now!" is sharp and "Fuel at twenty percent,
+boss... that is not good. We need to land. Now." is worried, at the same voice
+(judged by ear, tool/bench/qwen_tts_probe.dart set `moods`); a persona's lines for
+the sharp and concerned tones should be written that way. The speed setting only
+scales the pauses (no pace control), the pitch setting resamples, and the persona's
+`voice` tuning (set by ear on Kokoro) is not applied. Measured here (i9-12900K, CPU,
+AVX2 build): first sound 2.4-5 s after the line is asked, 6 s when the server has to
+start first (about 3 s of that is loading), 0.4-0.7 of real time while generating.
+An occasional take is much longer than its line (a breath, a throat clear): kept on
+purpose, the pilot likes them. Two downloads: `qwenEngine` (1.4 MB zip, built for
+AVX2, never `-DGGML_NATIVE=ON`, which would crash an older CPU: **its URL is the
+project's own release `kQwenEngineTag`, which does not exist until the zip is
+published**; until then the download fails loud, and the program works put in
+`bin/qwen/` by hand) and `qwenVoice` (2.37 GB from Hugging Face, which brings the
+program with it, `missingFor`). NeuTTS-2E (`tool/bench/neutts_probe.dart`) is not in
+the app.
 
 ## Downloads (models and engines)
 
@@ -917,8 +957,15 @@ button that opens a menu is an `OutlinedButton` calling `showMenu`, never a
 `InkWell`).
 
 **Sidebar** (`profile_sidebar.dart`, `voice_card.dart`): the collapse chevron,
-the game list (each tile says "Running" / "Not running"; collapsed, a badge and
-a tooltip do), the **voice card** and Settings. The card shows what the mic is
+the game list (each tile says "Running" / "Not running"; collapsed, a badge
+does, and hovering the tile opens a **flyout** beside it, `GameFlyoutTarget`,
+`game_flyout.dart`: the game's state, a row per configuration section with
+where it stands ("12 on", "On", "Connected"; `liveDataDetail`) that opens the
+configuration on that section (`showConfigurationDialog(section:)`,
+`ConfigSection`), and "All configuration"; an `OverlayPortal`, never a
+`Tooltip`, closing `kFlyoutCloseDelay` after the pointer leaves the tile and
+the flyout; a new configuration section needs a row there too), the **voice
+card** and Settings. The card shows what the mic is
 doing (`micStateOf`) beside a round button that turns listening on and off,
 and one health line ("All systems ready", or "Basic command matching" with Fix
 when the intent model didn't load). What stops A.V.A hearing (mic blocked, no
@@ -929,8 +976,8 @@ card always watches `voicePipelineProvider`: that keeps the pipeline alive.
 **Main page: sections over a dock.** `TacticalPanel` is the open section
 (`homeSectionProvider`, `HomeSection`) over `SectionDock` (`section_dock.dart`), a
 HUD rail floating over the section: a carousel of circles on a thin glowing
-line. The open section is always the big circle, second from the left, the others
-smaller beside it, one left and two right (`carouselSlot`: the order Hangar · Assistant · Loadout ·
+line. The open section is always the big circle, in the middle, the others
+smaller beside it, two on each side (`carouselSlot`: the order Hangar · Assistant · Live · Loadout ·
 Logs wraps round, so a click brings that section to the big circle); a hovered
 circle names itself under it, the open one never does (`_RailItem`). The
 Assistant has no border: it is `AvaVoiceBars.ring` (the voice bars round a
@@ -1189,6 +1236,99 @@ once, by its richest row, and keeps its other methods in `MineSite.alsoBy`,
 so "mined by ship or ROC", "can be harvested at", "found … Heading out to
 collect it?" all come from `MineSite.methods`. Creature drops have no place
 in any source: an honest "I don't have location data".
+
+## Live game data (CIG's telemetry service)
+
+Configuration dialog → **Live data** (1.109.0): off by default; the pilot
+pastes the game's passphrase, stored with Windows data protection
+(`SecretProtector`, `lib/core/platform/`), never logged. `telemetryProvider`
+(`telemetry_providers.dart`) connects to `127.0.0.1:2942` only while something
+watches it (the **Live** section, `LiveView`, or the settings page), the switch
+is on and the game runs. **The section is bars, all on screen** (1.115.0,
+no boxes, nothing to open): a header (name, what the pilot is doing from
+`liveFocus`, the contract, the arrival countdown, hidden under fire), a banner
+of problems (the game's lamps, held `kWarningHold`, plus `LiveAlert`), then
+Ship beside You and Surroundings, and the Suit below. A percentage is a bar
+with a mark where it turns amber; the rest are labelled values. Readings keep
+their place, amber and red mean trouble only, and the limits are ours, in
+`lib/game/domain/telemetry/live_focus.dart`. Flares and noise become bars
+under fire, against the most seen since boarding
+(`countermeasureLoadProvider`: the game never says what a ship takes).
+`keepConnected`
+(`lib/game/domain/telemetry/telemetry_link.dart`) retries with 1-30 s backoff,
+never after a refused passphrase. `GrpcGameTelemetry` calls `TelemetryStream`
+only: nothing in the app can trigger a game action. Worn armor isn't in the
+service: the **Suit** section reads it from `Game.log` (`WornGearReader`,
+`watchWornGear`, `wearingProvider`; same switch), keeping only the matched
+facts. Spoken or typed questions about right now (`liveTopicOf`/`answerLive`,
+`live_questions.dart`: anchored on the pilot, their ship or "here", so data
+questions stay with lore) are answered before the profile and lore; spoken ones
+need the call word. **Spoken warnings** (Live data switch, off by default):
+`WarningWatch` (`spoken_warnings.dart`, pure: what is newly wrong, once until
+it has been gone a while) and `WarningAnnouncer` (urgent at once, the rest
+when nobody is talking), fed by `liveLinkProvider` through
+`spoken_warnings_provider.dart`; each is a `LiveWarningSaid` balloon. Lines
+and priorities: plan 9.7. **Each warning has its own switch** (1.117.0, Live
+data card, `SpokenWarningsSection`): `WarningKind` (`warning_kinds.dart`, 15
+kinds in the Ship / Self / Surroundings groups, each holding the
+`WarningKey`s said alike; every key must belong to one, tested) is on until
+switched off, `spokenWarningKindsProvider` keeps only the names that are off
+(`SettingsStore.spokenWarningsOff`, so a kind added later is on), and
+`watchForWarnings` drops a due warning whose kind is off but still feeds the
+watch, so switching it on later says only what has gone wrong since. One group
+is open at a time; a group's switch has a middle position for some on. **About where the pilot is
+heading** (1.119.0, the "Where you are headed" kind): `DestinationGuide`
+(`destination_guide.dart`, `assets/game/data/sc_destinations.json`, written by
+`tool/lore/build_destinations.dart`) turns the quantum destination's name into
+at most three sentences (another system, gang holder or no law or wanted in a
+policed place, bad air, storms, heat or cold), said once per destination while
+aligning or travelling; a name the file lacks says nothing. **Quantum trips** (1.123.0, the "Quantum trip time and arrival" kind): a trip showing over 30 s says "ETA 2 minutes to Crusader." as it starts (spoken through `spokenForm`, "ETA" letter by letter); one over 60 s also says "Arriving in 10 seconds." at 10 s left (urgent; `_readTrip`, `kTripAnnounceSeconds`, `kTripArrivalCallSeconds`, `kArrivalCallAt`). Proximity,
+contract time (plan 9.7, off by default) have no switch yet: the
+watch doesn't raise them. Wording the patterns miss is matched by meaning
+(`LiveTopicMatcher`, the intent embedding model; only questions naming the
+pilot, their ship or "here" and no ship or place; cut-offs and a held-out set:
+`tool/bench/live_match_bench.dart`, 10 of 13 heard, 1 of 10 wrongly taken,
+2026-12-20). The ship last been in (`lastShipProvider`, memory only)
+answers for it from outside, with its age, and shows dimmed on Live; and `liveLinkProvider` (watched by the main panel) keeps
+the connection open for them. A variant the database lacks is named and rated as its base piece and
+marked "new variant". **CIG's terms require
+their licence and notices with every copy** (`lib/game/data/telemetry/proto/`):
+not yet shown by the app or installer, so that comes before a release. Plan:
+`docs/sdk-telemetry-plan.md`.
+
+## Persona (a voice of character for A.V.A's own replies)
+
+Configuration dialog → **Persona** (1.120.0; its name a call word, 1.121.0): **off by default** (`personaEnabledProvider`,
+`persona.enabled`), so an install behaves exactly as before until the pilot turns it on;
+Thursday is the first one (`assets/game/data/persona_thursday.json`, offered by
+`kPersonaCatalog`; a new persona is a new pack file and a line there, nothing else). The
+draft the lines came from, with the tone rules, is `docs/persona-thursday-lines.md`.
+`PersonaPack` (`lib/game/domain/persona/persona_pack.dart`) parses and validates a pack
+strictly (**every slot needs 2+ plain lines**, an `@` line is *addressed* and must hold
+`{address}`, a sharp warning never addresses; a bad file throws `FormatException`);
+`Persona` (`persona.dart`) picks: never the line said last for a slot, the address ("boss",
+the pilot can rename it or turn it off, `personaAddressProvider`: null = the pack's, empty =
+never) about one in `kAddressOneIn` (4) and never twice in a row, and a line with a
+placeholder it can't fill is null, so the standard line is said. **A persona only words
+what A.V.A says for herself; facts are never touched.** Where it hooks in, each falling back
+to the standard text on null: command confirmations (`ReplyPicker(persona:)`; a pack's
+read-backs are keyed by the first phrase of the catalogue's read-back, `readBackKeyFor`),
+small talk (`_answerSmallTalk`), the pilot profile's "Noted:" lead (`Persona.noted`), spoken
+warnings (`WarningAnnouncer(themed:)`), and a short one-sentence lore answer
+(`CommandRunner._inPersona` → `Persona.frameLore`: a lead-in sentence or a tag in place of
+the final stop, about one in three, never twice in a row; never a hedge, ask, offer, table,
+list, help or small talk). **A warning's tone follows what is going on**
+(`WarningTone`, `WarningWatch._toneOf`): *sharp* for a missile, incoming fire or no air,
+anything within `kThreatWindow` (20 s) of fire, and a critical level in flight; *concerned*
+when busy (a ship flying) or serious; *calm* parked or on foot. `urgent` is delivery (cuts
+in), not tone. `SpokenWarning` carries `level`, `tone` and `args` (the same facts as `line`).
+The pack can tune the voice (`voice.speed` multiplier, `voice.pitch` semitones, applied in
+`ConfirmationSpeaker` on top of the pilot's own sliders; the voice stays the pilot's pick;
+Thursday's 1.06 / +0.4 are a first guess, to set by ear). **The persona's name is a call word while it is on** (callWords in the pack,
+personaCallWordsProvider, ShipLexicon.withCallWords in shipLexiconProvider, so parseAddressedCommand,
+the near-spelling match and the speech engine's hotwords all take it; off, or a pilot renaming
+what it calls them, changes nothing). Not worded yet: the destination
+guide's lines, "I don't have …" and undo.
 
 ## Windows installer
 

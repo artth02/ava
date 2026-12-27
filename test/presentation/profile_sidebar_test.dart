@@ -163,7 +163,7 @@ void main() {
         ],
       );
       await app.settle(tester);
-      expect(find.byTooltip('Star Citizen is running'), findsOneWidget);
+      expect(find.bySemanticsLabel('Star Citizen is running'), findsOneWidget);
       expect(find.byTooltip('Listening · Turn listening off'), findsOneWidget);
       expect(find.text('All systems ready'), findsNothing);
     });

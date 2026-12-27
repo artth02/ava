@@ -1,0 +1,572 @@
+{
+  "systems": [
+    {
+      "name": "Stanton",
+      "space": "UEE space",
+      "policed": true
+    },
+    {
+      "name": "Pyro",
+      "space": "unclaimed space",
+      "policed": false
+    },
+    {
+      "name": "Nyx",
+      "space": "unclaimed space",
+      "policed": false
+    }
+  ],
+  "places": [
+    {
+      "name": "Arid Reach",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Ashland",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Blackrock Exchange",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Bueno Ravine",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Bullock's Reach",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Canard View",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Carver's Ridge",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Chawla's Beach",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Checkmate",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Delamar",
+      "system": "Nyx",
+      "law": "local"
+    },
+    {
+      "name": "Dudley & Daughters",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Endgame",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Fallow Field",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Frigid Knot",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Gaslight",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Goner's Deal",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Jackson's Swap",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Kabir's Post",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Kinder Plots",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Last Ditch",
+      "system": "Pyro",
+      "holder": "XenoThreat"
+    },
+    {
+      "name": "Last Landings",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Levski",
+      "system": "Nyx",
+      "law": "local"
+    },
+    {
+      "name": "Megumi Refueling",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Narena's Rest",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Nyx - Castra Jump Point",
+      "system": "Nyx",
+      "law": "local"
+    },
+    {
+      "name": "Nyx Gateway",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Nyx - Pyro Jump Point",
+      "system": "Nyx",
+      "law": "local"
+    },
+    {
+      "name": "Orbituary",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Ostler's Claim",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Patch City",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "People's Service Station Alpha",
+      "system": "Nyx",
+      "law": "local"
+    },
+    {
+      "name": "People's Service Station Delta",
+      "system": "Nyx",
+      "law": "local"
+    },
+    {
+      "name": "People's Service Station Lambda",
+      "system": "Nyx",
+      "law": "local"
+    },
+    {
+      "name": "People's Service Station Theta",
+      "system": "Nyx",
+      "law": "local"
+    },
+    {
+      "name": "Prophet's Peak",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "PYAM-FARSTAT-1-2",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "PYAM-FARSTAT-1-3",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "PYAM-FARSTAT-1-5",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "PYAM-FARSTAT-2-0",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "PYAM-FARSTAT-2-3",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "PYAM-FARSTAT-3-5",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "PYAM-FARSTAT-5-1",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "PYAM-FARSTAT-5-3",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "PYAM-FARSTAT-6-2",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Pyro3 Outpost Col M Scrp Indy 001",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Pyro3 Outpost Col M Trdpst Indy 001",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Pyro4 Outpost Col Mcr Test Indy 001",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Pyro Gateway",
+      "system": "Nyx",
+      "law": "local"
+    },
+    {
+      "name": "Pyro - Nyx Jump Point",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Pyro-Stanton Jump Point",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Rat's Nest",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Rod's Fuel 'N Supplies",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Rough Landing",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "R R P1 L4",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "R R P3 L2",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "R R P6 L1",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Ruin Station",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Rustville",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Sacren's Plot",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Scarper's Turn",
+      "system": "Pyro",
+      "holder": "XenoThreat"
+    },
+    {
+      "name": "Seer's Canyon",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Shadowfall",
+      "system": "Pyro",
+      "holder": "XenoThreat"
+    },
+    {
+      "name": "Shepherd's Rest",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Stag's Rut",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Stanton Gateway",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Starlight Service Station",
+      "system": "Pyro",
+      "holder": "Rough & Ready"
+    },
+    {
+      "name": "Stonetree",
+      "system": "Pyro",
+      "holder": "XenoThreat"
+    },
+    {
+      "name": "Sunset Mesa",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Supply Gap",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "The Golden Riviera",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "The Yard",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Windfall",
+      "system": "Pyro",
+      "holder": "Headhunters"
+    },
+    {
+      "name": "Yang's Place",
+      "system": "Pyro",
+      "law": "local"
+    },
+    {
+      "name": "Hurston",
+      "aliases": [
+        "Stanton I"
+      ],
+      "system": "Stanton",
+      "climate": "hot"
+    },
+    {
+      "name": "MicroTech",
+      "aliases": [
+        "Stanton IV"
+      ],
+      "system": "Stanton",
+      "climate": "cold"
+    },
+    {
+      "name": "Yela",
+      "system": "Stanton",
+      "climate": "cold"
+    },
+    {
+      "name": "Wala",
+      "system": "Stanton",
+      "climate": "cold"
+    },
+    {
+      "name": "Calliope",
+      "system": "Stanton",
+      "climate": "cold"
+    },
+    {
+      "name": "Euterpe",
+      "system": "Stanton",
+      "climate": "cold"
+    },
+    {
+      "name": "Magda",
+      "system": "Stanton",
+      "air": "bad"
+    },
+    {
+      "name": "Pyro I",
+      "system": "Pyro",
+      "climate": "hot",
+      "danger": "violent storms"
+    },
+    {
+      "name": "Monox",
+      "aliases": [
+        "Pyro II"
+      ],
+      "system": "Pyro",
+      "air": "bad"
+    },
+    {
+      "name": "Bloom",
+      "aliases": [
+        "Pyro III"
+      ],
+      "system": "Pyro",
+      "climate": "cold"
+    },
+    {
+      "name": "Terminus",
+      "aliases": [
+        "Pyro VI"
+      ],
+      "system": "Pyro",
+      "air": "bad"
+    },
+    {
+      "name": "Ignis",
+      "system": "Pyro",
+      "climate": "cold",
+      "air": "bad"
+    },
+    {
+      "name": "Vatra",
+      "system": "Pyro",
+      "climate": "cold"
+    },
+    {
+      "name": "Fuego",
+      "system": "Pyro",
+      "climate": "cold"
+    },
+    {
+      "name": "Nyx II",
+      "system": "Nyx",
+      "air": "bad"
+    },
+    {
+      "name": "Nyx III",
+      "system": "Nyx",
+      "climate": "cold",
+      "danger": "violent storms"
+    },
+    {
+      "name": "Crusader",
+      "system": "Stanton"
+    },
+    {
+      "name": "ArcCorp",
+      "system": "Stanton"
+    },
+    {
+      "name": "Arial",
+      "system": "Stanton"
+    },
+    {
+      "name": "Aberdeen",
+      "system": "Stanton"
+    },
+    {
+      "name": "Ita",
+      "system": "Stanton"
+    },
+    {
+      "name": "Cellin",
+      "system": "Stanton"
+    },
+    {
+      "name": "Daymar",
+      "system": "Stanton"
+    },
+    {
+      "name": "Lyria",
+      "system": "Stanton"
+    },
+    {
+      "name": "Clio",
+      "system": "Stanton"
+    },
+    {
+      "name": "Lorville",
+      "system": "Stanton"
+    },
+    {
+      "name": "Area18",
+      "system": "Stanton"
+    },
+    {
+      "name": "New Babbage",
+      "system": "Stanton"
+    },
+    {
+      "name": "Orison",
+      "system": "Stanton"
+    },
+    {
+      "name": "Aaron Halo",
+      "system": "Stanton"
+    },
+    {
+      "name": "Pyro IV",
+      "system": "Pyro"
+    },
+    {
+      "name": "Pyro V",
+      "system": "Pyro"
+    },
+    {
+      "name": "Adir",
+      "system": "Pyro"
+    },
+    {
+      "name": "Fairo",
+      "system": "Pyro"
+    },
+    {
+      "name": "Vuur",
+      "system": "Pyro"
+    },
+    {
+      "name": "Nyx I",
+      "system": "Nyx"
+    },
+    {
+      "name": "Glaciem Ring",
+      "system": "Nyx"
+    },
+    {
+      "name": "Keeger Belt",
+      "system": "Nyx"
+    }
+  ]
+}

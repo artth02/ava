@@ -98,7 +98,7 @@ class KokoroTtsSpeaker implements TtsSpeaker {
   @override
   Future<List<TtsVoice>> voicesFor(String languageTag) async => [
         for (final v in kTtsVoiceCatalog)
-          if (sameLanguage(v.languageTag, languageTag))
+          if (v.engine == TtsEngine.kokoro && sameLanguage(v.languageTag, languageTag))
             v,
       ];
 

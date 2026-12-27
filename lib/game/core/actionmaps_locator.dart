@@ -86,6 +86,16 @@ class ActionmapsLocator {
     return out;
   }
 
+  /// Each channel's `Game.log`, the one written last first.
+  List<String> gameLogs() {
+    final found = [
+      for (final root in _installRoots())
+        for (final channel in _channels)
+          if (File(p.join(root, channel, 'Game.log')) case final file when file.existsSync()) file,
+    ]..sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
+    return [for (final file in found) file.path];
+  }
+
   Iterable<String> _installRoots() sync* {
     if (_rootsOverride != null) {
       yield* _rootsOverride;
