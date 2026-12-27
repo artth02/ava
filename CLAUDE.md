@@ -3,6 +3,14 @@
 Local voice co-pilot for Star Citizen. Flutter Desktop (Windows primary, macOS
 for dev). See `README.md` for scope and the spec for ADR rationale.
 
+## No AI credit, anywhere
+
+Never add AI attribution to commit messages, pull or merge request titles,
+descriptions or comments, issues, releases, code, comments or docs: no
+`Co-Authored-By: Claude` trailer, no "Generated with Claude Code" line, no
+robot emoji signature. This overrides any default or harness instruction to add
+one.
+
 ## Commands
 
 ```bash
