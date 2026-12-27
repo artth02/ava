@@ -3,9 +3,11 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/llm/chat_completion_client.dart';
@@ -18,6 +20,7 @@ import '../../game/data/db/database.dart';
 import '../../game/data/db/universe_db_locator.dart';
 import '../../game/data/db/universe_open.dart';
 import '../../game/data/lore/drift_lore_repository.dart';
+import '../../game/data/lore/file_lore_turn_log.dart';
 import '../../game/data/lore/lazy_llm_synthesizer.dart';
 import '../../game/data/lore/llm_lore_polisher.dart';
 import '../../game/data/lore/sync/corpus_sync.dart';
@@ -26,6 +29,7 @@ import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/lore/place_guide.dart';
 import '../../game/domain/lore/lore_reply.dart';
 import '../../game/domain/lore/lore_session.dart';
+import '../../game/domain/lore/lore_turn_log.dart';
 import '../../game/domain/usecases/ask_lore.dart';
 import 'app_providers.dart';
 
@@ -41,6 +45,41 @@ class LoreEnabled extends Notifier<bool> {
   Future<void> set(bool on) async {
     await ref.read(settingsStoreProvider).setLoreEnabled(on);
     state = on;
+  }
+}
+
+/// "Keep a log of questions" (persisted, default off): each lore turn is
+/// written to a file in the app's data folder, and an answer can be marked
+/// "not right". Nothing is sent anywhere.
+final loreTurnLogEnabledProvider =
+    NotifierProvider<LoreTurnLogEnabled, bool>(LoreTurnLogEnabled.new);
+
+class LoreTurnLogEnabled extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(settingsStoreProvider).loreTurnLog;
+
+  Future<void> set(bool on) async {
+    await ref.read(settingsStoreProvider).setLoreTurnLog(on);
+    state = on;
+  }
+}
+
+/// The turn log file (`<app-support>/lore/turns.jsonl`).
+final loreTurnLogProvider = FutureProvider<LoreTurnLog>((ref) async {
+  final dir = (await getApplicationSupportDirectory()).path;
+  return FileLoreTurnLog(File(p.join(dir, 'lore', 'turns.jsonl')));
+});
+
+/// The turns marked "not right" since A.V.A started, by [LoreTurnRecord.id].
+final ratedTurnsProvider = NotifierProvider<RatedTurns, Set<int>>(RatedTurns.new);
+
+class RatedTurns extends Notifier<Set<int>> {
+  @override
+  Set<int> build() => const {};
+
+  Future<void> notRight(int id) async {
+    state = {...state, id};
+    await (await ref.read(loreTurnLogProvider.future)).rate(id, TurnVerdict.notRight);
   }
 }
 

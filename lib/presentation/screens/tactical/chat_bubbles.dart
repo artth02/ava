@@ -14,7 +14,8 @@ import '../../providers/app_providers.dart' show commandRunnerProvider;
 import '../../providers/chat_providers.dart';
 import '../../providers/game_data_providers.dart';
 import '../../providers/corpus_update_providers.dart' show corpusUpdateProvider;
-import '../../providers/lore_providers.dart' show loreEnabledProvider;
+import '../../providers/lore_providers.dart'
+    show loreEnabledProvider, loreTurnLogEnabledProvider, ratedTurnsProvider;
 import '../../providers/profile_providers.dart' show profileHistoryProvider;
 import '../../theme/ava_theme.dart';
 import '../../widgets/key_cap.dart';
@@ -313,16 +314,29 @@ class _Avatar extends StatelessWidget {
 
 /// A lore (or help) reply, asks and offers included. DETAILS opens how it
 /// was answered in the DETAILS modal ([showLoreDetails]).
-class AnswerBubble extends StatelessWidget {
+class AnswerBubble extends ConsumerWidget {
   const AnswerBubble({super.key, required this.message});
 
   final AvaAnswer message;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppL10n.of(context);
+    // "Not right" only when the turn is being kept: it has nowhere else to go.
+    final id = message.at.microsecondsSinceEpoch;
+    final keeping = ref.watch(loreTurnLogEnabledProvider);
+    final rated = ref.watch(ratedTurnsProvider).contains(id);
     return _AvaFrame(
       at: message.at,
       message: message,
+      action: !keeping
+          ? null
+          : rated
+              ? (label: l10n.chatNotRightNoted, onTap: null)
+              : (
+                  label: l10n.chatNotRight,
+                  onTap: () => ref.read(ratedTurnsProvider.notifier).notRight(id),
+                ),
       onDetails: () => showLoreDetails(context,
           question: message.question, reply: message.reply, at: message.at),
       child: switch (message.reply.table) {

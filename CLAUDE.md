@@ -37,6 +37,7 @@ flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus (fo
 powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
 flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, game-term recall, intent accuracy, UI stall; AVA_BENCH_ENGINE=sherpa|whisper, AVA_BENCH_PROMPT=none|jargon|vocabulary (whisper's initial prompt), beam/audio-ctx/hotwords knobs (options: file header)
 flutter run -d windows --dart-define=AVA_SAVE_CLIPS=reports/real_wavs   # saves every heard utterance as a WAV + manifest.json entry (heard text, verified:false) for real-voice benching; fix "transcript"/"action", set "verified": true, then AVA_BENCH_WAVS=reports/real_wavs
+dart run tool/lore/turn_report.dart [turns.jsonl] [--promote]   # the questions A.V.A missed or the pilot marked "Not right" (Lore card: Keep a log of questions) -> reports/lore_turns.md; --promote adds each as a `gap: true` case to test/fixtures/lore_question_corpus.json
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/llm_parser_bench.dart   # would a local LLM understand questions better than the rules? Every corpus question with an `about` plus rephrasings the rules' word list lacks, scored rules vs LLM on what each is about, LLM ms per question; AVA_LLM_MODEL=<abs .gguf> (default Qwen3-0.6B), AVA_LLAMA_THREADS; own llama-server on :8180 -> reports/llm_parser_bench.json
 flutter run -d windows --release -t tool/bench/barge_in_probe.dart   # barge-in on the real mic/speakers: long Kokoro replies with nobody talking (must never fire), then a bench clip over a quieter reply (detect + stop ms) -> reports/barge_in_probe.json; uses the app's saved mic, AVA_MIC_DEVICE overrides; quiet room
@@ -640,6 +641,21 @@ Intent, each step's time and share of the total, then TOTAL);
 timed stages as a flow with TOTAL, the draft before a polish, the
 `usedFacts` lines the groundedness check verified, and the sources), straight
 off the `LoreReply` already returned.
+
+**Retrieval is scored apart from the wording, and misses are kept** (1.125.0;
+plan: `docs/rag-book-review.md`). A corpus case may carry `retrieves` (names the
+lookup must find among `LoreContext.candidates`): `lore_question_corpus_test.dart`
+parses, resolves and retrieves it and scores `RetrievalReport`
+(`retrieval_metrics.dart`: recall@k, precision@k, MRR), failing on an incomplete
+non-gap case, whatever the reply says. Prose passages need the ONNX embedder, which
+plain `flutter test` has not got, so they are not scored yet. **"Keep a log of
+questions"** (Lore card, `loreTurnLogEnabledProvider`, **default off**) appends each
+lore turn (question, answer, outcome, "Understood as", facts, sources, time; never the
+profile) to `<app-support>/lore/turns.jsonl` (`FileLoreTurnLog`, newest 2,000, a
+rating is its own line); with it on, each answer has a "Not right" link
+(`ratedTurnsProvider`). `dart run tool/lore/turn_report.dart [--promote]` rolls up
+the not-found and not-right turns, the ones asked twice, and writes `gap: true`
+cases into the corpus. Nothing leaves the machine.
 
 **Conversation context: answer broadly, then narrow.** A place answer with
 more places than it names (mine sites > `kMaxPlacesNamed`, terminals >

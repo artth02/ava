@@ -26,6 +26,14 @@ retrieval chapters do.
 | 11 | Pre-publish retrieval smoke test through the real embedder (4, 6) | `check_corpus` gate is structural | Catches a bad embedding build before users get it |
 | 12 | "Did you mean" from the near-miss entity or passage (3) | `notFound` says so, no suggestion | Better dead ends |
 
+## Status
+
+- Done in 1.125.0: #1 for entities (`retrieves` in the corpus, scored in the corpus test;
+  passages still unmeasured, they need the embedder), #2 (`tool/lore/turn_report.dart
+  --promote`), #3 (opt-in `turns.jsonl`), #4 ("Not right" link).
+- Next: #1 for passages through `tool/lore/eval_lore.dart`, then #5, then #6-#12 only where
+  the numbers say so.
+
 ## Already done (keep)
 
 Query rewriting to the subject words; stage timing with p95; atomic, hash-named corpus

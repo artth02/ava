@@ -285,6 +285,18 @@ abstract class AppL10n {
   /// **'Undone'**
   String get chatUndone;
 
+  /// No description provided for @chatNotRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Not right'**
+  String get chatNotRight;
+
+  /// No description provided for @chatNotRightNoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Noted'**
+  String get chatNotRightNoted;
+
   /// No description provided for @replyStop.
   ///
   /// In en, this message translates to:
@@ -2090,6 +2102,18 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'It can\'t be used. Press Check now to get a matching one.'**
   String get loreDataOutdatedHint;
+
+  /// No description provided for @loreTurnLogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep a log of questions'**
+  String get loreTurnLogTitle;
+
+  /// No description provided for @loreTurnLogSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves each question and answer in a file on this computer, so wrong answers can be found and fixed. Replies get a \"Not right\" link. Nothing is sent.'**
+  String get loreTurnLogSubtitle;
 
   /// No description provided for @loreAutoUpdateTitle.
   ///
