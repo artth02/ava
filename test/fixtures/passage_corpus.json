@@ -1,5 +1,6 @@
 {
   "_comment": "Scored by tool/lore/passage_eval.dart on the real corpus with the real embedder (not by `flutter test`: the ONNX embedder is a platform channel). `relevant` = exact article titles (any case) a good search puts in its top k (default 5), found with AVA_PASSAGE_FIND, never copied from what the search returned; `expectNone` = a question that names no article, which must get no passage. Add a case for every real prose question A.V.A answers badly (tool/lore/turn_report.dart lists them).",
+  "gate": { "minRecall": 0.9, "minMrr": 0.85 },
   "cases": [
     { "ask": "Who are the Banu?", "relevant": ["Banu"] },
     { "ask": "Tell me about the Banu Protectorate", "relevant": ["Banu Protectorate"] },

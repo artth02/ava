@@ -2,21 +2,33 @@
 /// corpus and the real embedder, apart from how any answer is worded:
 /// hit rate (recall@k), precision@k and MRR over the passages `retrieve` returns.
 ///
-///   flutter build windows --release -t tool/lore/passage_eval.dart
-///   build\windows\x64\runner\Release\ava.exe          # from the project root
-///   $env:AVA_PASSAGE_FIND="vanduul"                  # instead: list chunk titles holding the text
+///   flutter run -d windows --profile -t tool/lore/passage_eval.dart
+///   $env:AVA_PASSAGE_FIND="vanduul|banu"             # instead: list chunk titles holding the text
+///
+/// The data and the model are the app's own, unless a build is named (what
+/// `tool/lore/refresh_corpus.ps1` does before it lets a build through):
+/// `--dart-define=AVA_CORPUS_OUT=<build folder>` (its `game-<channel>.sqlite`
+/// and `online.sqlite`, `AVA_CHANNEL` for another than live) and
+/// `--dart-define=AVA_MODEL_ROOT=<folder holding embedding/>`; each is read from
+/// the environment first. The result is also written to `<build folder>/passage-eval.json`.
 ///
 /// Cases are in `test/fixtures/passage_corpus.json`: `ask` and `relevant` (exact
 /// chunk titles, any case; found by `AVA_PASSAGE_FIND`, never copied from what
 /// the search returned), or `expectNone: true` for a question that names no
 /// article and must get no passage (a lookalike must not answer it). Writes
-/// `reports/passage_eval.txt` and `reports/passage_eval.json`; exit code 1 when
-/// a case is incomplete (`AVA_PASSAGE_MIN_RECALL` sets a floor instead, 0-1).
+/// `reports/passage_eval.txt` and `reports/passage_eval.json`.
+///
+/// **The gate** is the fixture's `gate`: a floor for recall and MRR, and no
+/// lookalike getting a passage. Below it, `passed` is false in the JSON and the
+/// exit code is 1 (`flutter run` does not pass that on, so the build script reads
+/// the JSON). A floor sits under the measured score (see `docs/rag-book-review.md`),
+/// so a new game version's small shifts pass and a real loss does not; raise it
+/// when the search improves.
 ///
 /// A Flutter entrypoint, not `flutter test`: the ONNX embedder is a platform
 /// channel (same reason as `eval_lore.dart`). It overwrites build/windows
-/// Release ava.exe like the other tools here; close the app first. Reads the
-/// game data in `<app-support>/universe/`.
+/// Release ava.exe like the other tools here, so `--profile` (above) leaves a
+/// running app alone. Reads the game data in `<app-support>/universe/`.
 library;
 
 import 'dart:async';
@@ -49,6 +61,13 @@ void main() {
 
 final _transcript = StringBuffer();
 
+/// [key] from the environment, else its `--dart-define` value ('' when neither).
+String _setting(String key, String defined) => Platform.environment[key] ?? defined;
+
+const _corpusOut = String.fromEnvironment('AVA_CORPUS_OUT');
+const _modelRoot = String.fromEnvironment('AVA_MODEL_ROOT');
+const _channel = String.fromEnvironment('AVA_CHANNEL', defaultValue: 'live');
+
 void _out(String s) {
   stderr.writeln(s);
   _transcript.writeln(s);
@@ -64,20 +83,31 @@ Future<void> _run() async {
   }
   Directory('reports').createSync(recursive: true);
   File('reports/passage_eval.txt').writeAsStringSync(_transcript.toString());
+  final out = _setting('AVA_CORPUS_OUT', _corpusOut);
+  if (out.isNotEmpty) File('$out/passage-eval.txt').writeAsStringSync(_transcript.toString());
   exit(code);
 }
 
 Future<int> _eval() async {
   final appSupport = (await getApplicationSupportDirectory()).path;
-  final (:state, :files) = locateUniverse(
-    appSupport,
-    gameSchema: UniverseDatabase.kGameSchemaVersion,
-    onlineSchema: UniverseDatabase.kOnlineSchemaVersion,
-    singleSchema: UniverseDatabase.kSchemaVersion,
-  );
-  if (files == null) {
-    throw StateError('No usable game data in ${universeDir(appSupport)} (${state.name}): '
-        'run tool/lore/refresh_corpus.ps1 -Install first.');
+  final buildDir = _setting('AVA_CORPUS_OUT', _corpusOut);
+  final modelRoot = _setting('AVA_MODEL_ROOT', _modelRoot);
+  final UniverseFiles? files;
+  if (buildDir.isNotEmpty) {
+    files = universeFilesAt(buildDir, channel: _setting('AVA_CHANNEL', _channel));
+    if (files == null) throw StateError('No game database in $buildDir (game-<channel>.sqlite).');
+  } else {
+    final located = locateUniverse(
+      appSupport,
+      gameSchema: UniverseDatabase.kGameSchemaVersion,
+      onlineSchema: UniverseDatabase.kOnlineSchemaVersion,
+      singleSchema: UniverseDatabase.kSchemaVersion,
+    );
+    files = located.files;
+    if (files == null) {
+      throw StateError('No usable game data in ${universeDir(appSupport)} (${located.state.name}): '
+          'run tool/lore/refresh_corpus.ps1 -Install first.');
+    }
   }
   final db = await openUniverse(files);
 
@@ -96,17 +126,22 @@ Future<int> _eval() async {
     return 0;
   }
 
-  if (!OnnxTextEmbedder.isInstalled(appSupport)) {
-    throw StateError('No embedding model in $appSupport: passages cannot be searched without it.');
+  final modelDir = modelRoot.isNotEmpty ? modelRoot : appSupport;
+  if (!OnnxTextEmbedder.isInstalled(modelDir)) {
+    throw StateError('No embedding model in $modelDir: passages cannot be searched without it.');
   }
-  final embedder = await OnnxTextEmbedder.load(appSupport);
+  final embedder = await OnnxTextEmbedder.load(modelDir);
   final repo = DriftLoreRepository(db,
       embedder: embedder,
       places: PlaceGuide.fromJson(await rootBundle.loadString('assets/game/data/sc_places.json')));
   await repo.warmUp();
 
-  final cases = ((jsonDecode(File(_corpusPath).readAsStringSync()) as Map)['cases'] as List)
-      .cast<Map<String, dynamic>>();
+  final fixture = jsonDecode(File(_corpusPath).readAsStringSync()) as Map<String, dynamic>;
+  final cases = (fixture['cases'] as List).cast<Map<String, dynamic>>();
+  final gate = fixture['gate'] as Map<String, dynamic>? ??
+      (throw const FormatException('passage_corpus.json has no "gate" (minRecall, minMrr)'));
+  final minRecall = (gate['minRecall'] as num).toDouble();
+  final minMrr = (gate['minMrr'] as num).toDouble();
   const parser = QuestionParser();
   final scored = <RetrievalCase>[];
   final strays = <String>[];
@@ -148,7 +183,19 @@ Future<int> _eval() async {
   final report = RetrievalReport(scored);
   _out('\n$report');
   if (none > 0) _out('${none - strays.length}/$none lookalike questions correctly got no passage');
-  File('reports/passage_eval.json').writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
+  final failures = [
+    if (report.meanRecall < minRecall)
+      'recall ${report.meanRecall.toStringAsFixed(3)} is under the floor $minRecall',
+    if (report.mrr < minMrr) 'MRR ${report.mrr.toStringAsFixed(3)} is under the floor $minMrr',
+    for (final s in strays) 'a lookalike got a passage: $s',
+  ];
+  _out(failures.isEmpty ? 'GATE passed (recall >= $minRecall, MRR >= $minMrr, no strays)' : 'GATE FAILED:');
+  for (final f in failures) {
+    _out('  $f');
+  }
+  final result = const JsonEncoder.withIndent('  ').convert({
+    'passed': failures.isEmpty,
+    'failures': failures,
     'summary': {
       'questions': scored.length,
       'recall': report.meanRecall,
@@ -156,10 +203,10 @@ Future<int> _eval() async {
       'mrr': report.mrr,
       'strayPassages': strays,
     },
+    'gate': {'minRecall': minRecall, 'minMrr': minMrr},
     'cases': records,
-  }));
-
-  final floor = double.tryParse(Platform.environment['AVA_PASSAGE_MIN_RECALL'] ?? '');
-  final ok = (floor == null ? report.misses.isEmpty : report.meanRecall >= floor) && strays.isEmpty;
-  return ok ? 0 : 1;
+  });
+  File('reports/passage_eval.json').writeAsStringSync(result);
+  if (buildDir.isNotEmpty) File('$buildDir/passage-eval.json').writeAsStringSync(result);
+  return failures.isEmpty ? 0 : 1;
 }

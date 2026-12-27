@@ -54,8 +54,17 @@ retrieval chapters do.
   rule let "What are the trials?" return "Messer Era War Crimes Trials" (similarity
   0.42, against 0.60 for the Imperator), so it needs a similarity of 0.5. One miss
   remains on purpose (the described, unnamed era question).
-- Next: #5 (gate on these scores and the entity ones), then #7 (a cut-off relative to the
-  top score, for precision); #6, #8-#12 only where the numbers say so.
+- Done in 1.125.3: #5 and #11. Entity retrieval was already gated: the build's quality
+  gate runs the question corpus on the new halves, `retrieves` scores included. The prose
+  search now has its own gate: `refresh_corpus.ps1` runs `passage_eval.dart` on every game
+  build against the new halves and the real embedder, and stops (no publish, a GitHub issue,
+  as for any gate stop) when recall falls under 0.90, MRR under 0.85 or a lookalike question
+  gets a passage (floors in `test/fixtures/passage_corpus.json`, measured 0.955 / 0.886).
+  This is also the pre-publish smoke test through the real embedder: a bad embedding build
+  fails it. Raise the floors when the search improves; a case for each new miss goes in
+  the fixture.
+- Next: #7 (a cut-off relative to the top score, for precision, measured against these
+  numbers); #6, #8-#10 and #12 only where the numbers say so.
 
 ## Already done (keep)
 
