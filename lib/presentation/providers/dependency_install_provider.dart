@@ -181,9 +181,7 @@ class Installs extends Notifier<Map<DependencyId, InstallState>> {
     for (final id in DependencyId.values) {
       ref.invalidate(missingDependenciesProvider(id));
     }
-    if (ids.contains(DependencyId.kokoroVoices) ||
-        ids.contains(DependencyId.qwenVoice) ||
-        ids.contains(DependencyId.qwenEngine)) {
+    if (ids.contains(DependencyId.kokoroVoices)) {
       ref.invalidate(ttsCapabilitiesProvider);
       ref.invalidate(voiceOptionsProvider);
     }

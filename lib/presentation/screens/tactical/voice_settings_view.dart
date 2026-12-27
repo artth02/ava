@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/audio/stt_model.dart';
 import '../../../core/setup/artifact_manifest.dart' show kManifest;
 import '../../../core/setup/dependency.dart' show DependencyId;
-import '../../../core/setup/dependency_probe.dart' show sttDependency, ttsDependency;
+import '../../../core/setup/dependency_probe.dart' show sttDependency;
 import '../../../domain/entities/audio_input_device.dart';
 import '../../../domain/entities/tts_voice.dart';
 import '../../../domain/listen_mode.dart';
@@ -366,11 +366,9 @@ class _ReplyVoicePanelState extends ConsumerState<_ReplyVoicePanel> {
     final style = styleId == _customStyle
         ? l10n.voiceStyleCustom
         : _styleLabel(l10n, styleId);
-    // Either voice engine's download shows here, whichever voice is chosen:
-    // a voice picked in the list may be downloaded without being selected.
-    const voiceDependencies = [DependencyId.kokoroVoices, DependencyId.qwenVoice];
-    final showsInstall = ref.watch(installsProvider.select((m) => voiceDependencies
-        .any((d) => (m[d]?.status ?? InstallStatus.idle) != InstallStatus.idle)));
+    final install = ref.watch(installsProvider
+        .select((m) => m[DependencyId.kokoroVoices]?.status));
+    final showsInstall = install != null && install != InstallStatus.idle;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -387,7 +385,7 @@ class _ReplyVoicePanelState extends ConsumerState<_ReplyVoicePanel> {
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, showsInstall ? 14 : 0),
-              child: const InstallProgressRow(ids: voiceDependencies),
+              child: const InstallProgressRow(ids: [DependencyId.kokoroVoices]),
             ),
             Divider(height: 1, color: AvaTheme.textDim.withValues(alpha: 0.18)),
             _FineTuneHeader(
@@ -730,9 +728,8 @@ class _VoiceCardState extends ConsumerState<_VoiceCard> {
     final ready = options
         .where((o) => o.voice.id == voice.id)
         .every((o) => o.availability == VoiceAvailability.ready);
-    final voiceDependency = ttsDependency(voice);
     final installing = ref.watch(installsProvider
-            .select((m) => m[voiceDependency]?.isRunning)) ??
+            .select((m) => m[DependencyId.kokoroVoices]?.isRunning)) ??
         false;
     final parts = voice.label.split(' · ');
     final name = parts.first;
@@ -792,7 +789,7 @@ class _VoiceCardState extends ConsumerState<_VoiceCard> {
             OutlinedButton.icon(
               onPressed: () => ref
                   .read(installsProvider.notifier)
-                  .start(voiceDependency),
+                  .start(DependencyId.kokoroVoices),
               icon: const Icon(Icons.download_rounded, size: 15),
               label: Text(l10n.installDownloadAction.toUpperCase(),
                   style: small),
@@ -967,7 +964,7 @@ class _VoiceMenuRow extends StatelessWidget {
     return Row(
       children: [
         InstallLeading(
-          id: ttsDependency(option.voice),
+          id: DependencyId.kokoroVoices,
           show:
               option.availability == VoiceAvailability.needsModel,
         ),

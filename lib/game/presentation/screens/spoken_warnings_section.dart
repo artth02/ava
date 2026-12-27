@@ -28,7 +28,7 @@ class _SpokenWarningsSectionState extends ConsumerState<SpokenWarningsSection> {
     final l10n = AppL10n.of(context);
     final enabled = ref.watch(spokenWarningsEnabledProvider);
     final on = ref.watch(spokenWarningKindsProvider);
-    final canHear = ref.watch(ttsCapabilitiesProvider).value?.canSpeak(ref.watch(selectedVoiceProvider)) ?? false;
+    final canHear = ref.watch(ttsCapabilitiesProvider).value?.kokoroModel ?? false;
     final kinds = ref.read(spokenWarningKindsProvider.notifier);
 
     return Column(

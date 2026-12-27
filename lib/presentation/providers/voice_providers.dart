@@ -7,13 +7,7 @@ import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 
 import '../../core/audio/fake_tts_capability_service.dart';
 import '../../core/audio/fake_tts_speaker.dart';
-import 'package:flutter/services.dart' show rootBundle;
-
-import '../../core/audio/engine_tts_speaker.dart';
 import '../../core/audio/kokoro_tts_speaker.dart';
-import '../../core/audio/qwen_files.dart';
-import '../../core/audio/qwen_server_manager.dart';
-import '../../core/audio/qwen_tts_speaker.dart';
 import '../../core/audio/spoken_reply_player.dart';
 import '../../core/audio/tts_capability_service.dart';
 import '../../core/audio/tts_speaker.dart';
@@ -26,12 +20,6 @@ import 'chat_providers.dart';
 import '../../game/domain/persona/persona_pack.dart' show PersonaVoiceTuning;
 import 'listening_providers.dart';
 import 'persona_providers.dart';
-
-/// The clip the Qwen voice is cloned from and the words in it, said by the
-/// voice (made once with Qwen3-TTS VoiceDesign): `assets/game/voices/`.
-const String kQwenReferenceAsset = 'assets/game/voices/thursday_ref.wav';
-const String kQwenReferenceText =
-    'Hull at fifty five percent, boss. I would stop doing that.';
 
 /// A.V.A speaks English only.
 const String kSpeechLanguageTag = 'en-US';
@@ -53,49 +41,16 @@ final ttsCapabilitiesProvider = FutureProvider<TtsCapabilities>(
   (ref) => ref.watch(ttsCapabilityServiceProvider).probe(),
 );
 
-/// The reply voice: Kokoro (offline, in-process), plus on Windows the Qwen
-/// cloned voice (a resident `tts-server`), each line going to the engine that
-/// owns the chosen voice. Off-desktop, a [FakeTtsSpeaker].
+/// The reply voice: Kokoro (offline, in-process). Off-desktop, a
+/// [FakeTtsSpeaker].
 final ttsSpeakerProvider = Provider<TtsSpeaker>((ref) {
   final isDesktop =
       Platform.isWindows || Platform.isMacOS || Platform.isLinux;
   if (!isDesktop) return FakeTtsSpeaker();
 
-  final log = ref.watch(consoleLogProvider);
-  final caps = ref.read(ttsCapabilityServiceProvider);
-  final kokoro = KokoroTtsSpeaker(log: log, modelDir: caps.kokoroModelDir);
-  final qwen = Platform.isWindows ? ref.watch(qwenTtsSpeakerProvider) : null;
-  final speaker = EngineTtsSpeaker(kokoro: kokoro, qwen: qwen);
-  // The Qwen speaker is owned by its own provider (the app's shutdown reaches
-  // its server through it).
-  ref.onDispose(kokoro.dispose);
-  return speaker;
-});
-
-/// The resident Qwen voice server, built without starting anything: the
-/// process starts with the first line it has to say.
-final qwenServerManagerProvider = Provider<QwenServerManager>((ref) {
-  final caps = ref.read(ttsCapabilityServiceProvider);
-  final manager = QwenServerManager(
+  final speaker = KokoroTtsSpeaker(
     log: ref.watch(consoleLogProvider),
-    processJob: ref.watch(processJobProvider),
-    files: () async => QwenFiles.locate(await caps.appSupportDir()),
-    reference: () async => QwenReference(
-      name: kQwenThursdayVoiceId,
-      wav: (await rootBundle.load(kQwenReferenceAsset)).buffer.asUint8List(),
-      text: kQwenReferenceText,
-    ),
-  );
-  ref.onDispose(() => unawaited(manager.dispose()));
-  return manager;
-});
-
-final qwenTtsSpeakerProvider = Provider<QwenTtsSpeaker>((ref) {
-  final caps = ref.read(ttsCapabilityServiceProvider);
-  final speaker = QwenTtsSpeaker(
-    manager: ref.watch(qwenServerManagerProvider),
-    log: ref.watch(consoleLogProvider),
-    installed: () async => QwenFiles.locate(await caps.appSupportDir()) != null,
+    modelDir: ref.read(ttsCapabilityServiceProvider).kokoroModelDir,
   );
   ref.onDispose(speaker.dispose);
   return speaker;
@@ -304,23 +259,19 @@ class ConfirmationSpeaker {
 
   Future<void> _speak(String phrase, ChatMessage? of, bool Function() wanted) async {
     final speaker = _ref.read(ttsSpeakerProvider);
-    final voice = _ref.read(selectedVoiceProvider);
-    final available = await canSpeakWith(speaker, voice.id);
+    final available = await speaker.isAvailable();
     if (!wanted()) return; // replaced, stopped or torn down while checking
     if (!available) {
       _ref.read(consoleLogProvider).warning(
-            'Reply voice (${voice.engine.name}) unavailable — not spoken',
+            'Reply voice (Kokoro) unavailable — not spoken',
           );
       return;
     }
+    final voice = _ref.read(selectedVoiceProvider);
     final volume = _ref.read(ttsVolumeProvider);
     // A persona tunes the voice a little on top of the pilot's own settings
     // (the voice itself stays the pilot's pick).
-    // The tuning was set by ear on Kokoro's voice: a cloned Qwen voice is
-    // already the persona's own and is left as it is.
-    final tuning = voice.engine == TtsEngine.kokoro
-        ? _ref.read(personaProvider)?.pack.voice ?? const PersonaVoiceTuning()
-        : const PersonaVoiceTuning();
+    final tuning = _ref.read(personaProvider)?.pack.voice ?? const PersonaVoiceTuning();
     final speed = (_ref.read(ttsSpeedProvider) * tuning.speed).clamp(kTtsSpeedMin, kTtsSpeedMax).toDouble();
     final pitch = (_ref.read(ttsPitchProvider) + tuning.pitch).clamp(kTtsPitchMin, kTtsPitchMax).toDouble();
 
