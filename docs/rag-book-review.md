@@ -63,8 +63,23 @@ retrieval chapters do.
   This is also the pre-publish smoke test through the real embedder: a bad embedding build
   fails it. Raise the floors when the search improves; a case for each new miss goes in
   the fixture.
-- Next: #7 (a cut-off relative to the top score, for precision, measured against these
-  numbers); #6, #8-#10 and #12 only where the numbers say so.
+- Measured and **not adopted**, #7 (2026-12-27). Two ideas, both checked against the
+  baseline above:
+  - A cut-off relative to the top score would only raise precision@5 (0.654): the answer
+    and its credit line read the first passage and nothing else (`ctx.passages.first` in
+    the template), so dropping the neighbours changes nothing a pilot hears.
+  - Reranking by how fully the question names a title (share of the title's words said,
+    then how many) was built and run: MRR fell 0.886 → 0.864. "Which alien empire did
+    humans have a cold war with?" put the one-word title "Humans" ahead of the right
+    article (0.71 similarity). The two questions it was meant to fix ("the Kilian
+    system", "the Nine Tails") resolve to real entities, whose structured answer is used,
+    so their passage order never reaches the pilot. Backed out.
+  - What this leaves: rank 1 matters only when a passage is the whole answer (nothing
+    resolved), and there the title check plus similarity already put the right article
+    first in every case but the described-not-named one. Revisit only if the question log
+    shows a wrong first passage.
+- Next: wait for the question log; #6, #8-#10 and #12 only where it or the metrics show a
+  failure.
 
 ## Already done (keep)
 
