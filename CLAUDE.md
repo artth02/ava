@@ -702,7 +702,9 @@ with that subject (`QuestionParser.parse(carriedSubject:)`, frame marked
 best system then?" after an aluminium answer ranks aluminium by system; "what's
 the fastest ship then?" doesn't carry anything ("ship" scopes it). A pronoun
 standing in for the subject ("it", "its", "them") carries it whatever else is
-said, and a place named alongside becomes the reference. **"Only in X?"**
+said, as does a place pointing back ("what do we have *there*?", "what does *this
+planet* have?"; `_placePointer`: not "is there", "are there", "out there"), and a
+place named alongside becomes the reference. **"Only in X?"**
 (`QuestionFrame.onlyIn`) is a yes/no: "No, Tungsten is also mined by ship at
 L-Point Field (Type F) in Stanton (~29%). In Pyro: …" or "Yes, … only … in
 Pyro: …". **The conversation remembers what it named and asked**
@@ -1278,7 +1280,7 @@ aligning or travelling; a name the file lacks says nothing. **Quantum trips** (1
 contract time (plan 9.7, off by default) have no switch yet: the
 watch doesn't raise them. Wording the patterns miss is matched by meaning
 (`LiveTopicMatcher`, the intent embedding model; only questions naming the
-pilot, their ship or "here" and no ship or place; cut-offs and a held-out set:
+pilot, their ship or "here" and no ship or place, "I mean"/"I think" not counting as the pilot; cut-offs and a held-out set:
 `tool/bench/live_match_bench.dart`, 10 of 13 heard, 1 of 10 wrongly taken,
 2026-12-20). The ship last been in (`lastShipProvider`, memory only)
 answers for it from outside, with its age, and shows dimmed on Live; and `liveLinkProvider` (watched by the main panel) keeps

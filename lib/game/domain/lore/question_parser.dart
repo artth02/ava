@@ -414,6 +414,14 @@ final _continuationCue = RegExp(r"\b(?:it|its|them|they|then|also|what about)\b|
 /// sentence on, so they need the stricter every-word-frames test.
 final _subjectPronoun = RegExp(r'\b(?:it|its|them|they)\b');
 
+/// A place standing in for the subject: "what do we have *there*?", "what does
+/// *this planet* have?" (found live, after an answer about Nyx I). Not "is
+/// there any iron?", "are there any", or "out there", which say nothing of the
+/// last answer.
+final _placePointer = RegExp(
+    r'(?<!\b(?:is|are|was|were|out) )\bthere\b'
+    r'|\b(?:this|that|the same) (?:planet|place|moon|system|station|location|city|belt)\b');
+
 /// "Can I *only* mine it in Pyro?" — with a place named, a yes/no question
 /// about whether that place is the only one.
 final _onlyWord = RegExp(r'\bonly\b', caseSensitive: false);
@@ -433,7 +441,7 @@ final _superlativeWords = {for (final s in _superlativeIndex) ...s.phrase.split(
 /// "what's the fastest ship then?" doesn't ("ship" scopes it), nor does
 /// "tell me about the javelin" (a name that didn't resolve).
 bool _readsAsFollowUp(String normalized, _Matched matched) {
-  if (_subjectPronoun.hasMatch(normalized)) return true;
+  if (_subjectPronoun.hasMatch(normalized) || _placePointer.hasMatch(normalized)) return true;
   final words = matched.rest.split(' ').where((w) => w.isNotEmpty).toList();
   final onlyFraming = words.every((w) =>
       w.length < 2 ||

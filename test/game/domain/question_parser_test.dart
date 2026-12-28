@@ -528,6 +528,23 @@ void main() {
       }
     });
 
+    test('a place pointing back follows up too: "there", "this planet" (found live)', () {
+      for (final q in [
+        'What do we have there?',
+        'What does this planet have?',
+        'I mean, what does this planet have?',
+        'Is it habitable there?',
+      ]) {
+        expect(parser.parse(q).followsUp, isTrue, reason: q);
+      }
+    });
+
+    test('"is there", "are there" and "out there" point at nothing', () {
+      for (final q in ['Is there any iron?', 'Are there any mining ships?', 'What is out there?']) {
+        expect(parser.parse(q).followsUp, isFalse, reason: q);
+      }
+    });
+
     test('not when the question scopes itself, names something, or is a new search', () {
       expect(parser.parse("What's the fastest ship then?").followsUp, isFalse,
           reason: '"ship" scopes the ranking');

@@ -17,4 +17,17 @@ void main() {
       expect(LiveTopicMatcher.mayBeLive(said), isFalse, reason: said);
     }
   });
+
+  test('"I mean" and "I think" are not the pilot', () {
+    // Found live: "I mean, what does this planet have?" answered "Star Citizen isn't running."
+    for (final said in [
+      'I mean, what does this planet have?',
+      'I think, what is this planet like?',
+      'what does this place have, I guess?',
+    ]) {
+      expect(LiveTopicMatcher.mayBeLive(said), isFalse, reason: said);
+    }
+    // A real pilot question after the marker still is one.
+    expect(LiveTopicMatcher.mayBeLive('I mean, am I in good health?'), isTrue);
+  });
 }
