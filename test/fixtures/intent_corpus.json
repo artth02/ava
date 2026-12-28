@@ -111,6 +111,10 @@
     { "say": "thank you", "expect": null },
     { "say": "yes exactly", "expect": null },
     { "say": "okay let me think about it", "expect": null },
+    { "say": "finish again", "expect": null },
+    { "say": "come over my praises", "expect": null },
+    { "say": "no no no go left", "expect": null },
+    { "say": "wait for me at the station", "expect": null },
     { "say": "   ", "expect": null }
   ]
 }
