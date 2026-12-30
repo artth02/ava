@@ -239,11 +239,11 @@
     },
     "tripLength": {
       "calm": [
-        "About {time} to {place}.",
-        "{place} is about {time} out.",
-        "About {time}. Get comfortable.",
+        "ETA {time} to {place}.",
+        "{place} is {time} out.",
+        "ETA {time}. Get comfortable.",
         "{time} of quiet. Enjoy it.",
-        "@About {time} to {place}, {address}."
+        "@ETA {time} to {place}, {address}."
       ]
     },
     "arriving": {

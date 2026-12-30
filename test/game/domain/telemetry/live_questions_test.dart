@@ -56,7 +56,7 @@ void main() {
     expect(_ask('Where am I?'), "You're at Levski, Nyx.");
     expect(_ask('is the air breathable here'), 'The game reports breathable air here, at 21 °C.');
     expect(_ask('Can I take my helmet off?'), 'The game reports breathable air here, at 21 °C.');
-    expect(_ask('How long until we arrive?'), 'About 2 minutes to Levski.');
+    expect(_ask('How long until we arrive?'), 'ETA 2 minutes to Levski.');
     expect(_ask("What's my objective?"), "You're not tracking a contract.");
   });
 
