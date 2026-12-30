@@ -19,7 +19,10 @@ class EmbeddingIntentParser implements IntentParser {
   final List<String> _rowActions;
 
   /// Cosine similarity below this is not a match at all -> [VoiceIntent.none].
-  static const _rejectBelowCosine = 0.30;
+  /// Measured (tool/bench/intent_margin_probe.dart): real commands start at 0.60,
+  /// talk that is not a command reaches 0.51. The calibration below still starts
+  /// at 0.30, so a kept match reads 0.72 or more.
+  static const _rejectBelowCosine = 0.55;
 
   /// Calibration curve mapping cosine similarity to a reported confidence,
   /// tuned so a clear match reads like a confident keyword hit and a

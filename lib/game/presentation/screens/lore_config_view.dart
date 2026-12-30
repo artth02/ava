@@ -48,6 +48,12 @@ class LoreConfigView extends ConsumerWidget {
                 ],
               ),
               SettingsToggleRow(
+                title: l10n.loreTurnLogTitle,
+                subtitle: l10n.loreTurnLogSubtitle,
+                value: ref.watch(loreTurnLogEnabledProvider),
+                onChanged: (on) => ref.read(loreTurnLogEnabledProvider.notifier).set(on),
+              ),
+              SettingsToggleRow(
                 title: l10n.loreAutoUpdateTitle,
                 subtitle: l10n.loreAutoUpdateSubtitle,
                 value: ref.watch(corpusAutoUpdateProvider),

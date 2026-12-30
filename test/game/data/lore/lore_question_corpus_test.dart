@@ -10,6 +10,7 @@ import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
 import 'package:ava/game/domain/lore/lore_entities.dart';
 import 'package:ava/game/domain/lore/lore_session.dart';
 import 'package:ava/game/domain/lore/place_guide.dart';
+import 'package:ava/game/domain/lore/retrieval_metrics.dart';
 import 'package:ava/game/domain/lore/question_parser.dart';
 import 'package:ava/game/domain/usecases/ask_lore.dart';
 import 'package:crypto/crypto.dart';
@@ -272,6 +273,31 @@ Future<String> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
       }
     }
   }
+  // What the lookup finds, apart from how the answer is worded: a case with
+  // `retrieves` names what its candidates must hold.
+  const asking = QuestionParser();
+  final scored = <RetrievalCase>[];
+  for (final c in cases) {
+    if (c['retrieves'] is! List || c['gap'] == true) continue;
+    final ask = c['ask'] as String;
+    final frame = asking.parse(ask, entityHits: repo.resolveEntities(ask));
+    final ctx = await repo.retrieve(frame);
+    scored.add(RetrievalCase(
+      ask,
+      [for (final cand in ctx.candidates) cand.ref.name],
+      (c['retrieves'] as List).cast<String>().toSet(),
+    ));
+  }
+  final retrieval = RetrievalReport(scored);
+  if (verbose) {
+    // ignore: avoid_print
+    print('retrieval: $retrieval');
+  }
+  expect(scored, isNotEmpty, reason: 'no case says what it retrieves');
+  expect([for (final m in retrieval.misses) '${m.ask}: found ${m.found}, needed ${m.relevant}'],
+      isEmpty,
+      reason: 'questions whose lookup missed something it needed ($retrieval)');
+
   expect([...failures, ...lost], isEmpty,
       reason: 'failed questions (see the report above), then stat phrases lost next to a named ship');
   return '';

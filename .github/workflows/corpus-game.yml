@@ -127,6 +127,8 @@ jobs:
           path: |
             build/corpus/report.md
             build/corpus/questions.txt
+            build/corpus/passage-eval.txt
+            build/corpus/passage-eval.json
             build/corpus/audit.txt
             build/corpus/game-*.json
             build/corpus/sim.json

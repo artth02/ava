@@ -26,7 +26,7 @@ dart run tool/sherpa_probe.dart <sherpa-model-dir> <16k.wav> [hotword ...]  # tr
 dart run tool/kokoro_probe.dart      # one WAV per Kokoro voice + real-time factor (check voice ids by ear)
 dart run tool/telemetry/probe.dart   # read-only: what the running game reports over CIG's telemetry service (Game Telemetry on in the game's options; asks for the passphrase) -> reports/telemetry_probe.json, and the last 5 of each event type and frame part the game sent (pilot handle, credits, contract left out) -> reports/telemetry_recent_<time>.json; every change, as it happens, -> reports/telemetry_log_<time>.jsonl. Code in lib/game/data/telemetry/proto/ is generated from CIG's .proto files there (their LICENSE beside them), never hand-edited; plan: docs/sdk-telemetry-plan.md
 
-powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 [-Part game|online|both] [-Install] [-SkipFetch] [-Cache dir] [-AcceptShrink items]   # the game database in one command, then the quality gate (tool/lore/check_corpus.dart -> build/corpus/report.md, exit 1 on a stop; -Install only installs a build that passed). Two halves in build/corpus/: game-live.sqlite (what the game files describe, pinned to one game version, ~620 wiki requests, ~6 min, plus git for the drop chances; -Cache reuses the answers per version) and online.sqlite (prices from UEX, mining spots, articles: -Part online takes about a minute and needs no model), each with a <half>.json saying what it is; only changed text re-embedded; building with the model is in profile mode (never overwrites the Release ava.exe). Also joins them into universe.sqlite + corpus.json, which the site serves for A.V.A before 1.105
+powershell -ExecutionPolicy Bypass -File tool/lore/refresh_corpus.ps1 [-Part game|online|both] [-Install] [-SkipFetch] [-Cache dir] [-AcceptShrink items]   # the game database in one command, then the quality gate (tool/lore/check_corpus.dart -> build/corpus/report.md, exit 1 on a stop; a game build then also the prose-search gate, tool/lore/passage_eval.dart -> build/corpus/passage-eval.txt, needs the embedding model; -Install only installs a build that passed). Two halves in build/corpus/: game-live.sqlite (what the game files describe, pinned to one game version, ~620 wiki requests, ~6 min, plus git for the drop chances; -Cache reuses the answers per version) and online.sqlite (prices from UEX, mining spots, articles: -Part online takes about a minute and needs no model), each with a <half>.json saying what it is; only changed text re-embedded; building with the model is in profile mode (never overwrites the Release ava.exe). Also joins them into universe.sqlite + corpus.json, which the site serves for A.V.A before 1.105
 dart run tool/lore/fetch_sources.dart --part game|online [--out build/corpus] [--channel live] [--game-version v] [--texts] [--cache dir]   # stage 1 alone (build-time only, see docs/lore-corpus-sources.md); then build_universe_db.dart (Flutter, embeds) or build_online_db.dart (plain Dart, reuses embeddings), then combine_corpus.dart
 $env:AVA_LORE_DB="build\corpus"; flutter test test/game/data/lore/lore_question_corpus_test.dart   # (AVA_LORE_DB, here and below: a build folder, the app's own universe folder, or one universe.sqlite) lore question corpus (test/fixtures/lore_question_corpus.json) against the REAL corpus: prints question -> understood -> answer per case (runs against a fixture DB in plain `flutter test`; `AVA_LORE_VERBOSE=1` prints the fixture run too)
 dart run tool/lore/audit_corpus.dart   # where the corpus is missing data or can't be understood: stat coverage per kind, spoken names that don't resolve, alias groups, listings (reads normalized-game.json + normalized-online.json; run after every refresh)
@@ -37,6 +37,8 @@ flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus (fo
 powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
 flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, game-term recall, intent accuracy, UI stall; AVA_BENCH_ENGINE=sherpa|whisper, AVA_BENCH_PROMPT=none|jargon|vocabulary (whisper's initial prompt), beam/audio-ctx/hotwords knobs (options: file header)
 flutter run -d windows --dart-define=AVA_SAVE_CLIPS=reports/real_wavs   # saves every heard utterance as a WAV + manifest.json entry (heard text, verified:false) for real-voice benching; fix "transcript"/"action", set "verified": true, then AVA_BENCH_WAVS=reports/real_wavs
+flutter run -d windows --profile -t tool/lore/passage_eval.dart   # prose-passage search scored on the real corpus + embedder (recall@5, precision@5, MRR; lookalike questions must get no passage) from test/fixtures/passage_corpus.json -> reports/passage_eval.txt/.json; `AVA_PASSAGE_FIND="a|b"` lists article titles to write cases from; the fixture's `gate` (recall and MRR floors, no stray passage) fails it, and refresh_corpus.ps1 runs it on every game build with AVA_CORPUS_OUT + AVA_MODEL_ROOT; --profile so a running debug/release app's folder isn't touched
+dart run tool/lore/turn_report.dart [turns.jsonl] [--promote]   # the questions A.V.A missed or the pilot marked "Not right" (Lore card: Keep a log of questions) -> reports/lore_turns.md; --promote adds each as a `gap: true` case to test/fixtures/lore_question_corpus.json
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/llm_parser_bench.dart   # would a local LLM understand questions better than the rules? Every corpus question with an `about` plus rephrasings the rules' word list lacks, scored rules vs LLM on what each is about, LLM ms per question; AVA_LLM_MODEL=<abs .gguf> (default Qwen3-0.6B), AVA_LLAMA_THREADS; own llama-server on :8180 -> reports/llm_parser_bench.json
 flutter run -d windows --release -t tool/bench/barge_in_probe.dart   # barge-in on the real mic/speakers: long Kokoro replies with nobody talking (must never fire), then a bench clip over a quieter reply (detect + stop ms) -> reports/barge_in_probe.json; uses the app's saved mic, AVA_MIC_DEVICE overrides; quiet room
@@ -433,7 +435,8 @@ restarts). `tool/` scripts cannot import this: `dart run` cannot load `path_prov
 
 ## Lore (ask A.V.A about the universe)
 
-Full design in `docs/lore-rag-plan.md`; the corpus-refresh workflow (what's
+Full design in `docs/lore-rag-plan.md`; what to improve next in retrieval, and what
+to skip, from a book review: `docs/rag-book-review.md`; the corpus-refresh workflow (what's
 sourced from where, the two-stage build, troubleshooting) is
 `docs/lore-corpus-sources.md` — read that before touching the ingest layer.
 `lib/game/domain/lore/` + `lib/game/data/lore/` hold the feature; `lib/core/llm/`
@@ -449,7 +452,10 @@ chunks doesn't need one. When nothing in a question resolves, a passage is
 the whole answer, so it must name what was asked: `passageAnswers`
 (`passage_relevance.dart`) keeps it only when half its title's words (and two
 of them, for a title of two or more) are in
-the question. Similarity alone once answered "what are my blueprints?" with the
+the question; a title's bracketed alias ("(SaoXy'an)") is no part of its name, an
+apostrophe joins ("Xi'an" is one word), and `passageShortName` also lets a title of
+three words or more answer to its last word said alone ("Who is the Imperator?")
+when no other article found has it and the similarity is 0.5 or more. Similarity alone once answered "what are my blueprints?" with the
 Code Blue Apparel article ("blueprints" tokenizes as "blue" + "print"), and no
 score separates real hits from lookalikes (measured 2026-09-27: named 0.63-0.74,
 lookalikes up to 0.50, described-not-named 0.43-0.56 and often the wrong
@@ -640,6 +646,22 @@ timed stages as a flow with TOTAL, the draft before a polish, the
 `usedFacts` lines the groundedness check verified, and the sources), straight
 off the `LoreReply` already returned.
 
+**Retrieval is scored apart from the wording, and misses are kept** (1.125.0;
+plan: `docs/rag-book-review.md`). A corpus case may carry `retrieves` (names the
+lookup must find among `LoreContext.candidates`): `lore_question_corpus_test.dart`
+parses, resolves and retrieves it and scores `RetrievalReport`
+(`retrieval_metrics.dart`: recall@k, precision@k, MRR), failing on an incomplete
+non-gap case, whatever the reply says. Prose passages need the ONNX embedder, which
+plain `flutter test` has not got, so `tool/lore/passage_eval.dart` scores them
+(baseline and known misses: `docs/rag-book-review.md`). **"Keep a log of
+questions"** (Lore card, `loreTurnLogEnabledProvider`, **default off**) appends each
+lore turn (question, answer, outcome, "Understood as", facts, sources, time; never the
+profile) to `<app-support>/lore/turns.jsonl` (`FileLoreTurnLog`, newest 2,000, a
+rating is its own line); with it on, each answer has a "Not right" link
+(`ratedTurnsProvider`). `dart run tool/lore/turn_report.dart [--promote]` rolls up
+the not-found and not-right turns, the ones asked twice, and writes `gap: true`
+cases into the corpus. Nothing leaves the machine.
+
 **Conversation context: answer broadly, then narrow.** A place answer with
 more places than it names (mine sites > `kMaxPlacesNamed`, terminals >
 `kMaxTerminalsNamed`) gives an overview ("Iron is mined by ship in Pyro,
@@ -680,7 +702,9 @@ with that subject (`QuestionParser.parse(carriedSubject:)`, frame marked
 best system then?" after an aluminium answer ranks aluminium by system; "what's
 the fastest ship then?" doesn't carry anything ("ship" scopes it). A pronoun
 standing in for the subject ("it", "its", "them") carries it whatever else is
-said, and a place named alongside becomes the reference. **"Only in X?"**
+said, as does a place pointing back ("what do we have *there*?", "what does *this
+planet* have?"; `_placePointer`: not "is there", "are there", "out there"), and a
+place named alongside becomes the reference. **"Only in X?"**
 (`QuestionFrame.onlyIn`) is a yes/no: "No, Tungsten is also mined by ship at
 L-Point Field (Type F) in Stanton (~29%). In Pyro: …" or "Yes, … only … in
 Pyro: …". **The conversation remembers what it named and asked**
@@ -1256,7 +1280,7 @@ aligning or travelling; a name the file lacks says nothing. **Quantum trips** (1
 contract time (plan 9.7, off by default) have no switch yet: the
 watch doesn't raise them. Wording the patterns miss is matched by meaning
 (`LiveTopicMatcher`, the intent embedding model; only questions naming the
-pilot, their ship or "here" and no ship or place; cut-offs and a held-out set:
+pilot, their ship or "here" and no ship or place, "I mean"/"I think" not counting as the pilot; cut-offs and a held-out set:
 `tool/bench/live_match_bench.dart`, 10 of 13 heard, 1 of 10 wrongly taken,
 2026-12-20). The ship last been in (`lastShipProvider`, memory only)
 answers for it from outside, with its age, and shows dimmed on Live; and `liveLinkProvider` (watched by the main panel) keeps

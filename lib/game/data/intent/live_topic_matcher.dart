@@ -42,7 +42,15 @@ class LiveTopicMatcher {
       !RegExp(r'\b(?:where (?:can|do|should)|how (?:do|can|should) (?:i|we)|should (?:i|we)|buy|sell)\b',
               caseSensitive: false)
           .hasMatch(text) &&
-      RegExp(r"\b(?:i|i'm|im|me|my|we|our|us|here|outside|the ship)\b", caseSensitive: false).hasMatch(text);
+      RegExp(r"\b(?:i|i'm|im|me|my|we|our|us|here|outside|the ship)\b", caseSensitive: false)
+          .hasMatch(text.replaceAll(_discourseMarker, ' '));
+
+  /// "I mean", "I think": the speaker talking about the sentence, not the
+  /// pilot it is about. Found live: "I mean, what does this planet have?" was
+  /// taken for a question about the pilot, matched "which planet am I on" and
+  /// was answered "Star Citizen isn't running."
+  static final _discourseMarker =
+      RegExp(r'\bi (?:mean|meant|think|guess|suppose|wonder|bet)\b', caseSensitive: false);
 
   Future<LiveScore> score(String text) async {
     final query = await _embedder.embed(text.toLowerCase());

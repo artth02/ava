@@ -4,6 +4,7 @@ import 'package:ava/game/domain/lore/lore_reply.dart';
 import 'package:ava/l10n/app_localizations.dart';
 import 'package:ava/presentation/widgets/arrival.dart';
 import 'package:ava/presentation/providers/chat_providers.dart';
+import 'package:ava/presentation/providers/lore_providers.dart' show LoreTurnLogEnabled, loreTurnLogEnabledProvider;
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
 import 'package:ava/presentation/screens/tactical/chat_view.dart';
 import 'package:ava/presentation/screens/tactical/command_lane.dart';
@@ -22,7 +23,10 @@ class _Chat extends ChatLog {
 }
 
 Widget _host(List<ChatMessage> chat, Widget body) => ProviderScope(
-      overrides: [chatLogProvider.overrideWith(() => _Chat(chat))],
+      overrides: [
+        chatLogProvider.overrideWith(() => _Chat(chat)),
+        loreTurnLogEnabledProvider.overrideWith(_LogOff.new),
+      ],
       child: MaterialApp(
         theme: AvaTheme.build(),
         localizationsDelegates: AppL10n.localizationsDelegates,
@@ -154,4 +158,10 @@ void main() {
     expect(tester.getCenter(find.text('where can I find Aron?')).dx,
         greaterThan(tester.getCenter(find.text('You can buy it at Megumi Refueling.')).dx));
   });
+}
+
+/// The "Keep a log of questions" switch, off: an answer shows no "Not right".
+class _LogOff extends LoreTurnLogEnabled {
+  @override
+  bool build() => false;
 }

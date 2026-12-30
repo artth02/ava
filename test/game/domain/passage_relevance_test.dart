@@ -27,6 +27,37 @@ void main() {
     expect(answers('Messer Era War Crimes Trials', 'Tell me about the Messer Era'), isFalse);
   });
 
+  test("a title's alias in brackets is not part of its name", () {
+    expect(answers("Xi'an Empire (SaoXy'an)", "What is the Xi'an Empire?"), isTrue);
+    // The alias alone, when it is all the title has.
+    expect(answers('(Kilian IX)', 'What is Kilian?'), isTrue);
+    expect(answers("Xi'an Empire (SaoXy'an)", 'who polices the empire?'), isFalse);
+  });
+
+  group('a long title is also known by its last word', () {
+    bool short(String title, String question,
+            [List<String> others = const [], double score = 0.6]) =>
+        passageShortName(title: title, question: question, others: others, score: score);
+
+    test('when that word is said and no other article has it', () {
+      expect(short('United Empire of Earth Imperator', 'Who is the Imperator?'), isTrue);
+      expect(short('United Empire of Earth Imperator', 'Who is the Imperator?', ['Imperator Day']),
+          isFalse);
+    });
+
+    test('only when the passage is similar enough', () {
+      // Found on the real corpus: "What are the trials?" scored 0.42.
+      expect(short('Messer Era War Crimes Trials', 'What are the trials?', const [], 0.42), isFalse);
+      expect(short('Messer Era War Crimes Trials', 'What are the trials?', const [], 0.5), isTrue);
+    });
+
+    test('never for a short title, or a word the question lacks', () {
+      expect(short("Xi'an Empire (SaoXy'an)", 'who polices the empire?'), isFalse);
+      expect(short('UEE Army', 'What is the army?'), isFalse);
+      expect(short('United Empire of Earth Imperator', 'Who is the Emperor?'), isFalse);
+    });
+  });
+
   test('a title of only short or filler words answers nothing', () {
     expect(answers('Of the', 'of the'), isFalse);
     expect(answers('', 'anything'), isFalse);

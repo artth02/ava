@@ -1218,10 +1218,17 @@ class DriftLoreRepository implements LoreRepository {
     // about what was asked, not merely close to it ("what are my
     // blueprints?" once got the Code Blue Apparel article).
     final standsAlone = candidates.isEmpty && frame.kind != QuestionKind.identifyShip;
+    final titles = [for (final c in chunks) c.title];
+    bool named(String title, double score) =>
+        passageAnswers(title: title, question: frame.rawText) ||
+        passageShortName(
+            title: title,
+            question: frame.rawText,
+            others: titles.where((t) => t != title),
+            score: score);
     return [
       for (final h in hits)
-        if (byId[h.id] case final chunk?
-            when !standsAlone || passageAnswers(title: chunk.title, question: frame.rawText))
+        if (byId[h.id] case final chunk? when !standsAlone || named(chunk.title, h.score))
           LorePassage(
             chunkId: chunk.id,
             title: chunk.title,

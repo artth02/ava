@@ -9,6 +9,8 @@ import 'package:ava/game/domain/profile/pilot_profile.dart';
 import 'package:ava/presentation/widgets/arrival.dart';
 import 'package:ava/presentation/providers/chat_providers.dart';
 import 'package:ava/presentation/providers/game_data_providers.dart';
+import 'package:ava/presentation/providers/lore_providers.dart' show LoreTurnLogEnabled, loreTurnLogEnabledProvider, loreTurnLogProvider;
+import 'package:ava/game/domain/lore/lore_turn_log.dart';
 import 'package:ava/presentation/providers/profile_providers.dart';
 import 'package:ava/presentation/screens/tactical/chat_bubbles.dart';
 import 'package:ava/presentation/screens/tactical/chat_view.dart';
@@ -32,6 +34,7 @@ Widget _host(List<ChatMessage> chat) => ProviderScope(
       overrides: [
         chatLogProvider.overrideWith(() => _Chat(chat)),
         gameDataAvailabilityProvider.overrideWithValue(const LoreOff()),
+        loreTurnLogEnabledProvider.overrideWith(_LogOff.new),
       ],
       child: MaterialApp(
         theme: AvaTheme.build(),
@@ -42,6 +45,7 @@ Widget _host(List<ChatMessage> chat) => ProviderScope(
     );
 
 Widget _bubble(ChatMessage m) => ProviderScope(
+      overrides: [loreTurnLogEnabledProvider.overrideWith(_LogOff.new)],
       child: MaterialApp(
         theme: AvaTheme.build(),
         localizationsDelegates: AppL10n.localizationsDelegates,
@@ -133,6 +137,37 @@ void main() {
     expect(ava.left, lessThan(view.center.dx));
     expect(pilot.right, greaterThan(ava.right));
     expect(ava.top, greaterThan(pilot.bottom));
+  });
+
+  testWidgets('with the question log on, an answer can be marked "Not right" once, and it is kept',
+      (tester) async {
+    final log = MemoryLoreTurnLog();
+    final answer = AvaAnswer(question: 'where is zorg?', reply: _reply("I don't have that."));
+    await log.record(LoreTurnRecord.of(answer.question, answer.reply, at: answer.at));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        loreTurnLogEnabledProvider.overrideWith(_LogOn.new),
+        loreTurnLogProvider.overrideWith((ref) async => log),
+      ],
+      child: MaterialApp(
+        theme: AvaTheme.build(),
+        localizationsDelegates: AppL10n.localizationsDelegates,
+        supportedLocales: AppL10n.supportedLocales,
+        home: Scaffold(body: ChatBubble(message: answer)),
+      ),
+    ));
+
+    await tester.tap(find.text('NOT RIGHT'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('NOT RIGHT'), findsNothing);
+    expect(find.text('NOTED'), findsOneWidget);
+    expect((await log.read()).single.verdict, TurnVerdict.notRight);
+  });
+
+  testWidgets('with the question log off, an answer has no "Not right"', (tester) async {
+    await tester.pumpWidget(_bubble(AvaAnswer(question: 'q?', reply: _reply('Fine.'))));
+    expect(find.text('NOT RIGHT'), findsNothing);
   });
 
   testWidgets("an answer's DETAILS opens how it was answered in the DETAILS modal",
@@ -423,4 +458,15 @@ void main() {
       expect(find.byType(Tooltip), findsNothing);
     });
   });
+}
+
+/// The "Keep a log of questions" switch, off: an answer shows no "Not right".
+class _LogOff extends LoreTurnLogEnabled {
+  @override
+  bool build() => false;
+}
+
+class _LogOn extends LoreTurnLogEnabled {
+  @override
+  bool build() => true;
 }

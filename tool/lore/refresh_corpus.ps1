@@ -47,7 +47,10 @@ the question corpus against both halves, shrink limits, the loadout simulator
 and ids for the game half, price checks for the online one, compared with the
 last build that passed. It writes <Out>/report.md and stops (exit 1) on
 anything that means a source changed shape; only a build that passed is
-combined or installed.
+combined or installed. A game build also runs the prose-search gate
+(tool/lore/passage_eval.dart, through the embedding model): floors for recall
+and MRR and no passage for a lookalike question, from
+test/fixtures/passage_corpus.json -> <Out>/passage-eval.txt/.json.
 
 tool/release.sh windows bundles the two halves when they're there.
 #>
@@ -141,6 +144,32 @@ if ($SkipChecks) {
   if ($LASTEXITCODE -ne 0) {
     throw "the quality gate stopped this build: see $(Join-Path $Out 'report.md')"
   }
+}
+
+# The prose search, on this build and the real embedder: the quality gate's
+# question corpus runs without one, so a bad embedding build or a search that
+# lost articles is only seen here (tool/lore/passage_eval.dart; floors in
+# test/fixtures/passage_corpus.json). `flutter run` answers for the launch, so
+# the result is read from the file the tool writes.
+if (-not $SkipChecks -and $Part -ne 'online') {
+  if ($ModelRoot -eq '' -or -not (Test-Path (Join-Path $ModelRoot 'embedding'))) {
+    throw "No embedding model under $ModelRoot\embedding: the passage gate needs it (or pass -SkipChecks)"
+  }
+  Write-Host '==> passage search gate...' -ForegroundColor Cyan
+  $passageResult = Join-Path $outAbs 'passage-eval.json'
+  Remove-Item $passageResult -ErrorAction SilentlyContinue
+  & flutter run -d windows --profile -t tool/lore/passage_eval.dart `
+    "--dart-define=AVA_CORPUS_OUT=$outAbs" `
+    "--dart-define=AVA_MODEL_ROOT=$ModelRoot" `
+    "--dart-define=AVA_CHANNEL=$Channel"
+  if (-not (Test-Path $passageResult)) {
+    throw "the passage gate wrote no result: see $(Join-Path $outAbs 'passage-eval.txt')"
+  }
+  $passage = Get-Content $passageResult -Raw | ConvertFrom-Json
+  if (-not $passage.passed) {
+    throw "the passage gate stopped this build ($($passage.failures -join '; ')): see $(Join-Path $outAbs 'passage-eval.txt')"
+  }
+  Write-Host ("    recall {0:N3}, MRR {1:N3}" -f $passage.summary.recall, $passage.summary.mrr) -ForegroundColor Green
 }
 
 # The single file is the LIVE one: what A.V.A before 1.105 downloads.

@@ -142,6 +142,12 @@ class AppL10nEn extends AppL10n {
   String get chatUndone => 'Undone';
 
   @override
+  String get chatNotRight => 'Not right';
+
+  @override
+  String get chatNotRightNoted => 'Noted';
+
+  @override
   String get replyStop => 'Stop reading';
 
   @override
@@ -1144,6 +1150,13 @@ class AppL10nEn extends AppL10n {
   @override
   String get loreDataOutdatedHint =>
       'It can\'t be used. Press Check now to get a matching one.';
+
+  @override
+  String get loreTurnLogTitle => 'Keep a log of questions';
+
+  @override
+  String get loreTurnLogSubtitle =>
+      'Saves each question and answer in a file on this computer, so wrong answers can be found and fixed. Replies get a \"Not right\" link. Nothing is sent.';
 
   @override
   String get loreAutoUpdateTitle => 'Keep game data up to date';

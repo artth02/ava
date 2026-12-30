@@ -52,6 +52,7 @@ import '../../game/domain/command_reply.dart';
 import '../../game/domain/intent_catalog.dart';
 import '../../game/domain/lore/lore_entities.dart';
 import '../../game/domain/lore/lore_reply.dart';
+import '../../game/domain/lore/lore_turn_log.dart';
 import '../../game/domain/lore/lore_session.dart';
 import '../../game/domain/lore/question_parser.dart';
 import '../../game/domain/lore/utterance_router.dart';
@@ -1203,6 +1204,18 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
     final answer = AvaAnswer(question: question, reply: reply);
     _chat(answer);
     _sayAnswer(answer);
+    if (ref.read(loreTurnLogEnabledProvider)) unawaited(_keepTurn(console, answer));
+  }
+
+  /// One line in the turn log (never the reason a turn fails: a log that
+  /// cannot be written is a warning in the console, not an error for the pilot).
+  Future<void> _keepTurn(ConsoleLog console, AvaAnswer answer) async {
+    try {
+      final log = await ref.read(loreTurnLogProvider.future);
+      await log.record(LoreTurnRecord.of(answer.question, answer.reply, at: answer.at));
+    } on Object catch (e) {
+      console.warning('Could not keep this turn in the log: $e');
+    }
   }
 
   /// A short plain answer from the game's data, with the persona's frame

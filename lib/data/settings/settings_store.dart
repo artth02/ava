@@ -72,6 +72,7 @@ class SettingsStore {
   static const _kLoreModel = 'lore.model';
   static const _kReplyLanguage = 'lore.replyLanguage';
   static const _kCorpusAutoUpdate = 'corpus.autoUpdate';
+  static const _kLoreTurnLog = 'lore.turnLog';
   static const _kShowPictures = 'hangar.showPictures';
   static const _kPersonaEnabled = 'persona.enabled';
   static const _kPersonaId = 'persona.id';
@@ -309,6 +310,12 @@ class SettingsStore {
   bool get corpusAutoUpdate => _prefs.getBool(_kCorpusAutoUpdate) ?? true;
 
   Future<void> setCorpusAutoUpdate(bool on) => _prefs.setBool(_kCorpusAutoUpdate, on);
+
+  /// Keep the questions asked and the answers given in a file on this
+  /// machine, to find what A.V.A gets wrong. Off until the pilot turns it on.
+  bool get loreTurnLog => _prefs.getBool(_kLoreTurnLog) ?? false;
+
+  Future<void> setLoreTurnLog(bool on) => _prefs.setBool(_kLoreTurnLog, on);
 
   /// Which `LoreModel` tier the LLM answer path loads: `fast` (default) or
   /// `quality`. Read through `LoreModel.fromId`.
