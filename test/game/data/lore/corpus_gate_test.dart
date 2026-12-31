@@ -72,6 +72,10 @@ void main() {
       ]);
     });
 
+    test('numbers a patch changed are read out for the report', () {
+      expect(movedNumbers('[MOVED] Gladius DPS?: was "1"\r\n[ASKED] 2 questions'), ['Gladius DPS?: was "1"']);
+    });
+
     test('nothing to compare with, or a run that never finished, stops the build', () {
       const all = [('the question corpus fails against these halves', true)];
       expect(judged(run(['a'])), all);
@@ -101,6 +105,9 @@ void main() {
       const before = {'shield.size': (filled: 67, rows: 67), 'ship.career': (filled: 200, rows: 300)};
       expect(fillFindings(before, {'shield.size': (filled: 60, rows: 60), 'ship.career': (filled: 210, rows: 330)}), isEmpty,
           reason: 'a patch adds and removes things');
+      expect(
+          fillFindings({'component.dps': (filled: 178, rows: 546)}, {'component.dps': (filled: 182, rows: 669)}), isEmpty,
+          reason: 'new rows of a sort that never has it took nothing away');
       final gone = fillFindings(before, {'shield.size': (filled: 0, rows: 70), 'ship.career': (filled: 200, rows: 300)});
       expect(gone.single.stops, isTrue);
       expect(gone.single.message, contains('shield.size: 0 of 70 have it, was 67 of 67'));

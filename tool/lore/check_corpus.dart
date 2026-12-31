@@ -112,6 +112,7 @@ Future<void> main(List<String> args) async {
       game: files[UniversePart.game]!.database, online: files[UniversePart.online]!.database);
   File('$dir/questions.txt').writeAsStringSync(asked.output);
   final questionsPassed = asked.passed;
+  final moved = movedNumbers(asked.output);
   final goodOnline = good[UniversePart.online]!.database;
   String? askedBefore;
   if (!questionsPassed && !checked.contains(UniversePart.game) && File(goodOnline).existsSync()) {
@@ -124,7 +125,9 @@ Future<void> main(List<String> args) async {
   final findings = <GateFinding>[
     for (final part in checked) ...shrinkFindings(last[part]?.counts ?? const {}, builds[part]!.counts, accepted: accepted),
   ];
-  final notes = <String>[];
+  final notes = <String>[
+    if (moved.isNotEmpty) 'numbers in answers that changed since the questions were written: ${moved.join('; ')}',
+  ];
   Map<String, SimStat>? sim;
   Map<String, SimStat>? lastSim;
   final idsPath = '$dir/last-good/ids-$channel.json';

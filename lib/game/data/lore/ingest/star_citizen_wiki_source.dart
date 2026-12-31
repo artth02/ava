@@ -1061,6 +1061,37 @@ AttributeDraft? parseBlueprintQuality(Map<String, dynamic> json,
   return (joined: joined, standAlone: draft.blueprints.length - joined);
 }
 
+/// What the game fills in when it offers a mission, left raw in the data:
+/// "[Location]", "[TargetName|Last]", "~mission(Contractor|…)".
+final _missionBlank = RegExp(r'\[([A-Z][A-Za-z]*(?:\|[A-Za-z]+)*)\]|~mission\(([^)]*)\)');
+
+/// [title] with its blanks said in words: "Guard a location From Rivals". A
+/// bracket that is no known blank stays; a title that is one blank and
+/// nothing else has no name to say.
+String? _missionTitle(String? title) {
+  if (title == null) return null;
+  final trimmed = title.trim();
+  if (_missionBlank.matchAsPrefix(trimmed)?.end == trimmed.length) return 'Untitled contract';
+  final said = trimmed.replaceAllMapped(_missionBlank, (m) {
+    final blank = m.group(1) ?? m.group(2)!;
+    if (blank.contains('Location')) return 'a location';
+    if (blank.contains('Target')) return 'a target';
+    if (blank.contains('Ship')) return 'a ship';
+    return m.group(0)!;
+  });
+  return said[0].toUpperCase() + said.substring(1);
+}
+
+/// Who gives it, or null when the data holds a blank instead of a name: one
+/// once made every question about missions a question about that giver.
+String? _missionGiver(Object? raw, RowFields f) {
+  if (raw is String && _missionBlank.hasMatch(raw)) {
+    f.unreadable('mission_giver', raw);
+    return null;
+  }
+  return f.text('mission_giver', raw);
+}
+
 /// One `GET /api/missions/{uuid}` detail → the mission and a drop row for
 /// every blueprint in each of its reward pools (`blueprints[]`: one
 /// `drop_chance` per pool). A blueprint is named by its own uuid, the tail
@@ -1071,8 +1102,8 @@ AttributeDraft? parseBlueprintQuality(Map<String, dynamic> json,
   final f = (fields ?? FieldLog()).row('mission', id);
   final mission = MissionDraft(
     id: id,
-    title: f.text('title', json['title']) ?? id,
-    giver: f.text('mission_giver', json['mission_giver']),
+    title: _missionTitle(f.text('title', json['title'])) ?? id,
+    giver: _missionGiver(json['mission_giver'], f),
     illegal: f.flag('illegal', json['illegal']) ?? false,
   );
   final drops = <BlueprintDropDraft>[];

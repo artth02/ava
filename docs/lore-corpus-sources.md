@@ -427,10 +427,10 @@ and stops (exit 1, nothing installed) when a source looks broken:
 | Check | Stops when |
 |---|---|
 | Integrity | stage 1 already refuses a dangling reference |
-| Question corpus against both halves together | game half: any case fails (`questions.txt`). Online half alone: a case fails that passes with the last good online half (`questions-before.txt`); what fails with both is named, not stopped on, since the code's questions can run ahead of the published game data |
+| Question corpus against both halves together | game half: any case fails (`questions.txt`). Online half alone: a case fails that passes with the last good online half (`questions-before.txt`); what fails with both is named, not stopped on, since the code's questions can run ahead of the published game data. A number in an answer may be any number on real data (the fixture holds the exact ones); each that moved is named in the report |
 | Shrink limits (`kShrinkLimits`) | ships, items, commodities or places drop more than 5%; blueprints or missions 10%; shop prices 15%; any table empty |
 | Unreadable values (`kMaxUnreadable`) | over 1% of a field's values, and at least 5, came in a type the importer can't read. Fewer are named in the report, nothing more |
-| Fields gone (`kMaxFieldLoss`, game half) | a tenth fewer of a kind's rows have a field than in the last good build ("shield.size: 0 of 70 have it, was 67 of 67") |
+| Fields gone (`kMaxFieldLoss`, game half) | a tenth fewer of a kind's rows have a field than in the last good build, both as a count and as a share: new rows of a sort that never has it take nothing away ("shield.size: 0 of 70 have it, was 67 of 67") |
 | Loadout simulator (`sim_check.dart --json`, `sim.json`) | a stat matches a share of ships more than 2 points smaller |
 | Ids (game half) | an id now has another game uuid *and* another name: the pilot's profile keeps these ids |
 | Prices (online half) | one at or below zero; under 80% of UEX's item rows matched; more than 5% of prices moved over 10x |
@@ -451,6 +451,11 @@ or a silent `is` check: the first stops the build, the second loses data without
 a word. Ids are the exception (`_id`): the pilot's saved hangar holds them, so a
 row with a missing or wrong one stops the build. `field_log_test.dart` puts a
 wrong type in every field of a real row of each kind.
+
+**Blanks the game fills in later** ("[Location]", "[TargetName|Last]") are said in
+words in a mission's title ("Guard a location From Rivals"; a title that is only a
+blank is "Untitled contract"). One that stands for the giver ("~mission(Contractor|…)")
+is no giver, and counted.
 
 **A list that comes back short is read again** (`_fetchAllPages`). The wiki
 leaves rows of one name untied, so across two pages one can come twice while

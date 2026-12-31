@@ -630,6 +630,21 @@ void main() {
       expect(killshot.poolId, '67a07f1a-ca8c-400d-984a-6088ecd3b482');
     });
 
+    test('what the game fills in later is said in words, and is never a giver', () {
+      final log = FieldLog();
+      MissionDraft mission(String title, [String? giver]) =>
+          parseMissionDrops({'uuid': 'm', 'title': title, 'mission_giver': giver}, fields: log).mission;
+      expect(mission('Guard [Location] From Rivals').title, 'Guard a location From Rivals');
+      expect(mission('[TargetName|Last] needs stomping').title, 'A target needs stomping');
+      expect(mission('REFUEL REQUEST: [Ship]').title, 'REFUEL REQUEST: a ship');
+      expect(mission('[Contractor|RecoverItemTitle]').title, 'Untitled contract');
+      expect(mission('[EVENT] Jumptown').title, '[EVENT] Jumptown', reason: 'not every bracket is a blank');
+      expect(mission('A Challenging Contract', 'Vaughn').giver, 'Vaughn');
+      expect(log.unreadable, isEmpty);
+      expect(mission('Salvage', '~mission(Contractor|SalvageContractorFrom)').giver, isNull);
+      expect(log.unreadable.keys, ['mission.mission_giver']);
+    });
+
     test('a blueprint points at the item it makes, by class name, any case', () {
       final draft = CorpusDraft(
         items: const [

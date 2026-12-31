@@ -111,6 +111,9 @@ List<GateFinding> fillFindings(
   for (final MapEntry(key: field, value: was) in before.entries) {
     if (was.filled < kMinFilled) continue;
     final now = after[field] ?? (filled: 0, rows: 0);
+    // As many have it as before: the patch added rows of a sort that never
+    // does (5.0.0's 123 components without a gun's or a part's stats).
+    if (now.filled >= was.filled * (1 - kMaxFieldLoss)) continue;
     final had = was.filled / was.rows;
     final has = now.rows == 0 ? 0.0 : now.filled / now.rows;
     if (has >= had * (1 - kMaxFieldLoss)) continue;
@@ -251,6 +254,13 @@ List<GateFinding> questionFindings(String now, {String? before}) {
       GateFinding('questions', 'failed with the last good online half too: ${known.join('; ')}', stops: false),
   ];
 }
+
+/// The numbers a patch changed under the question corpus' answers, from its
+/// output: "What's the Gladius DPS?: was 1,944.5, now …".
+List<String> movedNumbers(String output) => [
+      for (final l in const LineSplitter().convert(output))
+        if (l.startsWith('[MOVED] ')) l.substring('[MOVED] '.length).trim(),
+    ];
 
 String _pct(double share) => '${(share * 100).toStringAsFixed(share * 100 < 10 ? 1 : 0)}%';
 
