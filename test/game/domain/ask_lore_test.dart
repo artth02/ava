@@ -148,6 +148,23 @@ void main() {
       final reply = await lore().ask("What's the best system then?", languageTag: 'en-US');
       expect(reply.understood, isNot(contains('carried')));
     });
+
+    test('"there" and "this planet" carry the place just answered about, not the subject '
+        '(found live after an answer about Nyx I: "Can\'t find that one")', () async {
+      final ask = lore();
+      await ask.ask('where is iron located?', languageTag: 'en-US');
+      await ask.continueSession('I am on stanton close to crusader', languageTag: 'en-US');
+
+      for (final q in ['What do we have there?', 'I mean, what does this planet have?']) {
+        final reply = await ask.ask(q, languageTag: 'en-US');
+        expect(reply.understood, contains('carried: Crusader (from earlier)'), reason: q);
+      }
+    });
+
+    test('a place pointer with no place answered yet carries nothing', () async {
+      final reply = await lore().ask('What do we have there?', languageTag: 'en-US');
+      expect(reply.understood, isNot(contains('carried')));
+    });
   });
 }
 
