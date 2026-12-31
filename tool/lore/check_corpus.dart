@@ -12,7 +12,9 @@
 /// - **Integrity**: enforced by stage 1, which fails before writing anything.
 /// - **Question corpus** against both halves together (`flutter test
 ///   test/game/data/lore/lore_question_corpus_test.dart`, real-corpus case):
-///   any failure stops it. Output in `questions.txt`.
+///   any failure stops it. Output in `questions.txt`. An online half alone is
+///   only stopped by what it broke: when something fails, the same questions
+///   are asked with the last good online half (`questions-before.txt`).
 /// - **Shrink limits**: a table that lost too many rows since the last good
 ///   build (`kShrinkLimits`), or any empty table. `--accept-shrink` names
 ///   tables a patch really did shrink (or `game_ids`: the changed ids were
@@ -106,30 +108,26 @@ Future<void> main(List<String> args) async {
   }
 
   _log('question corpus against both halves...');
-  // The test takes a folder with one LIVE game half; another channel's gets
-  // that name in a folder of its own.
-  final questionsDir = Directory.systemTemp.createTempSync('ava_gate_');
-  final ProcessResult questions;
-  try {
-    File(files[UniversePart.game]!.database).copySync('${questionsDir.path}/${gameDbName(kDefaultChannel)}');
-    File(files[UniversePart.online]!.database).copySync('${questionsDir.path}/$kOnlineDbName');
-    questions = await _run(
-      'flutter',
-      ['test', 'test/game/data/lore/lore_question_corpus_test.dart', '--plain-name', 'real corpus', '--reporter', 'expanded'],
-      environment: {'AVA_LORE_DB': questionsDir.path},
-    );
-  } finally {
-    questionsDir.deleteSync(recursive: true);
+  final asked = await _askQuestions(
+      game: files[UniversePart.game]!.database, online: files[UniversePart.online]!.database);
+  File('$dir/questions.txt').writeAsStringSync(asked.output);
+  final questionsPassed = asked.passed;
+  final moved = movedNumbers(asked.output);
+  final goodOnline = good[UniversePart.online]!.database;
+  String? askedBefore;
+  if (!questionsPassed && !checked.contains(UniversePart.game) && File(goodOnline).existsSync()) {
+    _log('question corpus with the last good online half...');
+    final before = await _askQuestions(game: files[UniversePart.game]!.database, online: goodOnline);
+    askedBefore = before.output;
+    File('$dir/questions-before.txt').writeAsStringSync(askedBefore);
   }
-  File('$dir/questions.txt').writeAsStringSync('${questions.stdout}\n${questions.stderr}');
-  // Pinned reporter: on GitHub Actions `flutter test` defaults to its github
-  // reporter, which never prints "All tests passed" (it says "🎉 1 test passed.").
-  final questionsPassed = questions.exitCode == 0 && '${questions.stdout}'.contains('All tests passed');
 
   final findings = <GateFinding>[
     for (final part in checked) ...shrinkFindings(last[part]?.counts ?? const {}, builds[part]!.counts, accepted: accepted),
   ];
-  final notes = <String>[];
+  final notes = <String>[
+    if (moved.isNotEmpty) 'numbers in answers that changed since the questions were written: ${moved.join('; ')}',
+  ];
   Map<String, SimStat>? sim;
   Map<String, SimStat>? lastSim;
   final idsPath = '$dir/last-good/ids-$channel.json';
@@ -199,9 +197,7 @@ Future<void> main(List<String> args) async {
     return;
   }
 
-  if (!questionsPassed) {
-    findings.add(const GateFinding('questions', 'the question corpus fails against these halves', stops: true));
-  }
+  if (!questionsPassed) findings.addAll(questionFindings(asked.output, before: askedBefore));
 
   File('$dir/report.md').writeAsStringSync(renderReport(
     builds: builds.values.toList(),
@@ -233,6 +229,30 @@ Future<void> main(List<String> args) async {
     File(files[UniversePart.online]!.database).copySync(good[UniversePart.online]!.database);
   }
   _log('PASSED: $dir/report.md; this build is now the last good one');
+}
+
+/// The real-corpus question test against these two databases.
+Future<({bool passed, String output})> _askQuestions({required String game, required String online}) async {
+  // The test takes a folder with one LIVE game half; another channel's gets
+  // that name in a folder of its own.
+  final folder = Directory.systemTemp.createTempSync('ava_gate_');
+  try {
+    File(game).copySync('${folder.path}/${gameDbName(kDefaultChannel)}');
+    File(online).copySync('${folder.path}/$kOnlineDbName');
+    final run = await _run(
+      'flutter',
+      ['test', 'test/game/data/lore/lore_question_corpus_test.dart', '--plain-name', 'real corpus', '--reporter', 'expanded'],
+      environment: {'AVA_LORE_DB': folder.path},
+    );
+    // Pinned reporter: on GitHub Actions `flutter test` defaults to its github
+    // reporter, which never prints "All tests passed" (it says "🎉 1 test passed.").
+    return (
+      passed: run.exitCode == 0 && '${run.stdout}'.contains('All tests passed'),
+      output: '${run.stdout}\n${run.stderr}',
+    );
+  } finally {
+    folder.deleteSync(recursive: true);
+  }
 }
 
 CorpusBuildManifest? _readManifest(String path) {

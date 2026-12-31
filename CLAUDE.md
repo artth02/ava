@@ -1181,7 +1181,11 @@ exact name, never fuzzy.
 (`text`, `number`, `flag`, `maps`, `at`…), never a cast: a wrong type is left out,
 counted and named in `report.md`, and the gate stops only when a field broke
 widely (`unreadableFindings`: over 1%) or far fewer rows of a kind have it than in
-the last good build (`fillFindings`). Ids stay strict (`_id` throws).
+the last good build (`fillFindings`). Ids stay strict (`_id` throws). A list
+shorter than the total the wiki states is read again in pages of another size
+(`_fetchAllPages`): its pages can repeat one row and skip another. A price
+build is stopped only by a corpus question it newly broke (`questionFindings`),
+never by one the published game half can't answer yet.
 
 **One stat table.** Every numeric/text stat is an `EntityAttributes` row
 keyed by `Measure` (`lib/game/domain/lore/measure.dart`) — no JSON blobs;

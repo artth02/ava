@@ -75,13 +75,14 @@ void _out(String s) {
 
 Future<void> _run() async {
   var code = 0;
+  // Not in the repository, so a fresh checkout (CI) has none.
+  Directory('reports').createSync(recursive: true);
   try {
     code = await _eval();
   } catch (e, st) {
     _out('[passage_eval] FAILED: $e\n$st');
     code = 1;
   }
-  Directory('reports').createSync(recursive: true);
   File('reports/passage_eval.txt').writeAsStringSync(_transcript.toString());
   final out = _setting('AVA_CORPUS_OUT', _corpusOut);
   if (out.isNotEmpty) File('$out/passage-eval.txt').writeAsStringSync(_transcript.toString());

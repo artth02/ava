@@ -83,7 +83,7 @@ void main() {
     try {
       final db = await openUniverse(copyUniverse(real!, tmp));
       try {
-        await _runCorpus(db, corpus.cast<Map<String, dynamic>>(), verbose: true);
+        await _runCorpus(db, corpus.cast<Map<String, dynamic>>(), verbose: true, real: true);
       } finally {
         await db.close();
       }
@@ -205,11 +205,29 @@ PlaceGuide _places() =>
     PlaceGuide.fromJson(File('assets/game/data/sc_places.json').readAsStringSync());
 
 /// Returns the report: every question, what was understood and the answer.
+/// [expected] with its numbers open: the wording and units a patch can't
+/// change. A number that is part of a name or a size ("CF-337", "size 3")
+/// stays as it is.
+RegExp _anyNumbers(String expected) {
+  final number = RegExp(r'(?<![A-Za-z0-9]|[A-Za-z0-9]-|[Ss]ize )\d+(?:,\d{3})*(?:\.\d+)?(?!\w)');
+  final out = StringBuffer();
+  var from = 0;
+  for (final m in number.allMatches(expected)) {
+    out
+      ..write(RegExp.escape(expected.substring(from, m.start)))
+      ..write(r'\d+(?:,\d{3})*(?:\.\d+)?');
+    from = m.end;
+  }
+  out.write(RegExp.escape(expected.substring(from)));
+  return RegExp(out.toString());
+}
+
 Future<String> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
-    {required bool verbose}) async {
+    {required bool verbose, bool real = false}) async {
   final repo = DriftLoreRepository(db, places: _places());
   await repo.warmUp();
   final failures = <String>[];
+  final moved = <String>[];
   final report = StringBuffer();
 
   for (final c in cases) {
@@ -242,7 +260,7 @@ Future<String> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
       lines
         ..add('       understood: ${reply.understood}')
         ..add('       answer:     ${reply.answer}');
-      problems.addAll(_check(turn, reply.answer, reply.understood));
+      problems.addAll(_check(turn, reply.answer, reply.understood, moved: real ? (was) => moved.add('$say: was "$was", now "${reply.answer}"') : null));
     }
 
     final status = problems.isEmpty ? 'PASS' : (gap ? 'GAP ' : 'FAIL');
@@ -293,6 +311,15 @@ Future<String> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
     // ignore: avoid_print
     print('retrieval: $retrieval');
   }
+  // Read by the quality gate (`brokenQuestions`): everything that failed, and
+  // that nothing was left to ask.
+  final broken = [
+    ...failures,
+    for (final m in retrieval.misses) 'lookup: ${m.ask}',
+    for (final l in lost) 'phrase: $l',
+  ];
+  // ignore: avoid_print
+  print([for (final x in broken) '[BROKEN] $x', for (final m in moved) '[MOVED] ${m.replaceAll('\n', ' ')}', '[ASKED] ${cases.length} questions'].join('\n'));
   expect(scored, isNotEmpty, reason: 'no case says what it retrieves');
   expect([for (final m in retrieval.misses) '${m.ask}: found ${m.found}, needed ${m.relevant}'],
       isEmpty,
@@ -305,7 +332,11 @@ Future<String> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
 
 /// What [answer] got wrong against one corpus turn's expectations: `about`
 /// (optional on follow-up turns), `contains`, `notContains`, `order`.
-List<String> _check(Map<String, dynamic> turn, String answer, String? understood) {
+///
+/// Real data moves with every patch, so there a number may be any number
+/// ([moved] is told of each that isn't the one expected). The fixture's data
+/// never changes: its answers hold the exact ones.
+List<String> _check(Map<String, dynamic> turn, String answer, String? understood, {void Function(String was)? moved}) {
   final problems = <String>[];
   if (turn['about'] case final List<dynamic> about) {
     final wantAbout = about.cast<String>().toSet();
@@ -321,7 +352,12 @@ List<String> _check(Map<String, dynamic> turn, String answer, String? understood
     }
   }
   for (final s in ((turn['contains'] as List?) ?? const []).cast<String>()) {
-    if (!answer.contains(s)) problems.add('missing "$s"');
+    if (answer.contains(s)) continue;
+    if (moved != null && _anyNumbers(s).hasMatch(answer)) {
+      moved(s);
+    } else {
+      problems.add('missing "$s"');
+    }
   }
   for (final s in ((turn['notContains'] as List?) ?? const []).cast<String>()) {
     if (answer.contains(s)) problems.add('should not say "$s"');

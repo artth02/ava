@@ -58,7 +58,21 @@ void main() {
       _rock('MineableRock_AsteroidCommon_Iron', 'ore-iron', 4200),
     ], conflicts: conflicts);
     expect(m.containsKey(('iron', Measure.rarity)), isFalse);
-    expect(conflicts.single, contains('Common/Rare'));
+    expect(conflicts, contains(contains('Common/Rare')));
+  });
+
+  test('an ore whose rocks show two scanner numbers keeps the one most show, never an average', () {
+    final conflicts = <String>[];
+    final m = read([
+      _rock('MineableRock_SurfaceRare_Iron_v5', 'ore-iron', 1800),
+      _rock('MineableRock_AsteroidRare_Iron', 'ore-iron', 3600),
+      _rock('MineableRock_SurfaceRare_Iron', 'ore-iron', 3600),
+      _rock('MineableRock_GroundVehicle_Hadanite', 'hadanite', 4000),
+      _rock('MineableRock_FPS_Hadanite', 'hadanite', 3000),
+    ], conflicts: conflicts);
+    expect(m[('iron', Measure.scannerSignal)], MeasureValue.number(3600));
+    expect(m[('hadanite', Measure.scannerSignal)], MeasureValue.number(3000), reason: 'the lowest of a tie');
+    expect(conflicts, ['iron scanner signal: 1800/3600, kept 3600', 'hadanite scanner signal: 3000/4000, kept 3000']);
   });
 
   test('a value Strata has otherwise, or that the game files lack, is a line for the report', () {

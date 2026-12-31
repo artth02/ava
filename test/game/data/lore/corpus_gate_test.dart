@@ -50,6 +50,41 @@ void main() {
     });
   });
 
+  group('questions', () {
+    String run(List<String> broken, {bool finished = true}) => [
+          '00:01 +0: real corpus',
+          for (final q in broken) '[BROKEN] $q',
+          if (finished) '[ASKED] 98 questions',
+          '00:02 +0 -1: Some tests failed.',
+        ].join('\r\n');
+    List<(String, bool)> judged(String now, {String? before}) =>
+        [for (final f in questionFindings(now, before: before)) (f.message, f.stops)];
+
+    test('what already failed with the last good prices is named, not stopped on', () {
+      expect(judged(run(['How big is the Gladius?']), before: run(['How big is the Gladius?', 'Where is iron?'])),
+          [('failed with the last good online half too: How big is the Gladius?', false)]);
+    });
+
+    test('a question the new prices broke stops the build', () {
+      expect(judged(run(['How big is the Gladius?', 'Where can I buy it?']), before: run(['How big is the Gladius?'])), [
+        ('newly failing: Where can I buy it?', true),
+        ('failed with the last good online half too: How big is the Gladius?', false),
+      ]);
+    });
+
+    test('numbers a patch changed are read out for the report', () {
+      expect(movedNumbers('[MOVED] Gladius DPS?: was "1"\r\n[ASKED] 2 questions'), ['Gladius DPS?: was "1"']);
+    });
+
+    test('nothing to compare with, or a run that never finished, stops the build', () {
+      const all = [('the question corpus fails against these halves', true)];
+      expect(judged(run(['a'])), all);
+      expect(judged(run(['a']), before: run(['a'], finished: false)), all);
+      expect(judged(run(['a'], finished: false), before: run(['a'])), all);
+      expect(judged(run([]), before: run([])), all, reason: 'failed, but not over a question');
+    });
+  });
+
   group('fields', () {
     test('the odd unreadable value is named, not stopped on; over 1% of a field is a source that changed', () {
       final one = FieldCount(read: 9430, unreadable: 1, examples: ['ARMR_ANVL_Liberator = 5']);
@@ -70,6 +105,9 @@ void main() {
       const before = {'shield.size': (filled: 67, rows: 67), 'ship.career': (filled: 200, rows: 300)};
       expect(fillFindings(before, {'shield.size': (filled: 60, rows: 60), 'ship.career': (filled: 210, rows: 330)}), isEmpty,
           reason: 'a patch adds and removes things');
+      expect(
+          fillFindings({'component.dps': (filled: 178, rows: 546)}, {'component.dps': (filled: 182, rows: 669)}), isEmpty,
+          reason: 'new rows of a sort that never has it took nothing away');
       final gone = fillFindings(before, {'shield.size': (filled: 0, rows: 70), 'ship.career': (filled: 200, rows: 300)});
       expect(gone.single.stops, isTrue);
       expect(gone.single.message, contains('shield.size: 0 of 70 have it, was 67 of 67'));

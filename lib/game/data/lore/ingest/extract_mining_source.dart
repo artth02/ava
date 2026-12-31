@@ -39,7 +39,7 @@ List<AttributeDraft> extractMiningAttributes({
   void Function(String tag)? onConflict,
 }) {
   // Rock signatures and rarities by the ore they hold most of.
-  final signals = <String, Set<num>>{};
+  final signals = <String, Map<num, int>>{};
   final rarities = <String, Set<String>>{};
   for (final r in resources) {
     final signal = r['Signature'];
@@ -54,7 +54,7 @@ List<AttributeDraft> extractMiningAttributes({
     }
     final ore = _text(main?['ResourceTypeUUID']);
     if (ore == null) continue;
-    (signals[ore] ??= {}).add(signal);
+    (signals[ore] ??= {}).update(signal, (n) => n + 1, ifAbsent: () => 1);
     if (rock.group(1) case final tier?) (rarities[ore] ??= {}).add(tier);
   }
 
@@ -72,6 +72,14 @@ List<AttributeDraft> extractMiningAttributes({
       onSkip?.call('${c['Key']}');
       continue;
     }
+    // The number most of its rocks show, the lowest of a tie: never an
+    // average, which no scanner shows (5.0.0 adds a surface rock of half the
+    // signal to 14 ores).
+    final shown = signal?.entries.reduce((a, b) =>
+        b.value > a.value || (b.value == a.value && b.key < a.key) ? b : a).key;
+    if (signal != null && signal.length > 1) {
+      onConflict?.call('$id scanner signal: ${(signal.keys.toList()..sort()).join('/')}, kept $shown');
+    }
     // One rarity per ore, or none: never picked between.
     final tiers = rarities[uuid] ?? const <String>{};
     if (tiers.length > 1) onConflict?.call('$id rarity: ${(tiers.toList()..sort()).join('/')}, none kept');
@@ -79,9 +87,7 @@ List<AttributeDraft> extractMiningAttributes({
     for (final a in [
       ?AttributeDraft.number(EntityKind.commodity, id, Measure.miningInstability, instability),
       ?AttributeDraft.number(EntityKind.commodity, id, Measure.miningResistance, resistance),
-      if (signal != null)
-        ?AttributeDraft.number(EntityKind.commodity, id, Measure.scannerSignal,
-            signal.reduce((a, b) => a + b) / signal.length),
+      ?AttributeDraft.number(EntityKind.commodity, id, Measure.scannerSignal, shown),
       ?AttributeDraft.text(EntityKind.commodity, id, Measure.rarity,
           tier),
     ]) {

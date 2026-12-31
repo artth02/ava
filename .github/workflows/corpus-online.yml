@@ -78,6 +78,7 @@ jobs:
           path: |
             build/corpus/report.md
             build/corpus/questions.txt
+            build/corpus/questions-before.txt
             build/corpus/online.json
           if-no-files-found: ignore
 

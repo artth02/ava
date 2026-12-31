@@ -1061,6 +1061,37 @@ AttributeDraft? parseBlueprintQuality(Map<String, dynamic> json,
   return (joined: joined, standAlone: draft.blueprints.length - joined);
 }
 
+/// What the game fills in when it offers a mission, left raw in the data:
+/// "[Location]", "[TargetName|Last]", "~mission(Contractor|…)".
+final _missionBlank = RegExp(r'\[([A-Z][A-Za-z]*(?:\|[A-Za-z]+)*)\]|~mission\(([^)]*)\)');
+
+/// [title] with its blanks said in words: "Guard a location From Rivals". A
+/// bracket that is no known blank stays; a title that is one blank and
+/// nothing else has no name to say.
+String? _missionTitle(String? title) {
+  if (title == null) return null;
+  final trimmed = title.trim();
+  if (_missionBlank.matchAsPrefix(trimmed)?.end == trimmed.length) return 'Untitled contract';
+  final said = trimmed.replaceAllMapped(_missionBlank, (m) {
+    final blank = m.group(1) ?? m.group(2)!;
+    if (blank.contains('Location')) return 'a location';
+    if (blank.contains('Target')) return 'a target';
+    if (blank.contains('Ship')) return 'a ship';
+    return m.group(0)!;
+  });
+  return said[0].toUpperCase() + said.substring(1);
+}
+
+/// Who gives it, or null when the data holds a blank instead of a name: one
+/// once made every question about missions a question about that giver.
+String? _missionGiver(Object? raw, RowFields f) {
+  if (raw is String && _missionBlank.hasMatch(raw)) {
+    f.unreadable('mission_giver', raw);
+    return null;
+  }
+  return f.text('mission_giver', raw);
+}
+
 /// One `GET /api/missions/{uuid}` detail → the mission and a drop row for
 /// every blueprint in each of its reward pools (`blueprints[]`: one
 /// `drop_chance` per pool). A blueprint is named by its own uuid, the tail
@@ -1071,8 +1102,8 @@ AttributeDraft? parseBlueprintQuality(Map<String, dynamic> json,
   final f = (fields ?? FieldLog()).row('mission', id);
   final mission = MissionDraft(
     id: id,
-    title: f.text('title', json['title']) ?? id,
-    giver: f.text('mission_giver', json['mission_giver']),
+    title: _missionTitle(f.text('title', json['title'])) ?? id,
+    giver: _missionGiver(json['mission_giver'], f),
     illegal: f.flag('illegal', json['illegal']) ?? false,
   );
   final drops = <BlueprintDropDraft>[];
@@ -1133,6 +1164,7 @@ class StarCitizenWikiClient {
     this.cacheDir,
     this.onBusy,
     this.gameVersion,
+    this.fields,
   })  : _client = client ?? http.Client(),
         _base = base ?? Uri.parse(kScWikiApiBase);
 
@@ -1159,6 +1191,9 @@ class StarCitizenWikiClient {
   /// The game version every versioned page is asked for ("4.10.3-LIVE.13165946");
   /// null takes whatever the API serves by default that minute.
   final String? gameVersion;
+
+  /// Told of every list that stayed short of the total the API states.
+  final FieldLog? fields;
 
   /// Pages that aren't tied to a game version (lore and RSI's star map).
   static const _kUnversioned = {'starsystems', 'galactapedia', 'game-versions'};
@@ -1229,30 +1264,50 @@ class StarCitizenWikiClient {
     return (await _getJson(uri))['data'] as Map<String, dynamic>;
   }
 
+  /// The page sizes a list is read with, one after the other while it is
+  /// short: another size cuts the pages elsewhere.
+  static const _kPageSizes = [200, 170, 130];
+
+  /// Every row of a list, each once.
+  ///
+  /// The API leaves rows that share a name untied, so across two pages one can
+  /// come twice while another never comes (a mission of 5.0.0, which stopped
+  /// the build), and it answers 200 to a `sort` it doesn't know. So the rows
+  /// are counted against the total it states, and a short list is read again
+  /// in pages of another size until it is whole. What still never came is
+  /// told to [fields], for the quality gate.
   Future<List<Map<String, dynamic>>> _fetchAllPages(
     String path, {
     Map<String, String> query = const {},
   }) async {
-    final results = <Map<String, dynamic>>[];
-    var page = 1;
-    while (true) {
-      final uri = _base.replace(
-        path: '${_base.path}/$path',
-        queryParameters: {
-          ..._pinned(path, query),
-          'page[size]': '200',
-          'page[number]': '$page',
-        },
-      );
-      final body = await _getJson(uri);
-      final data = (body['data'] as List).cast<Map<String, dynamic>>();
-      results.addAll(data);
-      final lastPage = (body['meta'] as Map?)?['last_page'];
-      final last = lastPage is num ? lastPage.toInt() : page;
-      if (page >= last || data.isEmpty) break;
-      page++;
+    final rows = <Object, Map<String, dynamic>>{};
+    int? total;
+    for (final size in _kPageSizes) {
+      for (var page = 1, last = 1; page <= last; page++) {
+        final body = await _getJson(_base.replace(
+          path: '${_base.path}/$path',
+          queryParameters: {
+            ..._pinned(path, query),
+            'page[size]': '$size',
+            'page[number]': '$page',
+          },
+        ));
+        final data = (body['data'] as List).cast<Map<String, dynamic>>();
+        for (final row in data) {
+          // A row without an id is its own key: nothing says it is a repeat.
+          rows.putIfAbsent(row['uuid'] ?? row['id'] ?? row['code'] ?? row, () => row);
+        }
+        if (data.isEmpty) break;
+        final meta = body['meta'];
+        if (meta is Map) {
+          if (meta['last_page'] case final num n) last = n.toInt();
+          if (meta['total'] case final num n) total = n.toInt();
+        }
+      }
+      if (total == null || rows.length >= total) break;
     }
-    return results;
+    if (total != null) fields?.list(path, came: rows.length, total: total);
+    return rows.values.toList();
   }
 
   /// Every item the API has (12,793 on 2026-12-18), every type. Sorted by

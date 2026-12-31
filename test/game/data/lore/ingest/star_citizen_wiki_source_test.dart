@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:ava/game/data/lore/ingest/corpus_manifest.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart';
+import 'package:ava/game/data/lore/ingest/field_log.dart';
 import 'package:ava/game/data/lore/ingest/star_citizen_wiki_source.dart';
 import 'package:ava/game/domain/lore/lore_attribute.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -629,6 +630,21 @@ void main() {
       expect(killshot.poolId, '67a07f1a-ca8c-400d-984a-6088ecd3b482');
     });
 
+    test('what the game fills in later is said in words, and is never a giver', () {
+      final log = FieldLog();
+      MissionDraft mission(String title, [String? giver]) =>
+          parseMissionDrops({'uuid': 'm', 'title': title, 'mission_giver': giver}, fields: log).mission;
+      expect(mission('Guard [Location] From Rivals').title, 'Guard a location From Rivals');
+      expect(mission('[TargetName|Last] needs stomping').title, 'A target needs stomping');
+      expect(mission('REFUEL REQUEST: [Ship]').title, 'REFUEL REQUEST: a ship');
+      expect(mission('[Contractor|RecoverItemTitle]').title, 'Untitled contract');
+      expect(mission('[EVENT] Jumptown').title, '[EVENT] Jumptown', reason: 'not every bracket is a blank');
+      expect(mission('A Challenging Contract', 'Vaughn').giver, 'Vaughn');
+      expect(log.unreadable, isEmpty);
+      expect(mission('Salvage', '~mission(Contractor|SalvageContractorFrom)').giver, isNull);
+      expect(log.unreadable.keys, ['mission.mission_giver']);
+    });
+
     test('a blueprint points at the item it makes, by class name, any case', () {
       final draft = CorpusDraft(
         items: const [
@@ -697,6 +713,56 @@ void main() {
         expect(asked[path]!.containsKey('version'), isFalse, reason: path);
       }
       expect(asked['items']!['sort'], 'class_name', reason: 'the default order skips items that share a name');
+    });
+
+    group('a list whose rows shift between pages', () {
+      (StarCitizenWikiClient, FieldLog, List<String>) wiki(List<List<String>> Function(String size) pages, {int? total}) {
+        final asked = <String>[];
+        final fields = FieldLog();
+        final client = StarCitizenWikiClient(
+          pacing: Duration.zero,
+          fields: fields,
+          client: MockClient((req) async {
+            final q = req.url.queryParameters;
+            asked.add('${q['page[size]']}/${q['page[number]']}');
+            final all = pages(q['page[size]']!);
+            return http.Response(
+                jsonEncode({
+                  'data': [for (final id in all[int.parse(q['page[number]']!) - 1]) {'uuid': id, 'title': 'Guard'}],
+                  'meta': {'last_page': all.length, 'total': ?total},
+                }),
+                200);
+          }),
+        );
+        return (client, fields, asked);
+      }
+
+      test('is read again in pages of another size until it is whole, each row once', () async {
+        final (client, fields, asked) = wiki(
+            (size) => size == '200' ? [['a', 'b'], ['b', 'd']] : [['a', 'b', 'c'], ['d']], total: 4);
+        final rows = await client.fetchBlueprintMissions();
+        expect([for (final r in rows) r['uuid']]..sort(), ['a', 'b', 'c', 'd']);
+        expect(asked, ['200/1', '200/2', '170/1', '170/2']);
+        expect(fields.unreadable, isEmpty);
+      });
+
+      test('that stays short keeps what came and says how many never did', () async {
+        final (client, fields, asked) = wiki((_) => [['a', 'b'], ['b', 'd']], total: 4);
+        expect(await client.fetchBlueprintMissions(), hasLength(3));
+        expect(asked, hasLength(6), reason: 'three readings, then it goes on');
+        final short = fields.unreadable['list.missions']!;
+        expect((short.read, short.unreadable, short.examples.single), (3, 1, '1 never came'));
+      });
+
+      test('that is whole is asked for once, as is one with no total', () async {
+        final (whole, _, asked) = wiki((_) => [['a', 'b'], ['c']], total: 3);
+        expect(await whole.fetchBlueprintMissions(), hasLength(3));
+        expect(asked, ['200/1', '200/2']);
+        final (untold, fields, askedToo) = wiki((_) => [['a'], ['a']]);
+        expect(await untold.fetchBlueprintMissions(), hasLength(1));
+        expect(askedToo, ['200/1', '200/2']);
+        expect(fields.unreadable, isEmpty);
+      });
     });
 
     test('never faster than its pace, whatever is asked; a cache hit costs no wait', () async {

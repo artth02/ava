@@ -5,6 +5,8 @@
 /// Pure Dart, no I/O.
 library;
 
+import 'dart:convert';
+
 import '../../db/universe_part.dart';
 import 'corpus_build.dart';
 import 'field_log.dart';
@@ -109,6 +111,9 @@ List<GateFinding> fillFindings(
   for (final MapEntry(key: field, value: was) in before.entries) {
     if (was.filled < kMinFilled) continue;
     final now = after[field] ?? (filled: 0, rows: 0);
+    // As many have it as before: the patch added rows of a sort that never
+    // does (5.0.0's 123 components without a gun's or a part's stats).
+    if (now.filled >= was.filled * (1 - kMaxFieldLoss)) continue;
     final had = was.filled / was.rows;
     final has = now.rows == 0 ? 0.0 : now.filled / now.rows;
     if (has >= had * (1 - kMaxFieldLoss)) continue;
@@ -218,6 +223,45 @@ List<GateFinding> simFindings(Map<String, SimStat> before, Map<String, SimStat> 
   return out;
 }
 
+/// What the question corpus got wrong, read from its output: the questions,
+/// lookups and stat phrases it marks "[BROKEN]". Null when it never reached
+/// its end (it crashed, or didn't compile), so nothing can be told from it.
+Set<String>? brokenQuestions(String output) {
+  final lines = const LineSplitter().convert(output);
+  if (!lines.any((l) => l.startsWith('[ASKED] '))) return null;
+  return {
+    for (final l in lines)
+      if (l.startsWith('[BROKEN] ')) l.substring('[BROKEN] '.length).trim(),
+  };
+}
+
+/// Whether a failing question corpus ([now]) stops a build. A new online half
+/// is judged by what it broke: [before] is the same corpus asked of the same
+/// game half with the last good online half, and what already failed there
+/// (the code's questions run ahead of the published game data: "How big is
+/// the Gladius?" held back twelve days of prices) is reported, not stopped on.
+/// Without [before], or when either run says nothing, any failure stops.
+List<GateFinding> questionFindings(String now, {String? before}) {
+  const all = GateFinding('questions', 'the question corpus fails against these halves', stops: true);
+  final broken = brokenQuestions(now);
+  final already = before == null ? null : brokenQuestions(before);
+  if (broken == null || broken.isEmpty || already == null) return const [all];
+  final fresh = broken.difference(already);
+  final known = broken.intersection(already);
+  return [
+    if (fresh.isNotEmpty) GateFinding('questions', 'newly failing: ${fresh.join('; ')}', stops: true),
+    if (known.isNotEmpty)
+      GateFinding('questions', 'failed with the last good online half too: ${known.join('; ')}', stops: false),
+  ];
+}
+
+/// The numbers a patch changed under the question corpus' answers, from its
+/// output: "What's the Gladius DPS?: was 1,944.5, now …".
+List<String> movedNumbers(String output) => [
+      for (final l in const LineSplitter().convert(output))
+        if (l.startsWith('[MOVED] ')) l.substring('[MOVED] '.length).trim(),
+    ];
+
 String _pct(double share) => '${(share * 100).toStringAsFixed(share * 100 < 10 ? 1 : 0)}%';
 
 /// `report.md`: what changed and whether the build may be used, readable in
@@ -234,6 +278,11 @@ String renderReport({
   List<String> notes = const [],
 }) {
   final stops = findings.where((f) => f.stops).toList();
+  final questions = questionsPassed
+      ? 'passed'
+      : findings.any((f) => f.check == 'questions') && !stops.any((f) => f.check == 'questions')
+          ? 'nothing new fails (see questions.txt)'
+          : '**failed** (see questions.txt)';
   final b = StringBuffer()
     ..writeln('# Corpus build: ${stops.isEmpty ? 'PASSED' : 'STOPPED'}')
     ..writeln();
@@ -270,7 +319,7 @@ String renderReport({
     ..writeln()
     ..writeln('## Checks')
     ..writeln('- Integrity (every reference resolves): passed, enforced by stage 1')
-    ..writeln('- Question corpus against both halves: ${questionsPassed ? 'passed' : '**failed** (see questions.txt)'}')
+    ..writeln('- Question corpus against both halves: $questions')
     ..writeln('- Coverage and names: see audit.txt (informational)');
 
   for (final build in builds) {
