@@ -35,6 +35,14 @@ class FieldLog {
   /// The reader for one row of [what] ("item", "ship").
   RowFields row(String what, String id) => RowFields._(this, what, id);
 
+  /// A whole list of a source: [came] of the [total] rows it says it has.
+  void list(String name, {required int came, required int total}) {
+    final count = _counts.putIfAbsent('list.$name', FieldCount.new)..read += came;
+    if (came >= total) return;
+    count.unreadable += total - came;
+    if (count.examples.length < kFieldExamples) count.examples.add('${total - came} never came');
+  }
+
   /// The fields with at least one value that couldn't be read.
   Map<String, FieldCount> get unreadable => {
         for (final e in _counts.entries)

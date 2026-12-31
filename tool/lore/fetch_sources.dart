@@ -176,7 +176,9 @@ Future<void> _fetchGame({required String out, required String channel, String? v
 
   if (cacheDir != null) _log('reusing cached responses in $cacheDir');
   var busy = 0;
+  final fields = FieldLog();
   final client = StarCitizenWikiClient(
+    fields: fields,
     cacheDir: cacheDir == null ? null : Directory(cacheDir),
     gameVersion: code,
     onBusy: (uri, status, wait) {
@@ -186,7 +188,6 @@ Future<void> _fetchGame({required String out, required String channel, String? v
     },
   );
   final draft = CorpusDraft();
-  final fields = FieldLog();
   // The wiki's hand, ROC, plant and remains places, placed once every
   // location source (systems, Strata) is in.
   final foundAt = <FoundAtDraft>[];
@@ -640,7 +641,7 @@ Future<void> _fetchOnline(
   final DateTime textsAt;
   if (texts || !File(onlinePath).existsSync()) {
     _log('articles and star systems...');
-    final client = StarCitizenWikiClient(cacheDir: cache == null ? null : Directory(cache));
+    final client = StarCitizenWikiClient(cacheDir: cache == null ? null : Directory(cache), fields: fields);
     try {
       final systems = [for (final s in await client.fetchStarSystems()) parseStarSystem(s, fields: fields)];
       final entries = await client.fetchGalactapedia();

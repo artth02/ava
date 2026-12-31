@@ -452,6 +452,14 @@ a word. Ids are the exception (`_id`): the pilot's saved hangar holds them, so a
 row with a missing or wrong one stops the build. `field_log_test.dart` puts a
 wrong type in every field of a real row of each kind.
 
+**A list that comes back short is read again** (`_fetchAllPages`). The wiki
+leaves rows of one name untied, so across two pages one can come twice while
+another never comes, and it answers 200 to a `sort` it doesn't know (only
+items' `class_name` is known to work). The rows are counted against the total
+it states, and a short list is read again in pages of 170, then 130; each row
+is kept once. What still never came is in the report ("list.locations: 1 of
+2046 values unreadable (1 never came)") and stops the build past the same 1%.
+
 `report.md` says passed or stopped and why, the game version against the
 last good one, the rows per table with the change, and the simulator's
 matches. A passing build becomes the last good one.

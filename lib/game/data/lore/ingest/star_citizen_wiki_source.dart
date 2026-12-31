@@ -1133,6 +1133,7 @@ class StarCitizenWikiClient {
     this.cacheDir,
     this.onBusy,
     this.gameVersion,
+    this.fields,
   })  : _client = client ?? http.Client(),
         _base = base ?? Uri.parse(kScWikiApiBase);
 
@@ -1159,6 +1160,9 @@ class StarCitizenWikiClient {
   /// The game version every versioned page is asked for ("4.10.3-LIVE.13165946");
   /// null takes whatever the API serves by default that minute.
   final String? gameVersion;
+
+  /// Told of every list that stayed short of the total the API states.
+  final FieldLog? fields;
 
   /// Pages that aren't tied to a game version (lore and RSI's star map).
   static const _kUnversioned = {'starsystems', 'galactapedia', 'game-versions'};
@@ -1229,30 +1233,50 @@ class StarCitizenWikiClient {
     return (await _getJson(uri))['data'] as Map<String, dynamic>;
   }
 
+  /// The page sizes a list is read with, one after the other while it is
+  /// short: another size cuts the pages elsewhere.
+  static const _kPageSizes = [200, 170, 130];
+
+  /// Every row of a list, each once.
+  ///
+  /// The API leaves rows that share a name untied, so across two pages one can
+  /// come twice while another never comes (a mission of 5.0.0, which stopped
+  /// the build), and it answers 200 to a `sort` it doesn't know. So the rows
+  /// are counted against the total it states, and a short list is read again
+  /// in pages of another size until it is whole. What still never came is
+  /// told to [fields], for the quality gate.
   Future<List<Map<String, dynamic>>> _fetchAllPages(
     String path, {
     Map<String, String> query = const {},
   }) async {
-    final results = <Map<String, dynamic>>[];
-    var page = 1;
-    while (true) {
-      final uri = _base.replace(
-        path: '${_base.path}/$path',
-        queryParameters: {
-          ..._pinned(path, query),
-          'page[size]': '200',
-          'page[number]': '$page',
-        },
-      );
-      final body = await _getJson(uri);
-      final data = (body['data'] as List).cast<Map<String, dynamic>>();
-      results.addAll(data);
-      final lastPage = (body['meta'] as Map?)?['last_page'];
-      final last = lastPage is num ? lastPage.toInt() : page;
-      if (page >= last || data.isEmpty) break;
-      page++;
+    final rows = <Object, Map<String, dynamic>>{};
+    int? total;
+    for (final size in _kPageSizes) {
+      for (var page = 1, last = 1; page <= last; page++) {
+        final body = await _getJson(_base.replace(
+          path: '${_base.path}/$path',
+          queryParameters: {
+            ..._pinned(path, query),
+            'page[size]': '$size',
+            'page[number]': '$page',
+          },
+        ));
+        final data = (body['data'] as List).cast<Map<String, dynamic>>();
+        for (final row in data) {
+          // A row without an id is its own key: nothing says it is a repeat.
+          rows.putIfAbsent(row['uuid'] ?? row['id'] ?? row['code'] ?? row, () => row);
+        }
+        if (data.isEmpty) break;
+        final meta = body['meta'];
+        if (meta is Map) {
+          if (meta['last_page'] case final num n) last = n.toInt();
+          if (meta['total'] case final num n) total = n.toInt();
+        }
+      }
+      if (total == null || rows.length >= total) break;
     }
-    return results;
+    if (total != null) fields?.list(path, came: rows.length, total: total);
+    return rows.values.toList();
   }
 
   /// Every item the API has (12,793 on 2026-12-18), every type. Sorted by
