@@ -252,7 +252,7 @@ String answerLive(
       if (seconds == null) return 'You\'re set for $destination.';
       final minutes = (seconds / 60).round();
       final left = seconds < 60 ? '$seconds seconds' : '$minutes ${minutes == 1 ? 'minute' : 'minutes'}';
-      return 'About $left to $destination.';
+      return 'ETA $left to $destination.';
     case LiveTopic.contract:
       final contract = state.contract;
       if (contract == null) return "You're not tracking a contract.";
