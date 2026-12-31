@@ -5,6 +5,7 @@ library;
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'corpus_gate.dart';
 import 'draft_rows.dart';
 import 'online_seed.dart';
 import 'uex_source.dart';
@@ -134,6 +135,51 @@ GamePart readGamePart(String path, {Map<String, String> pricedAs = const {}}) {
           ),
       ],
     );
+  } finally {
+    db.close();
+  }
+}
+
+/// How many rows of each kind in the game half at [path] have each field:
+/// "shield.size", "ship.speedScm". Items by their own kind, listed ones only
+/// (the simulator check covers the parts nobody can name).
+Map<String, FieldFill> readFieldFill(String path) {
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    final rows = <String, int>{};
+    final filled = <String, int>{};
+    // Each table's own columns; '' is nothing, and so are the importer's
+    // stand-ins for a text that wasn't there.
+    for (final (table, kind, where, columns) in const [
+      ('items', 'kind', 'listed', ['sub_type', 'size', 'grade', 'manufacturer_id']),
+      ('ships', "'ship'", '1', ['role', 'career', 'size_class', 'manufacturer_id', 'description', 'hardpoint_summary']),
+      ('commodities', "'commodity'", '1', <String>[]),
+      ('blueprints', "'blueprint'", '1', ['output_item_id', 'output_type', 'grade', 'craft_seconds']),
+      ('blueprint_ingredients', "'ingredient'", '1', ['quantity', 'quantity_scu']),
+      ('missions', "'mission'", '1', ['giver']),
+      ('ports', "owner_kind || ' port'", '1', ['category', 'min_size', 'max_size', 'stock_item_id']),
+    ]) {
+      final counts = [for (final c in columns) ", COUNT(CASE WHEN $c <> '' AND $c <> 'Unknown' THEN 1 END) AS $c"];
+      for (final r in db.select('SELECT $kind AS k, COUNT(*) AS n${counts.join()} FROM $table WHERE $where GROUP BY 1')) {
+        rows['${r['k']}'] = r['n'] as int;
+        for (final c in columns) {
+          filled['${r['k']}.$c'] = r[c] as int;
+        }
+      }
+    }
+    // Stats, and the outside ids prices are matched by.
+    for (final (table, name) in const [('entity_attributes', 'measure'), ('game_ids', 'id_type')]) {
+      for (final r in db.select(
+          'SELECT COALESCE(i.kind, a.entity_kind) AS k, a.$name AS f, COUNT(DISTINCT a.entity_id) AS n FROM $table a '
+          "LEFT JOIN items i ON a.entity_kind = 'item' AND i.id = a.entity_id "
+          "WHERE a.entity_kind <> 'item' OR i.listed GROUP BY 1, 2")) {
+        filled['${r['k']}.${r['f']}'] = r['n'] as int;
+      }
+    }
+    return {
+      for (final MapEntry(key: field, value: n) in filled.entries)
+        if (rows[field.substring(0, field.indexOf('.'))] case final of?) field: (filled: n, rows: of),
+    };
   } finally {
     db.close();
   }

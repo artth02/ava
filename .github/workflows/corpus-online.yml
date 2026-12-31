@@ -19,7 +19,7 @@ on:
         type: string
         default: ''
       accept_shrink:
-        description: Tables that really shrank past their limit (shop_inventory,shops)
+        description: Tables that really shrank past their limit (shop_inventory,shops), or a field (system.name)
         type: string
         default: ''
 

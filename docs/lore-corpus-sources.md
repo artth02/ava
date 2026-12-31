@@ -429,6 +429,8 @@ and stops (exit 1, nothing installed) when a source looks broken:
 | Integrity | stage 1 already refuses a dangling reference |
 | Question corpus against both halves together | any case fails (`questions.txt`) |
 | Shrink limits (`kShrinkLimits`) | ships, items, commodities or places drop more than 5%; blueprints or missions 10%; shop prices 15%; any table empty |
+| Unreadable values (`kMaxUnreadable`) | over 1% of a field's values, and at least 5, came in a type the importer can't read. Fewer are named in the report, nothing more |
+| Fields gone (`kMaxFieldLoss`, game half) | a tenth fewer of a kind's rows have a field than in the last good build ("shield.size: 0 of 70 have it, was 67 of 67") |
 | Loadout simulator (`sim_check.dart --json`, `sim.json`) | a stat matches a share of ships more than 2 points smaller |
 | Ids (game half) | an id now has another game uuid *and* another name: the pilot's profile keeps these ids |
 | Prices (online half) | one at or below zero; under 80% of UEX's item rows matched; more than 5% of prices moved over 10x |
@@ -436,7 +438,20 @@ and stops (exit 1, nothing installed) when a source looks broken:
 
 Growth never stops a build. When a patch really did remove that much, rerun
 with `-AcceptShrink items` (comma-separated tables; `game_ids` for the id
-check): the report records it.
+check; a field by the name the report gives it, `shield.size`): the report
+records it.
+
+**One bad value never stops a build** (`field_log.dart`). The sources change
+without notice: the wiki turns grades 1 to 4 into A to D, 5.0.0 brought one ship
+armor of grade 5, and that bare number stopped every build for three days. So
+every optional field is read through `RowFields`, which leaves out a value of
+the wrong type, keeps the row, and counts and names it; the counts travel to the
+gate in `normalized-*.json` (`fields`). Never read one with a cast (`as String?`)
+or a silent `is` check: the first stops the build, the second loses data without
+a word. Ids are the exception (`_id`): the pilot's saved hangar holds them, so a
+row with a missing or wrong one stops the build. `field_log_test.dart` puts a
+wrong type in every field of a real row of each kind.
+
 `report.md` says passed or stopped and why, the game version against the
 last good one, the rows per table with the change, and the simulator's
 matches. A passing build becomes the last good one.

@@ -18,6 +18,7 @@ import '../../../../core/text/normalize.dart';
 import '../../../domain/loadout/part_quality.dart';
 import 'corpus_manifest.dart';
 import 'draft_rows.dart';
+import 'field_log.dart';
 
 /// Hardpoint-worthy item types — a [ShipLoadouts] row is only recorded for a
 /// port whose equipped item's API `type` is one of these; a paint, a flair
@@ -38,49 +39,47 @@ const Set<String> _kLoadoutItemTypes = {
 
 String? _text(dynamic v) => (v is String && v.isNotEmpty) ? v : null;
 
-num? _num(dynamic v) => v is num ? v : null;
+/// A text no row can do without or have wrong ([key] of a [what]): null when
+/// it isn't there, and a [FormatException] when it's something else. Ids are
+/// read with it: the pilot's saved hangar holds them, so one is never guessed.
+String? _strict(Map<String, dynamic> json, String key, String what) => switch (json[key]) {
+      null => null,
+      final String v => _text(v),
+      final v => throw FormatException('$what "${json['name'] ?? json['uuid']}": $key is $v, not a text'),
+    };
+
+/// The first of [keys] the row has, its id. A row with none stops the build.
+String _id(Map<String, dynamic> json, List<String> keys, String what) {
+  for (final key in keys) {
+    if (_strict(json, key, what) case final id?) return id;
+  }
+  throw FormatException('$what "${json['name'] ?? json['title']}" has no ${keys.join(' or ')}');
+}
 
 /// [v] rounded to 2 decimals: 0.2 × 100 comes out of binary floating point
 /// as 20.000000000000004.
 double _round2(num v) => (v * 100).roundToDouble() / 100;
 
-/// A damage multiplier (0.8) as the reduction it gives (20); null when absent.
-double? _reduction(Object? multiplier) =>
-    multiplier is num ? _round2((1 - multiplier) * 100) : null;
+/// A damage multiplier (0.8) as the reduction it gives (20).
+double _reduction(num multiplier) => _round2((1 - multiplier) * 100);
 
-/// A fraction (−0.125) as a percentage (−12.5); null when absent.
-double? _percent(Object? fraction) => fraction is num ? _round2(fraction * 100) : null;
+/// A fraction (−0.125) as a percentage (−12.5).
+double _percent(num fraction) => _round2(fraction * 100);
 
-/// SCU (0.005) as µSCU (5,000); null when absent.
-double? _microScu(Object? scu) => scu is num ? (scu * 1e6).roundToDouble() : null;
-
-/// A weapon attachment's multiplier, only when it changes something.
-AttributeDraft? _multiplier(String itemId, Measure m, Object? raw) =>
-    raw is num && raw != 1 ? AttributeDraft.number(EntityKind.item, itemId, m, raw) : null;
-
-/// The value at a dotted [path] ("shield.max_health") in nested maps, or
-/// null when any step is missing.
-Object? _at(Object? json, String path) {
-  var node = json;
-  for (final key in path.split('.')) {
-    node = node is Map ? node[key] : null;
-  }
-  return node;
-}
+/// SCU (0.005) as µSCU (5,000).
+double _microScu(num scu) => (scu * 1e6).roundToDouble();
 
 /// The first state's `power_ranges` as "start:modifier" pairs ("1:0.7 2:0.85
 /// 3:1"); null when there are none, or all run at full whatever the power
 /// (a power plant's).
-String? _powerRanges(Map json) {
-  final states = _at(json, 'resource_network.states');
-  if (states is! List || states.isEmpty || states.first is! Map) return null;
-  final ranges = (states.first as Map)['power_ranges'];
-  if (ranges is! List) return null;
+String? _powerRanges(Map<String, dynamic> json, RowFields f) {
+  final states = f.maps('resource_network.states', f.at(json, 'resource_network.states'));
+  if (states.isEmpty) return null;
   final pairs = <String>[];
   var any = false;
-  for (final r in ranges.whereType<Map>()) {
-    final start = _num(r['start']);
-    final modifier = _num(r['modifier']);
+  for (final r in f.maps('power_ranges', states.first['power_ranges'])) {
+    final start = f.number('power_ranges.start', r['start']);
+    final modifier = f.number('power_ranges.modifier', r['modifier']);
     if (start == null || modifier == null) continue;
     if (modifier != 1) any = true;
     pairs.add('${_plain(start)}:${_plain(modifier)}');
@@ -92,13 +91,12 @@ String? _powerRanges(Map json) {
 /// `turrets` (`{manned: [...], remote: [...], ...}`, each with
 /// `hardpoint_name` and `is_pilot_slaveable`), space-separated; null for
 /// none.
-String? _pilotTurrets(Object? turrets) {
-  if (turrets is! Map) return null;
+String? _pilotTurrets(Object? turrets, RowFields f) {
   final ports = <String>{
-    for (final group in turrets.values)
-      if (group is List)
-        for (final t in group.whereType<Map>())
-          if (t['is_pilot_slaveable'] == true && t['hardpoint_name'] is String) t['hardpoint_name'] as String,
+    for (final group in f.group('turrets', turrets)?.values ?? const [])
+      for (final t in f.maps('turrets', group))
+        if (f.flag('turrets.is_pilot_slaveable', t['is_pilot_slaveable']) ?? false)
+          ?f.text('turrets.hardpoint_name', t['hardpoint_name']),
   };
   return ports.isEmpty ? null : (ports.toList()..sort()).join(' ');
 }
@@ -109,20 +107,21 @@ String _plain(num v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
 /// A missile's `signal_type` as said aloud: "CrossSection" ->
 /// "cross-section", "Infrared" -> "infrared". Null for anything else, never
 /// guessed.
-String? _trackingSignal(Object? raw) => switch (raw) {
-      'CrossSection' => 'cross-section',
-      'Infrared' => 'infrared',
-      'Electromagnetic' => 'electromagnetic',
-      _ => null,
-    };
+String? _trackingSignal(Object? raw, RowFields f) {
+  final signal = switch (raw) {
+    'CrossSection' => 'cross-section',
+    'Infrared' => 'infrared',
+    'Electromagnetic' => 'electromagnetic',
+    _ => null,
+  };
+  if (signal == null && raw != null) f.unreadable('signal_type', raw);
+  return signal;
+}
 
 /// `{en_EN: "...", de_DE: "..."}` (items/vehicles/starsystems) or a plain
 /// string (commodities) — the API isn't consistent about it.
-String? _localized(dynamic v, {String locale = 'en_EN'}) {
-  if (v is String) return _text(v);
-  if (v is Map) return _text(v[locale] as String?) ?? _text(v['en_EN'] as String?);
-  return null;
-}
+String? _localized(String field, Object? v, RowFields f) =>
+    f.text(field, v is Map ? v['en_EN'] : v);
 
 class _Manufacturer {
   const _Manufacturer(this.id, this.name);
@@ -133,18 +132,19 @@ class _Manufacturer {
 /// A row's maker: its code, else its uuid (some makers have no code, found
 /// on the full item list: Lightning Bolt Co.'s sniper rifles), and never
 /// one without a name — an answer would read the uuid aloud.
-_Manufacturer _manufacturer(dynamic v) {
-  if (v is! Map) return const _Manufacturer(null, null);
-  final name = _text(v['name'] as String?);
-  if (name == null) return const _Manufacturer(null, null);
-  return _Manufacturer(_text(v['code'] as String?) ?? _text(v['uuid'] as String?), name);
+_Manufacturer _manufacturer(Map<String, dynamic> row, RowFields f) {
+  final v = f.group('manufacturer', row['manufacturer']);
+  final name = f.text('manufacturer.name', v?['name']);
+  if (v == null || name == null) return const _Manufacturer(null, null);
+  return _Manufacturer(f.text('manufacturer.code', v['code']) ?? f.text('manufacturer.uuid', v['uuid']), name);
 }
 
 /// The maker a row names, as (id, name), when it has both — what stage 1
 /// collects into `Manufacturers`, by the same rule [parseItem] and
 /// [parseVehicle] use for `manufacturerId`.
 ({String id, String name})? manufacturerOf(Map<String, dynamic> row) {
-  final m = _manufacturer(row['manufacturer']);
+  // Counted when the row itself was parsed, not again here.
+  final m = _manufacturer(row, FieldLog().row('maker', ''));
   return m.id == null || m.name == null ? null : (id: m.id!, name: m.name!);
 }
 
@@ -152,17 +152,18 @@ _Manufacturer _manufacturer(dynamic v) {
 /// star_system_name}` — the station/city a terminal is at. Its uuid is a
 /// starmap id no other source uses, so it's kept as names here and joined to
 /// `Locations` by [resolveShopLocations].
-StarmapPlace? _starmapPlace(dynamic v) {
-  if (v is! Map) return null;
-  final name = _text(v['name'] as String?);
-  final key = _text(v['slug'] as String?) ?? _text(v['uuid'] as String?);
+StarmapPlace? _starmapPlace(Object? raw, RowFields f) {
+  final v = f.group('terminal.place', raw);
+  if (v == null) return null;
+  final name = f.text('terminal.place.name', v['name']);
+  final key = f.text('terminal.place.slug', v['slug']) ?? f.text('terminal.place.uuid', v['uuid']);
   if (name == null || key == null) return null;
   return StarmapPlace(
     key: key,
     name: name,
-    typeName: _text(v['type_name'] as String?),
-    parentName: _text(v['parent_name'] as String?),
-    systemName: _text(v['star_system_name'] as String?),
+    typeName: f.text('terminal.place.type_name', v['type_name']),
+    parentName: f.text('terminal.place.parent_name', v['parent_name']),
+    systemName: f.text('terminal.place.star_system_name', v['star_system_name']),
   );
 }
 
@@ -287,15 +288,16 @@ const Map<String, SiteMethod> _kFoundAtGroups = {
 /// ([_kFoundAtGroups]), one entry per (place, method). A group this table
 /// doesn't know is reported through [onUnknownGroup], never guessed.
 List<FoundAtDraft> parseFoundAt(Map<String, dynamic> detail, String commodityId,
-    {void Function(String group)? onUnknownGroup}) {
+    {void Function(String group)? onUnknownGroup, FieldLog? fields}) {
+  final f = (fields ?? FieldLog()).row('found-at', commodityId);
   final out = <FoundAtDraft>[];
   final seen = <(String, SiteMethod)>{};
-  for (final loc in ((detail['locations'] as List?) ?? const []).whereType<Map>()) {
-    final name = _text(loc['name']);
-    final key = _text(loc['uuid']) ?? name;
+  for (final loc in f.maps('locations', detail['locations'])) {
+    final name = f.text('name', loc['name']);
+    final key = f.text('uuid', loc['uuid']) ?? name;
     if (name == null || key == null) continue;
-    for (final r in ((loc['resources'] as List?) ?? const []).whereType<Map>()) {
-      final group = _text(r['group_name']);
+    for (final r in f.maps('resources', loc['resources'])) {
+      final group = f.text('group_name', r['group_name']);
       if (group == null || group == 'SpaceShip_Mineables') continue;
       final method = _kFoundAtGroups[group];
       if (method == null) {
@@ -309,9 +311,9 @@ List<FoundAtDraft> parseFoundAt(Map<String, dynamic> detail, String commodityId,
         place: StarmapPlace(
           key: key,
           name: name,
-          typeName: _text(loc['type']),
-          parentName: _text(loc['parent_name']),
-          systemName: _text(loc['system']),
+          typeName: f.text('type', loc['type']),
+          parentName: f.text('parent_name', loc['parent_name']),
+          systemName: f.text('system', loc['system']),
         ),
       ));
     }
@@ -365,36 +367,36 @@ const _kFoundAtNotes = {
 /// terminal doesn't do; that becomes `null` here, never all null (an entry
 /// with every price zero is dropped, it says nothing).
 ({List<ShopDraft> shops, List<ShopInventoryDraft> inventory}) _parseUexPrices(
-    Map<String, dynamic> json, String itemId) {
-  final prices = json['uex_prices'] as Map?;
+    Map<String, dynamic> json, String itemId, RowFields f) {
+  final prices = f.group('uex_prices', json['uex_prices']);
   // `purchase[]` (buy/sell) and, for ships, `rental[]` (rent) — one row per
   // terminal either way, its prices merged.
   final rows = [
-    ...?(prices?['purchase'] as List?),
-    ...?(prices?['rental'] as List?),
+    ...f.maps('uex_prices.purchase', prices?['purchase']),
+    ...f.maps('uex_prices.rental', prices?['rental']),
   ];
   final shops = <String, ShopDraft>{};
   final byShop = <String, ({double? buy, double? sell, double? rent})>{};
-  double? positive(Object? v) {
-    final n = _num(v)?.toDouble();
+  double? positive(Map<String, dynamic> row, String key) {
+    final n = f.number(key, row[key])?.toDouble();
     return (n != null && n > 0) ? n : null;
   }
 
   for (final raw in rows) {
-    if (raw is! Map) continue;
-    final terminalId = raw['terminal_id'];
+    // UEX's own number for the terminal: the online half joins prices on it.
+    final terminalId = f.number('terminal_id', raw['terminal_id'])?.toInt();
     if (terminalId == null) continue;
     final shopId = 'terminal-$terminalId';
-    final buy = positive(raw['price_buy']);
-    final sell = positive(raw['price_sell']);
-    final rent = positive(raw['price_rent']);
+    final buy = positive(raw, 'price_buy');
+    final sell = positive(raw, 'price_sell');
+    final rent = positive(raw, 'price_rent');
     if (buy == null && sell == null && rent == null) continue;
     shops.putIfAbsent(
         shopId,
         () => ShopDraft(
               id: shopId,
-              name: _text(raw['terminal_name'] as String?) ?? shopId,
-              place: _starmapPlace(raw['starmap_location']),
+              name: f.text('terminal_name', raw['terminal_name']) ?? shopId,
+              place: _starmapPlace(raw['starmap_location'], f),
             ));
     final kept = byShop[shopId];
     byShop[shopId] = (
@@ -456,8 +458,10 @@ const _kFoundAtNotes = {
   ImageDraft? image,
   List<PortDraft> ports,
 })? parseItem(Map<String, dynamic> json,
-    {required String kind}) {
-  final description = _localized(json['description']) ?? '';
+    {required String kind, FieldLog? fields}) {
+  final id = _id(json, const ['class_name', 'uuid'], 'item');
+  final f = (fields ?? FieldLog()).row('item', id);
+  final description = _localized('description', json['description'], f) ?? '';
   final listed = description.isNotEmpty && !description.toUpperCase().contains('PLACEHOLDER');
   final shipPart = kItemKindsWithPorts.contains(kind);
   // A ship's hull armor draws nothing, but its signal multipliers scale the
@@ -465,18 +469,14 @@ const _kFoundAtNotes = {
   final simulated = json['resource_network'] is Map || json['armor'] is Map;
   if (!listed && !(shipPart && simulated)) return null;
 
-  final name = json['name'] as String? ?? json['class_name'] as String? ?? 'Unknown';
-  final id = _text(json['class_name'] as String?) ?? json['uuid'] as String;
-  final manufacturer = _manufacturer(json['manufacturer']);
-  final apiType = _text(json['type'] as String?) ?? kind;
-  final subType = _text(json['sub_type'] as String?);
-  final weapon = json['vehicle_weapon'];
-  final personal = json['personal_weapon'];
-  final weaponLine = weapon is Map
-      ? _text(weapon['type'] as String?)
-      : personal is Map
-          ? _text(personal['type'] as String?)
-          : null;
+  final name = f.text('name', json['name']) ?? id;
+  final manufacturer = _manufacturer(json, f);
+  final apiType = f.text('type', json['type']) ?? kind;
+  final subType = f.text('sub_type', json['sub_type']);
+  final weapon = f.group('vehicle_weapon', json['vehicle_weapon']);
+  final personal = f.group('personal_weapon', json['personal_weapon']);
+  final gun = weapon ?? personal;
+  final weaponLine = f.text(weapon != null ? 'vehicle_weapon.type' : 'personal_weapon.type', gun?['type']);
   final familyDiscriminator = (weaponLine ?? subType ?? 'Generic').replaceAll(' ', '');
   final family = '${manufacturer.id ?? 'UNK'}:$apiType:$familyDiscriminator';
 
@@ -488,124 +488,135 @@ const _kFoundAtNotes = {
     kind: kind,
     type: apiType,
     subType: subType,
-    size: _num(json['size'])?.toInt(),
-    grade: _text(json['grade'] as String?),
+    size: f.number('size', json['size'])?.toInt(),
+    grade: f.text('grade', json['grade']),
     manufacturerId: manufacturer.id,
     description: description,
     listed: listed,
-    baseVariant: json['is_base_variant'] != false,
+    baseVariant: f.flag('is_base_variant', json['is_base_variant']) ?? true,
     uuid: _text(json['uuid']),
   );
 
-  AttributeDraft? number(Measure m, Object? raw) =>
-      AttributeDraft.number(EntityKind.item, id, m, raw);
-  final gun = weapon is Map ? weapon : (personal is Map ? personal : null);
-  final modes = gun?['modes'];
-  final firstMode = (modes is List && modes.isNotEmpty) ? modes.first : null;
-  final missile = json['missile'];
-  final jump = _at(json, 'quantum_drive.standard_jump');
-  final ammo = gun == null ? null : _num(gun['capacity']);
-  final usage = _at(json, 'resource_network.usage');
-  final temperature = json['temperature_resistance'];
-  final protection = _at(json, 'clothing.damage_resistance_map') ?? _at(json, 'suit_armor.damage_resistance_map');
-  final modifier = json['weapon_modifier'];
+  // A stat whose value is already read, and one read here and turned into
+  // what we store.
+  AttributeDraft? stat(Measure m, num? value) => AttributeDraft.number(EntityKind.item, id, m, value);
+  AttributeDraft? number(Measure m, Object? raw, [num Function(num)? as]) {
+    final value = f.number(m.name, raw);
+    return stat(m, value == null || as == null ? value : as(value));
+  }
+  // An attachment's multiplier, only when it changes something.
+  AttributeDraft? multiplier(Measure m, Object? raw) {
+    final value = f.number(m.name, raw);
+    return value == 1 ? null : stat(m, value);
+  }
+
+  final firstMode = f.maps('modes', gun?['modes']).firstOrNull;
+  final missile = f.group('missile', json['missile']);
+  final jump = f.group('quantum_drive.standard_jump', f.at(json, 'quantum_drive.standard_jump'));
+  final ammo = f.number(Measure.ammoCapacity.name, gun?['capacity']);
+  final usage = f.group('resource_network.usage', f.at(json, 'resource_network.usage'));
+  final temperature = f.group('temperature_resistance', json['temperature_resistance']);
+  final protection = f.group('damage_resistance_map',
+      f.at(json, 'clothing.damage_resistance_map') ?? f.at(json, 'suit_armor.damage_resistance_map'));
+  final modifier = f.group('weapon_modifier', json['weapon_modifier']);
+  final dropPerMeter =
+      f.number('damage_drop_per_meter', f.at(personal, 'ammunition.damage_drop_per_meter.total')) ?? 0;
+  final zoom = f.number(Measure.zoom.name, f.at(modifier, 'aim.zoom_scale')) ?? 0;
+  final zoomMax = f.number(Measure.zoomMax.name, f.at(modifier, 'aim.second_zoom_scale')) ?? 0;
   final attributes = [
     ?number(Measure.mass, json['mass']),
-    ?AttributeDraft.text(EntityKind.item, id, Measure.rarity, json['rarity']),
+    ?AttributeDraft.text(EntityKind.item, id, Measure.rarity, f.text('rarity', json['rarity'])),
     if (gun != null) ...[
       // The API's own totals first (what a ship's pilot DPS adds up), the
       // first fire mode's for a gun without them.
       ?number(Measure.dps,
-          _at(gun, 'damage.burst') ?? (firstMode is Map ? firstMode['damage_per_second'] : null)),
+          f.at(gun, 'damage.burst') ?? firstMode?['damage_per_second']),
       ?number(Measure.rateOfFire, gun['rpm']),
       ?number(Measure.range, gun['range']),
-      ?number(Measure.alphaDamage, _at(gun, 'damage.alpha_total') ?? gun['damage_per_shot']),
+      ?number(Measure.alphaDamage, f.at(gun, 'damage.alpha_total') ?? gun['damage_per_shot']),
       // What it keeps up over a minute once heat or the capacitor bites.
-      ?number(Measure.dpsSustained, _at(gun, 'damage.sustained_60s')),
+      ?number(Measure.dpsSustained, f.at(gun, 'damage.sustained_60s')),
       // Energy weapons draw from a capacitor: capacity 0, no magazine.
-      if (ammo != null && ammo > 0) ?number(Measure.ammoCapacity, ammo),
+      if (ammo != null && ammo > 0) ?stat(Measure.ammoCapacity, ammo),
     ],
-    if (temperature is Map) ...[
+    if (temperature != null) ...[
       ?number(Measure.temperatureMin, temperature['min']),
       ?number(Measure.temperatureMax, temperature['max']),
     ],
     // Personal armor: what it takes off a hit, g-force, radiation, pockets.
-    ?number(Measure.damageReduction, _reduction(_at(protection, 'physical'))),
-    ?number(Measure.stunReduction, _reduction(_at(protection, 'stun'))),
-    ?number(Measure.gforceResistance, _percent(json['gforce_resistance'])),
-    ?number(Measure.radiationCapacity, _at(json, 'radiation_resistance.maximum_radiation_capacity')),
-    ?number(Measure.radiationScrub, _at(json, 'radiation_resistance.radiation_dissipation_rate')),
+    ?number(Measure.damageReduction, protection?['physical'], _reduction),
+    ?number(Measure.stunReduction, protection?['stun'], _reduction),
+    ?number(Measure.gforceResistance, json['gforce_resistance'], _percent),
+    ?number(Measure.radiationCapacity, f.at(json, 'radiation_resistance.maximum_radiation_capacity')),
+    ?number(Measure.radiationScrub, f.at(json, 'radiation_resistance.radiation_dissipation_rate')),
     if (kind == 'armor' || kind == 'clothing')
-      ?number(Measure.carryCapacity, _microScu(_at(json, 'inventory.scu'))),
-    if (personal is Map) ...[
-      ?number(Measure.spreadMin, _at(personal, 'spread.min')),
-      ?number(Measure.spreadMax, _at(personal, 'spread.max')),
-      ?number(Measure.spreadPerShot, _at(personal, 'spread.per_attack')),
-      ?number(Measure.spreadRecovery, _at(personal, 'spread.decay')),
-      ?number(Measure.projectileSpeed, _at(personal, 'ammunition.speed')),
+      ?number(Measure.carryCapacity, f.at(json, 'inventory.scu'), _microScu),
+    if (personal != null) ...[
+      ?number(Measure.spreadMin, f.at(personal, 'spread.min')),
+      ?number(Measure.spreadMax, f.at(personal, 'spread.max')),
+      ?number(Measure.spreadPerShot, f.at(personal, 'spread.per_attack')),
+      ?number(Measure.spreadRecovery, f.at(personal, 'spread.decay')),
+      ?number(Measure.projectileSpeed, f.at(personal, 'ammunition.speed')),
       // Only a shot that loses damage with distance has a falloff start.
-      if ((_num(_at(personal, 'ammunition.damage_drop_per_meter.total')) ?? 0) > 0)
-        ?number(Measure.falloffStart, _at(personal, 'ammunition.damage_drop_min_distance.total')),
+      if (dropPerMeter > 0)
+        ?number(Measure.falloffStart, f.at(personal, 'ammunition.damage_drop_min_distance.total')),
     ],
     // A magazine's rounds.
-    if (gun == null) ?number(Measure.ammoCapacity, _at(json, 'magazine.max_ammo_count')),
-    if (modifier is Map) ...[
-      ?_multiplier(id, Measure.recoilMultiplier, _at(modifier, 'recoil.multiplier')),
-      ?_multiplier(id, Measure.spreadMinMultiplier, _at(modifier, 'spread.min_multiplier')),
-      ?_multiplier(id, Measure.spreadMaxMultiplier, _at(modifier, 'spread.max_multiplier')),
-      ?_multiplier(id, Measure.damageMultiplier, modifier['damage_multiplier']),
-      ?_multiplier(id, Measure.fireRateMultiplier, modifier['fire_rate_multiplier']),
-      ?_multiplier(id, Measure.projectileSpeedMultiplier, modifier['projectile_speed_multiplier']),
-      if ((_num(_at(modifier, 'aim.zoom_scale')) ?? 0) > 1)
-        ?number(Measure.zoom, _at(modifier, 'aim.zoom_scale')),
-      if ((_num(_at(modifier, 'aim.second_zoom_scale')) ?? 0) >
-          (_num(_at(modifier, 'aim.zoom_scale')) ?? 0).clamp(1, double.infinity))
-        ?number(Measure.zoomMax, _at(modifier, 'aim.second_zoom_scale')),
+    if (gun == null) ?number(Measure.ammoCapacity, f.at(json, 'magazine.max_ammo_count')),
+    if (modifier != null) ...[
+      ?multiplier(Measure.recoilMultiplier, f.at(modifier, 'recoil.multiplier')),
+      ?multiplier(Measure.spreadMinMultiplier, f.at(modifier, 'spread.min_multiplier')),
+      ?multiplier(Measure.spreadMaxMultiplier, f.at(modifier, 'spread.max_multiplier')),
+      ?multiplier(Measure.damageMultiplier, modifier['damage_multiplier']),
+      ?multiplier(Measure.fireRateMultiplier, modifier['fire_rate_multiplier']),
+      ?multiplier(Measure.projectileSpeedMultiplier, modifier['projectile_speed_multiplier']),
+      if (zoom > 1) ?stat(Measure.zoom, zoom),
+      if (zoomMax > zoom.clamp(1, double.infinity)) ?stat(Measure.zoomMax, zoomMax),
     ],
     // As the network lists them: which of them a ship's totals count is the
     // simulator's business (docs/loadout-simulation.md).
-    ?number(Measure.powerDraw, _at(usage, 'power.max')),
-    ?number(Measure.powerDrawMin, _at(usage, 'power.min')),
-    ?number(Measure.coolantDraw, _at(usage, 'coolant.max')),
-    ?number(Measure.coolantDrawMin, _at(usage, 'coolant.min')),
-    ?number(Measure.powerGeneration, _at(json, 'resource_network.generation.power')),
-    ?number(Measure.coolantGeneration, _at(json, 'resource_network.generation.coolant')),
-    ?number(Measure.emPerSegment, _at(json, 'emission.em_per_segment')),
-    ?AttributeDraft.text(EntityKind.item, id, Measure.powerRanges, _powerRanges(json)),
-    ?number(Measure.signalEm, _at(json, 'armor.signal_electromagnetic')),
-    ?number(Measure.signalIr, _at(json, 'armor.signal_infrared')),
-    ?number(Measure.signalCrossSection, _at(json, 'armor.signal_cross_section')),
-    ?number(Measure.distortionMax, _at(json, 'distortion.max')),
-    ?number(Measure.componentHealth, _at(json, 'durability.health')),
-    ?number(Measure.shieldHp, _at(json, 'shield.max_health')),
-    ?number(Measure.shieldRegen, _at(json, 'shield.regen_rate')),
-    ?number(Measure.powerOutput, _at(json, 'power_plant.power_segment_generation')),
-    ?number(Measure.coolingRate, _at(json, 'cooler.coolant_segment_generation')),
-    ?number(Measure.quantumSpeed, _at(jump, 'drive_speed')),
-    ?number(Measure.quantumSpool, _at(jump, 'spool_up_time')),
-    if (missile is Map) ...[
+    ?number(Measure.powerDraw, f.at(usage, 'power.max')),
+    ?number(Measure.powerDrawMin, f.at(usage, 'power.min')),
+    ?number(Measure.coolantDraw, f.at(usage, 'coolant.max')),
+    ?number(Measure.coolantDrawMin, f.at(usage, 'coolant.min')),
+    ?number(Measure.powerGeneration, f.at(json, 'resource_network.generation.power')),
+    ?number(Measure.coolantGeneration, f.at(json, 'resource_network.generation.coolant')),
+    ?number(Measure.emPerSegment, f.at(json, 'emission.em_per_segment')),
+    ?AttributeDraft.text(EntityKind.item, id, Measure.powerRanges, _powerRanges(json, f)),
+    ?number(Measure.signalEm, f.at(json, 'armor.signal_electromagnetic')),
+    ?number(Measure.signalIr, f.at(json, 'armor.signal_infrared')),
+    ?number(Measure.signalCrossSection, f.at(json, 'armor.signal_cross_section')),
+    ?number(Measure.distortionMax, f.at(json, 'distortion.max')),
+    ?number(Measure.componentHealth, f.at(json, 'durability.health')),
+    ?number(Measure.shieldHp, f.at(json, 'shield.max_health')),
+    ?number(Measure.shieldRegen, f.at(json, 'shield.regen_rate')),
+    ?number(Measure.powerOutput, f.at(json, 'power_plant.power_segment_generation')),
+    ?number(Measure.coolingRate, f.at(json, 'cooler.coolant_segment_generation')),
+    ?number(Measure.quantumSpeed, jump?['drive_speed']),
+    ?number(Measure.quantumSpool, jump?['spool_up_time']),
+    if (missile != null) ...[
       ?number(Measure.missileDamage, missile['damage_total']),
       ?number(Measure.lockTime, missile['lock_time']),
       ?number(Measure.lockRange, missile['lock_range_max']),
       ?number(Measure.missileSpeed, missile['speed']),
-      ?number(Measure.range, _at(missile, 'flight.range')),
+      ?number(Measure.range, f.at(missile, 'flight.range')),
       ?AttributeDraft.text(
-          EntityKind.item, id, Measure.missileTracking, _trackingSignal(missile['signal_type'])),
+          EntityKind.item, id, Measure.missileTracking, _trackingSignal(missile['signal_type'], f)),
     ],
     // A component's own signature — what a "radar signature" question about
     // a power plant or cooler reads.
-    ?number(Measure.emissionIr, _at(json, 'emission.ir')),
-    ?number(Measure.emissionEmIdle, _at(json, 'emission.em_min')),
-    ?number(Measure.emissionEmMax, _at(json, 'emission.em_max')),
+    ?number(Measure.emissionIr, f.at(json, 'emission.ir')),
+    ?number(Measure.emissionEmIdle, f.at(json, 'emission.em_min')),
+    ?number(Measure.emissionEmMax, f.at(json, 'emission.em_max')),
     // A radar's aim assist: it picks targets from the least out to the most.
-    ?number(Measure.aimAssistMin, _at(json, 'radar.aim_assist.distance_min_assignment')),
-    ?number(Measure.aimAssistMax, _at(json, 'radar.aim_assist.distance_max_assignment')),
+    ?number(Measure.aimAssistMin, f.at(json, 'radar.aim_assist.distance_min_assignment')),
+    ?number(Measure.aimAssistMax, f.at(json, 'radar.aim_assist.distance_max_assignment')),
   ];
-  final prices = _parseUexPrices(json, id);
+  final prices = _parseUexPrices(json, id, f);
   final ports = <PortDraft>[];
   if (shipPart || kPersonalKindsWithPorts.contains(kind)) {
-    for (final port in ((json['ports'] as List?) ?? const []).whereType<Map>()) {
-      _collectPorts(EntityKind.item, id, port.cast<String, dynamic>(), into: ports);
+    for (final port in f.maps('ports', json['ports'])) {
+      _collectPorts(EntityKind.item, id, port, f, into: ports);
     }
   }
   return (
@@ -613,22 +624,20 @@ const _kFoundAtNotes = {
     attributes: attributes,
     shops: prices.shops,
     inventory: prices.inventory,
-    image: listed ? _image(EntityKind.item, id, json['images']) : null,
+    image: listed ? _image(EntityKind.item, id, json['images'], f) : null,
     ports: ports,
   );
 }
 
 /// A port's `compatible_types` (`[{type, sub_types}]`) as rows: one per
 /// named sub type, or one with none when any fits. Repeats collapse.
-List<PortTypeDraft> _portTypes(Map<String, dynamic> port) {
+List<PortTypeDraft> _portTypes(Map<String, dynamic> port, RowFields f) {
   final seen = <(String, String?)>{};
   final out = <PortTypeDraft>[];
-  for (final c in ((port['compatible_types'] as List?) ?? const []).whereType<Map>()) {
-    final type = _text(c['type']);
+  for (final c in f.maps('port.compatible_types', port['compatible_types'])) {
+    final type = f.text('port.compatible_types.type', c['type']);
     if (type == null) continue;
-    final subs = [
-      for (final s in ((c['sub_types'] as List?) ?? const [])) ?_text(s),
-    ];
+    final subs = f.texts('port.compatible_types.sub_types', c['sub_types']);
     for (final sub in subs.isEmpty ? const <String?>[null] : subs) {
       if (seen.add((type, sub))) out.add(PortTypeDraft(type, sub));
     }
@@ -641,32 +650,32 @@ List<PortTypeDraft> _portTypes(Map<String, dynamic> port) {
 /// flight controller). What it holds is a class name on a ship's port
 /// (`equipped_item`), a uuid on an item's (`equipped_item_uuid`, resolved
 /// later by [resolvePortStock]).
-void _collectPorts(EntityKind ownerKind, String ownerId, Map<String, dynamic> port,
+void _collectPorts(EntityKind ownerKind, String ownerId, Map<String, dynamic> port, RowFields f,
     {required List<PortDraft> into, String? parentPath}) {
-  final name = _text(port['name']);
+  final name = f.text('port.name', port['name']);
   if (name == null) return;
   final path = parentPath == null ? name : '$parentPath/$name';
-  final sizes = port['sizes'];
-  final equipped = port['equipped_item'];
+  final sizes = f.group('port.sizes', port['sizes']);
+  final equipped = f.group('port.equipped_item', port['equipped_item']);
   into.add(PortDraft(
     ownerKind: ownerKind,
     ownerId: ownerId,
     path: path,
     parentPath: parentPath,
     name: name,
-    category: _text(port['category_label']),
-    minSize: sizes is Map ? _num(sizes['min'])?.toInt() : null,
-    maxSize: sizes is Map ? _num(sizes['max'])?.toInt() : null,
-    editable: port['editable'] == true,
-    stockItemId: equipped is Map
-        ? (_text(equipped['class_name']) ?? _text(equipped['uuid']))
-        : null,
-    stockItemUuid: equipped is Map ? null : _text(port['equipped_item_uuid']),
-    types: _portTypes(port),
+    category: f.text('port.category_label', port['category_label']),
+    minSize: f.number('port.sizes.min', sizes?['min'])?.toInt(),
+    maxSize: f.number('port.sizes.max', sizes?['max'])?.toInt(),
+    editable: f.flag('port.editable', port['editable']) ?? false,
+    stockItemId: equipped == null
+        ? null
+        : f.text('port.equipped_item.class_name', equipped['class_name']) ??
+            f.text('port.equipped_item.uuid', equipped['uuid']),
+    stockItemUuid: equipped != null ? null : f.text('port.equipped_item_uuid', port['equipped_item_uuid']),
+    types: _portTypes(port, f),
   ));
-  for (final child in ((port['ports'] as List?) ?? const []).whereType<Map>()) {
-    _collectPorts(ownerKind, ownerId, child.cast<String, dynamic>(),
-        into: into, parentPath: path);
+  for (final child in f.maps('port.ports', port['ports'])) {
+    _collectPorts(ownerKind, ownerId, child, f, into: into, parentPath: path);
   }
 }
 
@@ -696,17 +705,20 @@ int resolvePortStock(CorpusDraft draft) {
 /// recorded (interchangeable across many ships, not lore-interesting on its
 /// own) but is always walked; a leaf port with nothing equipped and no
 /// children of its own simply stops here.
-void _collectLoadout(String shipId, Map<String, dynamic> port,
+///
+/// Reads the same ports as [_collectPorts], which does the counting; only an
+/// equipped item's type is read here alone.
+void _collectLoadout(String shipId, Map<String, dynamic> port, RowFields f,
     {required List<ShipLoadoutDraft> into, String? pathPrefix}) {
-  final portName = _text(port['name'] as String?);
+  final portName = _text(port['name']);
   if (portName == null) return;
   final path = pathPrefix == null ? portName : '$pathPrefix/$portName';
 
   final equipped = port['equipped_item'];
   if (equipped is Map) {
-    final itemType = _text(equipped['type'] as String?);
+    final itemType = f.text('port.equipped_item.type', equipped['type']);
     final itemId =
-        _text(equipped['class_name'] as String?) ?? _text(equipped['uuid'] as String?);
+        _text(equipped['class_name']) ?? _text(equipped['uuid']);
     if (itemType != null &&
         itemType != 'Turret' &&
         _kLoadoutItemTypes.contains(itemType) &&
@@ -718,7 +730,7 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
   final childPorts = port['ports'];
   if (childPorts is List) {
     for (final child in childPorts.whereType<Map>()) {
-      _collectLoadout(shipId, child.cast<String, dynamic>(),
+      _collectLoadout(shipId, child.cast<String, dynamic>(), f,
           into: into, pathPrefix: path);
     }
   }
@@ -736,20 +748,18 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
   List<ShopInventoryDraft> inventory,
   ImageDraft? image,
   List<PortDraft> ports,
-}) parseVehicle(Map<String, dynamic> json) {
-  final name = json['name'] as String? ?? json['class_name'] as String? ?? 'Unknown';
-  final id = _text(json['class_name'] as String?) ?? json['uuid'] as String;
-  final manufacturer = _manufacturer(json['manufacturer']);
-  final crew = json['crew'];
-  final speed = json['speed'];
-  final quantum = json['quantum'];
-  final emission = json['emission'];
-  final crossSection = json['cross_section'];
-  final dimension = json['dimension'];
+}) parseVehicle(Map<String, dynamic> json, {FieldLog? fields}) {
+  final id = _id(json, const ['class_name', 'uuid'], 'ship');
+  final f = (fields ?? FieldLog()).row('ship', id);
+  final name = f.text('name', json['name']) ?? id;
+  final manufacturer = _manufacturer(json, f);
+  final crew = f.group('crew', json['crew']);
+  final speed = f.group('speed', json['speed']);
+  final quantum = f.group('quantum', json['quantum']);
+  final emission = f.group('emission', json['emission']);
+  final crossSection = f.group('cross_section', json['cross_section']);
 
-  final ports = (json['ports'] as List? ?? const [])
-      .whereType<Map>()
-      .cast<Map<String, dynamic>>();
+  final ports = f.maps('ports', json['ports']);
   final loadout = <ShipLoadoutDraft>[];
   final shipPorts = <PortDraft>[];
   // A gun mount reports `category_label: "Turrets"` and the hardpoint's own
@@ -760,14 +770,11 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
   // Gladius: three `hardpoint_gun_*` ports, all `category_label: "Turrets"`).
   final gunHardpointSizes = <int>[];
   for (final port in ports) {
-    final category = _text(port['category_label'] as String?);
-    final sizes = port['sizes'];
-    final maxSize = sizes is Map ? _num(sizes['max'])?.toInt() : null;
-    if (category == 'Turrets' && maxSize != null) {
-      gunHardpointSizes.add(maxSize);
-    }
-    _collectLoadout(id, port, into: loadout);
-    _collectPorts(EntityKind.ship, id, port, into: shipPorts);
+    _collectLoadout(id, port, f, into: loadout);
+    _collectPorts(EntityKind.ship, id, port, f, into: shipPorts);
+  }
+  for (final port in shipPorts) {
+    if (port case PortDraft(parentPath: null, category: 'Turrets', :final maxSize?)) gunHardpointSizes.add(maxSize);
   }
   final hardpointCounts = <int, int>{};
   for (final size in gunHardpointSizes) {
@@ -782,84 +789,85 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
     name: name,
     nameNorm: normalizeName(name),
     manufacturerId: manufacturer.id,
-    role: _text(json['role'] as String?) ?? 'Unknown',
-    career: _text(json['career'] as String?),
-    sizeClass: json['size_class']?.toString(),
-    description: _localized(json['description']) ?? '',
+    role: f.text('role', json['role']) ?? 'Unknown',
+    career: f.text('career', json['career']),
+    sizeClass: f.label('size_class', json['size_class']),
+    description: _localized('description', json['description'], f) ?? '',
     hardpointSummary: hardpointSummary,
   );
 
-  Object? field(dynamic group, String key) => group is Map ? group[key] : null;
   AttributeDraft? number(Measure m, Object? raw) =>
-      AttributeDraft.number(EntityKind.ship, id, m, raw);
+      AttributeDraft.number(EntityKind.ship, id, m, f.number(m.name, raw));
+  // An outer size; a zero is the API having none.
+  AttributeDraft? side(Measure m, String key) {
+    final metres = f.number(m.name, f.at(json, 'dimension.$key')) ?? 0;
+    return metres > 0 ? AttributeDraft.number(EntityKind.ship, id, m, metres) : null;
+  }
+
   final attributes = [
-    ?number(Measure.speedScm, field(speed, 'scm')),
-    ?number(Measure.speedMax, field(speed, 'max')),
+    ?number(Measure.speedScm, speed?['scm']),
+    ?number(Measure.speedMax, speed?['max']),
     ?number(Measure.shieldHp, json['shield_hp']),
     ?number(Measure.hullHp, json['health']),
-    ?number(Measure.quantumSpeed, field(quantum, 'quantum_speed')),
-    ?number(Measure.quantumSpool, field(quantum, 'quantum_spool_time')),
-    ?number(Measure.quantumFuel, field(quantum, 'quantum_fuel_capacity')),
-    ?number(Measure.quantumRange, field(quantum, 'quantum_range')),
-    ?number(Measure.shieldRegen, field(json['shield'], 'regeneration')),
-    ?number(Measure.speedBoost, field(speed, 'boost_forward')),
-    ?number(Measure.agilityPitch, field(json['agility'], 'pitch')),
-    ?number(Measure.agilityYaw, field(json['agility'], 'yaw')),
-    ?number(Measure.agilityRoll, field(json['agility'], 'roll')),
-    ?number(Measure.hydrogenFuel, field(json['fuel'], 'capacity')),
-    ?number(Measure.armorHp, field(json['armor'], 'health')),
+    ?number(Measure.quantumSpeed, quantum?['quantum_speed']),
+    ?number(Measure.quantumSpool, quantum?['quantum_spool_time']),
+    ?number(Measure.quantumFuel, quantum?['quantum_fuel_capacity']),
+    ?number(Measure.quantumRange, quantum?['quantum_range']),
+    ?number(Measure.shieldRegen, f.at(json, 'shield.regeneration')),
+    ?number(Measure.speedBoost, speed?['boost_forward']),
+    ?number(Measure.agilityPitch, f.at(json, 'agility.pitch')),
+    ?number(Measure.agilityYaw, f.at(json, 'agility.yaw')),
+    ?number(Measure.agilityRoll, f.at(json, 'agility.roll')),
+    ?number(Measure.hydrogenFuel, f.at(json, 'fuel.capacity')),
+    ?number(Measure.armorHp, f.at(json, 'armor.health')),
     // The hull armor's signal multipliers, here even when no port holds an
     // armor part (ground vehicles).
-    ?number(Measure.signalEm, field(json['armor'], 'signal_electromagnetic')),
-    ?number(Measure.signalIr, field(json['armor'], 'signal_infrared')),
-    ?number(Measure.signalCrossSection, field(json['armor'], 'signal_cross_section')),
-    ?number(Measure.insuranceClaim, field(json['insurance'], 'claim_time')),
+    ?number(Measure.signalEm, f.at(json, 'armor.signal_electromagnetic')),
+    ?number(Measure.signalIr, f.at(json, 'armor.signal_infrared')),
+    ?number(Measure.signalCrossSection, f.at(json, 'armor.signal_cross_section')),
+    ?number(Measure.insuranceClaim, f.at(json, 'insurance.claim_time')),
     // Radar detectability — real per-ship numbers, verified against the
     // live API (docs/lore-corpus-sources.md).
-    ?number(Measure.emissionIr, field(emission, 'ir')),
-    ?number(Measure.emissionEmIdle, field(emission, 'em_idle')),
-    ?number(Measure.emissionEmMax, field(emission, 'em_max')),
-    ?number(Measure.crossSectionLength, field(crossSection, 'length')),
-    ?number(Measure.crossSectionWidth, field(crossSection, 'width')),
-    ?number(Measure.crossSectionHeight, field(crossSection, 'height')),
-    ?number(Measure.crewMin, field(crew, 'min')),
-    ?number(Measure.crewMax, field(crew, 'max')),
+    ?number(Measure.emissionIr, emission?['ir']),
+    ?number(Measure.emissionEmIdle, emission?['em_idle']),
+    ?number(Measure.emissionEmMax, emission?['em_max']),
+    ?number(Measure.crossSectionLength, crossSection?['length']),
+    ?number(Measure.crossSectionWidth, crossSection?['width']),
+    ?number(Measure.crossSectionHeight, crossSection?['height']),
+    ?number(Measure.crewMin, crew?['min']),
+    ?number(Measure.crewMax, crew?['max']),
     ?number(Measure.cargoScu, json['cargo_capacity']),
     // As flown with its stock loadout (`mass_hull` + `mass_loadout`).
     ?number(Measure.mass, json['mass_total']),
-    // Outer size; a zero is the API having none.
-    for (final (m, side) in const [
-      (Measure.length, 'length'),
-      (Measure.width, 'width'),
-      (Measure.height, 'height'),
-    ])
-      if ((_num(field(dimension, side)) ?? 0) > 0) ?number(m, field(dimension, side)),
+    ?side(Measure.length, 'length'),
+    ?side(Measure.width, 'width'),
+    ?side(Measure.height, 'height'),
     // Stock totals, as the API computes them for the pilot's seat.
-    ?number(Measure.dps, _at(json, 'weaponry.pilot_dps')),
-    ?number(Measure.dpsSustained, _at(json, 'weaponry.pilot_sustained_dps')),
-    ?number(Measure.alphaDamage, _at(json, 'weaponry.pilot_alpha')),
-    ?AttributeDraft.text(EntityKind.ship, id, Measure.pilotTurrets, _pilotTurrets(json['turrets'])),
-    ?number(Measure.weaponPool, _at(json, 'power_pools.WeaponGun.size')),
-    ?number(Measure.shieldsMax, _at(json, 'power_pools.Shield.size')),
-    ?number(Measure.powerSegments, _at(json, 'power.generation_segments')),
-    ?number(Measure.powerUsedShields, _at(json, 'power.used_segments_shields')),
-    ?number(Measure.powerUsedQuantum, _at(json, 'power.used_segments_quantum')),
-    ?number(Measure.coolingSegments, _at(json, 'cooling.generation_segments')),
-    ?number(Measure.coolingUsedShields, _at(json, 'cooling.used_segments_shields')),
-    ?number(Measure.coolingUsedQuantum, _at(json, 'cooling.used_segments_quantum')),
-    ?number(Measure.emShields, _at(json, 'signature.em_shields')),
-    ?number(Measure.emQuantum, _at(json, 'signature.em_quantum')),
-    ?number(Measure.irShields, _at(json, 'signature.ir_shields')),
-    ?number(Measure.irQuantum, _at(json, 'signature.ir_quantum')),
+    ?number(Measure.dps, f.at(json, 'weaponry.pilot_dps')),
+    ?number(Measure.dpsSustained, f.at(json, 'weaponry.pilot_sustained_dps')),
+    ?number(Measure.alphaDamage, f.at(json, 'weaponry.pilot_alpha')),
+    ?AttributeDraft.text(EntityKind.ship, id, Measure.pilotTurrets, _pilotTurrets(json['turrets'], f)),
+    ?number(Measure.weaponPool, f.at(json, 'power_pools.WeaponGun.size')),
+    ?number(Measure.shieldsMax, f.at(json, 'power_pools.Shield.size')),
+    ?number(Measure.powerSegments, f.at(json, 'power.generation_segments')),
+    ?number(Measure.powerUsedShields, f.at(json, 'power.used_segments_shields')),
+    ?number(Measure.powerUsedQuantum, f.at(json, 'power.used_segments_quantum')),
+    ?number(Measure.coolingSegments, f.at(json, 'cooling.generation_segments')),
+    ?number(Measure.coolingUsedShields, f.at(json, 'cooling.used_segments_shields')),
+    ?number(Measure.coolingUsedQuantum, f.at(json, 'cooling.used_segments_quantum')),
+    ?number(Measure.emShields, f.at(json, 'signature.em_shields')),
+    ?number(Measure.emQuantum, f.at(json, 'signature.em_quantum')),
+    ?number(Measure.irShields, f.at(json, 'signature.ir_shields')),
+    ?number(Measure.irQuantum, f.at(json, 'signature.ir_quantum')),
   ];
-  final prices = _parseUexPrices(json, id);
+  final prices = _parseUexPrices(json, id, f);
   return (
     ship: ship,
     loadout: loadout,
     attributes: attributes,
     shops: prices.shops,
     inventory: prices.inventory,
-    image: _image(EntityKind.ship, id, json['images']),
+    image: _image(EntityKind.ship, id, json['images'], f),
     ports: shipPorts,
   );
 }
@@ -871,49 +879,50 @@ void _collectLoadout(String shipId, Map<String, dynamic> port,
   List<ShopDraft> shops,
   List<ShopInventoryDraft> inventory,
   ImageDraft? image,
-}) parseCommodity(Map<String, dynamic> json) {
-  final name = json['name'] as String? ?? json['key'] as String? ?? 'Unknown';
-  final id = _text(json['key'] as String?) ?? json['uuid'] as String;
-  final prices = _parseUexPrices(json, id);
+}) parseCommodity(Map<String, dynamic> json, {FieldLog? fields}) {
+  final id = _id(json, const ['key', 'uuid'], 'commodity');
+  final f = (fields ?? FieldLog()).row('commodity', id);
+  final name = f.text('name', json['name']) ?? id;
+  final mineable = f.flag('is_mineable', json['is_mineable']) ?? false;
+  final prices = _parseUexPrices(json, id, f);
   final commodity = CommodityDraft(
     id: id,
     name: name,
     nameNorm: normalizeName(name),
     // The API's own kind first: a plant (Pitambu) or remains (Ranta Dung)
     // also reports is_mineable.
-    kind: switch (_text(json['kind'])) {
+    kind: switch (f.text('kind', json['kind'])) {
       'harvestable' => 'harvestable',
       'remains' => 'remains',
       'mineable' => 'mineral',
-      _ => json['is_mineable'] == true ? 'mineral' : 'trade',
+      _ => mineable ? 'mineral' : 'trade',
     },
-    description: _localized(json['description']),
+    description: _localized('description', json['description'], f),
   );
   return (
     commodity: commodity,
     shops: prices.shops,
     inventory: prices.inventory,
-    image: _image(EntityKind.commodity, id, json['images']),
+    image: _image(EntityKind.commodity, id, json['images'], f),
   );
 }
 
 /// A row's picture: the first of its `images` with an https `original_url`
 /// (`source`, `original_url`, `thumbnail_url`, `original_width/height`),
 /// or null when it has none. Only the link is kept.
-ImageDraft? _image(EntityKind kind, String id, Object? images) {
-  if (images is! List) return null;
-  for (final entry in images.whereType<Map>()) {
-    final url = _text(entry['original_url']);
+ImageDraft? _image(EntityKind kind, String id, Object? images, RowFields f) {
+  for (final entry in f.maps('images', images)) {
+    final url = f.text('images.original_url', entry['original_url']);
     if (url == null || !isHttpsUrl(url)) continue;
-    final thumbnail = _text(entry['thumbnail_url']);
+    final thumbnail = f.text('images.thumbnail_url', entry['thumbnail_url']);
     return ImageDraft(
       entityKind: kind,
       entityId: id,
       url: url,
       thumbnailUrl: thumbnail != null && isHttpsUrl(thumbnail) ? thumbnail : null,
-      width: _num(entry['original_width'])?.toInt(),
-      height: _num(entry['original_height'])?.toInt(),
-      source: _text(entry['source']) ?? Uri.parse(url).host,
+      width: f.number('images.original_width', entry['original_width'])?.toInt(),
+      height: f.number('images.original_height', entry['original_height'])?.toInt(),
+      source: f.text('images.source', entry['source']) ?? Uri.parse(url).host,
     );
   }
   return null;
@@ -922,15 +931,16 @@ ImageDraft? _image(EntityKind kind, String id, Object? images) {
 /// One `GET /api/starsystems` row → a [Locations] `kind='system'` row. Its
 /// prose (when present) becomes a [ChunkDraft] via [chunkForLocation] in
 /// `chunk_builder.dart`, not stored on the row itself.
-LocationDraft parseStarSystem(Map<String, dynamic> json) {
-  final name = json['name'] as String? ?? json['code'] as String? ?? 'Unknown';
-  final id = _text(json['code'] as String?) ?? name;
+LocationDraft parseStarSystem(Map<String, dynamic> json, {FieldLog? fields}) {
+  final id = _id(json, const ['code', 'name'], 'star system');
+  final f = (fields ?? FieldLog()).row('system', id);
+  final name = f.text('name', json['name']) ?? id;
   return LocationDraft(
     id: id,
     name: name,
     nameNorm: normalizeName(name),
     kind: 'system',
-    description: _localized(json['description']),
+    description: _localized('description', json['description'], f),
   );
 }
 
@@ -940,32 +950,41 @@ const String _kGalactapediaPlaceholder = 'Pending review by the Ark research tea
 /// time, whether a pilot starts with it) and its ingredients. The output
 /// item is joined later, by class name, against the items ingested.
 ({BlueprintDraft blueprint, List<BlueprintIngredientDraft> ingredients}) parseBlueprint(
-    Map<String, dynamic> json) {
-  final id = json['uuid'] as String;
-  final output = json['output'] is Map ? (json['output'] as Map) : const {};
+    Map<String, dynamic> json, {FieldLog? fields}) {
+  final id = _id(json, const ['uuid'], 'blueprint');
+  final f = (fields ?? FieldLog()).row('blueprint', id);
+  final output = f.group('output', json['output']) ?? const {};
   // Three rows have no output name; their key still says what they make.
-  final name = _text(json['output_name']) ?? _text(json['key']) ?? id;
+  final name = f.text('output_name', json['output_name']) ?? f.text('key', json['key']) ?? id;
   final blueprint = BlueprintDraft(
     id: id,
     name: name,
     nameNorm: normalizeName(name),
-    outputClass: (_text(json['output_class']) ?? '').toLowerCase(),
-    outputType: _text(output['type_label']) ?? _text(output['type']) ?? 'Unknown',
-    grade: _text(output['grade']),
-    craftSeconds: _num(json['craft_time_seconds'])?.toInt(),
-    defaultAvailable: json['is_available_by_default'] == true,
+    outputClass: (f.text('output_class', json['output_class']) ?? '').toLowerCase(),
+    outputType: f.text('output.type_label', output['type_label']) ?? f.text('output.type', output['type']) ?? 'Unknown',
+    grade: f.text('output.grade', output['grade']),
+    craftSeconds: f.number('craft_time_seconds', json['craft_time_seconds'])?.toInt(),
+    defaultAvailable: f.flag('is_available_by_default', json['is_available_by_default']) ?? false,
   );
-  final ingredients = [
-    for (final i in ((json['ingredients'] as List?) ?? const []).whereType<Map>())
-      if (_text(i['name']) case final ingredient?)
-        BlueprintIngredientDraft(
-          blueprintId: id,
-          name: ingredient,
-          kind: _text(i['kind']) ?? 'resource',
-          quantity: _num(i['quantity'])?.toInt(),
-          quantityScu: _num(i['quantity_scu'])?.toDouble(),
-        ),
-  ];
+  final ingredients = <BlueprintIngredientDraft>[];
+  for (final i in f.maps('ingredients', json['ingredients'])) {
+    final ingredient = f.text('ingredient.name', i['name']);
+    if (ingredient == null) continue;
+    final count = f.number('ingredient.quantity', i['quantity'])?.toInt();
+    final scu = f.number('ingredient.quantity_scu', i['quantity_scu'])?.toDouble();
+    // A count of an item or SCU of a resource: neither, or both, says nothing.
+    if ((count == null) == (scu == null)) {
+      f.unreadable('ingredient', '$ingredient: count $count, SCU $scu');
+      continue;
+    }
+    ingredients.add(BlueprintIngredientDraft(
+      blueprintId: id,
+      name: ingredient,
+      kind: f.text('ingredient.kind', i['kind']) ?? 'resource',
+      quantity: count,
+      quantityScu: scu,
+    ));
+  }
   return (blueprint: blueprint, ingredients: ingredients);
 }
 
@@ -976,28 +995,29 @@ const String _kGalactapediaPlaceholder = 'Pending review by the Ark research tea
 /// API gives them (most: x0.85 at 0, x1 at 500, x1.15 at 1000), else the
 /// `quality_range` ends with `modifier_range`'s factors. [onProperty] hears
 /// every property key met, so the fetch can log the ones nothing maps.
-AttributeDraft? parseBlueprintQuality(Map<String, dynamic> json, {void Function(String property)? onProperty}) {
-  final id = json['uuid'] as String;
+AttributeDraft? parseBlueprintQuality(Map<String, dynamic> json,
+    {void Function(String property)? onProperty, FieldLog? fields}) {
+  final id = _id(json, const ['uuid'], 'blueprint');
+  final f = (fields ?? FieldLog()).row('blueprint quality', id);
   final mods = <QualityModifier>[];
-  void walk(Object? node) {
-    if (node is! Map) return;
-    if (node['kind'] == 'group') {
-      for (final m in ((node['modifiers'] as List?) ?? const []).whereType<Map>()) {
-        final property = _text(m['key']) ?? _text(m['property_key']);
+  void walk(Map<String, dynamic> node) {
+    if (f.text('kind', node['kind']) == 'group') {
+      for (final m in f.maps('modifiers', node['modifiers'])) {
+        final property = f.text('modifier.key', m['key']) ?? f.text('modifier.key', m['property_key']);
         if (property == null) continue;
         final points = <({double quality, double factor})>[];
-        for (final s in ((m['value_segments'] as List?) ?? const []).whereType<Map>()) {
-          final q0 = _num(s['quality_min']), q1 = _num(s['quality_max']);
-          final f0 = _num(s['modifier_at_start']), f1 = _num(s['modifier_at_end']);
+        for (final s in f.maps('value_segments', m['value_segments'])) {
+          final q0 = f.number('quality_min', s['quality_min']), q1 = f.number('quality_max', s['quality_max']);
+          final f0 = f.number('modifier_at_start', s['modifier_at_start']), f1 = f.number('modifier_at_end', s['modifier_at_end']);
           if (q0 == null || q1 == null || f0 == null || f1 == null) continue;
           points
             ..add((quality: q0.toDouble(), factor: f0.toDouble()))
             ..add((quality: q1.toDouble(), factor: f1.toDouble()));
         }
         if (points.isEmpty) {
-          final q0 = _num(_at(m, 'quality_range.min')), q1 = _num(_at(m, 'quality_range.max'));
-          final f0 = _num(_at(m, 'modifier_range.at_min_quality'));
-          final f1 = _num(_at(m, 'modifier_range.at_max_quality'));
+          final q0 = f.number('quality_range.min', f.at(m, 'quality_range.min')), q1 = f.number('quality_range.max', f.at(m, 'quality_range.max'));
+          final f0 = f.number('modifier_range.at_min_quality', f.at(m, 'modifier_range.at_min_quality'));
+          final f1 = f.number('modifier_range.at_max_quality', f.at(m, 'modifier_range.at_max_quality'));
           if (q0 == null || q1 == null || f0 == null || f1 == null) continue;
           points
             ..add((quality: q0.toDouble(), factor: f0.toDouble()))
@@ -1008,14 +1028,16 @@ AttributeDraft? parseBlueprintQuality(Map<String, dynamic> json, {void Function(
         mods.add(QualityModifier(property, points));
       }
     }
-    for (final child in ((node['children'] as List?) ?? const [])) {
-      walk(child);
-    }
+    f.maps('children', node['children']).forEach(walk);
   }
 
   // The crafting tier holds them (one tier per blueprint as of 4.10).
-  final tiers = (json['tiers'] as List?) ?? const [];
-  walk(tiers.whereType<Map>().map((t) => t['requirements']).firstWhere((r) => r is Map, orElse: () => null));
+  for (final tier in f.maps('tiers', json['tiers'])) {
+    if (f.group('requirements', tier['requirements']) case final requirements?) {
+      walk(requirements);
+      break;
+    }
+  }
   if (mods.isEmpty) return null;
   return AttributeDraft.text(EntityKind.blueprint, id, Measure.qualityModifiers, encodeQualityModifiers(mods));
 }
@@ -1044,22 +1066,27 @@ AttributeDraft? parseBlueprintQuality(Map<String, dynamic> json, {void Function(
 /// `drop_chance` per pool). A blueprint is named by its own uuid, the tail
 /// of `blueprint_link`; the entry's `uuid` is the item it makes.
 ({MissionDraft mission, List<BlueprintDropDraft> drops}) parseMissionDrops(
-    Map<String, dynamic> json) {
-  final id = json['uuid'] as String;
+    Map<String, dynamic> json, {FieldLog? fields}) {
+  final id = _id(json, const ['uuid'], 'mission');
+  final f = (fields ?? FieldLog()).row('mission', id);
   final mission = MissionDraft(
     id: id,
-    title: _text(json['title']) ?? id,
-    giver: _text(json['mission_giver']),
-    illegal: json['illegal'] == true,
+    title: f.text('title', json['title']) ?? id,
+    giver: f.text('mission_giver', json['mission_giver']),
+    illegal: f.flag('illegal', json['illegal']) ?? false,
   );
   final drops = <BlueprintDropDraft>[];
-  for (final pool in ((json['blueprints'] as List?) ?? const []).whereType<Map>()) {
-    final chance = _num(pool['drop_chance'])?.toDouble();
-    final poolId = _text(pool['pool_uuid']);
-    final items = ((pool['items'] as List?) ?? const []).whereType<Map>().toList();
+  for (final pool in f.maps('blueprints', json['blueprints'])) {
+    final chance = f.number('pool.drop_chance', pool['drop_chance'])?.toDouble();
+    final poolId = f.text('pool.pool_uuid', pool['pool_uuid']);
+    final items = f.maps('pool.items', pool['items']);
     if (chance == null || poolId == null || items.isEmpty) continue;
+    if (chance < 0 || chance > 1) {
+      f.unreadable('pool.drop_chance', chance);
+      continue;
+    }
     for (final item in items) {
-      final link = _text(item['blueprint_link']);
+      final link = f.text('pool.blueprint_link', item['blueprint_link']);
       if (link == null) continue;
       drops.add(BlueprintDropDraft(
         blueprintId: Uri.parse(link).pathSegments.last,
@@ -1075,12 +1102,13 @@ AttributeDraft? parseBlueprintQuality(Map<String, dynamic> json, {void Function(
 
 /// One `GET /api/galactapedia` row → a `kind='prose'` chunk (no structured
 /// entity behind it), or null for a stub article with nothing useful yet.
-ChunkDraft? parseGalactapediaEntry(Map<String, dynamic> json) {
-  final title = _text(json['title'] as String?);
-  final body = _localized(json['translations']);
+ChunkDraft? parseGalactapediaEntry(Map<String, dynamic> json, {FieldLog? fields}) {
+  final id = _strict(json, 'id', 'article');
+  final f = (fields ?? FieldLog()).row('article', id ?? '?');
+  final title = f.text('title', json['title']);
+  final body = _localized('translations', json['translations'], f);
   if (title == null || body == null) return null;
   if (body.contains(_kGalactapediaPlaceholder) || body.length < 30) return null;
-  final id = json['id'] as String?;
   return ChunkDraft(
     kind: 'prose',
     title: title,

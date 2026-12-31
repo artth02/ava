@@ -44,6 +44,7 @@ import 'package:ava/game/data/lore/ingest/draft_json.dart';
 import 'package:ava/game/data/lore/ingest/draft_rows.dart';
 import 'package:ava/game/data/lore/ingest/extract_crafting_source.dart';
 import 'package:ava/game/data/lore/ingest/extract_mining_source.dart';
+import 'package:ava/game/data/lore/ingest/field_log.dart';
 import 'package:ava/game/data/lore/ingest/game_part_reader.dart';
 import 'package:ava/game/data/lore/ingest/online_seed.dart';
 import 'package:ava/game/data/lore/ingest/place_split.dart';
@@ -88,6 +89,20 @@ Future<Object?> _getJson(String url, {String? cache, String? as}) async {
   }
   return json;
 }
+
+/// Names every value a source had that couldn't be read, by field.
+void _logUnreadable(FieldLog fields) {
+  for (final MapEntry(key: field, value: count) in fields.unreadable.entries) {
+    _log('unreadable: $field, ${count.unreadable} of ${count.values}: ${count.examples.join('; ')}');
+  }
+}
+
+/// A page's name in the API's addresses, which may be all digits.
+String? _slugOf(Map<String, dynamic> row) => switch (row['slug']) {
+      final String s when s.isNotEmpty => s,
+      final int n => '$n',
+      _ => null,
+    };
 
 /// The reward pools of [missions] at [revision] of the extract. Its missions
 /// are one file each, so git brings the folder in one go (about 17 MB) instead
@@ -171,6 +186,7 @@ Future<void> _fetchGame({required String out, required String channel, String? v
     },
   );
   final draft = CorpusDraft();
+  final fields = FieldLog();
   // The wiki's hand, ROC, plant and remains places, placed once every
   // location source (systems, Strata) is in.
   final foundAt = <FoundAtDraft>[];
@@ -206,12 +222,12 @@ Future<void> _fetchGame({required String out, required String channel, String? v
     _log('  ${vehicleSummaries.length} vehicles; fetching each one\'s detail '
         '(the list endpoint is missing guns nested in a gimbal mount)...');
     for (var i = 0; i < vehicleSummaries.length; i++) {
-      final slug = vehicleSummaries[i]['slug'] as String?;
+      final slug = _slugOf(vehicleSummaries[i]);
       final v = slug == null
           ? vehicleSummaries[i]
           : await client.fetchVehicleDetail(slug);
       expectGameVersion(code, [v], 'vehicle');
-      final parsed = parseVehicle(v);
+      final parsed = parseVehicle(v, fields: fields);
       draft.ships.add(parsed.ship);
       noteIds(EntityKind.ship, parsed.ship.id, v, className: v['class_name'] as String?);
       draft.shipLoadouts.addAll(parsed.loadout);
@@ -239,14 +255,15 @@ Future<void> _fetchGame({required String out, required String channel, String? v
     final seenItemIds = <String>{};
     final repeatedItemIds = <String>[];
     for (final json in itemRows) {
-      final type = json['type'] as String? ?? '';
+      // One that isn't text has no kind; parseItem counts it.
+      final type = json['type'] is String ? json['type'] as String : '';
       if (kSkippedItemTypes.contains(type)) {
         skippedTypes++;
         continue;
       }
       final kind = itemKindOf(type);
       if (kind == null) unmappedTypes[type] = (unmappedTypes[type] ?? 0) + 1;
-      final parsed = parseItem(json, kind: kind ?? 'other');
+      final parsed = parseItem(json, kind: kind ?? 'other', fields: fields);
       if (parsed == null) {
         skippedStubs++;
         continue;
@@ -295,17 +312,17 @@ Future<void> _fetchGame({required String out, required String channel, String? v
         '(uex_prices is only on the single-resource endpoint)...');
     for (var i = 0; i < commodities.length; i++) {
       final listJson = commodities[i];
-      final slug = listJson['slug'] as String? ?? listJson['uuid'] as String;
+      final slug = _slugOf(listJson) ?? listJson['uuid'] as String;
       final detail = await client.fetchCommodityPrices(slug);
       final json = {
         ...listJson,
         'uex_prices': detail['uex_prices'],
         'kind': detail['kind'] ?? listJson['kind'],
       };
-      final parsed = parseCommodity(json);
+      final parsed = parseCommodity(json, fields: fields);
       draft.commodities.add(parsed.commodity);
       noteIds(EntityKind.commodity, parsed.commodity.id, json, className: json['key'] as String?);
-      foundAt.addAll(parseFoundAt(detail, parsed.commodity.id,
+      foundAt.addAll(parseFoundAt(detail, parsed.commodity.id, fields: fields,
           onUnknownGroup: (g) => unknownGroups[g] = (unknownGroups[g] ?? 0) + 1));
       noteImage(parsed.image, json['images']);
       draft.shops.addAll(parsed.shops);
@@ -324,7 +341,7 @@ Future<void> _fetchGame({required String out, required String channel, String? v
 
     _log('blueprints...');
     for (final json in await client.fetchBlueprints()) {
-      final parsed = parseBlueprint(json);
+      final parsed = parseBlueprint(json, fields: fields);
       draft.blueprints.add(parsed.blueprint);
       draft.blueprintIngredients.addAll(parsed.ingredients);
     }
@@ -347,7 +364,7 @@ Future<void> _fetchGame({required String out, required String channel, String? v
     for (final blueprint in shipParts) {
       final detail = crafting[blueprint.id] ??
           (throw StateError('the extract has no blueprint ${blueprint.id} (${blueprint.name}), the API does'));
-      final parsed = parseBlueprintQuality(detail, onProperty: (p) {
+      final parsed = parseBlueprintQuality(detail, fields: fields, onProperty: (p) {
         if (!kQualityProperties.containsKey(p)) unmapped[p] = (unmapped[p] ?? 0) + 1;
       });
       if (parsed == null) continue;
@@ -363,7 +380,7 @@ Future<void> _fetchGame({required String out, required String channel, String? v
     // The list names the blueprints but not the odds: those are in the extract.
     final pools = await _missionPools(revision, {for (final m in missionRows) m['uuid'] as String}, cache: cacheDir);
     for (final row in missionRows) {
-      final parsed = parseMissionDrops({...row, 'blueprints': pools[row['uuid']]});
+      final parsed = parseMissionDrops({...row, 'blueprints': pools[row['uuid']]}, fields: fields);
       draft.missions.add(parsed.mission);
       draft.blueprintDrops.addAll(parsed.drops);
     }
@@ -373,7 +390,7 @@ Future<void> _fetchGame({required String out, required String channel, String? v
     _log('star systems...');
     final systems = await client.fetchStarSystems();
     for (final json in systems) {
-      draft.locations.add(parseStarSystem(json));
+      draft.locations.add(parseStarSystem(json, fields: fields));
     }
     _log('  ${draft.locations.length} systems');
 
@@ -406,7 +423,7 @@ Future<void> _fetchGame({required String out, required String channel, String? v
     draft.attributes.addAll(miningAttributes);
     final matchedOres = miningAttributes.map((a) => a.entityId).toSet().length;
     warnings.addAll(miningDifferences(miningAttributes, strataCommodityAttributes(miningData,
-        commodityIdByNormName: commodityIdByNormName)));
+        commodityIdByNormName: commodityIdByNormName, fields: fields)));
     _log('  $matchedOres commodities have mining stats');
 
     final knownLocationIds = <String, String>{};
@@ -423,6 +440,7 @@ Future<void> _fetchGame({required String out, required String channel, String? v
       knownIdByNormName: knownLocationIds,
       systemIdByNormName: systemIdByNormName,
       onUnresolvedParent: unresolvedParents.add,
+      fields: fields,
     );
     draft.locations.addAll(newLocations);
     final underBody = newLocations
@@ -518,6 +536,7 @@ Future<void> _fetchGame({required String out, required String channel, String? v
   for (final w in warnings) {
     _log('warning: $w');
   }
+  _logUnreadable(fields);
 
   _write('$out/normalized-game.json', {
     'corpusVersion': kCorpusVersion,
@@ -527,6 +546,7 @@ Future<void> _fetchGame({required String out, required String channel, String? v
     'sourceRevision': revision,
     'changelog': ?changelog,
     'warnings': warnings,
+    'fields': fields.toJson(),
     'builtAt': DateTime.now().toUtc().toIso8601String(),
     ...gamePartJson(draft, chunks),
   });
@@ -552,6 +572,8 @@ Future<void> _fetchOnline(
     for (final k in [EntityKind.item, EntityKind.ship, EntityKind.commodity]) k: game.idsOf(k),
   };
 
+  final fields = FieldLog();
+
   _log('mining spots (Strata)...');
   final miningData = await _strata(cache);
   final idByNorm = <String, String>{};
@@ -566,6 +588,7 @@ Future<void> _fetchOnline(
         if (l.kind == 'system') l.nameNorm: l.id,
     },
     onUnresolvedParent: (tag) => _log('  parent unresolved, system used: $tag'),
+    fields: fields,
   ));
   for (final l in draft.locations) {
     idByNorm.putIfAbsent(l.nameNorm, () => l.id);
@@ -576,6 +599,7 @@ Future<void> _fetchOnline(
     commodityIdByNormName: commodityJoinKeys(draft.commodities),
     locationIdByNormName: idByNorm,
     onSkip: skipped.add,
+    fields: fields,
   ));
   final strataSites = draft.mineableSites.length;
   // Strata's row wins: it has a yield.
@@ -618,11 +642,11 @@ Future<void> _fetchOnline(
     _log('articles and star systems...');
     final client = StarCitizenWikiClient(cacheDir: cache == null ? null : Directory(cache));
     try {
-      final systems = [for (final s in await client.fetchStarSystems()) parseStarSystem(s)];
+      final systems = [for (final s in await client.fetchStarSystems()) parseStarSystem(s, fields: fields)];
       final entries = await client.fetchGalactapedia();
       chunks = buildOnlineChunks(CorpusDraft(
         locations: [for (final s in systems) if (gameLocationIds.contains(s.id)) s],
-        chunks: [for (final e in entries) ?parseGalactapediaEntry(e)],
+        chunks: [for (final e in entries) ?parseGalactapediaEntry(e, fields: fields)],
       ));
       _log('  ${chunks.length} texts (${entries.length} articles, ${systems.length} systems fetched)');
     } finally {
@@ -638,6 +662,7 @@ Future<void> _fetchOnline(
 
   enforceCorpusIntegrity(draft, chunks: chunks);
   _log('integrity: every reference resolves');
+  _logUnreadable(fields);
   draft.locations.removeWhere((l) => gameLocationIds.contains(l.id));
   // The hand-written place lines travel with the prices, so a fix reaches
   // installed apps without a release. A guide the app couldn't read stops
@@ -658,6 +683,7 @@ Future<void> _fetchOnline(
     'badPrices': prices.badPrices,
     'unmatched': prices.unmatched,
     'unplacedShops': prices.unplacedShops,
+    'fields': fields.toJson(),
     ...onlinePartJson(draft, chunks),
   });
 }

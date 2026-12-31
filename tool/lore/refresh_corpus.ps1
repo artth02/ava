@@ -39,7 +39,8 @@ your Release ava.exe. See docs/lore-corpus-sources.md.
   -Cache <dir>      save the wiki's responses for the game half there, per
                     game version, and reuse the ones it finds
   -AcceptShrink <t> tables a patch really did shrink past their limit
-                    ("items,ships"), or game_ids: reported, not stopped on
+                    ("items,ships"), game_ids, or a field as the report names it
+                    ("shield.size"): reported, not stopped on
   -SkipChecks       skip the quality gate (parser work only)
 
 Every build then goes through the quality gate (tool/lore/check_corpus.dart):

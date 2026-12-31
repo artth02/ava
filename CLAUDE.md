@@ -1176,6 +1176,13 @@ chunk text names a price (a price would mean embedding it again daily).
 Prices come from UEX's bulk feeds (`uex_source.dart`), matched by uuid, then
 exact name, never fuzzy.
 
+**A source's odd value costs that value, not the build** (1.125.8,
+`ingest/field_log.dart`). Stage 1 reads every optional field through `RowFields`
+(`text`, `number`, `flag`, `maps`, `at`…), never a cast: a wrong type is left out,
+counted and named in `report.md`, and the gate stops only when a field broke
+widely (`unreadableFindings`: over 1%) or far fewer rows of a kind have it than in
+the last good build (`fillFindings`). Ids stay strict (`_id` throws).
+
 **One stat table.** Every numeric/text stat is an `EntityAttributes` row
 keyed by `Measure` (`lib/game/domain/lore/measure.dart`) — no JSON blobs;
 `LoreAttribute.measures`/`format` turn them into the fact strings answers use,

@@ -58,7 +58,7 @@ Future<void> main(List<String> args) async {
       if (game != null) {
         final checks = ['sim.json', 'ids-$channel.json'];
         await getGame(checks);
-        keepAsGood(['game-$channel.json', ...checks]);
+        keepAsGood([gameDbName(channel), 'game-$channel.json', ...checks]);
       }
       if (online != null) {
         await getOnline();
