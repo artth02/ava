@@ -142,6 +142,15 @@ class AskLore {
         if (_reasked(text, said, last) case final again?) return again;
       }
     }
+    // "What do we have there?", "what does this planet have?": the place just
+    // answered about, whatever the subject was (iron near Hurston is still
+    // about iron for "what's its yield?").
+    if (said.followsUp && !hits.any((h) => h.ref.kind == EntityKind.location) &&
+        pointsAtPlace(normalizeName(text))) {
+      if (session.lastPlace case final place?) {
+        return parser.parse(text, entityHits: hits, carriedSubject: place);
+      }
+    }
     final subject = said.followsUp ? session.lastSubject : null;
     return subject == null ? said : parser.parse(text, entityHits: hits, carriedSubject: subject);
   }

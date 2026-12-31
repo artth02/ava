@@ -422,6 +422,10 @@ final _placePointer = RegExp(
     r'(?<!\b(?:is|are|was|were|out) )\bthere\b'
     r'|\b(?:this|that|the same) (?:planet|place|moon|system|station|location|city|belt)\b');
 
+/// Whether [normalized] (see `normalizeName`) points back at a place, so a
+/// follow-up is read against the last answer's place and not its subject.
+bool pointsAtPlace(String normalized) => _placePointer.hasMatch(normalized);
+
 /// "Can I *only* mine it in Pyro?" — with a place named, a yes/no question
 /// about whether that place is the only one.
 final _onlyWord = RegExp(r'\bonly\b', caseSensitive: false);

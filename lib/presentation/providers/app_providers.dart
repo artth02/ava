@@ -1311,7 +1311,7 @@ class CommandRunner extends AsyncNotifier<UtteranceOutcome?> {
       inConversation: inConversation,
       sessionTakes: session.claimsUnaddressed(text, hits),
       locationStatement: isLocationStatement(text, hits),
-      followsUp: session.lastSubject != null && frame.followsUp,
+      followsUp: (session.lastSubject != null || session.lastPlace != null) && frame.followsUp,
       // "And the Arrow", "the second one": no "?" from the speech engine,
       // but plainly the conversation going on.
       pointsBack: _pointsBack(text, hits, session, frame: frame),

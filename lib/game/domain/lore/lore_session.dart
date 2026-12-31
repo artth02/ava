@@ -392,6 +392,12 @@ class LoreSession {
   EntityHit? _lastSubject;
   DateTime? _lastSubjectAt;
 
+  /// The place the last answer was about or relative to, apart from
+  /// [_lastSubject] (which is never a place: "iron near Hurston" stays about
+  /// iron): what "there" and "this planet" point back at.
+  EntityHit? _lastPlace;
+  DateTime? _lastPlaceAt;
+
   /// What the last answer named, in its order: a comparison's subjects, a
   /// ranking's entries, a list's page — what "the second one" points at.
   List<EntityHit> _mentioned = const [];
@@ -413,6 +419,10 @@ class LoreSession {
   /// The last answer's subject while it's fresh ([kSubjectMemory]); null
   /// after that, so a question from much later isn't read against it.
   EntityHit? get lastSubject => _fresh(_lastSubjectAt) ? _lastSubject : null;
+
+  /// The last answer's place while it's fresh ([kSubjectMemory]), for "what do
+  /// we have there?" and "what does this planet have?".
+  EntityHit? get lastPlace => _fresh(_lastPlaceAt) ? _lastPlace : null;
 
   /// What the last answer named, in order, while fresh; empty otherwise.
   List<EntityHit> get mentioned => _fresh(_mentionedAt) ? _mentioned : const [];
@@ -699,6 +709,13 @@ class LoreSession {
           _lastSubject = subject;
           _lastSubjectAt = now;
         }
+        final placeRef =
+            context.frame.entityHits.where((h) => h.ref.kind == EntityKind.location).firstOrNull?.ref ??
+                context.frame.near;
+        if (placeRef != null) {
+          _lastPlace = EntityHit(ref: placeRef, score: 1, matchedText: '');
+          _lastPlaceAt = now;
+        }
         _state = offer == null
             ? Answered(frame: context.frame, context: context, at: now)
             : AwaitingLocation(
@@ -801,6 +818,8 @@ class LoreSession {
     _pilotLocation = null;
     _lastSubject = null;
     _lastSubjectAt = null;
+    _lastPlace = null;
+    _lastPlaceAt = null;
     _mentioned = const [];
     _mentionedAt = null;
     _lastQuestion = null;

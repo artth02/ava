@@ -703,8 +703,10 @@ best system then?" after an aluminium answer ranks aluminium by system; "what's
 the fastest ship then?" doesn't carry anything ("ship" scopes it). A pronoun
 standing in for the subject ("it", "its", "them") carries it whatever else is
 said, as does a place pointing back ("what do we have *there*?", "what does *this
-planet* have?"; `_placePointer`: not "is there", "are there", "out there"), and a
-place named alongside becomes the reference. **"Only in X?"**
+planet* have?"; `_placePointer`: not "is there", "are there", "out there"; it
+carries the place the last answer was about or relative to, `LoreSession.lastPlace`,
+never the subject, which is never a place), and a place named alongside becomes
+the reference. **"Only in X?"**
 (`QuestionFrame.onlyIn`) is a yes/no: "No, Tungsten is also mined by ship at
 L-Point Field (Type F) in Stanton (~29%). In Pyro: …" or "Yes, … only … in
 Pyro: …". **The conversation remembers what it named and asked**
