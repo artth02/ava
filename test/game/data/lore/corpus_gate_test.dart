@@ -50,6 +50,37 @@ void main() {
     });
   });
 
+  group('questions', () {
+    String run(List<String> broken, {bool finished = true}) => [
+          '00:01 +0: real corpus',
+          for (final q in broken) '[BROKEN] $q',
+          if (finished) '[ASKED] 98 questions',
+          '00:02 +0 -1: Some tests failed.',
+        ].join('\r\n');
+    List<(String, bool)> judged(String now, {String? before}) =>
+        [for (final f in questionFindings(now, before: before)) (f.message, f.stops)];
+
+    test('what already failed with the last good prices is named, not stopped on', () {
+      expect(judged(run(['How big is the Gladius?']), before: run(['How big is the Gladius?', 'Where is iron?'])),
+          [('failed with the last good online half too: How big is the Gladius?', false)]);
+    });
+
+    test('a question the new prices broke stops the build', () {
+      expect(judged(run(['How big is the Gladius?', 'Where can I buy it?']), before: run(['How big is the Gladius?'])), [
+        ('newly failing: Where can I buy it?', true),
+        ('failed with the last good online half too: How big is the Gladius?', false),
+      ]);
+    });
+
+    test('nothing to compare with, or a run that never finished, stops the build', () {
+      const all = [('the question corpus fails against these halves', true)];
+      expect(judged(run(['a'])), all);
+      expect(judged(run(['a']), before: run(['a'], finished: false)), all);
+      expect(judged(run(['a'], finished: false), before: run(['a'])), all);
+      expect(judged(run([]), before: run([])), all, reason: 'failed, but not over a question');
+    });
+  });
+
   group('fields', () {
     test('the odd unreadable value is named, not stopped on; over 1% of a field is a source that changed', () {
       final one = FieldCount(read: 9430, unreadable: 1, examples: ['ARMR_ANVL_Liberator = 5']);

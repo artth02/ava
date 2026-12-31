@@ -427,7 +427,7 @@ and stops (exit 1, nothing installed) when a source looks broken:
 | Check | Stops when |
 |---|---|
 | Integrity | stage 1 already refuses a dangling reference |
-| Question corpus against both halves together | any case fails (`questions.txt`) |
+| Question corpus against both halves together | game half: any case fails (`questions.txt`). Online half alone: a case fails that passes with the last good online half (`questions-before.txt`); what fails with both is named, not stopped on, since the code's questions can run ahead of the published game data |
 | Shrink limits (`kShrinkLimits`) | ships, items, commodities or places drop more than 5%; blueprints or missions 10%; shop prices 15%; any table empty |
 | Unreadable values (`kMaxUnreadable`) | over 1% of a field's values, and at least 5, came in a type the importer can't read. Fewer are named in the report, nothing more |
 | Fields gone (`kMaxFieldLoss`, game half) | a tenth fewer of a kind's rows have a field than in the last good build ("shield.size: 0 of 70 have it, was 67 of 67") |

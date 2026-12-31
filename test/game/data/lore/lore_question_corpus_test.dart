@@ -293,6 +293,15 @@ Future<String> _runCorpus(UniverseDatabase db, List<Map<String, dynamic>> cases,
     // ignore: avoid_print
     print('retrieval: $retrieval');
   }
+  // Read by the quality gate (`brokenQuestions`): everything that failed, and
+  // that nothing was left to ask.
+  final broken = [
+    ...failures,
+    for (final m in retrieval.misses) 'lookup: ${m.ask}',
+    for (final l in lost) 'phrase: $l',
+  ];
+  // ignore: avoid_print
+  print([for (final x in broken) '[BROKEN] $x', '[ASKED] ${cases.length} questions'].join('\n'));
   expect(scored, isNotEmpty, reason: 'no case says what it retrieves');
   expect([for (final m in retrieval.misses) '${m.ask}: found ${m.found}, needed ${m.relevant}'],
       isEmpty,
