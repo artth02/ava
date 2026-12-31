@@ -14,10 +14,7 @@ library;
 
 import '../../../../core/text/normalize.dart';
 import 'draft_rows.dart';
-
-String? _text(dynamic v) => (v is String && v.isNotEmpty) ? v : null;
-
-num? _num(dynamic v) => v is num ? v : null;
+import 'field_log.dart';
 
 /// The join map both Strata joins use: each commodity's normalized display
 /// name, plus its normalized wiki id where no name already claims that key.
@@ -56,20 +53,23 @@ List<AttributeDraft> strataCommodityAttributes(
   Map<String, dynamic> miningData, {
   required Map<String, String> commodityIdByNormName,
   void Function(String tag)? onConflict,
+  FieldLog? fields,
 }) {
+  final log = fields ?? FieldLog();
   final oreElements = (miningData['ore_elements'] as Map?)?.cast<String, dynamic>() ?? const {};
   final scannerSignals =
       (miningData['scanner_signals'] as Map?)?.cast<String, dynamic>() ?? const {};
 
   final signalsByOreKey = <String, List<num>>{};
   final tiersByOreKey = <String, Set<String>>{};
-  for (final raw in scannerSignals.values) {
+  for (final MapEntry(key: code, value: raw) in scannerSignals.entries) {
     if (raw is! Map) continue;
-    final oreHint = _text(raw['ore_hint'] as String?);
+    final f = log.row('strata signal', code);
+    final oreHint = f.text('ore_hint', raw['ore_hint']);
     if (oreHint == null) continue;
-    final value = _num(raw['signal_value']);
+    final value = f.number('signal_value', raw['signal_value']);
     if (value != null) signalsByOreKey.putIfAbsent(oreHint, () => []).add(value);
-    final tier = _text(raw['tier'] as String?)?.toLowerCase();
+    final tier = f.text('tier', raw['tier'])?.toLowerCase();
     if (tier != null && _rarityTiers.contains(tier)) {
       tiersByOreKey.putIfAbsent(oreHint, () => {}).add(tier);
     }
@@ -79,7 +79,8 @@ List<AttributeDraft> strataCommodityAttributes(
   for (final entry in oreElements.entries) {
     final el = entry.value;
     if (el is! Map) continue;
-    final displayName = _text(el['display_name'] as String?);
+    final f = log.row('strata ore', entry.key);
+    final displayName = f.text('display_name', el['display_name']);
     if (displayName == null) continue;
     final id = commodityIdByNormName[normalizeName(displayName)];
     if (id == null) continue;
@@ -96,7 +97,7 @@ List<AttributeDraft> strataCommodityAttributes(
         ? '${tiers.single[0].toUpperCase()}${tiers.single.substring(1)}'
         : null;
     AttributeDraft? number(Measure m, Object? raw) =>
-        AttributeDraft.number(EntityKind.commodity, id, m, raw);
+        AttributeDraft.number(EntityKind.commodity, id, m, f.number(m.name, raw));
     for (final a in [
       ?number(Measure.miningInstability, el['instability']),
       ?number(Measure.miningResistance, el['resistance']),
@@ -133,7 +134,9 @@ List<LocationDraft> strataNewLocations(
   required Map<String, String> knownIdByNormName,
   required Map<String, String> systemIdByNormName,
   void Function(String tag)? onUnresolvedParent,
+  FieldLog? fields,
 }) {
+  final log = fields ?? FieldLog();
   final locations = (miningData['locations'] as Map?)?.cast<String, dynamic>() ?? const {};
   final planets = (miningData['planets'] as Map?)?.cast<String, dynamic>() ?? const {};
 
@@ -143,7 +146,8 @@ List<LocationDraft> strataNewLocations(
   final pending = <({String code, String name, String norm, String kind, String? system, String? parent})>[];
   final newIdByNorm = <String, String>{};
   void consider(String code, Map<dynamic, dynamic> meta, String nameKey, String defaultKind) {
-    final displayName = _text(meta[nameKey] as String?);
+    final f = log.row('strata place', code);
+    final displayName = f.text(nameKey, meta[nameKey]);
     if (displayName == null) return;
     final norm = normalizeName(displayName);
     // Already ingested, or the same body under a second code ("HUR" is both
@@ -159,9 +163,9 @@ List<LocationDraft> strataNewLocations(
       code: code,
       name: displayName,
       norm: norm,
-      kind: _text(meta['type'] as String?) ?? defaultKind,
-      system: _text(meta['system'] as String?),
-      parent: _text(meta['parent'] as String?),
+      kind: f.text('type', meta['type']) ?? defaultKind,
+      system: f.text('system', meta['system']),
+      parent: f.text('parent', meta['parent']),
     ));
   }
 
@@ -205,12 +209,14 @@ List<MineableSiteDraft> strataMineableSites(
   required Map<String, String> commodityIdByNormName,
   required Map<String, String> locationIdByNormName,
   void Function(String tag)? onSkip,
+  FieldLog? fields,
 }) {
+  final log = fields ?? FieldLog();
   final oreElements = (miningData['ore_elements'] as Map?)?.cast<String, dynamic>() ?? const {};
   final displayNameByOreKey = <String, String>{
     for (final e in oreElements.entries)
-      if (e.value is Map && _text((e.value as Map)['display_name'] as String?) != null)
-        e.key: (e.value as Map)['display_name'] as String,
+      if (e.value case final Map<dynamic, dynamic> ore)
+        e.key: ?log.row('strata ore', e.key).text('display_name', ore['display_name']),
   };
 
   final locations = (miningData['locations'] as Map?)?.cast<String, dynamic>() ?? const {};
@@ -225,29 +231,26 @@ List<MineableSiteDraft> strataMineableSites(
   final out = <MineableSiteDraft>[];
   final seen = <(String, String, SiteMethod)>{};
   for (final entry in locationOres.entries) {
-    final locMeta = locations[entry.key];
-    final displayName =
-        locMeta is Map ? _text(locMeta['display_name'] as String?) : null;
+    final f = log.row('strata site', entry.key);
+    final locMeta = f.group('location', locations[entry.key]);
+    final displayName = f.text('display_name', locMeta?['display_name']);
     final locationId = locationIdByNormName[normalizeName(displayName ?? entry.key)];
     if (locationId == null) {
       onSkip?.call('location:${entry.key}');
       continue;
     }
 
-    final oresByMethod = (entry.value as Map?)?['ores'];
-    if (oresByMethod is! Map) continue;
+    final oresByMethod = f.group('ores', f.group('location_ores', entry.value)?['ores']);
+    if (oresByMethod == null) continue;
     for (final methodEntry in oresByMethod.entries) {
-      final oreList = methodEntry.value;
-      if (oreList is! List) continue;
       final known = methods[methodEntry.key];
       if (known == null) {
         onSkip?.call('method:${methodEntry.key}');
         continue;
       }
       final (method, methodLabel) = known;
-      for (final oreRaw in oreList) {
-        if (oreRaw is! Map) continue;
-        final oreKey = _text(oreRaw['ore'] as String?);
+      for (final oreRaw in f.maps('ores', methodEntry.value)) {
+        final oreKey = f.text('ore', oreRaw['ore']);
         if (oreKey == null) continue;
         final oreName = displayNameByOreKey[oreKey] ?? oreKey;
         final commodityId = commodityIdByNormName[normalizeName(oreName)];
@@ -257,7 +260,7 @@ List<MineableSiteDraft> strataMineableSites(
         }
         // One ore listed twice at one place for one method: the first entry.
         if (!seen.add((commodityId, locationId, method))) continue;
-        final prob = _num(oreRaw['relative_probability'])?.toDouble();
+        final prob = f.number('relative_probability', oreRaw['relative_probability'])?.toDouble();
         final note = prob != null
             ? '$methodLabel, ~${prob.toStringAsFixed(1)}% relative yield.'
             : '$methodLabel.';

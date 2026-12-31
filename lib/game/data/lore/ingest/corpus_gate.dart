@@ -7,6 +7,7 @@ library;
 
 import '../../db/universe_part.dart';
 import 'corpus_build.dart';
+import 'field_log.dart';
 
 /// How much a table may shrink since the last good build before the build
 /// stops (decided 2026-10-25). Growth never stops a build, and any table
@@ -31,7 +32,7 @@ const double kSimShareDrop = 0.02;
 class GateFinding {
   const GateFinding(this.check, this.message, {required this.stops});
 
-  /// "shrink", "simulator", "questions", …
+  /// "shrink", "fields", "simulator", "questions", …
   final String check;
   final String message;
   final bool stops;
@@ -62,6 +63,61 @@ List<GateFinding> shrinkFindings(
     out.add(accepted.contains(table)
         ? GateFinding('shrink', '$what: accepted as a real removal', stops: false)
         : GateFinding('shrink', what, stops: true));
+  }
+  return out;
+}
+
+/// How many of a field's values may be unreadable ([FieldLog]) before the
+/// build stops: a hundredth of them, and never for fewer than
+/// [kMinUnreadable] (one odd radar among 66 is one odd radar; the report
+/// names it).
+const double kMaxUnreadable = 0.01;
+const int kMinUnreadable = 5;
+
+/// How much of a field may be gone since the last good build before this one
+/// stops: a tenth of the share of rows that had it. Fields fewer than
+/// [kMinFilled] rows had are too few to tell from a patch.
+const double kMaxFieldLoss = 0.10;
+const int kMinFilled = 20;
+
+/// How many rows of a kind have a field, of how many there are.
+typedef FieldFill = ({int filled, int rows});
+
+/// Fields a source now gives in a shape the importer can't read. [accepted]
+/// names fields the person running it looked at ("item.grade").
+List<GateFinding> unreadableFindings(Map<String, FieldCount> fields, {Set<String> accepted = const {}}) => [
+      for (final MapEntry(key: field, value: count) in fields.entries)
+        if (count.unreadable >= kMinUnreadable && count.unreadable > count.values * kMaxUnreadable)
+          GateFinding('fields', '${unreadableNote(field, count)}${accepted.contains(field) ? ': accepted' : ''}',
+              stops: !accepted.contains(field)),
+    ];
+
+/// "item.grade: 1 of 9,431 values unreadable (ARMR_ANVL_Liberator = 5)".
+String unreadableNote(String field, FieldCount count) =>
+    '$field: ${count.unreadable} of ${count.values} values unreadable (${count.examples.join('; ')})';
+
+/// Fields that far fewer rows of a kind have than in the last good build, by
+/// "shield.size" or "ship.speedScm": the source renamed or dropped one, which
+/// no reader can notice. It goes by the share of rows, so a patch that adds or
+/// removes things changes nothing. [accepted] as in [unreadableFindings].
+List<GateFinding> fillFindings(
+  Map<String, FieldFill> before,
+  Map<String, FieldFill> after, {
+  Set<String> accepted = const {},
+}) {
+  final out = <GateFinding>[];
+  for (final MapEntry(key: field, value: was) in before.entries) {
+    if (was.filled < kMinFilled) continue;
+    final now = after[field] ?? (filled: 0, rows: 0);
+    final had = was.filled / was.rows;
+    final has = now.rows == 0 ? 0.0 : now.filled / now.rows;
+    if (has >= had * (1 - kMaxFieldLoss)) continue;
+    final ok = accepted.contains(field);
+    out.add(GateFinding(
+        'fields',
+        '$field: ${now.filled} of ${now.rows} have it, was ${was.filled} of ${was.rows} '
+            '(${_pct(had)} → ${_pct(has)})${ok ? ': accepted' : ''}',
+        stops: !ok));
   }
   return out;
 }

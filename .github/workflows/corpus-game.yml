@@ -28,7 +28,7 @@ on:
         type: string
         default: ''
       accept_shrink:
-        description: Tables a patch really shrank past their limit (items,ships), or game_ids
+        description: Tables a patch really shrank past their limit (items,ships), game_ids, or a field (shield.size)
         type: string
         default: ''
       allow_older:

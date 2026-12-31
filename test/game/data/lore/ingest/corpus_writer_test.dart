@@ -251,6 +251,17 @@ void main() {
     expect(texts.textsAt, DateTime.utc(2026, 12));
   });
 
+  test('how much of each field a game half has, by kind: what the gate compares with the last one', () async {
+    await build(tinyGame());
+    final fill = readFieldFill(p.join(tmp.path, 'game-live.sqlite'));
+    expect(fill['weaponGun.size'], (filled: 1, rows: 1));
+    expect(fill['weaponGun.grade'], (filled: 0, rows: 1));
+    expect(fill['weaponGun.uuid'], (filled: 1, rows: 1));
+    expect(fill['ship.role'], (filled: 1, rows: 1));
+    expect(fill['ship.career'], (filled: 0, rows: 1));
+    expect(fill['ship.mass'], (filled: 1, rows: 1));
+  });
+
   test('the seed survives the trip through JSON', () {
     final seed = OnlineSeed(
       gameVersion: kTinyVersion,

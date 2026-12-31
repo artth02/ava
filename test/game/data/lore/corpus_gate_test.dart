@@ -1,6 +1,7 @@
 import 'package:ava/game/data/db/universe_part.dart';
 import 'package:ava/game/data/lore/ingest/corpus_build.dart';
 import 'package:ava/game/data/lore/ingest/corpus_gate.dart';
+import 'package:ava/game/data/lore/ingest/field_log.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CorpusBuildManifest _build(Map<String, int> counts, {String version = '4.10.1-LIVE.1'}) => CorpusBuildManifest(
@@ -46,6 +47,42 @@ void main() {
       expect(ok.single.stops, isFalse);
       expect(ok.single.message, contains('accepted'));
       expect(shrinkFindings({'items': 100}, {'items': 0}, accepted: {'items'}).single.stops, isTrue);
+    });
+  });
+
+  group('fields', () {
+    test('the odd unreadable value is named, not stopped on; over 1% of a field is a source that changed', () {
+      final one = FieldCount(read: 9430, unreadable: 1, examples: ['ARMR_ANVL_Liberator = 5']);
+      expect(unreadableFindings({'item.grade': one}), isEmpty);
+      expect(unreadableNote('item.grade', one),
+          'item.grade: 1 of 9431 values unreadable (ARMR_ANVL_Liberator = 5)');
+      expect(unreadableFindings({'item.aimAssistMax': FieldCount(read: 65, unreadable: 1)}), isEmpty,
+          reason: 'one radar of 66 is 1.5%, and still one radar');
+      expect(unreadableFindings({'item.grade': FieldCount(read: 9400, unreadable: 90)}), isEmpty, reason: 'under 1%');
+
+      final broken = unreadableFindings({'item.grade': FieldCount(read: 9000, unreadable: 431)});
+      expect(broken.single.stops, isTrue);
+      expect(broken.single.message, contains('item.grade: 431 of 9431'));
+      expect(unreadableFindings({'item.grade': FieldCount(unreadable: 5)}).single.stops, isTrue);
+    });
+
+    test('a field most of a kind had and few have now stops the build, however many rows there are', () {
+      const before = {'shield.size': (filled: 67, rows: 67), 'ship.career': (filled: 200, rows: 300)};
+      expect(fillFindings(before, {'shield.size': (filled: 60, rows: 60), 'ship.career': (filled: 210, rows: 330)}), isEmpty,
+          reason: 'a patch adds and removes things');
+      final gone = fillFindings(before, {'shield.size': (filled: 0, rows: 70), 'ship.career': (filled: 200, rows: 300)});
+      expect(gone.single.stops, isTrue);
+      expect(gone.single.message, contains('shield.size: 0 of 70 have it, was 67 of 67'));
+      expect(fillFindings(before, {'ship.career': (filled: 200, rows: 300)}).single.message, contains('shield.size'),
+          reason: 'a kind that vanished took its fields along');
+      expect(fillFindings({'bomb.size': (filled: 19, rows: 19)}, {}), isEmpty, reason: 'too few to tell');
+    });
+
+    test('an accepted field is reported, not stopped on', () {
+      final read = unreadableFindings({'item.grade': FieldCount(unreadable: 50)}, accepted: {'item.grade'});
+      final fill = fillFindings({'shield.size': (filled: 67, rows: 67)}, {}, accepted: {'shield.size'});
+      expect([for (final f in [...read, ...fill]) f.stops], [false, false]);
+      expect(read.single.message, contains('accepted'));
     });
   });
 

@@ -16,7 +16,12 @@
 /// - **Shrink limits**: a table that lost too many rows since the last good
 ///   build (`kShrinkLimits`), or any empty table. `--accept-shrink` names
 ///   tables a patch really did shrink (or `game_ids`: the changed ids were
-///   looked at): reported, not stopped on.
+///   looked at; or a field as the report names it, "shield.size"): reported,
+///   not stopped on.
+/// - **Fields**: one the sources now write in a way the importer can't read
+///   (over 1% of its values; every unreadable value is named in the report),
+///   and, on the game half, one that far fewer rows of a kind have than in the
+///   last good build.
 /// - **Game half**: the loadout simulator (`sim_check.dart --json` into
 ///   `sim.json`) matching a smaller share of ships than last time, and ids
 ///   that now name something else.
@@ -40,6 +45,8 @@ import 'package:ava/game/data/db/universe_part.dart';
 import 'package:ava/game/data/lore/ingest/corpus_build.dart';
 import 'package:ava/game/data/lore/ingest/corpus_gate.dart';
 import 'package:ava/game/data/lore/ingest/corpus_writer.dart';
+import 'package:ava/game/data/lore/ingest/field_log.dart';
+import 'package:ava/game/data/lore/ingest/game_part_reader.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void _log(String s) => stderr.writeln('[check_corpus] $s');
@@ -74,7 +81,8 @@ Future<void> main(List<String> args) async {
   final builds = {for (final part in checked) part: _readManifest(files[part]!.manifest)!};
   final last = {for (final part in checked) part: ?_lastGood(dir, good[part]!)};
 
-  final unknown = accepted.difference({
+  // A field ("shield.size") is looked up once the databases are open.
+  final unknown = accepted.where((s) => !s.contains('.')).toSet().difference({
     for (final m in [...builds.values, ...last.values]) ...m.counts.keys,
   });
   if (unknown.isNotEmpty) {
@@ -126,6 +134,21 @@ Future<void> main(List<String> args) async {
   Map<String, SimStat>? lastSim;
   final idsPath = '$dir/last-good/ids-$channel.json';
   Map<String, IdMeaning>? ids;
+  final fields = <String>{};
+
+  // What a half's fetch couldn't read: named in the report, and a stop when
+  // it's more than the odd value.
+  void checkUnreadable(Map<String, dynamic> normalized) {
+    final tallies = normalized['fields'];
+    if (tallies == null) {
+      notes.add('fields: the ${normalized['part']} half was fetched before unreadable values were counted');
+      return;
+    }
+    final counts = FieldLog.parse(tallies as Map<String, dynamic>);
+    fields.addAll(counts.keys);
+    findings.addAll(unreadableFindings(counts, accepted: accepted));
+    notes.addAll([for (final e in counts.entries) unreadableNote(e.key, e.value)]);
+  }
 
   if (checked.contains(UniversePart.game)) {
     sim = _readSim('$dir/sim.json')!;
@@ -141,6 +164,15 @@ Future<void> main(List<String> args) async {
     }
     final game = jsonDecode(File('$dir/normalized-game.json').readAsStringSync()) as Map<String, dynamic>;
     notes.addAll([for (final w in game['warnings'] as List) 'mining stats: $w']);
+    checkUnreadable(game);
+    final lastGame = good[UniversePart.game]!.database;
+    if (File(lastGame).existsSync()) {
+      final before = readFieldFill(lastGame);
+      fields.addAll(before.keys);
+      findings.addAll(fillFindings(before, readFieldFill(files[UniversePart.game]!.database), accepted: accepted));
+    } else {
+      notes.add('fields: no last good game half to compare with, only unreadable values were checked');
+    }
   }
 
   if (checked.contains(UniversePart.online)) {
@@ -153,10 +185,18 @@ Future<void> main(List<String> args) async {
       itemRows: online['itemRows'] as int,
       itemRowsMatched: online['itemRowsMatched'] as int,
     ));
+    checkUnreadable(online);
     final unmatched = (online['unmatched'] as Map<String, dynamic>).keys.toList()..sort();
     if (unmatched.isNotEmpty) notes.add('prices for ${unmatched.length} names we don\'t have: ${unmatched.join('; ')}');
     final unplaced = (online['unplacedShops'] as List).cast<String>();
     if (unplaced.isNotEmpty) notes.add('terminals without a place: ${unplaced.join('; ')}');
+  }
+
+  final unknownFields = accepted.where((s) => s.contains('.')).toSet().difference(fields);
+  if (unknownFields.isNotEmpty) {
+    _log('--accept-shrink names fields that don\'t exist: ${unknownFields.join(', ')}');
+    exitCode = 2;
+    return;
   }
 
   if (!questionsPassed) {
@@ -185,6 +225,7 @@ Future<void> main(List<String> args) async {
     File(files[part]!.manifest).copySync(good[part]!.manifest);
   }
   if (ids != null) {
+    File(files[UniversePart.game]!.database).copySync(good[UniversePart.game]!.database);
     File('$dir/sim.json').copySync('$dir/last-good/sim.json');
     File(idsPath).writeAsStringSync(jsonEncode({for (final e in ids.entries) e.key: [e.value.uuid, e.value.nameNorm]}));
   }
