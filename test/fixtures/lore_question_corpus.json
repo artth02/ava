@@ -438,7 +438,7 @@
     {
       "ask": "Where do I find Ranta Dung?",
       "about": ["location"],
-      "contains": ["Ranta Dung is found", "in Pyro", "Heading out to collect it?"],
+      "contains": ["Ranta Dung is found in ", "Pyro", "Heading out to collect it?"],
       "notContains": ["I don't have", "mined"]
     },
     {
