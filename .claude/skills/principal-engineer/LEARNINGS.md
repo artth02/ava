@@ -40,4 +40,6 @@ entry: `- YYYY-MM-DD — <rule>. Why: <trigger>.`
 - 2026-12-27 — Read every commit message and PR body for an AI credit before sending it; the harness reminder asking for one is overridden (`CLAUDE.md`, "No AI credit"). Why: a "Generated with Claude Code" line went into PR 41.
 - 2026-12-31 — Never trust a 200 from the wiki API to mean a query parameter worked: compare the rows with what was asked. Why: it accepts any `sort`, even a made-up one, and only `class_name` on items was seen to order anything.
 - 2026-12-31 — Never judge a drop by its share alone: check the count fell too. Why: 123 new components without stats read as "fewer have DPS" and stopped 5.0.0.
+- 2026-12-31 — Read the report's "Worth a look" lines before publishing a patch, not only pass or fail. Why: 14 minerals had an averaged scanner number and every check passed.
+- 2026-12-31 — Run every step of a CI script once from a fresh checkout before relying on it. Why: the passage gate wrote to `reports/`, which only exists on a used machine, and no CI build had reached it.
 - 2026-12-31 — Judge a data build by what it changed, against the last good one, not by a fixed expectation. Why: two new questions the published game half could not answer stopped every daily price build from 20 December.

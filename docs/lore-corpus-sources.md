@@ -457,6 +457,11 @@ words in a mission's title ("Guard a location From Rivals"; a title that is only
 blank is "Untitled contract"). One that stands for the giver ("~mission(Contractor|…)")
 is no giver, and counted.
 
+**A mineral's scanner number is the one most of its rocks show** (the lowest of a
+tie), never an average: 5.0.0 adds a surface rock ("_v5") of half the signal to 14
+minerals, and an average is a number no scanner shows. Each other number is in the
+build's log.
+
 **A list that comes back short is read again** (`_fetchAllPages`). The wiki
 leaves rows of one name untied, so across two pages one can come twice while
 another never comes, and it answers 200 to a `sort` it doesn't know (only
