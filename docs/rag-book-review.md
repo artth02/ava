@@ -22,7 +22,7 @@ retrieval chapters do.
 | 7 | Rerank chain: relevance, then diversity (MMR), then custom rules (3) | Fixed floor 0.35, +0.15 boost for resolved refs, `passageAnswers` title check | Replaces one hand-tuned cutoff with something measured by #1 |
 | 8 | Metadata pre-filtering before vector search (2, 3) | `identifyShip` filters by kind; `boostRefs` | Filter by kind from the question frame: less noise |
 | 9 | Chunk enrichment: attach known structured facts to a hit chunk (9) | Passage and candidate facts are separate | No-LLM, low-risk, data already here |
-| 10 | Keep chunks inside the embedder's token window (2) | Not checked | Over-long input is silently truncated |
+| 10 | Keep chunks inside the embedder's token window (2) | Measured (`chunk_token_check.dart`): only prose is cut, see Status | Over-long input is silently truncated |
 | 11 | Pre-publish retrieval smoke test through the real embedder (4, 6) | `check_corpus` gate is structural | Catches a bad embedding build before users get it |
 | 12 | "Did you mean" from the near-miss entity or passage (3) | `notFound` says so, no suggestion | Better dead ends |
 
@@ -78,8 +78,25 @@ retrieval chapters do.
     resolved), and there the title check plus similarity already put the right article
     first in every case but the described-not-named one. Revisit only if the question log
     shows a wrong first passage.
-- Next: wait for the question log; #6, #8-#10 and #12 only where it or the metrics show a
-  failure.
+- #10 measured (2026-12-31, `dart run tool/lore/chunk_token_check.dart`, 6,099 chunks): the
+  embedder reads 128 word pieces of `title + body` and drops the rest without a word.
+  882 chunks (14.5%) go past it, but only **prose** is a real gap: 560 of 1,479 articles
+  (37.9%) are over, and 29.5% of all prose text is never seen (median 114 pieces, p95 290,
+  longest Siege of Tiber 1,780). Items 7.3% over (2.1% of text unseen), ships 5.8% (0.8%),
+  commodities 4.4% (2.1%), places 3.3% (0.3%): nothing to fix there. Articles are stored
+  whole and the title leads the text, so a question that names the article still matches,
+  which is why recall and MRR look good; a question about what is *deep inside* one cannot
+  match by meaning.
+  - Measured with the passage eval's non-gated `deep` group (7 questions, answers past the
+    window in Siege of Tiber, Hades System, the AI Research Act, the Akari-Kr.ē Treaty and
+    Fall of Virgil): recall@5 0.429, MRR 0.167; 4 of 7 get no right article, and the 3 that
+    do are found by a name in the question, at rank 2-3. The gate is unchanged (0.955 /
+    0.886, 5/5 lookalikes). This is the baseline to beat.
+  - Fix, not built: in the corpus build, cut a long article into pieces of at most the
+    window, each keeping the title, and let retrieval give one passage per title. It
+    re-embeds the prose and makes the corpus larger; decide on the `deep` score after it.
+- Next: wait for the question log; #6, #8, #9 and #12 only where it or the metrics show a
+  failure; #10's fix if the split is judged worth the bigger corpus.
 
 ## Already done (keep)
 

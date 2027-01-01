@@ -19,7 +19,9 @@
 /// `reports/passage_eval.txt` and `reports/passage_eval.json`.
 ///
 /// **The gate** is the fixture's `gate`: a floor for recall and MRR, and no
-/// lookalike getting a passage. Below it, `passed` is false in the JSON and the
+/// lookalike getting a passage. A case with `deep: true` (its answer lies past the
+/// embedder's 128-word-piece window) is scored and printed apart and is not part of it.
+/// Below it, `passed` is false in the JSON and the
 /// exit code is 1 (`flutter run` does not pass that on, so the build script reads
 /// the JSON). A floor sits under the measured score (see `docs/rag-book-review.md`),
 /// so a new game version's small shifts pass and a real loss does not; raise it
@@ -145,6 +147,7 @@ Future<int> _eval() async {
   final minMrr = (gate['minMrr'] as num).toDouble();
   const parser = QuestionParser();
   final scored = <RetrievalCase>[];
+  final deepScored = <RetrievalCase>[]; // `deep: true`: reported, never gated
   final strays = <String>[];
   var none = 0;
   final records = <Map<String, Object?>>[];
@@ -168,11 +171,13 @@ Future<int> _eval() async {
     final relevant = (c['relevant'] as List).cast<String>().map((t) => t.toLowerCase()).toSet();
     final k = (c['k'] as int?) ?? 5;
     final rc = RetrievalCase(ask, [for (final t in titles) t.toLowerCase()], relevant, k: k);
-    scored.add(rc);
-    _out('${rc.complete ? 'PASS' : 'FAIL'}  $ask  recall ${rc.recall.toStringAsFixed(2)} '
+    final deep = c['deep'] == true;
+    (deep ? deepScored : scored).add(rc);
+    _out('${rc.complete ? 'PASS' : 'FAIL'}${deep ? ' deep' : ''}  $ask  recall ${rc.recall.toStringAsFixed(2)} '
         'rr ${rc.rr.toStringAsFixed(2)} -> $shown');
     records.add({
       'ask': ask,
+      if (deep) 'deep': true,
       'relevant': c['relevant'],
       'found': titles,
       'recall': rc.recall,
@@ -184,6 +189,10 @@ Future<int> _eval() async {
   final report = RetrievalReport(scored);
   _out('\n$report');
   if (none > 0) _out('${none - strays.length}/$none lookalike questions correctly got no passage');
+  final deepReport = deepScored.isEmpty ? null : RetrievalReport(deepScored);
+  if (deepReport != null) {
+    _out('\nDeep-in-the-article questions (not in the gate): $deepReport');
+  }
   final failures = [
     if (report.meanRecall < minRecall)
       'recall ${report.meanRecall.toStringAsFixed(3)} is under the floor $minRecall',
@@ -204,6 +213,13 @@ Future<int> _eval() async {
       'mrr': report.mrr,
       'strayPassages': strays,
     },
+    if (deepReport != null)
+      'deep': {
+        'questions': deepScored.length,
+        'recall': deepReport.meanRecall,
+        'precision': deepReport.meanPrecision,
+        'mrr': deepReport.mrr,
+      },
     'gate': {'minRecall': minRecall, 'minMrr': minMrr},
     'cases': records,
   });
