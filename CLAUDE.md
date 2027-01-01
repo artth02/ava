@@ -503,7 +503,10 @@ counted as planets ("Green"). The repository adds what the data lists there
 (cities, moons, outposts, the three richest ores, what shops sell), and every
 numbered place is heard with a digit or a word ("Nyx 1", "Nyx one"). A new
 place in the game needs a new line; the real-corpus test fails when the guide
-names one the data dropped. **The lines travel with the prices**:
+names one the data dropped. A place the data lists nothing at, asked what is
+there ("what do we have there?"), says so instead of "Not sure I have exactly
+that" (`_nothingListed`): "That's all I have on Nyx I: … No cities, moons, ores
+or shops are listed."; a place that lists things keeps the soft hedge. **The lines travel with the prices**:
 `fetch_sources.dart --part online` checks the file and puts it in the online
 half's meta table (`PlaceGuide.metaKey`), so an edit merged to master reaches
 installed apps with the next daily price build, no release. The app reads the

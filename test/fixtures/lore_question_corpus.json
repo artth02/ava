@@ -579,15 +579,15 @@
       "notContains": ["power plant"]
     },
     {
-      "_comment": "Found live after an answer about Nyx I (not in the fixture DB): 'there' and 'this planet' answered 'Can't find that one'; 'I mean, what does this planet have?' went to the live-data route (\"Star Citizen isn't running\"). What Nyx I holds is not in the data, so these answer with what the corpus knows of it, not a list.",
+      "_comment": "Found live after an answer about Nyx I (not in the fixture DB): 'there' and 'this planet' answered 'Can't find that one'; 'I mean, what does this planet have?' went to the live-data route (\"Star Citizen isn't running\"). What Nyx I holds is not in the data, so these answer with what the corpus knows of it and say nothing else is listed, not 'Not sure I have exactly that'.",
       "ask": "What can I do in Delamar?",
       "contains": ["Delamar is "],
       "notContains": ["Can't find"],
       "then": [
-        { "say": "What do we have there?", "contains": ["Delamar"], "notContains": ["Can't find", "Hmm"] },
-        { "say": "I mean, what does this place have?", "contains": ["Delamar"], "notContains": ["Can't find", "Hmm"] }
+        { "say": "What do we have there?", "contains": ["That's all I have on Delamar", "No ores or shops are listed."], "notContains": ["Can't find", "Hmm", "Not sure"] },
+        { "say": "I mean, what does this place have?", "contains": ["That's all I have on Delamar"], "notContains": ["Can't find", "Hmm", "Not sure"] }
       ]
     },
-    { "ask": "I mean, what's Delamar have?", "contains": ["Delamar"], "notContains": ["Can't find"] }
+    { "ask": "I mean, what's Delamar have?", "contains": ["That's all I have on Delamar"], "notContains": ["Can't find", "Not sure"] }
   ]
 }
