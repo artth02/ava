@@ -22,7 +22,7 @@ retrieval chapters do.
 | 7 | Rerank chain: relevance, then diversity (MMR), then custom rules (3) | Fixed floor 0.35, +0.15 boost for resolved refs, `passageAnswers` title check | Replaces one hand-tuned cutoff with something measured by #1 |
 | 8 | Metadata pre-filtering before vector search (2, 3) | `identifyShip` filters by kind; `boostRefs` | Filter by kind from the question frame: less noise |
 | 9 | Chunk enrichment: attach known structured facts to a hit chunk (9) | Passage and candidate facts are separate | No-LLM, low-risk, data already here |
-| 10 | Keep chunks inside the embedder's token window (2) | Measured (`chunk_token_check.dart`): only prose is cut, see Status | Over-long input is silently truncated |
+| 10 | Keep chunks inside the embedder's token window (2) | Done in 1.125.15: only prose was cut; long articles are now split into pieces, see Status | Over-long input is silently truncated |
 | 11 | Pre-publish retrieval smoke test through the real embedder (4, 6) | `check_corpus` gate is structural | Catches a bad embedding build before users get it |
 | 12 | "Did you mean" from the near-miss entity or passage (3) | `notFound` says so, no suggestion | Better dead ends |
 
@@ -92,11 +92,30 @@ retrieval chapters do.
     Fall of Virgil): recall@5 0.429, MRR 0.167; 4 of 7 get no right article, and the 3 that
     do are found by a name in the question, at rank 2-3. The gate is unchanged (0.955 /
     0.886, 5/5 lookalikes). This is the baseline to beat.
-  - Fix, not built: in the corpus build, cut a long article into pieces of at most the
-    window, each keeping the title, and let retrieval give one passage per title. It
-    re-embeds the prose and makes the corpus larger; decide on the `deep` score after it.
+  - Done in 1.125.15, the split: `splitLongProse` (`ingest/prose_split.dart`) cuts an
+    article over 85 words into pieces of about 60-80 words at the ends of sentences (a
+    heading stays with what follows it, a scrap at the end takes sentences from the piece
+    before it), each embedded under the article's title; the first piece keeps the source
+    reference, the others add `#2`, `#3`. The budget is in words because a price build has
+    no vocabulary to count word pieces with (measured: 1.33 word pieces a word, 1.67 at
+    p99). Retrieval searches 20, keeps the best piece of each article, or its first when
+    that is within 0.03 (`onePiecePerArticle`), and then five passages, so an article's
+    pieces never crowd others out and "Tell me about X" still starts at the start.
+    Measured on the real corpus (2026-12-31): prose over the window 37.9% → 1.4%, prose
+    text unseen 29.5% → 0.2% (2,873 prose chunks from 1,479), the corpus 6,099 → 7,493
+    chunks, the online half 11.3 → 12.6 MB. Gate unchanged (recall 0.955, MRR 0.886, 5/5
+    lookalikes), precision@5 0.654 → 0.686. **Deep group: recall 0.429 → 0.571, MRR 0.167 →
+    0.500** (4 of 7 found, 3 of them first). The other three are not the window's doing: two
+    never name the article ("the self-driving buses in Tokyo", "refuse to help people
+    leave Cyrene") and nothing else in the question resolves, so `passageAnswers` drops the
+    passage on purpose (it is what keeps lookalike questions from answering); the third
+    ranks under five other articles. Loosening that check is #7's ground, not this one's.
+  - It reaches installed apps with the next article refresh (about monthly, or
+    `corpus-online.yml` by hand with articles on): the split is made where the articles
+    are fetched, and a price-only build carries the last texts over unchanged, so it
+    never needs the model.
 - Next: wait for the question log; #6, #8, #9 and #12 only where it or the metrics show a
-  failure; #10's fix if the split is judged worth the bigger corpus.
+  failure.
 
 ## Already done (keep)
 

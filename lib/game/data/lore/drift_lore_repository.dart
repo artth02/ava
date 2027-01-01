@@ -17,6 +17,7 @@ import 'blueprint_infos.dart';
 import 'chunk_vectors.dart';
 import 'entity_index.dart';
 import 'exploration_loader.dart';
+import 'passage_pieces.dart';
 
 const _facetPriority = [Facet.size, Facet.grade, Facet.variant, Facet.ship];
 
@@ -1202,18 +1203,22 @@ class DriftLoreRepository implements LoreRepository {
     final query = await _timed(trace, 'Embed question', () => embedder.embed(queryText),
         detail: (_) => '"$queryText"');
     final boostRefs = candidates.map((c) => c.ref.id).toSet();
+    // More than the five kept: a long article is several chunks, and its pieces
+    // must not crowd the other articles out before they are collapsed to one.
     List<({int id, String kind, String? entityRef, double score})> search() =>
-        vectors.topK(query, boostRefs: boostRefs);
+        vectors.topK(query, k: kPassageSearch, boostRefs: boostRefs);
     var hits = trace == null
         ? search()
         : trace.stepSync('Vector search', search, detail: (_) => '${vectors.length} chunks');
     if (frame.kind == QuestionKind.identifyShip) {
-      hits = hits.where((h) => h.kind == 'ship').toList(growable: false);
+      hits = hits.take(kPassagesKept).where((h) => h.kind == 'ship').toList(growable: false);
     }
     if (hits.isEmpty) return const [];
 
-    final chunks = await _db.chunksByIds(hits.map((h) => h.id));
-    final byId = {for (final c in chunks) c.id: c};
+    final found = await _db.chunksByIds(hits.map((h) => h.id));
+    final byId = {for (final c in found) c.id: c};
+    hits = onePiecePerArticle(hits, byId).take(kPassagesKept).toList(growable: false);
+    final chunks = [for (final h in hits) ?byId[h.id]];
     // Nothing named resolved: a passage is the whole answer, so it must be
     // about what was asked, not merely close to it ("what are my
     // blueprints?" once got the Code Blue Apparel article).

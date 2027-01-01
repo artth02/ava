@@ -460,7 +460,14 @@ when no other article found has it and the similarity is 0.5 or more. Similarity
 Code Blue Apparel article ("blueprints" tokenizes as "blue" + "print"), and no
 score separates real hits from lookalikes (measured 2026-09-27: named 0.63-0.74,
 lookalikes up to 0.50, described-not-named 0.43-0.56 and often the wrong
-article). `DriftLoreRepository.retrieve()` turns a
+article). **A long article is several chunks** (1.125.15): the embedder reads 128 word
+pieces and cuts the rest, so `splitLongProse` (`ingest/prose_split.dart`, applied where the
+articles are fetched, in `buildOnlineChunks`) cuts one over 85 words into pieces of 60-80
+at the ends of sentences, each embedded under the article's title (the first keeps the
+`sourceRef`, the others add `#2`…); `onePiecePerArticle` (`passage_pieces.dart`) keeps the best
+piece of each (its first within `kFirstPieceLead` of it) from a search of 20, then five. A
+price-only build carries the last texts over, so the split reaches users with the next
+article refresh. `DriftLoreRepository.retrieve()` turns a
 `QuestionFrame` into a `LoreContext` (candidates, missing facets, passages,
 listings, mine sites) purely from `UniverseDatabase` queries — this is where
 "what's true" gets decided; nothing downstream (template or LLM) is trusted to
