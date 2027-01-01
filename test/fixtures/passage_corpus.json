@@ -1,5 +1,6 @@
 {
   "_comment": "Scored by tool/lore/passage_eval.dart on the real corpus with the real embedder (not by `flutter test`: the ONNX embedder is a platform channel). `relevant` = exact article titles (any case) a good search puts in its top k (default 5), found with AVA_PASSAGE_FIND, never copied from what the search returned; `expectNone` = a question that names no article, which must get no passage. Add a case for every real prose question A.V.A answers badly (tool/lore/turn_report.dart lists them).",
+  "_deep": "Cases with `deep: true` ask about text past the first ~120 word pieces of a long article, where the embedder cannot see it (tool/lore/chunk_token_check.dart). They are scored and printed apart and never count toward the gate: they measure whether splitting long articles into chunks would help.",
   "gate": { "minRecall": 0.9, "minMrr": 0.85 },
   "cases": [
     { "ask": "Who are the Banu?", "relevant": ["Banu"] },
@@ -28,6 +29,14 @@
     { "ask": "What are the trials?", "expectNone": true },
     { "ask": "What are my blueprints?", "expectNone": true },
     { "ask": "How do I make money?", "expectNone": true },
-    { "ask": "Tell me about the Zorg Flibbertigibbet Corporation", "expectNone": true }
+    { "ask": "Tell me about the Zorg Flibbertigibbet Corporation", "expectNone": true },
+
+    { "deep": true, "ask": "Which admiral died when her flagship was ambushed through a jump point nobody knew about?", "relevant": ["Siege of Tiber"] },
+    { "deep": true, "ask": "Who ordered Tiber II to be bombed into ruin?", "relevant": ["Siege of Tiber"] },
+    { "deep": true, "ask": "Which smugglers found the Hades jump point first and kept quiet about it?", "relevant": ["Hades System"] },
+    { "deep": true, "ask": "Why did the Dynamo Corporation hand the Hades system over to the government?", "relevant": ["Hades System"] },
+    { "deep": true, "ask": "What happened to the self-driving buses in Tokyo?", "relevant": ["AI Research and Production Restriction Act"] },
+    { "deep": true, "ask": "How did Senator Akari sneak away to meet the Xi'an emperor at Tohil?", "relevant": ["Akari-Kr.ē Treaty"] },
+    { "deep": true, "ask": "Why did the Imperator refuse to help people leave Cyrene?", "relevant": ["Fall of Virgil"] }
   ]
 }
