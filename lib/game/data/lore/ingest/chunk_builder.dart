@@ -10,6 +10,7 @@ library;
 import '../../../domain/lore/lore_attribute.dart';
 import 'corpus_manifest.dart';
 import 'draft_rows.dart';
+import 'prose_split.dart';
 
 String _joinFacts(Iterable<String?> facts) =>
     facts.whereType<String>().where((s) => s.isNotEmpty).join(' ');
@@ -137,6 +138,6 @@ List<ChunkDraft> buildOnlineChunks(CorpusDraft draft) {
     ));
   }
 
-  chunks.addAll(draft.chunks);
+  chunks.addAll(splitLongProse(draft.chunks));
   return chunks;
 }
