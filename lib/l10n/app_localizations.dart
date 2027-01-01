@@ -1227,6 +1227,24 @@ abstract class AppL10n {
   /// **'Live data'**
   String get liveDataLabel;
 
+  /// No description provided for @liveDataIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Live data uses CIG\'s Star Citizen SDK. A.V.A is an independent project, neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.'**
+  String get liveDataIndependent;
+
+  /// No description provided for @liveDataLicence.
+  ///
+  /// In en, this message translates to:
+  /// **'Star Citizen SDK licence and notices'**
+  String get liveDataLicence;
+
+  /// No description provided for @liveDataLicenceClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get liveDataLicenceClose;
+
   /// No description provided for @liveUndersuit.
   ///
   /// In en, this message translates to:

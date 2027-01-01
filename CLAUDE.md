@@ -1301,7 +1301,8 @@ answers for it from outside, with its age, and shows dimmed on Live; and `liveLi
 the connection open for them. A variant the database lacks is named and rated as its base piece and
 marked "new variant". **CIG's terms require
 their licence and notices with every copy** (`lib/game/data/telemetry/proto/`):
-not yet shown by the app or installer, so that comes before a release. Plan:
+both files are app assets, shown from Live data settings (`SdkNotice`), and
+`tool/release.sh windows` copies them to `licenses/star-citizen-sdk/`. Plan:
 `docs/sdk-telemetry-plan.md`.
 
 ## Persona (a voice of character for A.V.A's own replies)

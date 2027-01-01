@@ -8,6 +8,7 @@ import '../../../presentation/widgets/settings_card.dart';
 import '../../../presentation/widgets/smooth_scroll.dart';
 import '../../../presentation/widgets/soft_scroll_edges.dart';
 import '../../domain/telemetry/telemetry_link.dart';
+import 'sdk_notice.dart';
 import 'spoken_warnings_section.dart';
 
 /// Game-configuration section for CIG's telemetry service: the switch, where
@@ -115,6 +116,7 @@ class _LiveDataConfigViewState extends ConsumerState<LiveDataConfigView> {
                 Divider(height: 1, color: Colors.white.withValues(alpha: 0.06)),
                 const SpokenWarningsSection(),
               ],
+              const SdkNotice(),
             ],
           ),
         ),

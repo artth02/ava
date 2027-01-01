@@ -203,3 +203,9 @@ and codegen commands.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+Live data uses CIG's Star Citizen SDK, which is not under the MIT licence: the files in
+[lib/game/data/telemetry/proto](lib/game/data/telemetry/proto/) and the code generated from them are
+under the [Star Citizen Developer Terms and Licence](lib/game/data/telemetry/proto/LICENSE);
+([notice](lib/game/data/telemetry/proto/NOTICE)). A.V.A is an independent project, neither endorsed
+nor supported by Roberts Space Industries or Cloud Imperium Games.
