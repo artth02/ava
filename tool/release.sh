@@ -80,6 +80,11 @@ build_windows() {
   powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/tool/bundle_vc_runtime.ps1")" \
     -Target "$(cygpath -w "$src")"
 
+  # CIG's SDK terms: their licence and notices travel with every copy. The app also holds them
+  # as assets (Live data settings); these are the copies a person can read in the folder.
+  mkdir -p "$src/licenses/star-citizen-sdk"
+  cp lib/game/data/telemetry/proto/{LICENSE,NOTICE} "$src/licenses/star-citizen-sdk/"
+
   # The game data: the two halves as loose files next to ava.exe, which the app reads where they
   # are (universe_db_locator.dart) until it has fetched newer ones. Missing is a warning, not a
   # failure: the app then gets its data on the first start. Nothing from this machine's own app

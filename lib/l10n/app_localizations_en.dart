@@ -672,6 +672,16 @@ class AppL10nEn extends AppL10n {
   String get liveDataLabel => 'Live data';
 
   @override
+  String get liveDataIndependent =>
+      'Live data uses CIG\'s Star Citizen SDK. A.V.A is an independent project, neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.';
+
+  @override
+  String get liveDataLicence => 'Star Citizen SDK licence and notices';
+
+  @override
+  String get liveDataLicenceClose => 'Close';
+
+  @override
   String get liveUndersuit => 'Undersuit';
 
   @override
