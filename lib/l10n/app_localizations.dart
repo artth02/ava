@@ -285,6 +285,18 @@ abstract class AppL10n {
   /// **'Undone'**
   String get chatUndone;
 
+  /// No description provided for @chatSeeMore.
+  ///
+  /// In en, this message translates to:
+  /// **'See more'**
+  String get chatSeeMore;
+
+  /// No description provided for @chatSeeLess.
+  ///
+  /// In en, this message translates to:
+  /// **'See less'**
+  String get chatSeeLess;
+
   /// No description provided for @chatNotRight.
   ///
   /// In en, this message translates to:
