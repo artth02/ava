@@ -19,7 +19,6 @@ import '../../domain/lore/exploration.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../../domain/lore/lore_reply.dart';
 import '../../domain/lore/lore_session.dart';
-import '../../domain/lore/passage_relevance.dart';
 import '../../domain/lore/proximity.dart';
 import 'entity_index.dart' show isGroupId;
 import 'ingest/corpus_manifest.dart';
@@ -1579,6 +1578,16 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     return (text: body, hedged: false, used: used);
   }
 
+  /// Words of a question about what is at a place ("what do we have there?", "what does
+  /// Delamar have?", "what's around here?"): with only these unexplained, the place's own
+  /// line and its lists are the whole answer.
+  static const _kContentsWords = {
+    'have', 'has', 'had', 'there', 'here', 'listed', 'list', 'around', 'near', 'nearby',
+    'offer', 'offers', 'available', 'exist', 'exists', 'located', 'inside', 'mean',
+    'do', 'does', 'can', 'see', 'find', 'anything', 'something', 'got', 'we', 'us',
+    'place', 'planet', 'system', 'moon', 'station', 'city',
+  };
+
   /// A place the data lists nothing at, asked about with words its line doesn't
   /// cover ("what do we have there?"): the question was understood, there is just
   /// no more, so say that and what is missing, not "Not sure I have exactly that".
@@ -1587,12 +1596,9 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     if (ctx.candidates.length != 1) return null;
     final place = ctx.candidates.single;
     if (place.ref.kind != EntityKind.location || place.facts['there'] != null) return null;
-    // An article the question names is more on file than the place's line:
-    // "That's all I have" would be untrue.
-    final question = ctx.frame.rawText;
-    if (ctx.passages.any((p) => p.kind == 'prose' && passageAnswers(title: p.title, question: question))) {
-      return null;
-    }
+    // Only for a question about what is there: "who ordered Tiber II bombed?" is
+    // about something else, and "that's all I have" would be untrue of it.
+    if (!_unexplainedWords(ctx).every(_kContentsWords.contains)) return null;
     final missing = switch (place.facts['kind']) {
       'system' => 'planets, belts or shops',
       'planet' => 'cities, moons, ores or shops',

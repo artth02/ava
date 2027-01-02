@@ -513,7 +513,7 @@ place in the game needs a new line; the real-corpus test fails when the guide
 names one the data dropped. A place the data lists nothing at, asked what is
 there ("what do we have there?"), says so instead of "Not sure I have exactly
 that" (`_nothingListed`): "That's all I have on Nyx I: … No cities, moons, ores
-or shops are listed."; a place that lists things keeps the soft hedge, and so does one with an article the question names (an "all I have" would be untrue). **The lines travel with the prices**:
+or shops are listed."; a place that lists things keeps the soft hedge, and so does any question that is not about what is there (`_kContentsWords`: "who ordered Tiber II bombed?" is not answered by "that's all I have"). **The lines travel with the prices**:
 `fetch_sources.dart --part online` checks the file and puts it in the online
 half's meta table (`PlaceGuide.metaKey`), so an edit merged to master reaches
 installed apps with the next daily price build, no release. The app reads the

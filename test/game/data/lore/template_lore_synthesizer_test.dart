@@ -263,6 +263,28 @@ void main() {
       expect(reply.answer, isNot(contains("That's all I have")));
     });
 
+    test('only for a question about what is there: anything else keeps the soft "not sure"', () async {
+      final place = planet(const {});
+      for (final (raw, words) in [
+        ('Who ordered Nyx I to be bombed?', ['ordered', 'bombed']),
+        ('What is the weather like at Nyx I?', ['weather', 'like']),
+        ('Is Nyx I dangerous?', ['dangerous']),
+      ]) {
+        final synth = TemplateLoreSynthesizer(random: Random(1));
+        final frame = QuestionFrame(
+          rawText: raw,
+          kind: QuestionKind.describe,
+          entityHits: [EntityHit(ref: place.ref, score: 1, matchedText: 'nyx i')],
+          descriptors: words,
+        );
+        final reply = await synth.synthesize(
+            Answer(LoreContext(frame: frame, candidates: [place])),
+            languageTag: 'en-US');
+        expect(reply.answer, startsWith('Not sure I have exactly that.'), reason: raw);
+        expect(reply.answer, isNot(contains("That's all I have")), reason: raw);
+      }
+    });
+
     test('is still never polished or taken for a finding', () async {
       expect((await ask(planet(const {}))).hedged, isTrue);
     });
