@@ -728,6 +728,45 @@ void main() {
       expect(ctx.candidates.single.ref.name, 'Stanton');
     });
   });
+  group('a question about how an article ends', () {
+    Future<DriftLoreRepository> withSiege() async {
+      for (final (ref, body) in [
+        ('galactapedia:siege', 'The siege began in spring. It was long and hard.'),
+        ('galactapedia:siege#2', 'Many fell in the winter. Then the fleet withdrew. The siege ended with a treaty.'),
+      ]) {
+        final v = await const _SameVector().embed(body);
+        await db.into(db.loreChunks).insert(LoreChunksCompanion.insert(
+              kind: 'prose',
+              title: 'Siege of Stanton',
+              body: body,
+              sourceRef: ref,
+              license: 'cig-text',
+              embedding: v.buffer.asUint8List(),
+            ));
+      }
+      final r = DriftLoreRepository(db, embedder: const _SameVector());
+      await r.warmUp();
+      return r;
+    }
+
+    Future<LoreContext> ask(DriftLoreRepository r, String text, List<String> descriptors) {
+      final hit = r.resolveEntities(text).first;
+      return r.retrieve(QuestionFrame(
+          rawText: text, kind: QuestionKind.describe, entityHits: [hit], descriptors: descriptors));
+    }
+
+    test('reads the closing sentences of the best piece and the one after it', () async {
+      final r = await withSiege();
+      final ctx = await ask(r, 'how did the siege of stanton end', const ['siege', 'stanton', 'end']);
+      expect(ctx.passages.first.body, 'Then the fleet withdrew. The siege ended with a treaty.');
+    });
+
+    test('any other question about it still reads the piece as it is', () async {
+      final r = await withSiege();
+      final ctx = await ask(r, 'tell me about the siege of stanton', const ['siege', 'stanton']);
+      expect(ctx.passages.first.body, 'The siege began in spring. It was long and hard.');
+    });
+  });
 }
 
 /// Every text is the same vector: every chunk is the best match for any question,

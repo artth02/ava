@@ -888,4 +888,10 @@ class UniverseDatabase extends _$UniverseDatabase {
 
   Future<List<LoreChunk>> chunksByIds(Iterable<int> ids) =>
       (select(loreChunks)..where((t) => t.id.isIn(ids))).get();
+
+  /// The chunk of [title] at [sourceRef] (an article's piece), if there is one.
+  Future<LoreChunk?> pieceOf(String title, String sourceRef) => (select(loreChunks)
+        ..where((t) => t.title.equals(title) & t.sourceRef.equals(sourceRef))
+        ..limit(1))
+      .getSingleOrNull();
 }

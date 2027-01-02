@@ -814,6 +814,29 @@ void main() {
     expect(reply.answer, isNot(contains("isn't something I have on file")));
   });
 
+  test('an article passage is shown without its markdown headings', () async {
+    final synth = TemplateLoreSynthesizer(random: Random(1));
+    final ctx = LoreContext(
+      frame: _frame(),
+      passages: const [
+        LorePassage(
+          chunkId: 2,
+          title: 'Siege of Tiber',
+          body: '# SIEGE OF TIBER \nThe **Siege** of Tiber was a key battle.\n\n# BACKGROUND\n\nOrion was lost.',
+          sourceRef: 'galactapedia:x',
+          license: 'cig-text',
+          score: 0.9,
+          kind: 'prose',
+        ),
+      ],
+    );
+    final reply = await synth.synthesize(Answer(ctx), languageTag: 'en-US');
+    expect(reply.answer, isNot(contains('#')));
+    expect(reply.answer, contains('Siege of Tiber.'));
+    expect(reply.answer, contains('Background.'));
+    expect(reply.answer, contains('The Siege of Tiber was a key battle.'));
+  });
+
   test('falls back to the top passage body when nothing structured matched '
       '(no candidates, stock, listings or mine sites)', () async {
     final synth = TemplateLoreSynthesizer(random: Random(1));

@@ -64,4 +64,24 @@ void main() {
   test('a hit whose chunk is gone is dropped', () {
     expect(onePiecePerArticle([hit(99, 0.9)], index(tiber)), isEmpty);
   });
+  group('how an article ends', () {
+    test('asks about an ending by these words only', () {
+      expect(asksHowItEnded(['did', 'siege', 'end']), isTrue);
+      expect(asksHowItEnded(['war', 'ended']), isTrue);
+      expect(asksHowItEnded(['siege', 'tiber']), isFalse);
+      expect(asksHowItEnded(['weekend']), isFalse);
+    });
+
+    test('the next piece is the next number, a first piece being piece 1', () {
+      expect(nextPieceRef('galactapedia:abc'), 'galactapedia:abc#2');
+      expect(nextPieceRef('galactapedia:abc#7'), 'galactapedia:abc#8');
+      expect(nextPieceRef('galactapedia:abc#x'), isNull);
+    });
+
+    test('the closing sentences leave headings out and keep their order', () {
+      expect(closingSentences('One. Two. Three.\n\n# AFTERMATH\nFour. Five.', 2), 'Four. Five.');
+      expect(closingSentences('One. Two. Three.\n# HEADING', 2), 'Two. Three.');
+      expect(closingSentences('Only one sentence.', 3), 'Only one sentence.');
+    });
+  });
 }

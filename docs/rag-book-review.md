@@ -13,7 +13,7 @@ retrieval chapters do.
 
 | # | Pattern (chapter) | A.V.A today | Why it pays |
 |---|---|---|---|
-| 1 | Evaluate retrieval apart from generation: precision@k, recall@k, MRR (6) | `lore_question_corpus.json` checks final reply text only; the real-corpus run has no embedder, so the passage path (`_retrievePassages`) is unmeasured | Tells a wrong entity from a wrong passage from a wrong template |
+| 1 | Evaluate retrieval apart from generation: precision@k, recall@k, MRR (6); since 1.126.1 also what the reply says, `answerContains` | `lore_question_corpus.json` checks final reply text only; the real-corpus run has no embedder, so the passage path (`_retrievePassages`) is unmeasured | Tells a wrong entity from a wrong passage from a wrong template |
 | 2 | Promote real failures into the golden set (6) | Cases added by hand; `ConsoleLog` is a 500-entry memory buffer | Every live miss becomes a regression case |
 | 3 | Log each interaction: question, retrieved context, answer, outcome (6) | `LoreReply` holds stages, "Understood as", `usedFacts`; nothing stored | Opt-in local miss log; rollup report in `tool/` |
 | 4 | Human feedback, one tap (3, 6) | None | Cheapest accuracy signal; feeds #3 |
@@ -121,8 +121,33 @@ retrieval chapters do.
   115 questions (the question corpus plus place and article cases): it fires on 5, the three
   Siege questions, "What is Hurston Dynamics?" and "Tell me about the Fall of Virgil", and on
   none of the corpus's 98; the passage gate is unchanged (0.955 / 0.886, 5/5 lookalikes).
-- Next: wait for the question log; #6, #8, #9 and #12 only where it or the metrics show a
-  failure.
+- Done in 1.126.1 (what the pilot hears, found 2027-01-02 by reading real answers):
+  - **A piece-level score.** The passage eval found the right article while the reply stopped
+    before the answer. A case with `answerContains` (phrases, any one) is now scored on the
+    text of the whole reply (template, no LLM), printed apart, not gated. Baseline on the real
+    corpus, 9 cases: **3 of 9** held the answer.
+  - **Why "how did it end?" failed.** Raw piece scores (Siege of Tiber, the two Tevarin wars,
+    the Xi'an-Human Cold War): the embedder scores a question by the title's words, so the
+    opening piece (0.70-0.73) beat the closing one, and for the Siege a late battle won
+    (0.762). "End" adds nothing. Dropping the first-piece lead for a question asking beyond
+    the title changed nothing (tried, backed out). What works is structural: an ending is
+    what an article says last, so a question with an end word (`asksHowItEnded`) reads the
+    closing two sentences of the best piece and the piece after it (`closingSentences`).
+    **3 of 9 became 7 of 9** (the four end questions all hold the answer), 41 words on
+    average (three sentences gave 52 and began on a dangling "It was…"); recall, MRR and the
+    lookalike count unchanged (0.958 / 0.896 on the fixture's 24 questions, 5/5).
+  - **Article markup is plain in the chat too** (`plainProse`): headings were spoken right
+    since 1.125.18 but still shown as "# BACKGROUND". Done in the template, not at ingest:
+    ingest would change the text of 220 chunks and re-embed them for no gain in search.
+  - Still failing, on purpose recorded: "Who ordered Tiber II to be bombed?" (a resolved place
+    beats a passage when the question does not name the article; it now says "Not sure I
+    have exactly that", not the false "that's all I have") and "When was the Hades System
+    first visited by Humans?" (an item, "85X Limited", answers; the cause is not traced yet). Two
+    separate problems, not the search's.
+- Next: turn on "Keep a log of questions" (it is off, so nothing collects the evidence);
+  #6, #8, #9 and #12 only where the log or the metrics show a failure; a wrong item
+  answering ("Hades System" → 85X Limited) and a place beating a passage when the article is
+  not named are the two open misses above.
 
 ## Already done (keep)
 
@@ -143,7 +168,8 @@ groundedness guard on any polish; tables as real grids; local-first small models
 ## Watch-outs
 
 - If an LLM ever answers again, wiki and article text becomes an indirect prompt-injection
-  source: sanitise at ingest first (3).
+  source: sanitise at ingest first (3). Markup is a separate matter: it is removed when an
+  answer is shown (`plainProse`), not from the corpus.
 - Judge "faithful but wrong" (stale or bad data) separately from "unfaithful" (pipeline
   fault) when reading the miss log (6).
 - Do not adopt a graph, a reranker model or an agent without numbers from #1 showing the

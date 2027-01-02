@@ -1,3 +1,5 @@
+import 'lore/prose_markup.dart';
+
 /// An answer as A.V.A should say it aloud, not as the chat shows it.
 ///
 /// The chat's text is written to be read: "~44%", "1,215 m/s", "64 SCU",
@@ -8,18 +10,8 @@
 String spokenForm(String text) {
   var s = text;
 
-  // An article's markup is never read out: a heading line ("# THE SIEGE") is its
-  // words and a stop, in the case people say it; **bold** and *italic* are the
-  // words alone.
-  s = s.replaceAllMapped(RegExp(r'^[ \t]*#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$', multiLine: true), (m) {
-    var heading = m[1]!.trim();
-    if (heading == heading.toUpperCase() && heading.contains(RegExp('[A-Z]'))) {
-      heading = _titleCase(heading);
-    }
-    return RegExp(r'[.!?:;]$').hasMatch(heading) ? heading : '$heading.';
-  });
-  s = s.replaceAllMapped(RegExp(r'\*\*(\S(?:.*?\S)?)\*\*'), (m) => m[1]!);
-  s = s.replaceAllMapped(RegExp(r'(?<![\w*])\*(\S(?:[^*\n]*?\S)?)\*(?![\w*])'), (m) => m[1]!);
+  // An article's markup is never read out (see [plainProse]).
+  s = plainProse(s);
 
   // Thousands separators: "1,593" is one number, not "1, 593".
   s = s.replaceAllMapped(RegExp(r'(?<=\d),(?=\d{3}\b)'), (_) => '');
@@ -64,17 +56,6 @@ String spokenForm(String text) {
   s = s.replaceAll(RegExp(r'\s{2,}'), ' ');
   s = s.replaceAll(RegExp(r',\s*$'), '');
   return s.trim();
-}
-
-const _lowerWords = {'a', 'an', 'the', 'of', 'and', 'in', 'on', 'at', 'to', 'for', 'or'};
-
-/// "SIEGE OF TIBER" as "Siege of Tiber": a voice may spell out a word in capitals.
-String _titleCase(String s) {
-  final words = s.toLowerCase().split(' ');
-  return [
-    for (final (i, w) in words.indexed)
-      if (w.isEmpty || (i > 0 && _lowerWords.contains(w))) w else '${w[0].toUpperCase()}${w.substring(1)}',
-  ].join(' ');
 }
 
 /// (pattern after the number, singular, plural). Checked in this order.
