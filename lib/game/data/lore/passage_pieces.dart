@@ -18,6 +18,9 @@ const kPassagesKept = 5;
 /// the question is about.
 const kFirstPieceLead = 0.03;
 
+/// Sentences an answer to "how did it end?" reads.
+const kClosingSentences = 2;
+
 /// The kind a prose passage's chunk has.
 const _kProse = 'prose';
 
@@ -61,3 +64,31 @@ String? _articleOf(LoreChunk c) {
 }
 
 bool _isFirstPiece(LoreChunk c) => !c.sourceRef.contains('#');
+/// Words that ask how something ended.
+const _kEndWords = {
+  'end', 'ends', 'ended', 'ending', 'conclude', 'concluded', 'conclusion', 'finish', 'finished',
+  'outcome',
+};
+
+/// Whether the question (its content [words]) asks how something ended.
+bool asksHowItEnded(Iterable<String> words) => words.any(_kEndWords.contains);
+
+/// The source reference of the piece after the one at [sourceRef] ("x" is piece 1,
+/// "x#3" piece 3), or null for a reference that is no piece.
+String? nextPieceRef(String sourceRef) {
+  final hash = sourceRef.indexOf('#');
+  if (hash < 0) return '$sourceRef#2';
+  final n = int.tryParse(sourceRef.substring(hash + 1));
+  return n == null ? null : '${sourceRef.substring(0, hash)}#${n + 1}';
+}
+
+/// The last [count] sentences of [text], headings left out: what an article says
+/// last about something is where it ended.
+String closingSentences(String text, int count) {
+  final parts = text
+      .split(RegExp(r'''(?<=[.!?])["\u2019)*]*\s+(?=[A-Z0-9"\u201C(*#])|\n+'''))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty && !s.startsWith('#'))
+      .toList();
+  return parts.skip(parts.length > count ? parts.length - count : 0).join(' ');
+}

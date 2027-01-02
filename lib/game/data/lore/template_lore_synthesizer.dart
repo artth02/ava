@@ -20,6 +20,7 @@ import '../../domain/lore/lore_entities.dart';
 import '../../domain/lore/lore_reply.dart';
 import '../../domain/lore/lore_session.dart';
 import '../../domain/lore/proximity.dart';
+import '../../domain/lore/prose_markup.dart';
 import 'entity_index.dart' show isGroupId;
 import 'ingest/corpus_manifest.dart';
 
@@ -1555,7 +1556,7 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
       return (
         text: isSubstitution
             ? "I don't have an exact match for that. Closest thing on file: ${passage.body}"
-            : passage.body,
+            : plainProse(passage.body),
         hedged: isSubstitution,
         used: [passage.title],
       );

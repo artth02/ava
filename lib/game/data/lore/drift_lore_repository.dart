@@ -1238,7 +1238,7 @@ class DriftLoreRepository implements LoreRepository {
             question: frame.rawText,
             others: titles.where((t) => t != title),
             score: score);
-    return [
+    final passages = [
       for (final h in hits)
         if (byId[h.id] case final chunk? when !standsAlone || named(chunk.title, h.score))
           LorePassage(
@@ -1251,6 +1251,25 @@ class DriftLoreRepository implements LoreRepository {
             kind: chunk.kind,
           ),
     ];
+    // "How did it end?": the embedder scores a question by the article's title
+    // words, so the opening piece or a late battle wins, not the ending. What an
+    // article says last is where it ended: the closing sentences of the best piece
+    // and the one after it. (Measured: docs/rag-book-review.md.)
+    if (passages.isNotEmpty && passages.first.kind == 'prose' && asksHowItEnded(frame.descriptors)) {
+      final first = passages.first;
+      final nextRef = nextPieceRef(first.sourceRef);
+      final next = nextRef == null ? null : await _db.pieceOf(first.title, nextRef);
+      passages[0] = LorePassage(
+        chunkId: first.chunkId,
+        title: first.title,
+        body: closingSentences(next == null ? first.body : '${first.body}\n${next.body}', kClosingSentences),
+        sourceRef: first.sourceRef,
+        license: first.license,
+        score: first.score,
+        kind: first.kind,
+      );
+    }
+    return passages;
   }
 
   /// The prose passage whose whole title the question says, when every

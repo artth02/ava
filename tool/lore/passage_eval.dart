@@ -36,15 +36,19 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 
 import 'package:ava/core/ml/text_embedder.dart';
 import 'package:ava/game/data/db/database.dart';
 import 'package:ava/game/data/db/universe_db_locator.dart';
 import 'package:ava/game/data/db/universe_open.dart';
 import 'package:ava/game/data/lore/drift_lore_repository.dart';
+import 'package:ava/game/data/lore/template_lore_synthesizer.dart';
+import 'package:ava/game/domain/lore/lore_session.dart';
 import 'package:ava/game/domain/lore/place_guide.dart';
 import 'package:ava/game/domain/lore/question_parser.dart';
 import 'package:ava/game/domain/lore/retrieval_metrics.dart';
+import 'package:ava/game/domain/usecases/ask_lore.dart';
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
@@ -150,9 +154,33 @@ Future<int> _eval() async {
   final deepScored = <RetrievalCase>[]; // `deep: true`: reported, never gated
   final strays = <String>[];
   var none = 0;
+  var answersRight = 0;
+  var answersAsked = 0;
+  var answerWords = 0;
   final records = <Map<String, Object?>>[];
   for (final c in cases) {
     final ask = c['ask'] as String;
+    // `answerContains`: what the whole turn says (search, place or article, piece, template),
+    // not which article was found; one of the phrases must be in the reply.
+    if (c['answerContains'] case final List want) {
+      final lore = AskLore(
+        repository: repo,
+        session: LoreSession(),
+        synthesizer: TemplateLoreSynthesizer(random: Random(0)),
+      );
+      final reply = await lore.ask(ask, languageTag: 'en-US');
+      final text = reply.answer.toLowerCase();
+      final ok = want.cast<String>().any((w) => text.contains(w.toLowerCase()));
+      final words = reply.answer.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+      answersAsked++;
+      answerWords += words;
+      if (ok) answersRight++;
+      final line = reply.answer.replaceAll(RegExp(r'\s+'), ' ');
+      _out('${ok ? 'PASS' : 'FAIL'} answer  $ask  ($words words) -> '
+          '${line.length > 150 ? '${line.substring(0, 150)}...' : line}');
+      records.add({'ask': ask, 'answerContains': want, 'words': words, 'ok': ok});
+      continue;
+    }
     final frame = parser.parse(ask, entityHits: repo.resolveEntities(ask));
     final ctx = await repo.retrieve(frame);
     final titles = <String>[];
@@ -193,6 +221,10 @@ Future<int> _eval() async {
   if (deepReport != null) {
     _out('\nDeep-in-the-article questions (not in the gate): $deepReport');
   }
+  if (answersAsked > 0) {
+    _out('\nAnswer-level (the text of the reply, not in the gate): $answersRight/$answersAsked '
+        'hold the answer, ${(answerWords / answersAsked).round()} words on average');
+  }
   final failures = [
     if (report.meanRecall < minRecall)
       'recall ${report.meanRecall.toStringAsFixed(3)} is under the floor $minRecall',
@@ -220,6 +252,8 @@ Future<int> _eval() async {
         'precision': deepReport.meanPrecision,
         'mrr': deepReport.mrr,
       },
+    if (answersAsked > 0)
+      'answers': {'asked': answersAsked, 'right': answersRight, 'meanWords': answerWords / answersAsked},
     'gate': {'minRecall': minRecall, 'minMrr': minMrr},
     'cases': records,
   });

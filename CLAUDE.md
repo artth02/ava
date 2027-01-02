@@ -38,7 +38,7 @@ flutter run -d windows --release -t tool/lore/eval_lore.dart   # same corpus (fo
 powershell -ExecutionPolicy Bypass -File tool/bench/make_tts_clips.ps1   # once: synthetic clips -> reports/bench_wavs
 flutter test tool/bench/pipeline_bench.dart      # decode latency, WER, game-term recall, intent accuracy, UI stall; AVA_BENCH_ENGINE=sherpa|whisper, AVA_BENCH_PROMPT=none|jargon|vocabulary (whisper's initial prompt), beam/audio-ctx/hotwords knobs (options: file header)
 flutter run -d windows --dart-define=AVA_SAVE_CLIPS=reports/real_wavs   # saves every heard utterance as a WAV + manifest.json entry (heard text, verified:false) for real-voice benching; fix "transcript"/"action", set "verified": true, then AVA_BENCH_WAVS=reports/real_wavs
-flutter run -d windows --profile -t tool/lore/passage_eval.dart   # prose-passage search scored on the real corpus + embedder (recall@5, precision@5, MRR; lookalike questions must get no passage) from test/fixtures/passage_corpus.json -> reports/passage_eval.txt/.json; `AVA_PASSAGE_FIND="a|b"` lists article titles to write cases from; a case with `deep: true` (answer past the embedder's 128-word-piece window) is scored and printed apart, never gated; the fixture's `gate` (recall and MRR floors, no stray passage) fails it, and refresh_corpus.ps1 runs it on every game build with AVA_CORPUS_OUT + AVA_MODEL_ROOT; --profile so a running debug/release app's folder isn't touched
+flutter run -d windows --profile -t tool/lore/passage_eval.dart   # prose-passage search scored on the real corpus + embedder (recall@5, precision@5, MRR; lookalike questions must get no passage) from test/fixtures/passage_corpus.json -> reports/passage_eval.txt/.json; `AVA_PASSAGE_FIND="a|b"` lists article titles to write cases from; a case with `deep: true` (answer past the embedder's 128-word-piece window) is scored and printed apart, never gated; a case with `answerContains` is scored on the text of the whole reply (template, no LLM: the phrase must be in it), printed apart and not gated; the fixture's `gate` (recall and MRR floors, no stray passage) fails it, and refresh_corpus.ps1 runs it on every game build with AVA_CORPUS_OUT + AVA_MODEL_ROOT; --profile so a running debug/release app's folder isn't touched
 dart run tool/lore/turn_report.dart [turns.jsonl] [--promote]   # the questions A.V.A missed or the pilot marked "Not right" (Lore card: Keep a log of questions) -> reports/lore_turns.md; --promote adds each as a `gap: true` case to test/fixtures/lore_question_corpus.json
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/lore_bench.dart   # lore lookup cost per question on the real corpus: name resolution (UI isolate, 20 ms budget) and whole turns, p50/p95, mean per stage -> reports/lore_bench.json (no embedding/LLM: eval_lore times those)
 $env:AVA_LORE_DB="$env:APPDATA\com.ava\ava\universe"; flutter test tool/bench/llm_parser_bench.dart   # would a local LLM understand questions better than the rules? Every corpus question with an `about` plus rephrasings the rules' word list lacks, scored rules vs LLM on what each is about, LLM ms per question; AVA_LLM_MODEL=<abs .gguf> (default Qwen3-0.6B), AVA_LLAMA_THREADS; own llama-server on :8180 -> reports/llm_parser_bench.json
@@ -465,7 +465,12 @@ pieces and cuts the rest, so `splitLongProse` (`ingest/prose_split.dart`, applie
 articles are fetched, in `buildOnlineChunks`) cuts one over 85 words into pieces of 60-80
 at the ends of sentences, each embedded under the article's title (the first keeps the
 `sourceRef`, the others add `#2`…); `onePiecePerArticle` (`passage_pieces.dart`) keeps the best
-piece of each (its first within `kFirstPieceLead` of it) from a search of 20, then five. A
+piece of each (its first within `kFirstPieceLead` of it) from a search of 20, then five. A question
+about how something **ended** ("how did the Siege of Tiber end?": `asksHowItEnded`) reads the
+closing two sentences of that piece and the one after it (`closingSentences`): the embedder scores
+by the title's words, so it picks the opening piece or a late battle, never the ending. A passage is
+shown through `plainProse` (`prose_markup.dart`: "# HEADING" is its words and a stop, bold and
+italic the words alone), the chat and the voice alike. A
 price-only build carries the last texts over, so the split reaches users with the next
 article refresh. `DriftLoreRepository.retrieve()` turns a
 `QuestionFrame` into a `LoreContext` (candidates, missing facets, passages,
