@@ -142,12 +142,15 @@ retrieval chapters do.
   - Still failing, on purpose recorded: "Who ordered Tiber II to be bombed?" (a resolved place
     beats a passage when the question does not name the article; it now says "Not sure I
     have exactly that", not the false "that's all I have") and "When was the Hades System
-    first visited by Humans?" (an item, "85X Limited", answers; the cause is not traced yet). Two
-    separate problems, not the search's.
+    first visited by Humans?" (traced in 1.126.2: "visited" was heard as the ship 85X Limited,
+    two letters off its alias "limited"; the everyday-word guard knew "visit" but not "visited",
+    so it now takes a verb's -ed and -ing forms. The reply is now "Hades is a system", still
+    not the article: "Hades System" is the place plus a place noun, which by design stays the
+    place).
 - Next: turn on "Keep a log of questions" (it is off, so nothing collects the evidence);
-  #6, #8, #9 and #12 only where the log or the metrics show a failure; a wrong item
-  answering ("Hades System" → 85X Limited) and a place beating a passage when the article is
-  not named are the two open misses above.
+  #6, #8, #9 and #12 only where the log or the metrics show a failure; a place beating a
+  passage when the article is not named, or is the place plus a place noun ("Hades System"),
+  is the open miss above.
 
 ## Already done (keep)
 
