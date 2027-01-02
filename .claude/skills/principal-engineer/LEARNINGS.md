@@ -19,6 +19,7 @@ entry: `- YYYY-MM-DD — <rule>. Why: <trigger>.`
 - 2026-12-19 — Before calling a CI failure a glitch, check every value in its error line against what it should be, and say what is unproven. Why: "channel: live" named the cause of the failed `corpus-game` run and was read past; the re-run failed the same way.
 
 ## Project & toolchain facts
+- 2027-01-02 — When a test prints two runs (fixture, then real corpus), read the block under the real-corpus test, not the first one, before reporting a bug in the data; run the real-corpus test alone with `--plain-name "real corpus"`. Why: the fixture run (no Nyx I) was read as the real corpus and a resolution bug was reported that did not exist.
 - 2026-12-17 — Use Flutter 3.47.4 (the `FLUTTER_VERSION` pinned in `.github/workflows/*.yml`), installed at `C:\src\flutter`. Why: matching CI avoids version drift; a fresh machine had no Flutter.
 - 2026-12-17 — Windows builds need Developer Mode on (plugin symlinks), VS 2022 Build Tools with the C++ workload, and `nuget.exe` on PATH (`flutter_tts`'s CMake fails without it). Why: each one blocked the first build on a fresh machine.
 - 2026-12-17 — After installing a tool, refresh PATH in the shell (`$env:Path = Machine + User`) and delete `build\windows` if CMake already failed once. Why: stale PATH and a cached CMake configure kept the old failure.

@@ -4,6 +4,8 @@
   "gate": { "minRecall": 0.9, "minMrr": 0.85 },
   "cases": [
     { "ask": "Who are the Banu?", "relevant": ["Banu"] },
+    { "ask": "How did the Siege of Tiber end?", "relevant": ["Siege of Tiber"] },
+    { "ask": "What is Hurston Dynamics?", "relevant": ["Hurston Dynamics"] },
     { "ask": "Tell me about the Banu Protectorate", "relevant": ["Banu Protectorate"] },
     { "ask": "Tell me about the Tevarin", "relevant": ["Tevarin"] },
     { "ask": "What was the Tevarin Purge?", "relevant": ["Tevarin Purge"] },
