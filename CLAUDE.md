@@ -1032,7 +1032,13 @@ open, never the pilot's own words; a tap opens the Assistant), so a spoken
 (`lib/presentation/providers/chat_providers.dart`, session memory, newest
 200): `PilotMessage` (typed text shows the moment it's sent; spoken text only
 once its call word matched, so background speech never enters the chat),
-`AvaAnswer` (every lore/help reply, asks and offers included), `CommandFeedback`
+`AvaAnswer` (every lore/help reply, asks and offers included; **a long one
+folds** at `kReplyCapLines` (8) under a fade with a cyan SEE MORE / SEE LESS in
+DETAILS' look, `CappedReply` in `chat_bubbles.dart`: only when it runs more than
+`kReplyCapSlackLines` (2) lines past the cap, measured with `TextPainter` at the
+balloon's width, so a reply a line or two over is shown whole; the table of a
+comparison stays under its folded summary; Play still says all of it),
+`CommandFeedback`
 (one per command attempt: executed, withheld, failed or ignored, with keycaps,
 the S·I·K·J·R timeline and DETAILS; it replaced the old last-command card) and
 `AvaNote` (a silence explained: no call word with lore off, no corpus, a

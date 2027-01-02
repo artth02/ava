@@ -13,7 +13,7 @@ retrieval chapters do.
 
 | # | Pattern (chapter) | A.V.A today | Why it pays |
 |---|---|---|---|
-| 1 | Evaluate retrieval apart from generation: precision@k, recall@k, MRR (6); since 1.125.19 also what the reply says, `answerContains` | `lore_question_corpus.json` checks final reply text only; the real-corpus run has no embedder, so the passage path (`_retrievePassages`) is unmeasured | Tells a wrong entity from a wrong passage from a wrong template |
+| 1 | Evaluate retrieval apart from generation: precision@k, recall@k, MRR (6); since 1.126.1 also what the reply says, `answerContains` | `lore_question_corpus.json` checks final reply text only; the real-corpus run has no embedder, so the passage path (`_retrievePassages`) is unmeasured | Tells a wrong entity from a wrong passage from a wrong template |
 | 2 | Promote real failures into the golden set (6) | Cases added by hand; `ConsoleLog` is a 500-entry memory buffer | Every live miss becomes a regression case |
 | 3 | Log each interaction: question, retrieved context, answer, outcome (6) | `LoreReply` holds stages, "Understood as", `usedFacts`; nothing stored | Opt-in local miss log; rollup report in `tool/` |
 | 4 | Human feedback, one tap (3, 6) | None | Cheapest accuracy signal; feeds #3 |
@@ -121,7 +121,7 @@ retrieval chapters do.
   115 questions (the question corpus plus place and article cases): it fires on 5, the three
   Siege questions, "What is Hurston Dynamics?" and "Tell me about the Fall of Virgil", and on
   none of the corpus's 98; the passage gate is unchanged (0.955 / 0.886, 5/5 lookalikes).
-- Done in 1.125.19 (what the pilot hears, found 2027-01-02 by reading real answers):
+- Done in 1.126.1 (what the pilot hears, found 2027-01-02 by reading real answers):
   - **A piece-level score.** The passage eval found the right article while the reply stopped
     before the answer. A case with `answerContains` (phrases, any one) is now scored on the
     text of the whole reply (template, no LLM), printed apart, not gated. Baseline on the real
