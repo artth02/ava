@@ -1570,12 +1570,29 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     // — say so softly rather than pretend the description answers it.
     if (body.isNotEmpty && _unexplainedWords(ctx).isNotEmpty) {
       return (
-        text: "Not sure I have exactly that. Here's what I know: $body",
+        text: _nothingListed(ctx, body) ?? "Not sure I have exactly that. Here's what I know: $body",
         hedged: true,
         used: used,
       );
     }
     return (text: body, hedged: false, used: used);
+  }
+
+  /// A place the data lists nothing at, asked about with words its line doesn't
+  /// cover ("what do we have there?"): the question was understood, there is just
+  /// no more, so say that and what is missing, not "Not sure I have exactly that".
+  /// Null for anything else: a place that lists things, or something that is no place.
+  String? _nothingListed(LoreContext ctx, String body) {
+    if (ctx.candidates.length != 1) return null;
+    final place = ctx.candidates.single;
+    if (place.ref.kind != EntityKind.location || place.facts['there'] != null) return null;
+    final missing = switch (place.facts['kind']) {
+      'system' => 'planets, belts or shops',
+      'planet' => 'cities, moons, ores or shops',
+      'moon' => 'outposts, ores or shops',
+      _ => 'ores or shops',
+    };
+    return "That's all I have on ${place.ref.name}: $body No $missing are listed.";
   }
 
   /// Content words from the question that neither named an entity nor

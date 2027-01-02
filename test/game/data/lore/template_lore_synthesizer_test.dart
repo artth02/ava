@@ -192,6 +192,57 @@ void main() {
         "Not sure I have exactly that. Here's what I know: Titanium is a trade commodity.");
   });
 
+  group('a question about what is at a place', () {
+    Future<LoreReply> ask(LoreCandidate place, {String raw = 'what do we have there?'}) {
+      final synth = TemplateLoreSynthesizer(random: Random(1));
+      final frame = QuestionFrame(
+        rawText: raw,
+        kind: QuestionKind.describe,
+        entityHits: [EntityHit(ref: place.ref, score: 1, matchedText: place.ref.name.toLowerCase())],
+        descriptors: const ['have'],
+      );
+      return synth.synthesize(Answer(LoreContext(frame: frame, candidates: [place])), languageTag: 'en-US');
+    }
+
+    LoreCandidate planet(Map<String, String> more) => LoreCandidate(
+          ref: const EntityRef(kind: EntityKind.location, id: 'nyx_i', name: 'Nyx I'),
+          facts: {
+            'name': 'Nyx I',
+            'kind': 'planet',
+            'about': 'Nyx I is a coreless planet nearest the sun, now being terraformed.',
+            ...more,
+          },
+        );
+
+    test('with nothing listed there says it is all it has, and what is missing', () async {
+      final reply = await ask(planet(const {}));
+      expect(reply.answer,
+          "That's all I have on Nyx I: Nyx I is a coreless planet nearest the sun, now being "
+          'terraformed. No cities, moons, ores or shops are listed.');
+      expect(reply.answer, isNot(contains('Not sure')));
+    });
+
+    test('names what a moon, a system and a station could list', () async {
+      LoreCandidate of(String kind) => LoreCandidate(
+            ref: EntityRef(kind: EntityKind.location, id: kind, name: 'Place'),
+            facts: {'name': 'Place', 'kind': kind},
+          );
+      expect((await ask(of('moon'))).answer, endsWith('No outposts, ores or shops are listed.'));
+      expect((await ask(of('system'))).answer, endsWith('No planets, belts or shops are listed.'));
+      expect((await ask(of('station'))).answer, endsWith('No ores or shops are listed.'));
+    });
+
+    test('a place that lists things keeps the soft "not sure"', () async {
+      final reply = await ask(planet(const {'there': 'It has Lorville and 4 moons.'}));
+      expect(reply.answer, startsWith("Not sure I have exactly that. Here's what I know: "));
+      expect(reply.answer, contains('It has Lorville and 4 moons.'));
+    });
+
+    test('is still never polished or taken for a finding', () async {
+      expect((await ask(planet(const {}))).hedged, isTrue);
+    });
+  });
+
   test('a gun with sustained DPS says DPS once in its stat line', () async {
     final synth = TemplateLoreSynthesizer(random: Random(1));
     const item = LoreCandidate(
