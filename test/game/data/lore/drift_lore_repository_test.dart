@@ -670,4 +670,80 @@ void main() {
       expect(ctx.passages.first.title, 'Gladius');
     });
   });
+
+  group('an article named in full, with a place inside its title', () {
+    Future<DriftLoreRepository> withArticles() async {
+      for (final (title, body, asked) in [
+        (
+          'Battle of Stanton',
+          'The battle ended when the fleet withdrew.',
+          'how did the battle of stanton end',
+        ),
+        (
+          'Stanton System',
+          'Stanton is a system of four corporate planets.',
+          'tell me about the stanton system',
+        ),
+      ]) {
+        final v = await const _SameVector().embed(asked);
+        await db
+            .into(db.loreChunks)
+            .insert(
+              LoreChunksCompanion.insert(
+                kind: 'prose',
+                title: title,
+                body: body,
+                sourceRef: 'galactapedia:$title',
+                license: 'cig-text',
+                embedding: v.buffer.asUint8List(),
+              ),
+            );
+      }
+      final r = DriftLoreRepository(db, embedder: const _SameVector());
+      await r.warmUp();
+      return r;
+    }
+
+    Future<LoreContext> ask(DriftLoreRepository r, String text) {
+      final hit = r.resolveEntities(text).first;
+      return r.retrieve(
+        QuestionFrame(
+          rawText: text,
+          kind: QuestionKind.describe,
+          entityHits: [hit],
+        ),
+      );
+    }
+
+    test('answers as the article, not the place', () async {
+      final r = await withArticles();
+      final ctx = await ask(r, 'how did the battle of stanton end');
+      expect(ctx.candidates, isEmpty);
+      expect(ctx.passages.first.title, 'Battle of Stanton');
+    });
+
+    test('a title that only adds a kind of place stays the place', () async {
+      final r = await withArticles();
+      final ctx = await ask(r, 'tell me about the stanton system');
+      expect(ctx.candidates.single.ref.name, 'Stanton');
+    });
+  });
+}
+
+/// Every text is the same vector: every chunk is the best match for any question,
+/// so a test decides by the rules after the search, not by what the fake knows.
+class _SameVector implements TextEmbedder {
+  const _SameVector();
+
+  @override
+  Future<Float32List> embed(String text) async =>
+      Float32List(TextEmbedder.dimensions)..[0] = 1;
+
+  @override
+  Future<List<Float32List>> embedBatch(List<String> texts) async => [
+    for (final t in texts) await embed(t),
+  ];
+
+  @override
+  Future<void> dispose() async {}
 }

@@ -19,6 +19,7 @@ import '../../domain/lore/exploration.dart';
 import '../../domain/lore/lore_entities.dart';
 import '../../domain/lore/lore_reply.dart';
 import '../../domain/lore/lore_session.dart';
+import '../../domain/lore/passage_relevance.dart';
 import '../../domain/lore/proximity.dart';
 import 'entity_index.dart' show isGroupId;
 import 'ingest/corpus_manifest.dart';
@@ -1586,6 +1587,12 @@ class TemplateLoreSynthesizer implements LoreAnswerSynthesizer {
     if (ctx.candidates.length != 1) return null;
     final place = ctx.candidates.single;
     if (place.ref.kind != EntityKind.location || place.facts['there'] != null) return null;
+    // An article the question names is more on file than the place's line:
+    // "That's all I have" would be untrue.
+    final question = ctx.frame.rawText;
+    if (ctx.passages.any((p) => p.kind == 'prose' && passageAnswers(title: p.title, question: question))) {
+      return null;
+    }
     final missing = switch (place.facts['kind']) {
       'system' => 'planets, belts or shops',
       'planet' => 'cities, moons, ores or shops',

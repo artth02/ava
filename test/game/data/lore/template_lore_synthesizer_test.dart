@@ -238,6 +238,31 @@ void main() {
       expect(reply.answer, contains('It has Lorville and 4 moons.'));
     });
 
+    test('an article the question names is more on file: no "that is all"', () async {
+      final synth = TemplateLoreSynthesizer(random: Random(1));
+      final place = planet(const {});
+      final frame = QuestionFrame(
+        rawText: 'What happened at Nyx I Landing?',
+        kind: QuestionKind.describe,
+        entityHits: [EntityHit(ref: place.ref, score: 1, matchedText: 'nyx i')],
+        descriptors: const ['happened', 'landing'],
+      );
+      const article = LorePassage(
+        chunkId: 9,
+        title: 'Nyx I Landing',
+        body: 'The landing went badly.',
+        sourceRef: 'galactapedia:9',
+        license: 'cig-text',
+        score: 0.8,
+        kind: 'prose',
+      );
+      final reply = await synth.synthesize(
+          Answer(LoreContext(frame: frame, candidates: [place], passages: const [article])),
+          languageTag: 'en-US');
+      expect(reply.answer, startsWith("Not sure I have exactly that."));
+      expect(reply.answer, isNot(contains("That's all I have")));
+    });
+
     test('is still never polished or taken for a finding', () async {
       expect((await ask(planet(const {}))).hedged, isTrue);
     });

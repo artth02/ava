@@ -62,4 +62,65 @@ void main() {
     expect(answers('Of the', 'of the'), isFalse);
     expect(answers('', 'anything'), isFalse);
   });
+
+  group(
+    'an article named in full over a place that is only part of its title',
+    () {
+      bool over(String title, String question, List<String> places) =>
+          articleNamedOverPlace(
+            title: title,
+            question: question,
+            placeNames: places,
+          );
+
+      test('"the Siege of Tiber" is the siege, not the system Tiber', () {
+        expect(
+          over('Siege of Tiber', 'How did the Siege of Tiber end?', ['Tiber']),
+          isTrue,
+        );
+        expect(
+          over('Battle of Vega II', 'What happened at the Battle of Vega II?', [
+            'Vega II',
+          ]),
+          isTrue,
+        );
+        expect(
+          over('Hurston Dynamics', 'Who owns Hurston Dynamics?', ['Hurston']),
+          isTrue,
+        );
+      });
+
+      test('a title that only adds a kind of place stays the place', () {
+        expect(
+          over('Stanton System', 'Tell me about the Stanton system', [
+            'Stanton',
+          ]),
+          isFalse,
+        );
+        expect(
+          over('Nyx Gateway', 'What is the Nyx gateway?', ['Nyx']),
+          isFalse,
+        );
+      });
+
+      test(
+        'needs every word of the title said, and the place inside the title',
+        () {
+          expect(
+            over('Siege of Tiber', 'How did it end in Tiber?', ['Tiber']),
+            isFalse,
+          );
+          expect(
+            over('Siege of Tiber', 'How did the Siege of Tiber end?', ['Pyro']),
+            isFalse,
+          );
+          expect(over('Tiber', 'Tell me about Tiber', ['Tiber']), isFalse);
+          expect(
+            over('Siege of Tiber', 'How did the Siege of Tiber end?', const []),
+            isFalse,
+          );
+        },
+      );
+    },
+  );
 }
