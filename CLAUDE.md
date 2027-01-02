@@ -359,7 +359,7 @@ three sources, so an update keeps it.
 `CommandRunner._sayAnswer` speaks `spokenForm(answer)`
 (`lib/game/domain/spoken_form.dart`: "~44%" → "about 44 percent", "1,215
 m/s" → "1215 meters per second", SCU/DPS/HP letter by letter, "S3" → "size
-3", "·", "—" and brackets → pauses); a comparison's table stays on screen.
+3", "·", "—" and brackets → pauses); an article's "# HEADING" is its words and a stop, **bold** and *italic* the words alone; a comparison's table stays on screen.
 Typed or spoken alike, while "Spoken replies" is on. `ConfirmationSpeaker`
 (`voice_providers.dart`) says one reply at a time: a new one stops the one
 still speaking and waits for it to wind down; of several queued, only the

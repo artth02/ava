@@ -78,4 +78,28 @@ void main() {
       expect(spokenForm('   '), '');
     });
   });
+
+  group('the markup of an article is not read out', () {
+    // A line break stays a line break; only the words and stops are compared.
+    String said(String t) => spokenForm(t).replaceAll(RegExp(r'\s+'), ' ');
+
+    test('a heading line is its words and a stop, never the # mark', () {
+      expect(said('# SIEGE OF TIBER\nThe Siege of Tiber was a key battle.'),
+          'Siege of Tiber. The Siege of Tiber was a key battle.');
+      expect(said('Losses were heavy.\n\n# BACKGROUND\n\nOn 18 February 2712 Orion was lost.'),
+          'Losses were heavy. Background. On 18 February 2712 Orion was lost.');
+      expect(said('## The Siege ##\nIt began.'), 'The Siege. It began.');
+      expect(said('# Why?\nBecause.'), 'Why? Because.');
+    });
+
+    test('a hash that is no heading stays as it is', () {
+      expect(spokenForm('Ship #1 in the race'), 'Ship #1 in the race');
+      expect(spokenForm('#1 seed'), '#1 seed');
+    });
+
+    test('bold and italic keep the words only', () {
+      expect(spokenForm('It was **the** end, and *then* some.'), 'It was the end, and then some.');
+      expect(spokenForm('5 * 3 and 2 * 4'), '5 * 3 and 2 * 4');
+    });
+  });
 }
