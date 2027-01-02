@@ -9,6 +9,8 @@ entry: `- YYYY-MM-DD — <rule>. Why: <trigger>.`
 - 2026-12-17 — Keep Kokoro's pauses between sentences at 480 ms after a statement and 650 ms after a question (`kSentencePause`/`kQuestionPause`); don't retune them without asking. Why: the user set these by ear with the Emma (British) voice; 380 was too short and 650 too long.
 - 2026-12-19 — For small controls in the UI (play, stop), draw the icon alone, with no word beside it; let motion show a state rather than a label. Why: the user dropped "Speaking", then "Stop" and "Play", from the reply controls, one mockup at a time.
 
+- 2027-01-02 — Decide which branch and PR a change belongs to, and how parallel sessions stay apart (worktree, wait, or same branch with different files), per the skill's Git Discipline; commit, push and merge still wait for the user. Why: the user handed over that freedom after branches, a hot-reloaded app and version numbers collided across chats.
+
 ## Corrections (misses not to repeat)
 - 2026-12-19 — Put hand-written facts about the game in the downloaded game data, not in an app asset (the asset stays only as a fallback). Why: the place lines were bundled in the app and the user asked "shouldn't everything be in the db?".
 - 2026-12-18 — Stage files by name, never `git add -A`, and read `git status` before committing, not in the same command: other sessions edit this folder too. Why: a fetcher commit (`8c5d89f`) pushed another session's unreviewed settings-dialog work to master.
