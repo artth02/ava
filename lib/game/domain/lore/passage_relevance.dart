@@ -28,6 +28,40 @@ bool passageAnswers({required String title, required String question}) {
   return covered >= (words.length < 2 ? 1 : 2) && covered * 2 >= words.length;
 }
 
+/// Place kinds said after a name ("the Stanton system"): a title that adds only
+/// these to a place's name is that place, not an article about something else.
+const _kPlaceNouns = {
+  'system', 'planet', 'moon', 'belt', 'station', 'city', 'outpost', 'gateway',
+  'field', 'cluster', 'region', 'sector',
+};
+
+/// Whether [title] is an article the question names in full, of which the
+/// place(s) it resolved to ([placeNames]) are only a word or two: "How did the
+/// Siege of Tiber end?" names the article "Siege of Tiber" and merely contains
+/// the system Tiber. The structured place answer would be the wrong one, so the
+/// article answers. Holds when the title has two or more words, the question
+/// says every one of them, each place's words are part of the title, and what
+/// the title adds to them is more than a place noun ("Tiber System" stays the
+/// system; "Siege of Tiber" is the siege).
+bool articleNamedOverPlace({
+  required String title,
+  required String question,
+  required Iterable<String> placeNames,
+}) {
+  final words = _contentWords(title);
+  if (words.length < 2 || placeNames.isEmpty) return false;
+  final asked = _plain(question).split(' ').toSet();
+  if (!words.every(asked.contains)) return false;
+  final inPlaces = <String>{};
+  for (final name in placeNames) {
+    final own = _wordsOf(name);
+    if (own.isEmpty || !own.every(words.contains)) return false;
+    inPlaces.addAll(own);
+  }
+  final extra = words.where((w) => !inPlaces.contains(w));
+  return extra.isNotEmpty && !extra.every(_kPlaceNouns.contains);
+}
+
 /// The least similarity a short-name match needs: measured on the real corpus,
 /// "Who is the Imperator?" scores 0.60 against its article, "What are the
 /// trials?" 0.42 against "Messer Era War Crimes Trials" (2026-12-27).

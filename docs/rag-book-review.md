@@ -114,6 +114,13 @@ retrieval chapters do.
     `corpus-online.yml` by hand with articles on): the split is made where the articles
     are fetched, and a price-only build carries the last texts over unchanged, so it
     never needs the model.
+- Found live 2027-01-02: "How did the Siege of Tiber end?" answered about the system Tiber. The
+  article was retrieved (rank 1) but a resolved place wins over any passage. Fixed in 1.125.17:
+  an article whose every title word is in the question, with the place only part of the title,
+  answers instead (`articleNamedOverPlace`). Measured on the real corpus with the embedder over
+  115 questions (the question corpus plus place and article cases): it fires on 5, the three
+  Siege questions, "What is Hurston Dynamics?" and "Tell me about the Fall of Virgil", and on
+  none of the corpus's 98; the passage gate is unchanged (0.955 / 0.886, 5/5 lookalikes).
 - Next: wait for the question log; #6, #8, #9 and #12 only where it or the metrics show a
   failure.
 

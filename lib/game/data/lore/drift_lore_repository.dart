@@ -287,10 +287,17 @@ class DriftLoreRepository implements LoreRepository {
           }),
           trace: trace);
     }
-    final candidates = await _timed(trace, 'Candidates', () => _buildCandidates(frame),
+    var candidates = await _timed(trace, 'Candidates', () => _buildCandidates(frame),
         detail: (cs) => '${cs.length} found');
+    var passages = await _retrievePassages(frame, candidates, trace);
+    // "How did the Siege of Tiber end?" names an article and only contains the
+    // system Tiber: the article answers, not the place.
+    final article = _articleOverPlaces(frame, candidates, passages);
+    if (article != null) {
+      candidates = const [];
+      passages = [article, ...passages.where((p) => p.chunkId != article.chunkId)];
+    }
     final missing = _missingFacets(frame, candidates);
-    final passages = await _retrievePassages(frame, candidates, trace);
     return _timed(trace, 'Places', () => _withPlaces(frame, candidates, missing, passages, ranking),
         detail: (ctx) => '${ctx.mineSites.length} sites, ${ctx.listings.length} listings, '
             '${ctx.blueprints.length} blueprints');
@@ -1244,6 +1251,22 @@ class DriftLoreRepository implements LoreRepository {
             kind: chunk.kind,
           ),
     ];
+  }
+
+  /// The prose passage whose whole title the question says, when every
+  /// candidate is a place named only by part of it ([articleNamedOverPlace]).
+  LorePassage? _articleOverPlaces(
+      QuestionFrame frame, List<LoreCandidate> candidates, List<LorePassage> passages) {
+    if (candidates.isEmpty || passages.isEmpty) return null;
+    if (candidates.any((c) => c.ref.kind != EntityKind.location)) return null;
+    final names = [for (final c in candidates) c.ref.name];
+    for (final p in passages) {
+      if (p.kind == 'prose' &&
+          articleNamedOverPlace(title: p.title, question: frame.rawText, placeNames: names)) {
+        return p;
+      }
+    }
+    return null;
   }
 
   // ---- joins --------------------------------------------------------

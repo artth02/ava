@@ -456,7 +456,7 @@ of them, for a title of two or more) are in
 the question; a title's bracketed alias ("(SaoXy'an)") is no part of its name, an
 apostrophe joins ("Xi'an" is one word), and `passageShortName` also lets a title of
 three words or more answer to its last word said alone ("Who is the Imperator?")
-when no other article found has it and the similarity is 0.5 or more. Similarity alone once answered "what are my blueprints?" with the
+when no other article found has it and the similarity is 0.5 or more. **An article named in full beats a place that is only part of its title** (`articleNamedOverPlace`, `DriftLoreRepository._articleOverPlaces`): "How did the Siege of Tiber end?" resolves the system Tiber, but every word of "Siege of Tiber" is in the question, so the article answers and the place candidate is dropped; a title that adds only a kind of place ("Stanton System") stays the place. Similarity alone once answered "what are my blueprints?" with the
 Code Blue Apparel article ("blueprints" tokenizes as "blue" + "print"), and no
 score separates real hits from lookalikes (measured 2026-09-27: named 0.63-0.74,
 lookalikes up to 0.50, described-not-named 0.43-0.56 and often the wrong
@@ -513,7 +513,7 @@ place in the game needs a new line; the real-corpus test fails when the guide
 names one the data dropped. A place the data lists nothing at, asked what is
 there ("what do we have there?"), says so instead of "Not sure I have exactly
 that" (`_nothingListed`): "That's all I have on Nyx I: … No cities, moons, ores
-or shops are listed."; a place that lists things keeps the soft hedge. **The lines travel with the prices**:
+or shops are listed."; a place that lists things keeps the soft hedge, and so does any question that is not about what is there (`_kContentsWords`: "who ordered Tiber II bombed?" is not answered by "that's all I have"). **The lines travel with the prices**:
 `fetch_sources.dart --part online` checks the file and puts it in the online
 half's meta table (`PlaceGuide.metaKey`), so an edit merged to master reaches
 installed apps with the next daily price build, no release. The app reads the
