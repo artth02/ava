@@ -420,6 +420,17 @@ void main() {
       }
     });
 
+    test('a verb form of one is no misspelt name either', () {
+      final limited = EntityIndex.build([
+        _entity(id: 'x85', name: '85X Limited', nameNorm: 'limited', kind: 'ship'),
+        _entity(id: 'hades', name: 'Hades', nameNorm: 'hades', kind: 'location'),
+      ]);
+      // "visited" is two letters off "limited"; it is a form of "visit".
+      expect(limited.resolve('when was the hades system first visited').map((h) => h.ref.id),
+          ['hades']);
+      expect(limited.resolve('tell me about the limited').first.ref.id, 'x85');
+    });
+
     test('a category word is the category, not an item literally named it', () {
       expect(names.resolve('what is the best armor'), isEmpty);
       expect(names.resolve('what is the best armor shield').first.ref.id, 'armor');

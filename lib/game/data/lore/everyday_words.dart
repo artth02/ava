@@ -7,9 +7,27 @@ library;
 
 import '../../domain/lore/exploration.dart' show singularWord;
 
-/// True when [word] (normalized), or its singular, is ordinary English.
+/// True when [word] (normalized), its singular or the verb it is a form of
+/// ("visited", "mining", "visits") is ordinary English. "visited" once read as
+/// the ship 85X Limited, two letters off "limited".
 bool isEverydayWord(String word) =>
-    _everyday.contains(word) || _everyday.contains(singularWord(word));
+    _everyday.contains(word) ||
+    _everyday.contains(singularWord(word)) ||
+    _verbStems(word).any(_everyday.contains);
+
+/// What [word] would be without an -ed or -ing ending ("visited" -> "visit",
+/// "mined" -> "mine", "stopped" -> "stop"); only for a word long enough that
+/// the ending is one.
+Iterable<String> _verbStems(String word) sync* {
+  for (final ending in const ['ed', 'ing']) {
+    if (word.length < ending.length + 3 || !word.endsWith(ending)) continue;
+    final stem = word.substring(0, word.length - ending.length);
+    yield stem;
+    yield '${stem}e';
+    final n = stem.length;
+    if (n > 2 && stem[n - 1] == stem[n - 2]) yield stem.substring(0, n - 1);
+  }
+}
 
 final Set<String> _everyday = _words.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toSet();
 
