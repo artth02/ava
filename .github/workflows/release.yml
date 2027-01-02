@@ -18,7 +18,7 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -43,7 +43,7 @@ jobs:
             target: linux
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Linux desktop toolchain
         if: runner.os == 'Linux'
@@ -99,7 +99,7 @@ jobs:
           $setup = (Get-ChildItem release/windows/ava-*-windows-x64-setup.exe).FullName
           ./tool/smoke_installer.ps1 -Setup $setup -Version $version
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ava-${{ matrix.target }}
           path: release/${{ matrix.target }}/
@@ -110,7 +110,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
       - name: Collect checksums
