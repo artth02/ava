@@ -165,6 +165,76 @@ void main() {
     expect((await log.read()).single.verdict, TurnVerdict.notRight);
   });
 
+  group('a long reply folds behind SEE MORE', () {
+    final long = List.generate(
+            30, (i) => 'Line $i of a reply that runs on and on about Tiber.')
+        .join('\n');
+
+    Future<void> open(WidgetTester tester, String text) async {
+      tester.view.physicalSize = const Size(900, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+          _bubble(AvaAnswer(question: 'q', reply: _reply(text))));
+    }
+
+    double replyHeight(WidgetTester tester) =>
+        tester.getSize(find.byType(CappedReply)).height;
+
+    testWidgets('folded to the cap, with SEE MORE', (tester) async {
+      await open(tester, long);
+      expect(find.text('SEE MORE'), findsOneWidget);
+      expect(find.text('SEE LESS'), findsNothing);
+      // The cap, the gap and the link: nowhere near 30 lines (~550 px).
+      expect(replyHeight(tester), lessThan(13 * 1.4 * (kReplyCapLines + 2)));
+    });
+
+    testWidgets('SEE MORE opens it all, SEE LESS folds it again', (tester) async {
+      await open(tester, long);
+      final folded = replyHeight(tester);
+
+      await tester.tap(find.text('SEE MORE'));
+      await tester.pumpAndSettle();
+      expect(find.text('SEE LESS'), findsOneWidget);
+      expect(replyHeight(tester), greaterThan(folded * 2));
+
+      await tester.tap(find.text('SEE LESS'));
+      await tester.pumpAndSettle();
+      expect(find.text('SEE MORE'), findsOneWidget);
+      expect(replyHeight(tester), folded);
+    });
+
+    testWidgets('a reply that fits has no link', (tester) async {
+      await open(tester, List.generate(kReplyCapLines, (i) => 'Line $i').join('\n'));
+      expect(find.text('SEE MORE'), findsNothing);
+    });
+
+    testWidgets('a line or two past the cap is shown in full, not folded',
+        (tester) async {
+      await open(tester,
+          List.generate(kReplyCapLines + kReplyCapSlackLines, (i) => 'Line $i').join('\n'));
+      expect(find.text('SEE MORE'), findsNothing);
+    });
+
+    testWidgets("a comparison's table stays under its folded summary",
+        (tester) async {
+      tester.view.physicalSize = const Size(900, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final reply = LoreReply(
+        answer: long,
+        languageTag: 'en-US',
+        mode: LoreReplyMode.template,
+        outcome: LoreOutcome.answered,
+        table: _tableReply().table,
+      );
+      await tester
+          .pumpWidget(_bubble(AvaAnswer(question: 'compare', reply: reply)));
+      expect(find.text('SEE MORE'), findsOneWidget);
+      expect(find.byType(LoreTableView), findsOneWidget);
+    });
+  });
+
   testWidgets('with the question log off, an answer has no "Not right"', (tester) async {
     await tester.pumpWidget(_bubble(AvaAnswer(question: 'q?', reply: _reply('Fine.'))));
     expect(find.text('NOT RIGHT'), findsNothing);

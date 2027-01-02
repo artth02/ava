@@ -340,18 +340,128 @@ class AnswerBubble extends ConsumerWidget {
       onDetails: () => showLoreDetails(context,
           question: message.question, reply: message.reply, at: message.at),
       child: switch (message.reply.table) {
-        null => SelectableText(message.reply.answer, style: const TextStyle(fontSize: 13, height: 1.4)),
+        null => CappedReply(text: message.reply.answer),
         final table => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SelectableText(message.reply.answer, style: const TextStyle(fontSize: 13, height: 1.4)),
+              CappedReply(text: message.reply.answer),
               const SizedBox(height: 10),
               LoreTableView(table: table),
             ],
           ),
       },
     );
+  }
+}
+
+/// Lines of a reply shown before the rest goes behind SEE MORE.
+const kReplyCapLines = 8;
+
+/// A reply only folds when it runs this many lines past [kReplyCapLines]:
+/// hiding one or two lines behind a link is worse than showing them.
+const kReplyCapSlackLines = 2;
+
+const _replyStyle = TextStyle(fontSize: 13, height: 1.4);
+
+/// An answer's words, folded to [kReplyCapLines] lines under a fade with a
+/// SEE MORE link (the DETAILS link's look) when it runs longer; SEE LESS
+/// folds it again. A reply that fits is just the text. Only what is shown is
+/// cut: the whole reply is still selectable once open and still spoken in
+/// full by Play.
+///
+/// The length is measured with [TextPainter] at the width the balloon gives,
+/// so the decision needs no frame of its own.
+class CappedReply extends StatefulWidget {
+  const CappedReply({super.key, required this.text});
+
+  final String text;
+
+  @override
+  State<CappedReply> createState() => _CappedReplyState();
+}
+
+class _CappedReplyState extends State<CappedReply> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final text = SelectableText(widget.text, style: _replyStyle);
+    return LayoutBuilder(builder: (context, box) {
+      if (!box.hasBoundedWidth) return text;
+      final painter = TextPainter(
+        text: TextSpan(text: widget.text, style: _replyStyle),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout(maxWidth: box.maxWidth);
+      final full = painter.height;
+      painter.dispose();
+      final line = scaler.scale(_replyStyle.fontSize!) * _replyStyle.height!;
+      if (full <= line * (kReplyCapLines + kReplyCapSlackLines)) return text;
+
+      final cap = line * kReplyCapLines;
+      final folded = Stack(
+        children: [
+          SizedBox(
+            height: cap,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topLeft,
+                minHeight: 0,
+                maxHeight: full + line * 2,
+                child: text,
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: line * 2.5,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      AvaTheme.surfaceHi.withValues(alpha: 0),
+                      AvaTheme.surfaceHi,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedSize(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topLeft,
+            child: _open ? text : folded,
+          ),
+          const SizedBox(height: 6),
+          InkWell(
+            mouseCursor: AvaTheme.clickable,
+            onTap: () => setState(() => _open = !_open),
+            child: Text(
+              (_open ? l10n.chatSeeLess : l10n.chatSeeMore).toUpperCase(),
+              style: _captionStyle.copyWith(
+                  color: AvaTheme.accent, letterSpacing: 1),
+            ),
+          ),
+        ],
+      );
+    });
   }
 }
 

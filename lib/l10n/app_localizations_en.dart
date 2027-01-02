@@ -142,6 +142,12 @@ class AppL10nEn extends AppL10n {
   String get chatUndone => 'Undone';
 
   @override
+  String get chatSeeMore => 'See more';
+
+  @override
+  String get chatSeeLess => 'See less';
+
+  @override
   String get chatNotRight => 'Not right';
 
   @override
